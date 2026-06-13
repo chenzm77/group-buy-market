@@ -1,0 +1,69 @@
+package com.github.chenzm77.inventory.infrastructure.adapter.repository;
+
+import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
+import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
+import com.github.chenzm77.inventory.infrastructure.dao.StockMapper;
+import com.github.chenzm77.inventory.infrastructure.dao.po.StockPO;
+import org.springframework.stereotype.Repository;
+
+import javax.annotation.Resource;
+
+@Repository
+public class StockRepositoryImpl implements StockRepository {
+
+    @Resource
+    private StockMapper stockMapper;
+
+    @Override
+    public Stock findBySkuId(Long skuId) {
+        StockPO po = stockMapper.selectBySkuId(skuId);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public void save(Stock stock) {
+        stockMapper.insert(toPO(stock));
+    }
+
+    @Override
+    public int lockStock(Long skuId, Integer quantity) {
+        return stockMapper.updateLockStock(skuId, quantity);
+    }
+
+    @Override
+    public int confirmStock(Long skuId, Integer quantity) {
+        return stockMapper.updateConfirmStock(skuId, quantity);
+    }
+
+    @Override
+    public int releaseStock(Long skuId, Integer quantity) {
+        return stockMapper.updateReleaseStock(skuId, quantity);
+    }
+
+    @Override
+    public int refundStock(Long skuId, Integer quantity) {
+        return stockMapper.updateRefundStock(skuId, quantity);
+    }
+
+    private Stock toEntity(StockPO po) {
+        return Stock.builder()
+                .id(po.getId()).skuId(po.getSkuId())
+                .totalStock(po.getTotalStock()).availableStock(po.getAvailableStock())
+                .lockedStock(po.getLockedStock()).soldStock(po.getSoldStock())
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
+                .build();
+    }
+
+    private StockPO toPO(Stock stock) {
+        StockPO po = new StockPO();
+        po.setId(stock.getId());
+        po.setSkuId(stock.getSkuId());
+        po.setTotalStock(stock.getTotalStock());
+        po.setAvailableStock(stock.getAvailableStock());
+        po.setLockedStock(stock.getLockedStock());
+        po.setSoldStock(stock.getSoldStock());
+        po.setCreateTime(stock.getCreateTime());
+        po.setUpdateTime(stock.getUpdateTime());
+        return po;
+    }
+}

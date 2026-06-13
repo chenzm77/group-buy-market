@@ -7,8 +7,8 @@ server:
 
 aliyun:
   pnvs:
-    access-key-id: ${XXX}
-    access-key-secret: ${XXX}
+    access-key-id: ${ALIYUN_RAM_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_RAM_ACCESS_KEY_SECRET:}
     endpoint: dypnsapi.aliyuncs.com
     scheme-code: ${100001}
     template-code: SMS_198470532

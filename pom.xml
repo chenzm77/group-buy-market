@@ -12,6 +12,7 @@
         <module>group-buy-market-user</module>
         <module>group-buy-market-auth</module>
         <module>group-buy-market-goods</module>
+        <module>group-buy-market-inventory</module>
     </modules>
 
     <properties>

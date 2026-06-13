@@ -1,0 +1,22 @@
+package com.github.chenzm77.inventory.domain.stock.repository;
+
+import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
+
+public interface StockRepository {
+
+    Stock findBySkuId(Long skuId);
+
+    void save(Stock stock);
+
+    /** CAS更新: 锁定库存 availableStock-quantity, lockedStock+quantity */
+    int lockStock(Long skuId, Integer quantity);
+
+    /** CAS更新: 确认库存 lockedStock-quantity, soldStock+quantity */
+    int confirmStock(Long skuId, Integer quantity);
+
+    /** CAS更新: 释放库存 lockedStock-quantity, availableStock+quantity */
+    int releaseStock(Long skuId, Integer quantity);
+
+    /** CAS更新: 退款退回 soldStock-quantity, availableStock+quantity */
+    int refundStock(Long skuId, Integer quantity);
+}

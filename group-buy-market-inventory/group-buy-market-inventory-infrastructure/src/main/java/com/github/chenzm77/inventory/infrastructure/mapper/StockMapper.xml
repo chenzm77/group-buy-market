@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.inventory.infrastructure.dao.StockMapper">
+
+    <resultMap id="StockResult" type="com.github.chenzm77.inventory.infrastructure.dao.po.StockPO">
+        <id column="id" property="id"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="total_stock" property="totalStock"/>
+        <result column="available_stock" property="availableStock"/>
+        <result column="locked_stock" property="lockedStock"/>
+        <result column="sold_stock" property="soldStock"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectBySkuId" resultMap="StockResult">
+        SELECT * FROM t_sku_stock WHERE sku_id = #{skuId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO t_sku_stock (id, sku_id, total_stock, available_stock, locked_stock, sold_stock, create_time, update_time)
+        VALUES (#{id}, #{skuId}, #{totalStock}, #{availableStock}, #{lockedStock}, #{soldStock}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="updateLockStock">
+        UPDATE t_sku_stock
+        SET available_stock = available_stock - #{quantity},
+            locked_stock = locked_stock + #{quantity}
+        WHERE sku_id = #{skuId}
+          AND available_stock >= #{quantity}
+    </update>
+
+    <update id="updateConfirmStock">
+        UPDATE t_sku_stock
+        SET locked_stock = locked_stock - #{quantity},
+            sold_stock = sold_stock + #{quantity}
+        WHERE sku_id = #{skuId}
+          AND locked_stock >= #{quantity}
+    </update>
+
+    <update id="updateReleaseStock">
+        UPDATE t_sku_stock
+        SET locked_stock = locked_stock - #{quantity},
+            available_stock = available_stock + #{quantity}
+        WHERE sku_id = #{skuId}
+          AND locked_stock >= #{quantity}
+    </update>
+
+    <update id="updateRefundStock">
+        UPDATE t_sku_stock
+        SET sold_stock = sold_stock - #{quantity},
+            available_stock = available_stock + #{quantity}
+        WHERE sku_id = #{skuId}
+          AND sold_stock >= #{quantity}
+    </update>
+
+</mapper>
