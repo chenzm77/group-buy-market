@@ -1,9 +1,10 @@
 package com.github.chenzm77.inventory.domain.event;
 
+import com.github.chenzm77.inventory.types.event.BaseEvent;
 import lombok.Getter;
 
 @Getter
-public class InventoryChangedEvent extends DomainEvent {
+public class InventoryChangedEvent extends BaseEvent {
     private static final long serialVersionUID = 1L;
 
     private final Long orderId;
