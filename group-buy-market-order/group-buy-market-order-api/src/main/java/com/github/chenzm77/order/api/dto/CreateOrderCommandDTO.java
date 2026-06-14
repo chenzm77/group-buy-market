@@ -1,0 +1,28 @@
+package com.github.chenzm77.order.api.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class CreateOrderCommandDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private String requestId;
+    private Long userId;
+    private Long spuId;
+    private Long skuId;
+    private Integer quantity;
+    private Long amount;
+    private Long addressId;
+    private String orderType;       // NORMAL / GROUP_BUY
+    private Long activityId;        // 拼团订单必填
+    private Long teamId;            // 参团必填，开团为空
+    private String groupAction;     // OPEN_TEAM / JOIN_TEAM
+}

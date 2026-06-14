@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.order.infrastructure.dao.OrderMapper">
+    <resultMap id="OrderResult" type="com.github.chenzm77.order.infrastructure.dao.po.OrderPO">
+        <id column="id" property="id"/>
+        <result column="request_id" property="requestId"/><result column="user_id" property="userId"/>
+        <result column="order_type" property="orderType"/><result column="spu_id" property="spuId"/>
+        <result column="sku_id" property="skuId"/><result column="activity_id" property="activityId"/>
+        <result column="team_id" property="teamId"/><result column="team_member_id" property="teamMemberId"/>
+        <result column="quantity" property="quantity"/><result column="amount" property="amount"/>
+        <result column="address_id" property="addressId"/><result column="status" property="status"/>
+        <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
+    </resultMap>
+    <select id="selectById" resultMap="OrderResult">SELECT * FROM t_order WHERE id = #{id}</select>
+    <select id="selectByRequestId" resultMap="OrderResult">SELECT * FROM t_order WHERE request_id = #{requestId}</select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_order (request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
+          quantity, amount, address_id, status, create_time, update_time)
+        VALUES (#{requestId}, #{userId}, #{orderType}, #{spuId}, #{skuId}, #{activityId}, #{teamId}, #{teamMemberId},
+          #{quantity}, #{amount}, #{addressId}, #{status}, #{createTime}, #{updateTime})
+    </insert>
+    <update id="casUpdateStatus">
+        UPDATE t_order SET status = #{toStatus} WHERE id = #{id} AND status = #{fromStatus}
+    </update>
+</mapper>
