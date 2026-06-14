@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.groupbuy.infrastructure.dao.TeamMemberMapper">
+
+    <resultMap id="MemberResult" type="com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO">
+        <id column="id" property="id"/>
+        <result column="team_id" property="teamId"/>
+        <result column="activity_id" property="activityId"/>
+        <result column="user_id" property="userId"/>
+        <result column="order_id" property="orderId"/>
+        <result column="request_id" property="requestId"/>
+        <result column="role" property="role"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByRequestId" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE request_id = #{requestId}
+    </select>
+
+    <select id="selectById" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE id = #{id}
+    </select>
+
+    <select id="selectByTeamId" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE team_id = #{teamId}
+    </select>
+
+    <select id="selectByTeamIdAndStatus" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE team_id = #{teamId} AND status = #{status}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_group_team_member (team_id, activity_id, user_id, order_id, request_id, role, status, create_time, update_time)
+        VALUES (#{teamId}, #{activityId}, #{userId}, #{orderId}, #{requestId}, #{role}, #{status}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE t_group_team_member SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="updateOrderId">
+        UPDATE t_group_team_member SET order_id = #{orderId}, status = 'WAIT_PAY' WHERE id = #{id}
+    </update>
+
+</mapper>

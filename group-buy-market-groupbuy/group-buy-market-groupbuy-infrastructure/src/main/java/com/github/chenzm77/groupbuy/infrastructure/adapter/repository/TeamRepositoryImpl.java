@@ -1,0 +1,131 @@
+package com.github.chenzm77.groupbuy.infrastructure.adapter.repository;
+
+import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
+import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
+import com.github.chenzm77.groupbuy.domain.team.repository.TeamRepository;
+import com.github.chenzm77.groupbuy.infrastructure.dao.TeamMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.TeamMemberMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupTeamPO;
+import com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO;
+import org.springframework.stereotype.Repository;
+
+import javax.annotation.Resource;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Repository
+public class TeamRepositoryImpl implements TeamRepository {
+
+    @Resource private TeamMapper teamMapper;
+    @Resource private TeamMemberMapper memberMapper;
+
+    @Override
+    public GroupTeam findById(Long teamId) {
+        GroupTeamPO po = teamMapper.selectById(teamId);
+        return po == null ? null : toEntity(po, null);
+    }
+
+    @Override
+    public GroupTeam findByIdWithMembers(Long teamId) {
+        GroupTeamPO po = teamMapper.selectById(teamId);
+        if (po == null) return null;
+        List<TeamMemberPO> memberPOs = memberMapper.selectByTeamId(teamId);
+        return toEntity(po, memberPOs);
+    }
+
+    @Override
+    public List<GroupTeam> findByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        List<GroupTeamPO> pos = teamMapper.selectByIds(ids);
+        return pos.stream().map(po -> toEntity(po, null)).collect(Collectors.toList());
+    }
+
+    @Override
+    public void save(GroupTeam team) { teamMapper.insert(toPO(team)); }
+
+    @Override
+    public int casOccupySeat(Long teamId, Integer targetCount) { return teamMapper.casOccupySeat(teamId, targetCount); }
+    @Override
+    public int casUpdateStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.casUpdateStatus(teamId, fromStatus, toStatus); }
+    @Override
+    public int casMemberPaid(Long teamId, Integer targetCount) { return teamMapper.casMemberPaid(teamId, targetCount); }
+    @Override
+    public int batchUpdateMemberStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.batchUpdateMemberStatus(teamId, fromStatus, toStatus); }
+
+    @Override
+    public TeamMember findMemberByRequestId(String requestId) {
+        TeamMemberPO po = memberMapper.selectByRequestId(requestId);
+        return po == null ? null : toMemberEntity(po);
+    }
+    @Override
+    public TeamMember findMemberById(Long memberId) {
+        TeamMemberPO po = memberMapper.selectById(memberId);
+        return po == null ? null : toMemberEntity(po);
+    }
+    @Override
+    public List<TeamMember> findMembersByTeamId(Long teamId) {
+        return memberMapper.selectByTeamId(teamId).stream().map(this::toMemberEntity).collect(Collectors.toList());
+    }
+    @Override
+    public List<TeamMember> findMembersByTeamIdAndStatus(Long teamId, String status) {
+        return memberMapper.selectByTeamIdAndStatus(teamId, status).stream().map(this::toMemberEntity).collect(Collectors.toList());
+    }
+    @Override
+    public void saveMember(TeamMember member) { memberMapper.insert(toMemberPO(member)); }
+    @Override
+    public void updateMemberStatus(Long memberId, String status) { memberMapper.updateStatus(memberId, status); }
+    @Override
+    public void updateMemberOrderId(Long memberId, Long orderId) { memberMapper.updateOrderId(memberId, orderId); }
+
+    @Override
+    public List<GroupTeam> findTimeoutTeams(Long nowSeconds) {
+        return teamMapper.selectTimeoutTeams(nowSeconds).stream().map(po -> toEntity(po, null)).collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<String, Object> getActivityGroupStats(Long activityId) {
+        return teamMapper.selectActivityGroupStats(activityId);
+    }
+
+    private GroupTeam toEntity(GroupTeamPO po, List<TeamMemberPO> memberPOs) {
+        return GroupTeam.builder()
+                .id(po.getId()).activityId(po.getActivityId()).skuId(po.getSkuId())
+                .leaderUserId(po.getLeaderUserId()).targetCount(po.getTargetCount())
+                .lockedCount(po.getLockedCount()).paidCount(po.getPaidCount())
+                .refundCount(po.getRefundCount()).hasRefundAfterSuccess(po.getHasRefundAfterSuccess())
+                .status(po.getStatus()).expireTime(po.getExpireTime())
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
+                .members(memberPOs == null ? null : memberPOs.stream().map(this::toMemberEntity).collect(Collectors.toList()))
+                .build();
+    }
+
+    private GroupTeamPO toPO(GroupTeam team) {
+        GroupTeamPO po = new GroupTeamPO();
+        po.setId(team.getId()); po.setActivityId(team.getActivityId()); po.setSkuId(team.getSkuId());
+        po.setLeaderUserId(team.getLeaderUserId()); po.setTargetCount(team.getTargetCount());
+        po.setLockedCount(team.getLockedCount()); po.setPaidCount(team.getPaidCount());
+        po.setRefundCount(team.getRefundCount()); po.setHasRefundAfterSuccess(team.getHasRefundAfterSuccess());
+        po.setStatus(team.getStatus()); po.setExpireTime(team.getExpireTime());
+        po.setCreateTime(team.getCreateTime()); po.setUpdateTime(team.getUpdateTime());
+        return po;
+    }
+
+    private TeamMember toMemberEntity(TeamMemberPO po) {
+        return TeamMember.builder()
+                .id(po.getId()).teamId(po.getTeamId()).activityId(po.getActivityId())
+                .userId(po.getUserId()).orderId(po.getOrderId()).requestId(po.getRequestId())
+                .role(po.getRole()).status(po.getStatus())
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
+    }
+
+    private TeamMemberPO toMemberPO(TeamMember m) {
+        TeamMemberPO po = new TeamMemberPO();
+        po.setId(m.getId()); po.setTeamId(m.getTeamId()); po.setActivityId(m.getActivityId());
+        po.setUserId(m.getUserId()); po.setOrderId(m.getOrderId()); po.setRequestId(m.getRequestId());
+        po.setRole(m.getRole()); po.setStatus(m.getStatus());
+        po.setCreateTime(m.getCreateTime()); po.setUpdateTime(m.getUpdateTime());
+        return po;
+    }
+}
