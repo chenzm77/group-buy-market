@@ -33,7 +33,10 @@ public class UserEntity {
     }
 
     public void initNewUser() {
-        this.nickname = "用户" + (this.phone != null ? this.phone.substring(Math.max(0, this.phone.length() - 4)) : "");
+        this.nickname = "用户" + (
+                this.phone != null ?
+                        this.phone.substring(Math.max(0, this.phone.length() - 4)) : ""
+        );
         this.avatar = "";
         this.role = Constants.UserRole.USER;
         this.status = Constants.UserStatus.NORMAL;

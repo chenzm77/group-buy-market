@@ -1,0 +1,113 @@
+package com.github.chenzm77.payment.domain.payment.model.aggregate;
+
+import com.github.chenzm77.payment.types.common.Constants;
+import com.github.chenzm77.payment.types.enums.ResponseCode;
+import com.github.chenzm77.payment.types.exception.AppException;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class PaymentOrder implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Long id;
+    private Long orderId;
+    private String paymentNo;
+    private String payForm;
+    private String payUrl;
+    private String channel;
+    private Long amount;
+    private String subject;
+    private String status;
+    private String channelOrderNo;
+    private String channelResponse;
+    private Long callbackTime;
+    private Long createTime;
+    private Long updateTime;
+
+    public static PaymentOrder init(Long orderId, String paymentNo, String channel, Long amount, String subject) {
+        long now = Instant.now().getEpochSecond();
+        return PaymentOrder.builder()
+                .orderId(orderId)
+                .paymentNo(paymentNo)
+                .channel(channel)
+                .amount(amount)
+                .subject(subject)
+                .status(Constants.PaymentStatus.INIT)
+                .createTime(now)
+                .updateTime(now)
+                .build();
+    }
+
+    public void paying(String payForm, String payUrl) {
+        mustBe(Constants.PaymentStatus.INIT);
+        this.payForm = payForm;
+        this.payUrl = payUrl;
+        this.status = Constants.PaymentStatus.PAYING;
+        touch();
+    }
+
+    public void success(String channelOrderNo, String channelResponse) {
+        if (!Constants.PaymentStatus.PAYING.equals(this.status) && !Constants.PaymentStatus.SUCCESS.equals(this.status)) {
+            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可支付成功");
+        }
+        this.channelOrderNo = channelOrderNo;
+        this.channelResponse = channelResponse;
+        this.callbackTime = Instant.now().getEpochSecond();
+        this.status = Constants.PaymentStatus.SUCCESS;
+        touch();
+    }
+
+    public void close() {
+        if (!Constants.PaymentStatus.INIT.equals(this.status) && !Constants.PaymentStatus.PAYING.equals(this.status)) {
+            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可关闭");
+        }
+        this.status = Constants.PaymentStatus.CLOSED;
+        touch();
+    }
+
+    public void refunding() {
+        mustBe(Constants.PaymentStatus.SUCCESS);
+        this.status = Constants.PaymentStatus.REFUNDING;
+        touch();
+    }
+
+    public void refunded(String channelResponse) {
+        if (!Constants.PaymentStatus.REFUNDING.equals(this.status) && !Constants.PaymentStatus.REFUNDED.equals(this.status)) {
+            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可退款成功");
+        }
+        this.channelResponse = channelResponse;
+        this.status = Constants.PaymentStatus.REFUNDED;
+        touch();
+    }
+
+    public boolean isPaying() {
+        return Constants.PaymentStatus.PAYING.equals(this.status);
+    }
+
+    public boolean isSuccess() {
+        return Constants.PaymentStatus.SUCCESS.equals(this.status);
+    }
+
+    public boolean isRefunded() {
+        return Constants.PaymentStatus.REFUNDED.equals(this.status);
+    }
+
+    private void mustBe(String expected) {
+        if (!expected.equals(this.status)) {
+            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "支付状态不允许");
+        }
+    }
+
+    private void touch() {
+        this.updateTime = Instant.now().getEpochSecond();
+    }
+}

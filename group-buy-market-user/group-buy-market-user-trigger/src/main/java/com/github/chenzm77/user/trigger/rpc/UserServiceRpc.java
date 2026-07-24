@@ -40,6 +40,7 @@ public class UserServiceRpc implements IUserService {
         return toUserDTO(user);
     }
 
+
     @Override
     public UserResponseDTO createUserByPhone(String phone) {
         UserEntity user = userApplicationService.createUserByPhone(phone);

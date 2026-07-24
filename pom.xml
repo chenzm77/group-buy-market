@@ -14,6 +14,10 @@
         <module>group-buy-market-goods</module>
         <module>group-buy-market-inventory</module>
         <module>group-buy-market-groupbuy</module>
+        <module>group-buy-market-order</module>
+        <module>group-buy-market-payment</module>
+        <module>group-buy-market-fulfillment</module>
+        <module>group-buy-market-refund</module>
     </modules>
 
     <properties>

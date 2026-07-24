@@ -1,12 +1,16 @@
 package com.github.chenzm77.order.app.service;
 
+import com.github.chenzm77.groupbuy.api.dto.CancelGroupMemberCommandDTO;
+import com.github.chenzm77.groupbuy.api.dto.GroupMemberPaidCommandDTO;
+import com.github.chenzm77.inventory.api.dto.ConfirmInventoryCommandDTO;
+import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
 import com.github.chenzm77.order.api.dto.*;
 import com.github.chenzm77.order.domain.event.DomainEventPublisher;
-import com.github.chenzm77.order.domain.event.OrderCreatedEvent;
+import com.github.chenzm77.order.domain.event.OrderCancelledEvent;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
-import com.github.chenzm77.order.domain.service.impl.OrderDomainServiceImpl;
 import com.github.chenzm77.order.domain.strategy.OrderPlaceContext;
+import com.github.chenzm77.order.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +25,6 @@ public class OrderApplicationService {
     @Resource
     private DomainEventPublisher domainEventPublisher;
 
-    @Resource
-    private OrderDomainServiceImpl orderDomainServiceImpl;
-
     @Transactional
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request) {
         OrderPlaceContext ctx = OrderPlaceContext.builder()
@@ -37,9 +38,12 @@ public class OrderApplicationService {
 
         Order order = orderDomainService.placeOrder(ctx);
 
-        // 发送 15 分钟延时关单消息
-        domainEventPublisher.sendDelayMessage(
-                new OrderCreatedEvent(order.getId(), order.getOrderType(), order.getUserId()), 15 * 60);
+        // 15 分钟延时关单
+        domainEventPublisher.sendDelayMessage(Constants.MqTopic.ORDER_DELAY_CANCEL,
+                new OrderCancelledEvent(order.getId(), order.getOrderType(),
+                        order.getSkuId(), order.getActivityId(),
+                        order.getTeamMemberId(), order.getQuantity()),
+                15 * 60);
 
         return CreateOrderResponseDTO.builder()
                 .orderId(order.getId()).requestId(order.getRequestId())
@@ -53,48 +57,95 @@ public class OrderApplicationService {
 
     @Transactional
     public void cancelOrder(CancelOrderCommandDTO request) {
-        orderDomainService.cancelOrder(request.getOrderId(), request.getUserId());
+        Order order = orderDomainService.cancelOrder(request.getOrderId(), request.getUserId());
+
+        // MQ：释放库存（inventory 消费 ReleaseInventoryCommand）
+        domainEventPublisher.publish(Constants.MqTopic.INVENTORY_COMMAND,
+                ReleaseInventoryCommandDTO.builder()
+                        .orderId(order.getId()).skuId(order.getSkuId())
+                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build());
+
+        // MQ：拼团订单取消团成员（groupbuy 消费 CancelGroupMemberCommand）
+        if (order.isGroupBuy() && order.getTeamMemberId() != null) {
+            domainEventPublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND,
+                    CancelGroupMemberCommandDTO.builder()
+                            .teamMemberId(order.getTeamMemberId()).build());
+        }
     }
 
     @Transactional
     public void handlePaymentSuccess(Long orderId) {
-        orderDomainService.handlePaymentSuccess(orderId);
+        Order order = orderDomainService.handlePaymentSuccess(orderId);
+
+        if (order.isGroupBuy()) {
+            // 拼团：通知拼团服务 memberPaid
+            domainEventPublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND,
+                    GroupMemberPaidCommandDTO.builder()
+                            .teamMemberId(order.getTeamMemberId())
+                            .orderId(order.getId()).build());
+        } else {
+            // 普通订单：确认库存 + 创建履约单
+            domainEventPublisher.publish(Constants.MqTopic.INVENTORY_COMMAND,
+                    ConfirmInventoryCommandDTO.builder()
+                            .orderId(order.getId()).skuId(order.getSkuId())
+                            .activityId(order.getActivityId()).quantity(order.getQuantity()).build());
+            domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND,
+                    new OrderCancelledEvent(order.getId(), order.getOrderType(),
+                            order.getSkuId(), order.getActivityId(),
+                            order.getTeamMemberId(), order.getQuantity()));
+        }
     }
 
     @Transactional
     public void handleGroupSuccessForOrder(Long orderId) {
-        orderDomainServiceImpl.markGroupSuccessForOrder(orderId);
+        orderDomainService.handleGroupSuccessForOrder(orderId);
+        Order order = orderDomainService.getOrder(orderId);
+
+        // 确认库存
+        domainEventPublisher.publish(Constants.MqTopic.INVENTORY_COMMAND,
+                ConfirmInventoryCommandDTO.builder()
+                        .orderId(order.getId()).skuId(order.getSkuId())
+                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build());
+        // 创建履约单
+        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND,
+                new OrderCancelledEvent(order.getId(), order.getOrderType(),
+                        order.getSkuId(), order.getActivityId(),
+                        order.getTeamMemberId(), order.getQuantity()));
     }
 
     @Transactional
-    public void handleTeamTimeout(Long orderId) {
-        orderDomainService.handleTeamTimeout(orderId);
+    public void handleTimeoutCancel(Long orderId) {
+        Order order = orderDomainService.getOrder(orderId);
+        String resultStatus = orderDomainService.handleTeamTimeout(orderId);
+
+        // 无论取消还是退款都释放库存
+        domainEventPublisher.publish(Constants.MqTopic.INVENTORY_COMMAND,
+                ReleaseInventoryCommandDTO.builder()
+                        .orderId(order.getId()).skuId(order.getSkuId())
+                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build());
+
+        // 拼团订单取消团成员
+        if (order.isGroupBuy() && order.getTeamMemberId() != null) {
+            domainEventPublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND,
+                    CancelGroupMemberCommandDTO.builder()
+                            .teamMemberId(order.getTeamMemberId()).build());
+        }
     }
 
     @Transactional
-    public void markShipped(Long orderId) {
-        orderDomainService.markShipped(orderId);
-    }
+    public void markShipped(Long orderId) { orderDomainService.markShipped(orderId); }
 
     @Transactional
-    public void markReceived(Long orderId) {
-        orderDomainService.markReceived(orderId);
-    }
+    public void markReceived(Long orderId) { orderDomainService.markReceived(orderId); }
 
     @Transactional
-    public void markRefundApplying(Long orderId) {
-        orderDomainService.markRefundApplying(orderId);
-    }
+    public void markRefundApplying(Long orderId) { orderDomainService.markRefundApplying(orderId); }
 
     @Transactional
-    public void markRefunding(Long orderId) {
-        orderDomainService.markRefunding(orderId);
-    }
+    public void markRefunding(Long orderId) { orderDomainService.markRefunding(orderId); }
 
     @Transactional
-    public void markRefunded(Long orderId) {
-        orderDomainService.markRefunded(orderId);
-    }
+    public void markRefunded(Long orderId) { orderDomainService.markRefunded(orderId); }
 
     private OrderDTO toOrderDTO(Order o) {
         return OrderDTO.builder()

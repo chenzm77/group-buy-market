@@ -81,20 +81,40 @@ public class Order implements Serializable {
         touch();
     }
 
-    public void markShipped() { mustBe(Constants.OrderStatus.WAIT_SHIP); this.status = Constants.OrderStatus.SHIPPED; touch(); }
-    public void markReceived() { mustBe(Constants.OrderStatus.SHIPPED); this.status = Constants.OrderStatus.RECEIVED; touch(); }
-    public void markRefundApplying() { this.status = Constants.OrderStatus.REFUND_APPLYING; touch(); }
-    public void markRefunding() { this.status = Constants.OrderStatus.REFUNDING; touch(); }
-    public void markRefunded() { this.status = Constants.OrderStatus.REFUNDED; touch(); }
-    public void markClosed() { this.status = Constants.OrderStatus.CLOSED; touch(); }
+    public void markShipped() {
+        mustBe(Constants.OrderStatus.WAIT_SHIP); this.status = Constants.OrderStatus.SHIPPED; touch();
+    }
+    public void markReceived() {
+        mustBe(Constants.OrderStatus.SHIPPED); this.status = Constants.OrderStatus.RECEIVED; touch();
+    }
+    public void markRefundApplying() {
+        this.status = Constants.OrderStatus.REFUND_APPLYING; touch();
+    }
+    public void markRefunding() {
+        this.status = Constants.OrderStatus.REFUNDING; touch();
+    }
+    public void markRefunded() {
+        this.status = Constants.OrderStatus.REFUNDED; touch();
+    }
+    public void markClosed() {
+        this.status = Constants.OrderStatus.CLOSED; touch();
+    }
 
     private void mustBe(String expected) {
         if (!expected.equals(this.status))
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "状态不允许");
     }
-    private void touch() { this.updateTime = Instant.now().getEpochSecond(); }
+    private void touch() {
+        this.updateTime = Instant.now().getEpochSecond();
+    }
 
-    public boolean isGroupBuy() { return Constants.OrderType.GROUP_BUY.equals(this.orderType); }
-    public boolean isCreated() { return Constants.OrderStatus.CREATED.equals(this.status); }
-    public boolean isWaitGroup() { return Constants.OrderStatus.WAIT_GROUP.equals(this.status); }
+    public boolean isGroupBuy() {
+        return Constants.OrderType.GROUP_BUY.equals(this.orderType);
+    }
+    public boolean isCreated() {
+        return Constants.OrderStatus.CREATED.equals(this.status);
+    }
+    public boolean isWaitGroup() {
+        return Constants.OrderStatus.WAIT_GROUP.equals(this.status);
+    }
 }

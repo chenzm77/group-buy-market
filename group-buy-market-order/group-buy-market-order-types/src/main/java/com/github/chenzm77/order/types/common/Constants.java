@@ -3,8 +3,10 @@ package com.github.chenzm77.order.types.common;
 public class Constants {
 
     public static class MqTopic {
-        public static final String ORDER_EVENT = "order.event.topic";
         public static final String ORDER_DELAY_CANCEL = "order.delay.cancel";
+        public static final String INVENTORY_COMMAND = "inventory.command.topic";
+        public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
+        public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
     }
 
     public static class OrderType {

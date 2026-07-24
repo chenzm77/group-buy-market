@@ -1,0 +1,69 @@
+package com.github.chenzm77.refund.infrastructure.adapter.repository;
+
+import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
+import com.github.chenzm77.refund.domain.refund.repository.RefundOrderRepository;
+import com.github.chenzm77.refund.infrastructure.dao.RefundOrderMapper;
+import com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO;
+import org.springframework.stereotype.Repository;
+
+import javax.annotation.Resource;
+
+@Repository
+public class RefundOrderRepositoryImpl implements RefundOrderRepository {
+
+    @Resource
+    private RefundOrderMapper refundOrderMapper;
+
+    @Override
+    public RefundOrder findById(Long id) {
+        RefundOrderPO po = refundOrderMapper.selectById(id);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public RefundOrder findByRefundNo(String refundNo) {
+        RefundOrderPO po = refundOrderMapper.selectByRefundNo(refundNo);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public RefundOrder findByOrderId(Long orderId) {
+        RefundOrderPO po = refundOrderMapper.selectByOrderId(orderId);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public void save(RefundOrder refundOrder) {
+        RefundOrderPO po = toPO(refundOrder);
+        refundOrderMapper.insert(po);
+        refundOrder.setId(po.getId());
+    }
+
+    @Override
+    public void update(RefundOrder refundOrder) {
+        refundOrderMapper.update(toPO(refundOrder));
+    }
+
+    private RefundOrder toEntity(RefundOrderPO po) {
+        return RefundOrder.builder().id(po.getId()).refundNo(po.getRefundNo()).orderId(po.getOrderId()).userId(po.getUserId())
+                .reason(po.getReason()).status(po.getStatus()).approveUserId(po.getApproveUserId()).approveTime(po.getApproveTime())
+                .rejectReason(po.getRejectReason()).failReason(po.getFailReason()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
+    }
+
+    private RefundOrderPO toPO(RefundOrder refundOrder) {
+        RefundOrderPO po = new RefundOrderPO();
+        po.setId(refundOrder.getId());
+        po.setRefundNo(refundOrder.getRefundNo());
+        po.setOrderId(refundOrder.getOrderId());
+        po.setUserId(refundOrder.getUserId());
+        po.setReason(refundOrder.getReason());
+        po.setStatus(refundOrder.getStatus());
+        po.setApproveUserId(refundOrder.getApproveUserId());
+        po.setApproveTime(refundOrder.getApproveTime());
+        po.setRejectReason(refundOrder.getRejectReason());
+        po.setFailReason(refundOrder.getFailReason());
+        po.setCreateTime(refundOrder.getCreateTime());
+        po.setUpdateTime(refundOrder.getUpdateTime());
+        return po;
+    }
+}

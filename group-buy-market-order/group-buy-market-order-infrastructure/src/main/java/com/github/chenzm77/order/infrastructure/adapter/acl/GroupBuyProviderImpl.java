@@ -5,6 +5,7 @@ import com.github.chenzm77.groupbuy.api.dto.*;
 import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.order.types.exception.AppException;
+import lombok.var;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,7 @@ public class GroupBuyProviderImpl implements GroupBuyProvider {
     @Override
     public OccupyResult occupyTeamSeat(String requestId, Long userId, Long activityId, Long skuId,
                                        String groupAction, Long teamId, Integer targetCount, Long expireSeconds) {
-        OccupyTeamSeatCommandDTO req = OccupyTeamSeatCommandDTO.builder()
+        var req = OccupyTeamSeatCommandDTO.builder()
                 .requestId(requestId).userId(userId).activityId(activityId).skuId(skuId)
                 .groupAction(groupAction).teamId(teamId)
                 .targetCount(targetCount).expireSeconds(expireSeconds).build();
@@ -26,20 +27,18 @@ public class GroupBuyProviderImpl implements GroupBuyProvider {
             throw new AppException(resp.getCode(), resp.getMsg());
         }
         var d = resp.getData();
-        return OccupyResult.builder()
-                .teamId(d.getTeamId()).teamMemberId(d.getTeamMemberId()).role(d.getRole()).build();
+        return OccupyResult.builder().teamId(d.getTeamId()).teamMemberId(d.getTeamMemberId()).role(d.getRole()).build();
     }
 
     @Override
     public void bindOrder(Long teamMemberId, Long orderId) {
         groupBuyService.bindOrder(
-                BindGroupOrderCommandDTO.builder()
-                        .teamMemberId(teamMemberId).orderId(orderId).build());
+                BindGroupOrderCommandDTO.builder().teamMemberId(teamMemberId).orderId(orderId).build());
     }
 
     @Override
-    public void cancelMember(Long teamMemberId) {
-        groupBuyService.cancelMember(
-                CancelGroupMemberCommandDTO.builder().teamMemberId(teamMemberId).build());
+    public void memberPaid(Long teamMemberId) {
+        groupBuyService.memberPaid(
+                GroupMemberPaidCommandDTO.builder().teamMemberId(teamMemberId).build());
     }
 }

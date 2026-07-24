@@ -8,17 +8,15 @@ import lombok.NoArgsConstructor;
 /** 商品服务防腐层 */
 public interface GoodsProvider {
 
-    /** 校验商品/SKU 是否可售卖，返回校验信息 */
     ProductInfo validateProduct(Long spuId, Long skuId, Long activityId);
 
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
     class ProductInfo {
         private Long spuId;
         private Long skuId;
-        private Long price;
-        private Boolean saleable;
+        private Long skuPrice;           // SKU 单价
+        private Long activityItemPrice;  // 活动价（拼团订单）
+        private Boolean spuOnShelf;      // SPU 上架状态
+        private Boolean activityValid;   // 活动是否有效（拼团订单）
     }
 }

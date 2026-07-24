@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: group-buy-market-refund
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/group_buy_market_refund?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  type-aliases-package: com.github.chenzm77.refund.infrastructure.dao.po
+
+dubbo:
+  application:
+    name: group-buy-market-refund
+  registry:
+    address: zookeeper://127.0.0.1:2181
+  protocol:
+    name: dubbo
+    port: -1
+  consumer:
+    check: false

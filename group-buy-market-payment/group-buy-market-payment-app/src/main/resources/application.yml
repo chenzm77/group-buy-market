@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: group-buy-market-payment
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/group_buy_market_payment?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  type-aliases-package: com.github.chenzm77.payment.infrastructure.dao.po
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: payment-producer-group
+
+alipay:
+  sandbox:
+    app-id: ${ALIPAY_SANDBOX_APP_ID:9021000135687158}
+    app-private-key: ${ALIPAY_SANDBOX_APP_PRIVATE_KEY:}
+    alipay-public-key: ${ALIPAY_SANDBOX_ALIPAY_PUBLIC_KEY:}
+    gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+    charset: UTF-8
+    sign-type: RSA2
+    format: json
+    notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8095/payment/notify/alipay}
+    return-url: ${ALIPAY_RETURN_URL:http://localhost:3000/payment/result}
+    seller-id: ${ALIPAY_SANDBOX_SELLER_ID:2088721033003935}
+
+dubbo:
+  application:
+    name: group-buy-market-payment
+  registry:
+    address: zookeeper://127.0.0.1:2181
+  protocol:
+    name: dubbo
+    port: -1
+  consumer:
+    check: false

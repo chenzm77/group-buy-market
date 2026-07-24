@@ -104,11 +104,10 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.github.chenzm77.trigger.Application</mainClass>
+                    <mainClass>com.github.chenzm77.user.app.Application</mainClass>
                     <layout>JAR</layout>
                 </configuration>
             </plugin>
         </plugins>
     </build>
-
 </project>
