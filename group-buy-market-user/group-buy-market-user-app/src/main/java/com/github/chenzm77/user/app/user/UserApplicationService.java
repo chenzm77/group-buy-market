@@ -1,5 +1,6 @@
 package com.github.chenzm77.user.app.user;
 
+import com.github.chenzm77.user.app.config.UserProfileProperties;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IAddressService;
@@ -18,6 +19,13 @@ public class UserApplicationService {
     @Resource
     private IAddressService addressService;
 
+    @Resource
+    private UserProfileProperties userProfileProperties;
+
+    public UserEntity getProfile(Long userId) {
+        return userService.getProfile(userId);
+    }
+
     public UserEntity queryUserById(Long userId) {
         return userService.queryUserById(userId);
     }
@@ -27,7 +35,7 @@ public class UserApplicationService {
     }
 
     public UserEntity createUserByPhone(String phone) {
-        return userService.createUserByPhone(phone);
+        return userService.createUserByPhone(phone, userProfileProperties.getDefaultAvatarUrl());
     }
 
     public void updateProfile(Long userId, String nickname, String avatar) {

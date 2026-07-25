@@ -6,6 +6,7 @@ import com.github.chenzm77.user.domain.user.service.IUserService;
 import com.github.chenzm77.user.types.enums.ResponseCode;
 import com.github.chenzm77.user.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -19,10 +20,22 @@ public class UserServiceImpl implements IUserService {
     private IUserRepository userRepository;
 
     @Override
+    public UserEntity getProfile(Long userId) {
+        UserEntity user = userRepository.queryUserById(userId);
+        if (user == null) {
+            throw new AppException(ResponseCode.USER_NOT_FOUND);
+        }
+        if (user.isBanned()) {
+            throw new AppException(ResponseCode.USER_BANNED);
+        }
+        return user;
+    }
+
+    @Override
     public UserEntity queryUserById(Long userId) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND.getCode(), ResponseCode.USER_NOT_FOUND.getInfo());
+            throw new AppException(ResponseCode.USER_NOT_FOUND);
         }
         return user;
     }
@@ -33,23 +46,34 @@ public class UserServiceImpl implements IUserService {
     }
 
     @Override
-    public UserEntity createUserByPhone(String phone) {
+    public UserEntity createUserByPhone(String phone, String defaultAvatarUrl) {
         UserEntity exists = userRepository.queryUserByPhone(phone);
         if (exists != null) {
             return exists;
         }
+
         UserEntity user = new UserEntity();
         user.setPhone(phone);
-        user.initNewUser();
-        userRepository.saveUser(user);
-        return user;
+        user.initNewUser(defaultAvatarUrl);
+
+        try {
+            userRepository.saveUser(user);
+            return user;
+        } catch (DuplicateKeyException e) {
+            log.warn("createUserByPhone duplicate key for phone={}, retry query", phone, e);
+            UserEntity retry = userRepository.queryUserByPhone(phone);
+            if (retry != null) {
+                return retry;
+            }
+            throw new AppException(ResponseCode.USER_ALREADY_EXISTS);
+        }
     }
 
     @Override
     public void updateProfile(Long userId, String nickname, String avatar) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND.getCode(), ResponseCode.USER_NOT_FOUND.getInfo());
+            throw new AppException(ResponseCode.USER_NOT_FOUND);
         }
         user.updateProfile(nickname, avatar);
         userRepository.updateUser(user);

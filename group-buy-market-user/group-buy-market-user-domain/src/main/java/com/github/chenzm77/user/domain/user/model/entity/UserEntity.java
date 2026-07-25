@@ -32,12 +32,13 @@ public class UserEntity {
         }
     }
 
-    public void initNewUser() {
+    /** 初始化新用户，默认头像由外部配置传入 */
+    public void initNewUser(String defaultAvatarUrl) {
         this.nickname = "用户" + (
-                this.phone != null ?
-                        this.phone.substring(Math.max(0, this.phone.length() - 4)) : ""
-        );
-        this.avatar = "";
+                this.phone != null
+                        ? this.phone.substring(Math.max(0, this.phone.length() - 4))
+                        : "");
+        this.avatar = defaultAvatarUrl != null ? defaultAvatarUrl : "";
         this.role = Constants.UserRole.USER;
         this.status = Constants.UserStatus.NORMAL;
     }

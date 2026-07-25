@@ -1,11 +1,16 @@
 package com.github.chenzm77.user.api;
 
 import com.github.chenzm77.user.api.dto.*;
-import com.github.chenzm77.user.api.response.Response;
 
 import java.util.List;
 
+/**
+ * User RPC 契约。所有方法直接返回 DTO/void，业务异常通过 AppException 抛出。
+ * 调用方通过 Dubbo 链路捕获 AppException 处理业务失败。
+ */
 public interface IUserService {
+
+    UserResponseDTO getProfile(Long userId);
 
     UserResponseDTO queryUserById(Long userId);
 
@@ -13,17 +18,17 @@ public interface IUserService {
 
     UserResponseDTO createUserByPhone(String phone);
 
-    Response<Void> updateProfile(Long userId, UpdateProfileRequestDTO request);
+    void updateProfile(Long userId, UpdateProfileRequestDTO request);
 
-    Response<List<AddressResponseDTO>> listAddresses(Long userId);
+    List<AddressResponseDTO> listAddresses(Long userId);
 
-    Response<AddressResponseDTO> addAddress(Long userId, AddAddressRequestDTO request);
+    AddressResponseDTO addAddress(Long userId, AddAddressRequestDTO request);
 
-    Response<Void> updateAddress(Long userId, Long addressId, UpdateAddressRequestDTO request);
+    void updateAddress(Long userId, Long addressId, UpdateAddressRequestDTO request);
 
-    Response<Void> deleteAddress(Long userId, Long addressId);
+    void deleteAddress(Long userId, Long addressId);
 
-    Response<Void> setDefaultAddress(Long userId, Long addressId);
+    void setDefaultAddress(Long userId, Long addressId);
 
-    Response<List<UserResponseDTO>> batchQueryUsers(List<Long> userIds);
+    List<UserResponseDTO> batchQueryUsers(List<Long> userIds);
 }

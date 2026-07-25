@@ -6,11 +6,13 @@ import java.util.List;
 
 public interface IUserService {
 
+    UserEntity getProfile(Long userId);
+
     UserEntity queryUserById(Long userId);
 
     UserEntity queryUserByPhone(String phone);
 
-    UserEntity createUserByPhone(String phone);
+    UserEntity createUserByPhone(String phone, String defaultAvatarUrl);
 
     void updateProfile(Long userId, String nickname, String avatar);
 

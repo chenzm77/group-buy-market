@@ -5,6 +5,7 @@ import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.payment.domain.acl.OrderProvider;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.payment.types.exception.AppException;
+import lombok.var;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 

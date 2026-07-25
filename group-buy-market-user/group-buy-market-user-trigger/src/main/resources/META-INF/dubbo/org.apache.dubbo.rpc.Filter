@@ -1,0 +1,1 @@
+userExceptionFilter=com.github.chenzm77.user.trigger.filter.UserServiceExceptionFilter
