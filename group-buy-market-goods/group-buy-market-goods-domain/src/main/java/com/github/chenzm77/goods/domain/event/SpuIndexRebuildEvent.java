@@ -1,7 +1,5 @@
 package com.github.chenzm77.goods.domain.event;
-
 import lombok.Getter;
-
 @Getter
 public class SpuIndexRebuildEvent extends DomainEvent {
     private static final long serialVersionUID = 1L;

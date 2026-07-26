@@ -1,0 +1,1 @@
+goodsExceptionFilter=com.github.chenzm77.goods.trigger.filter.GoodsServiceExceptionFilter

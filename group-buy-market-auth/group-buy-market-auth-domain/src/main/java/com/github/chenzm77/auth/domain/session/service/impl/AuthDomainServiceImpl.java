@@ -4,6 +4,7 @@ import com.github.chenzm77.auth.domain.session.acl.SmsVerifyProvider;
 import com.github.chenzm77.auth.domain.session.acl.UserProfileProvider;
 import com.github.chenzm77.auth.domain.session.model.aggregate.AuthSession;
 import com.github.chenzm77.auth.domain.session.model.entity.RefreshToken;
+import com.github.chenzm77.auth.domain.session.model.result.SessionIssueResult;
 import com.github.chenzm77.auth.domain.session.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.session.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.domain.session.repository.AuthSessionRepository;
@@ -23,12 +24,9 @@ public class AuthDomainServiceImpl implements AuthDomainService {
     private static final long SESSION_TTL_SECONDS = 30 * 60L;
     private static final long REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60L;
 
-    @Resource
-    private SmsVerifyProvider smsVerifyProvider;
-    @Resource
-    private UserProfileProvider userProfileProvider;
-    @Resource
-    private AuthSessionRepository authSessionRepository;
+    @Resource private SmsVerifyProvider smsVerifyProvider;
+    @Resource private UserProfileProvider userProfileProvider;
+    @Resource private AuthSessionRepository authSessionRepository;
 
     @Override
     public void sendVerifyCode(String phone) {
@@ -36,7 +34,7 @@ public class AuthDomainServiceImpl implements AuthDomainService {
     }
 
     @Override
-    public SessionCreateResult login(String phone, String code) {
+    public SessionIssueResult login(String phone, String code) {
         PhoneNumber phoneNumber = new PhoneNumber(phone);
         checkCode(phoneNumber, code);
 
@@ -51,7 +49,7 @@ public class AuthDomainServiceImpl implements AuthDomainService {
     }
 
     @Override
-    public SessionCreateResult refresh(String refreshTokenId) {
+    public SessionIssueResult refresh(String refreshTokenId) {
         if (StringUtils.isBlank(refreshTokenId)) {
             throw new AppException(ResponseCode.REFRESH_TOKEN_INVALID);
         }
@@ -83,12 +81,21 @@ public class AuthDomainServiceImpl implements AuthDomainService {
         }
     }
 
-    private SessionCreateResult createSession(UserPrincipal userPrincipal) {
+    private SessionIssueResult createSession(UserPrincipal userPrincipal) {
         AuthSession authSession = AuthSession.create(userPrincipal);
         RefreshToken refreshToken = authSession.issueRefreshToken();
         authSessionRepository.saveSession(authSession, SESSION_TTL_SECONDS);
         authSessionRepository.saveRefreshToken(refreshToken, REFRESH_TOKEN_TTL_SECONDS);
-        return new SessionCreateResult(authSession, refreshToken.getRefreshTokenId(),
-                SESSION_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS);
+        return SessionIssueResult.builder()
+                .userId(authSession.getUserId())
+                .phone(authSession.getPhone())
+                .nickname(authSession.getNickname())
+                .avatar(authSession.getAvatar())
+                .role(authSession.getRole())
+                .sessionId(authSession.getSessionId())
+                .refreshTokenId(refreshToken.getRefreshTokenId())
+                .sessionTtlSeconds(SESSION_TTL_SECONDS)
+                .refreshTokenTtlSeconds(REFRESH_TOKEN_TTL_SECONDS)
+                .build();
     }
 }

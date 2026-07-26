@@ -47,7 +47,6 @@ public class GoodsApplicationService {
     private DomainEventPublisher domainEventPublisher;
 
     public ProductDetailDTO queryProductDetail(Long spuId) {
-
         Spu spu = productDomainService.getProductDetail(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
         return toDetailDTO(spu, activity);

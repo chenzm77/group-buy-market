@@ -1,43 +1,35 @@
 package com.github.chenzm77.goods.api;
 
-import com.github.chenzm77.goods.api.dto.ActivityCommandDTO;
-import com.github.chenzm77.goods.api.dto.ActivityItemCommandDTO;
-import com.github.chenzm77.goods.api.dto.IdCommandDTO;
-import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
-import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
-import com.github.chenzm77.goods.api.dto.ProductSearchRequestDTO;
-import com.github.chenzm77.goods.api.dto.ProductSearchResultDTO;
-import com.github.chenzm77.goods.api.dto.SkuCommandDTO;
-import com.github.chenzm77.goods.api.dto.SpuCommandDTO;
-import com.github.chenzm77.goods.api.response.Response;
+import com.github.chenzm77.goods.api.dto.*;
 
+/** Goods RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IGoodsService {
 
-    Response<ProductDetailDTO> queryProductDetail(ProductDetailRequestDTO request);
+    ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request);
 
-    Response<ProductSearchResultDTO> searchProducts(ProductSearchRequestDTO request);
+    ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request);
 
-    Response<Void> createSpu(SpuCommandDTO request);
+    void createSpu(SpuCommandDTO request);
 
-    Response<Void> updateSpu(SpuCommandDTO request);
+    void updateSpu(SpuCommandDTO request);
 
-    Response<Void> deleteSpu(IdCommandDTO request);
+    void deleteSpu(IdCommandDTO request);
 
-    Response<Void> createSku(SkuCommandDTO request);
+    void createSku(SkuCommandDTO request);
 
-    Response<Void> updateSku(SkuCommandDTO request);
+    void updateSku(SkuCommandDTO request);
 
-    Response<Void> deleteSku(IdCommandDTO request);
+    void deleteSku(IdCommandDTO request);
 
-    Response<Void> createActivity(ActivityCommandDTO request);
+    void createActivity(ActivityCommandDTO request);
 
-    Response<Void> updateActivity(ActivityCommandDTO request);
+    void updateActivity(ActivityCommandDTO request);
 
-    Response<Void> deleteActivity(IdCommandDTO request);
+    void deleteActivity(IdCommandDTO request);
 
-    Response<Void> createActivityItem(ActivityItemCommandDTO request);
+    void createActivityItem(ActivityItemCommandDTO request);
 
-    Response<Void> updateActivityItem(ActivityItemCommandDTO request);
+    void updateActivityItem(ActivityItemCommandDTO request);
 
-    Response<Void> deleteActivityItem(IdCommandDTO request);
+    void deleteActivityItem(IdCommandDTO request);
 }

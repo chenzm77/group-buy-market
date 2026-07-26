@@ -1,0 +1,1 @@
+authExceptionFilter=com.github.chenzm77.auth.trigger.filter.AuthServiceExceptionFilter
