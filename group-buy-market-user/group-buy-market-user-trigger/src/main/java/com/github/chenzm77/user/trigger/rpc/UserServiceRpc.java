@@ -5,26 +5,82 @@ import com.github.chenzm77.user.api.dto.*;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
+import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * User RPC 实现。不返回 Response<T>，业务异常通过 AppException 向外抛出。
- * 后续网关层统一 catch AppException 并构建 HTTP Response。
- */
 @DubboService(version = "1.0.0")
 public class UserServiceRpc implements IUserService {
 
     @Resource
     private UserApplicationService userApplicationService;
 
+    @Resource
+    private RpcUserContext rpcUserContext;
+
+    // ===== 当前用户接口：从 RpcContext 取 userId =====
+
     @Override
-    public UserResponseDTO getProfile(Long userId) {
+    public UserResponseDTO getProfile() {
+        Long userId = rpcUserContext.getUserIdRequired();
         return toUserDTO(userApplicationService.getProfile(userId));
     }
+
+    @Override
+    public void updateProfile(UpdateProfileRequestDTO request) {
+        Long userId = rpcUserContext.getUserIdRequired();
+        userApplicationService.updateProfile(userId, request.getNickname(), request.getAvatar());
+    }
+
+    @Override
+    public List<AddressResponseDTO> listAddresses() {
+        Long userId = rpcUserContext.getUserIdRequired();
+        return userApplicationService.listAddresses(userId).stream()
+                .map(this::toAddressDTO).collect(Collectors.toList());
+    }
+
+    @Override
+    public AddressResponseDTO addAddress(AddAddressRequestDTO request) {
+        Long userId = rpcUserContext.getUserIdRequired();
+        AddressEntity entity = new AddressEntity();
+        entity.setReceiverName(request.getReceiverName());
+        entity.setReceiverPhone(request.getReceiverPhone());
+        entity.setProvince(request.getProvince());
+        entity.setCity(request.getCity());
+        entity.setDistrict(request.getDistrict());
+        entity.setDetailAddress(request.getDetailAddress());
+        return toAddressDTO(userApplicationService.addAddress(userId, entity));
+    }
+
+    @Override
+    public void updateAddress(Long addressId, UpdateAddressRequestDTO request) {
+        Long userId = rpcUserContext.getUserIdRequired();
+        AddressEntity entity = new AddressEntity();
+        entity.setReceiverName(request.getReceiverName());
+        entity.setReceiverPhone(request.getReceiverPhone());
+        entity.setProvince(request.getProvince());
+        entity.setCity(request.getCity());
+        entity.setDistrict(request.getDistrict());
+        entity.setDetailAddress(request.getDetailAddress());
+        userApplicationService.updateAddress(userId, addressId, entity);
+    }
+
+    @Override
+    public void deleteAddress(Long addressId) {
+        Long userId = rpcUserContext.getUserIdRequired();
+        userApplicationService.deleteAddress(userId, addressId);
+    }
+
+    @Override
+    public void setDefaultAddress(Long addressId) {
+        Long userId = rpcUserContext.getUserIdRequired();
+        userApplicationService.setDefaultAddress(userId, addressId);
+    }
+
+    // ===== 内部查询接口：显式传 userId =====
 
     @Override
     public UserResponseDTO queryUserById(Long userId) {
@@ -43,51 +99,6 @@ public class UserServiceRpc implements IUserService {
     }
 
     @Override
-    public void updateProfile(Long userId, UpdateProfileRequestDTO request) {
-        userApplicationService.updateProfile(userId, request.getNickname(), request.getAvatar());
-    }
-
-    @Override
-    public List<AddressResponseDTO> listAddresses(Long userId) {
-        return userApplicationService.listAddresses(userId).stream()
-                .map(this::toAddressDTO).collect(Collectors.toList());
-    }
-
-    @Override
-    public AddressResponseDTO addAddress(Long userId, AddAddressRequestDTO request) {
-        AddressEntity entity = new AddressEntity();
-        entity.setReceiverName(request.getReceiverName());
-        entity.setReceiverPhone(request.getReceiverPhone());
-        entity.setProvince(request.getProvince());
-        entity.setCity(request.getCity());
-        entity.setDistrict(request.getDistrict());
-        entity.setDetailAddress(request.getDetailAddress());
-        return toAddressDTO(userApplicationService.addAddress(userId, entity));
-    }
-
-    @Override
-    public void updateAddress(Long userId, Long addressId, UpdateAddressRequestDTO request) {
-        AddressEntity entity = new AddressEntity();
-        entity.setReceiverName(request.getReceiverName());
-        entity.setReceiverPhone(request.getReceiverPhone());
-        entity.setProvince(request.getProvince());
-        entity.setCity(request.getCity());
-        entity.setDistrict(request.getDistrict());
-        entity.setDetailAddress(request.getDetailAddress());
-        userApplicationService.updateAddress(userId, addressId, entity);
-    }
-
-    @Override
-    public void deleteAddress(Long userId, Long addressId) {
-        userApplicationService.deleteAddress(userId, addressId);
-    }
-
-    @Override
-    public void setDefaultAddress(Long userId, Long addressId) {
-        userApplicationService.setDefaultAddress(userId, addressId);
-    }
-
-    @Override
     public List<UserResponseDTO> batchQueryUsers(List<Long> userIds) {
         return userApplicationService.batchQueryUsers(userIds).stream()
                 .map(this::toUserDTO).collect(Collectors.toList());
@@ -95,13 +106,9 @@ public class UserServiceRpc implements IUserService {
 
     private UserResponseDTO toUserDTO(UserEntity user) {
         return UserResponseDTO.builder()
-                .id(user.getId())
-                .phone(user.getPhone())
-                .nickname(user.getNickname())
-                .avatar(user.getAvatar())
-                .role(user.getRole())
-                .status(user.getStatus())
-                .build();
+                .id(user.getId()).phone(user.getPhone())
+                .nickname(user.getNickname()).avatar(user.getAvatar())
+                .role(user.getRole()).status(user.getStatus()).build();
     }
 
     private AddressResponseDTO toAddressDTO(AddressEntity a) {

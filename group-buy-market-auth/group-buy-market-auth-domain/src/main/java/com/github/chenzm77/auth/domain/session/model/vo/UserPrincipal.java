@@ -1,4 +1,4 @@
-package com.github.chenzm77.auth.domain.session.model.valueobjects;
+package com.github.chenzm77.auth.domain.session.model.vo;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

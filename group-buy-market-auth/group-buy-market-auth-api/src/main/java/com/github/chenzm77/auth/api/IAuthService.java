@@ -1,19 +1,17 @@
 package com.github.chenzm77.auth.api;
 
-import com.github.chenzm77.auth.api.dto.AuthSessionResponseDTO;
+import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
 import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
-import com.github.chenzm77.auth.api.response.Response;
 
+/** Auth v2.0 RPC 契约。login 内部自动注册用户，refresh/logout 从 RpcContext 取上下文。 */
 public interface IAuthService {
 
-    Response<Void> sendVerifyCode(SendVerifyCodeRequestDTO request);
+    void sendVerifyCode(SendVerifyCodeRequestDTO request);
 
-    Response<AuthSessionResponseDTO> login(PhoneCodeAuthRequestDTO request);
+    AuthTokenIssueResultDTO login(PhoneCodeAuthRequestDTO request);
 
-    Response<AuthSessionResponseDTO> register(PhoneCodeAuthRequestDTO request);
+    AuthTokenIssueResultDTO refresh();
 
-    Response<AuthSessionResponseDTO> refresh();
-
-    Response<Void> logout();
+    void logout();
 }

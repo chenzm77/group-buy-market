@@ -1,0 +1,88 @@
+package com.github.chenzm77.auth.trigger.context;
+
+import com.github.chenzm77.auth.types.enums.ResponseCode;
+import com.github.chenzm77.auth.types.exception.AppException;
+import org.apache.dubbo.rpc.RpcContext;
+import org.springframework.stereotype.Component;
+
+/**
+ * 从 Dubbo RpcContext attachment 读取 Gateway 透传的上下文。
+ * 替换旧的 RpcContextCookieReader，不再解析 Cookie。
+ */
+@Component
+public class RpcAuthContext {
+
+    public static final String USER_ID = "x-gbm-user-id";
+    public static final String PHONE = "x-gbm-phone";
+    public static final String ROLE = "x-gbm-role";
+    public static final String SESSION_ID = "x-gbm-session-id";
+    public static final String TRACE_ID = "x-gbm-trace-id";
+    public static final String REQUEST_ID = "x-gbm-request-id";
+    public static final String SOURCE = "x-gbm-source";
+    public static final String REFRESH_TOKEN = "x-gbm-refresh-token";
+
+    public String getSessionId() {
+        return getAttachment(SESSION_ID);
+    }
+
+    public String getSessionIdRequired() {
+        String value = getSessionId();
+        if (value == null || value.isEmpty()) {
+            throw new AppException(ResponseCode.SESSION_EXPIRED);
+        }
+        return value;
+    }
+
+    public String getRefreshToken() {
+        return getAttachment(REFRESH_TOKEN);
+    }
+
+    public String getRefreshTokenRequired() {
+        String value = getRefreshToken();
+        if (value == null || value.isEmpty()) {
+            throw new AppException(ResponseCode.REFRESH_TOKEN_INVALID);
+        }
+        return value;
+    }
+
+    public Long getUserId() {
+        String value = getAttachment(USER_ID);
+        return value == null || value.isEmpty() ? null : Long.valueOf(value);
+    }
+
+    public Long getUserIdRequired() {
+        Long userId = getUserId();
+        if (userId == null) {
+            throw new AppException(ResponseCode.UNAUTHORIZED);
+        }
+        return userId;
+    }
+
+    public String getPhone() {
+        return getAttachment(PHONE);
+    }
+
+    public String getRole() {
+        return getAttachment(ROLE);
+    }
+
+    public String getTraceId() {
+        return getAttachment(TRACE_ID);
+    }
+
+    public String getRequestId() {
+        return getAttachment(REQUEST_ID);
+    }
+
+    public String getSource() {
+        return getAttachment(SOURCE);
+    }
+
+    private String getAttachment(String key) {
+        String value = RpcContext.getServerContext().getAttachment(key);
+        if (value == null || value.isEmpty()) {
+            value = RpcContext.getContext().getAttachment(key);
+        }
+        return value;
+    }
+}

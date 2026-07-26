@@ -1,5 +1,6 @@
 package com.github.chenzm77.auth.types.exception;
 
+import com.github.chenzm77.auth.types.enums.ResponseCode;
 import lombok.Getter;
 
 @Getter
@@ -14,6 +15,11 @@ public class AppException extends RuntimeException {
 
     public AppException(String message) {
         super(message);
-        this.code = "9999";
+        this.code = ResponseCode.UNKNOWN_ERROR.getCode();
+    }
+
+    public AppException(ResponseCode rc) {
+        super(rc.getInfo());
+        this.code = rc.getCode();
     }
 }

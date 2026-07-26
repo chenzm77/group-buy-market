@@ -1,19 +1,20 @@
 package com.github.chenzm77.auth.trigger.rpc;
 
 import com.github.chenzm77.auth.api.IAuthService;
-import com.github.chenzm77.auth.api.dto.AuthSessionResponseDTO;
+import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
 import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
-import com.github.chenzm77.auth.api.response.Response;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
-import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
-import lombok.extern.slf4j.Slf4j;
+import com.github.chenzm77.auth.trigger.context.RpcAuthContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
 
-@Slf4j
+/**
+ * Auth v2.0 RPC 实现。
+ * login 内部自动注册用户，refresh/logout 从 RpcAuthContext 取上下文。
+ * 不写 Cookie，不返回 Set-Cookie attachment。
+ */
 @DubboService(version = "1.0.0")
 public class AuthServiceRpc implements IAuthService {
 
@@ -21,70 +22,28 @@ public class AuthServiceRpc implements IAuthService {
     private AuthApplicationService authApplicationService;
 
     @Resource
-    private RpcContextCookieReader rpcContextCookieReader;
+    private RpcAuthContext rpcAuthContext;
 
     @Override
-    public Response<Void> sendVerifyCode(SendVerifyCodeRequestDTO request) {
-        try {
-            authApplicationService.sendVerifyCode(request.getPhone());
-            return Response.success(null);
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("send verify code failed", e);
-            return Response.fail(ResponseCode.UNKNOWN_ERROR.getCode(), ResponseCode.UNKNOWN_ERROR.getInfo());
-        }
+    public void sendVerifyCode(SendVerifyCodeRequestDTO request) {
+        authApplicationService.sendVerifyCode(request.getPhone());
     }
 
     @Override
-    public Response<AuthSessionResponseDTO> login(PhoneCodeAuthRequestDTO request) {
-        try {
-            return Response.success(authApplicationService.login(request.getPhone(), request.getCode()));
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("login failed", e);
-            return Response.fail(ResponseCode.UNKNOWN_ERROR.getCode(), ResponseCode.UNKNOWN_ERROR.getInfo());
-        }
+    public AuthTokenIssueResultDTO login(PhoneCodeAuthRequestDTO request) {
+        return authApplicationService.login(request.getPhone(), request.getCode());
     }
 
     @Override
-    public Response<AuthSessionResponseDTO> register(PhoneCodeAuthRequestDTO request) {
-        try {
-            return Response.success(authApplicationService.register(request.getPhone(), request.getCode()));
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("register failed", e);
-            return Response.fail(ResponseCode.UNKNOWN_ERROR.getCode(), ResponseCode.UNKNOWN_ERROR.getInfo());
-        }
+    public AuthTokenIssueResultDTO refresh() {
+        String refreshToken = rpcAuthContext.getRefreshTokenRequired();
+        return authApplicationService.refresh(refreshToken);
     }
 
     @Override
-    public Response<AuthSessionResponseDTO> refresh() {
-        try {
-            String refreshToken = rpcContextCookieReader.getRefreshToken();
-            return Response.success(authApplicationService.refresh(refreshToken));
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("refresh failed", e);
-            return Response.fail(ResponseCode.UNKNOWN_ERROR.getCode(), ResponseCode.UNKNOWN_ERROR.getInfo());
-        }
-    }
-
-    @Override
-    public Response<Void> logout() {
-        try {
-            String sessionId = rpcContextCookieReader.getSessionId();
-            String refreshToken = rpcContextCookieReader.getRefreshToken();
-            authApplicationService.logout(sessionId, refreshToken);
-            return Response.success(null);
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("logout failed", e);
-            return Response.fail(ResponseCode.UNKNOWN_ERROR.getCode(), ResponseCode.UNKNOWN_ERROR.getInfo());
-        }
+    public void logout() {
+        String sessionId = rpcAuthContext.getSessionId();
+        String refreshToken = rpcAuthContext.getRefreshToken();
+        authApplicationService.logout(sessionId, refreshToken);
     }
 }

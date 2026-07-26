@@ -1,4 +1,4 @@
-package com.github.chenzm77.auth.domain.session.model.valueobjects;
+package com.github.chenzm77.auth.domain.session.model.vo;
 
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.auth.types.exception.AppException;

@@ -5,30 +5,35 @@ import com.github.chenzm77.user.api.dto.*;
 import java.util.List;
 
 /**
- * User RPC 契约。所有方法直接返回 DTO/void，业务异常通过 AppException 抛出。
- * 调用方通过 Dubbo 链路捕获 AppException 处理业务失败。
+ * User RPC 契约。
+ * 当前用户接口不传 userId（从 RpcContext attachment 获取），
+ * 内部查询接口保留 userId 参数。
  */
 public interface IUserService {
 
-    UserResponseDTO getProfile(Long userId);
+    // ===== 当前用户接口（userId 来自 RpcContext）=====
+
+    UserResponseDTO getProfile();
+
+    void updateProfile(UpdateProfileRequestDTO request);
+
+    List<AddressResponseDTO> listAddresses();
+
+    AddressResponseDTO addAddress(AddAddressRequestDTO request);
+
+    void updateAddress(Long addressId, UpdateAddressRequestDTO request);
+
+    void deleteAddress(Long addressId);
+
+    void setDefaultAddress(Long addressId);
+
+    // ===== 内部查询接口（显式传 userId）=====
 
     UserResponseDTO queryUserById(Long userId);
 
     UserResponseDTO queryUserByPhone(String phone);
 
     UserResponseDTO createUserByPhone(String phone);
-
-    void updateProfile(Long userId, UpdateProfileRequestDTO request);
-
-    List<AddressResponseDTO> listAddresses(Long userId);
-
-    AddressResponseDTO addAddress(Long userId, AddAddressRequestDTO request);
-
-    void updateAddress(Long userId, Long addressId, UpdateAddressRequestDTO request);
-
-    void deleteAddress(Long userId, Long addressId);
-
-    void setDefaultAddress(Long userId, Long addressId);
 
     List<UserResponseDTO> batchQueryUsers(List<Long> userIds);
 }

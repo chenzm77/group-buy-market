@@ -11,12 +11,9 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AuthSessionResponseDTO implements Serializable {
+public class AuthTokenIssueResultDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long userId;
-    private String nickname;
-    private String avatar;
-    private String role;
-    private String sessionId;
+    private AuthUserDTO user;
+    private AuthCredentialDTO credential;
 }

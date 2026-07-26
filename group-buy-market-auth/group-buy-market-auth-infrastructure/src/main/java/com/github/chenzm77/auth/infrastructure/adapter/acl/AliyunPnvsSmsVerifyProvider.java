@@ -8,7 +8,7 @@ import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponse;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teautil.models.RuntimeOptions;
 import com.github.chenzm77.auth.domain.session.acl.SmsVerifyProvider;
-import com.github.chenzm77.auth.domain.session.model.valueobjects.PhoneNumber;
+import com.github.chenzm77.auth.domain.session.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.auth.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
@@ -21,32 +21,34 @@ import javax.annotation.Resource;
 @Component
 public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
 
-    private static final String VERIFY_SUCCESS = "SUCCESS";
-
     @Resource
     private Client aliyunPnvsClient;
 
-    @Value("${aliyun.pnvs.scheme-code:}")
-    private String schemeCode;
+    @Value("${aliyun.pnvs.sign-name}")
+    private String signName;
 
-    @Value("${aliyun.pnvs.template-code:SMS_198470532}")
+    @Value("${aliyun.pnvs.template-code}")
     private String templateCode;
+
+    @Value("${aliyun.pnvs.template-param}")
+    private String templateParam;
 
     @Override
     public void sendVerifyCode(PhoneNumber phoneNumber) {
         try {
             SendSmsVerifyCodeRequest request = new SendSmsVerifyCodeRequest();
             request.setPhoneNumber(phoneNumber.getValue());
-            request.setSchemeName(schemeCode);
+            request.setSignName(signName);
             request.setTemplateCode(templateCode);
+            request.setTemplateParam(templateParam);
             SendSmsVerifyCodeResponse response = aliyunPnvsClient.sendSmsVerifyCodeWithOptions(request, new RuntimeOptions());
-            log.info("PNVS send verify code success, phone={}, requestId={}", phoneNumber.getValue(), response.getBody().getRequestId());
+            log.info("PNVS send success, phone={}, requestId={}", phoneNumber.getValue(), response.getBody().getRequestId());
         } catch (TeaException e) {
-            log.warn("PNVS send verify code business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
-            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(), ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo());
+            log.warn("PNVS send business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
+            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
         } catch (Exception e) {
-            log.error("PNVS send verify code system failed, phone={}", phoneNumber.getValue(), e);
-            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(), ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo());
+            log.error("PNVS send system failed, phone={}", phoneNumber.getValue(), e);
+            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
         }
     }
 
@@ -56,15 +58,13 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
             CheckSmsVerifyCodeRequest request = new CheckSmsVerifyCodeRequest();
             request.setPhoneNumber(phoneNumber.getValue());
             request.setVerifyCode(code);
-            request.setSchemeName(schemeCode);
             CheckSmsVerifyCodeResponse response = aliyunPnvsClient.checkSmsVerifyCodeWithOptions(request, new RuntimeOptions());
-            return Boolean.TRUE.equals(response.getBody().getSuccess())
-                    || (response.getBody().getModel() != null && VERIFY_SUCCESS.equals(response.getBody().getModel().getVerifyResult()));
+            return Boolean.TRUE.equals(response.getBody().getSuccess());
         } catch (TeaException e) {
-            log.warn("PNVS check verify code business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
+            log.warn("PNVS check business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
             return false;
         } catch (Exception e) {
-            log.error("PNVS check verify code system failed, phone={}", phoneNumber.getValue(), e);
+            log.error("PNVS check system failed, phone={}", phoneNumber.getValue(), e);
             return false;
         }
     }

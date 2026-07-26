@@ -1,7 +1,7 @@
 package com.github.chenzm77.auth.domain.session.acl;
 
-import com.github.chenzm77.auth.domain.session.model.valueobjects.PhoneNumber;
-import com.github.chenzm77.auth.domain.session.model.valueobjects.UserPrincipal;
+import com.github.chenzm77.auth.domain.session.model.vo.PhoneNumber;
+import com.github.chenzm77.auth.domain.session.model.vo.UserPrincipal;
 
 public interface UserProfileProvider {
 

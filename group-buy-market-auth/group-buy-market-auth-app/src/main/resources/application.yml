@@ -10,8 +10,10 @@ aliyun:
     access-key-id: ${ALIYUN_RAM_ACCESS_KEY_ID:}
     access-key-secret: ${ALIYUN_RAM_ACCESS_KEY_SECRET:}
     endpoint: dypnsapi.aliyuncs.com
-    scheme-code: ${100001}
-    template-code: SMS_198470532
+    sign-name: 恒创联众
+    template-code: 100001
+    template-param: {"code":"##code##","min":"5"}
+
 
 auth:
   cookie:
@@ -22,8 +24,6 @@ auth:
 dubbo:
   application:
     name: group-buy-market-auth
-  registry:
-    address: zookeeper://127.0.0.1:2181
   protocol:
     name: dubbo
     port: 20882

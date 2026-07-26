@@ -11,7 +11,8 @@ public class AliyunPnvsProperties {
 
     private String accessKeyId;
     private String accessKeySecret;
-    private String endpoint = "dypnsapi.aliyuncs.com";
-    private String schemeCode;
-    private String templateCode = "SMS_198470532";
+    private String endpoint;
+    private String signName;
+    private String templateCode;
+    private String templateParam;
 }
