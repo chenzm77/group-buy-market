@@ -7,8 +7,10 @@ import java.io.Serializable; import java.util.List;
 public class ShopDetailGroupResponseDTO implements Serializable {
     private static final long serialVersionUID = 1L;
     private Long activityId;
+    private Long spuId;
     private Integer successTeamCount;
-    private Integer successPeopleCount;
-    private Integer waitingPeopleCount;
+    private Integer activeTeamCount;
+    private Integer successMemberCount;
+    private Integer joinedMemberCount;
     private List<TeamDTO> topWaitingTeams;
 }

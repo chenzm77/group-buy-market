@@ -12,6 +12,8 @@ public class Constants {
         public static final String GROUP_TEAM_SUCCESS = "groupbuy.team.success";
         public static final String GROUP_TEAM_TIMEOUT = "groupbuy.team.timeout";
         public static final String GROUP_MEMBER_PAID = "groupbuy.member.paid";
+        /** v2.0：拼团领域事件 topic，驱动 stats/zset 投影 */
+        public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
     }
 
     public static class TeamStatus {

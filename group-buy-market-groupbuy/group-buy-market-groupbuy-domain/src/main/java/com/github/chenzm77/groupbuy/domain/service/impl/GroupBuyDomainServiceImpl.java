@@ -2,6 +2,9 @@ package com.github.chenzm77.groupbuy.domain.service.impl;
 
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
 import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
+import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
+import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
+import com.github.chenzm77.groupbuy.domain.event.*;
 import com.github.chenzm77.groupbuy.domain.ranking.repository.TeamRankingRepository;
 import com.github.chenzm77.groupbuy.domain.service.GroupBuyDomainService;
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
@@ -26,24 +29,50 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     @Resource
     private TeamRankingRepository teamRankingRepository;
 
+    @Resource
+    private ActivityStatsRepository activityStatsRepository;
+
+    @Resource
+    private DomainEventPublisher domainEventPublisher;
+
     @Override
     public ShopDetailGroupResponseDTO serveForShopDetail(Long activityId) {
         if (activityId == null) return null;
 
-        // 一次 SQL 查出 successTeamCount + successPeopleCount
-        Map<String, Object> stats = teamRepository.getActivityGroupStats(activityId);
-        int successTeamCount = toInt(stats.get("successTeamCount"));
-        int successPeopleCount = toInt(stats.get("successPeopleCount"));
+        // v2.0：优先从 group_buy_activity_stats 读模型获取统计
+        ActivityStats stats = activityStatsRepository.queryByActivityId(activityId);
+        int successTeamCount;
+        int successMemberCount;
+        int activeTeamCount;
+        int joinedMemberCount;
+        Long spuId = null;
 
-        // 从 Redis ZSet 取 Top N teamId（按还差支付人数升序）
+        if (stats != null) {
+            successTeamCount = stats.getSuccessTeamCount() != null ? stats.getSuccessTeamCount() : 0;
+            successMemberCount = stats.getSuccessMemberCount() != null ? stats.getSuccessMemberCount() : 0;
+            activeTeamCount = stats.getActiveTeamCount() != null ? stats.getActiveTeamCount() : 0;
+            joinedMemberCount = stats.getJoinedMemberCount() != null ? stats.getJoinedMemberCount() : 0;
+            spuId = stats.getSpuId();
+        } else {
+            // 降级：实时统计（stats 表未初始化时）
+            Map<String, Object> rawStats = teamRepository.getActivityGroupStats(activityId);
+            successTeamCount = toInt(rawStats.get("successTeamCount"));
+            successMemberCount = toInt(rawStats.get("successPeopleCount"));
+            activeTeamCount = 0;
+            joinedMemberCount = 0;
+        }
+
+        // 从 Redis ZSet 取 Top N 可参团 teamId（按还差支付人数升序）
         List<Long> topTeamIds = teamRankingRepository.getTopTeamIds(activityId, 10);
         List<GroupTeam> topTeams = teamRepository.findByIds(topTeamIds);
 
         return ShopDetailGroupResponseDTO.builder()
                 .activityId(activityId)
+                .spuId(spuId)
                 .successTeamCount(successTeamCount)
-                .successPeopleCount(successPeopleCount)
-                .waitingPeopleCount(topTeams.stream().mapToInt(GroupTeam::remainingCount).sum())
+                .activeTeamCount(activeTeamCount)
+                .successMemberCount(successMemberCount)
+                .joinedMemberCount(joinedMemberCount)
                 .topWaitingTeams(topTeams.stream().map(this::toTeamDTO).collect(Collectors.toList()))
                 .build();
     }
@@ -75,8 +104,12 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         member.init(Constants.MemberRole.LEADER);
         teamRepository.saveMember(member);
 
-        // 开团：加入活动 ZSet，score = targetCount - 0 = targetCount（还需 targetCount 人支付）
+        // 开团：加入活动 ZSet，score = targetCount（还需 targetCount 人支付）
         teamRankingRepository.addTeam(activityId, team.getId(), targetCount);
+
+        // v2.0：发布 TeamCreatedEvent，驱动 stats/zset 投影
+        domainEventPublisher.publish(new TeamCreatedEvent(
+                team.getId(), activityId, skuId, userId, targetCount));
 
         return member;
     }
@@ -96,6 +129,13 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
                 .teamId(teamId).activityId(activityId).userId(userId).requestId(requestId).build();
         member.init(Constants.MemberRole.MEMBER);
         teamRepository.saveMember(member);
+
+        // v2.0：发布 TeamJoinedEvent，驱动 stats/zset 投影
+        GroupTeam refreshed = teamRepository.findById(teamId);
+        int remainingSlots = refreshed != null ? refreshed.remainingCount() : 0;
+        domainEventPublisher.publish(new TeamJoinedEvent(
+                teamId, activityId, skuId, remainingSlots));
+
         return member;
     }
 
@@ -130,6 +170,9 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
             // 成团：从 ZSet 移除
             teamRankingRepository.removeTeam(team.getActivityId(), team.getId());
             teamRepository.batchUpdateMemberStatus(team.getId(), Constants.MemberStatus.GROUPING, Constants.MemberStatus.GROUP_SUCCESS);
+            // v2.0：发布 TeamSucceededEvent，驱动 stats 投影
+            domainEventPublisher.publish(new TeamSucceededEvent(
+                    team.getId(), team.getActivityId(), team.getSkuId(), team.getTargetCount()));
         } else {
             // 支付成功但未成团：ZSet score -1
             teamRankingRepository.decrementScore(team.getActivityId(), team.getId());
@@ -178,6 +221,10 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
         // 团超时：从 ZSet 移除
         teamRankingRepository.removeTeam(team.getActivityId(), teamId);
+
+        // v2.0：发布 TeamClosedEvent，驱动 stats/zset 投影
+        domainEventPublisher.publish(new TeamClosedEvent(
+                teamId, team.getActivityId(), team.getSkuId(), "TIMEOUT"));
 
         return teamRepository.findByIdWithMembers(teamId);
     }

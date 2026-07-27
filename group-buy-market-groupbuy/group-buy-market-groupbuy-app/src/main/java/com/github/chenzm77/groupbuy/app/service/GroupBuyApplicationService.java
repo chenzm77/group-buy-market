@@ -1,8 +1,6 @@
 package com.github.chenzm77.groupbuy.app.service;
 
 import com.github.chenzm77.groupbuy.api.dto.*;
-import com.github.chenzm77.groupbuy.domain.event.DomainEventPublisher;
-import com.github.chenzm77.groupbuy.domain.event.GroupTeamSuccessEvent;
 import com.github.chenzm77.groupbuy.domain.service.GroupBuyDomainService;
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
@@ -16,8 +14,6 @@ public class GroupBuyApplicationService {
 
     @Resource
     private GroupBuyDomainService groupBuyDomainService;
-    @Resource
-    private DomainEventPublisher domainEventPublisher;
 
     public ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request) {
         return groupBuyDomainService.serveForShopDetail(request.getActivityId());
@@ -40,11 +36,8 @@ public class GroupBuyApplicationService {
 
     @Transactional
     public void memberPaid(GroupMemberPaidCommandDTO request) {
-        GroupTeam team = groupBuyDomainService.memberPaid(request.getTeamMemberId());
-        if (team.isSuccess()) {
-            domainEventPublisher.publish(new GroupTeamSuccessEvent(
-                    team.getId(), team.getActivityId(), team.getSkuId(), team.getTargetCount()));
-        }
+        // v2.0：domain service 内部已发布 TeamSucceededEvent，此处不再重复发布
+        groupBuyDomainService.memberPaid(request.getTeamMemberId());
     }
 
     @Transactional

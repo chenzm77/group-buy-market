@@ -7,7 +7,7 @@ import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = "2.0.0")
 public class GroupBuyServiceRpc implements IGroupBuyService {
 
     @Resource
@@ -26,25 +26,5 @@ public class GroupBuyServiceRpc implements IGroupBuyService {
     @Override
     public void bindOrder(BindGroupOrderCommandDTO request) {
         groupBuyApplicationService.bindOrder(request);
-    }
-
-    @Override
-    public void memberPaid(GroupMemberPaidCommandDTO request) {
-        groupBuyApplicationService.memberPaid(request);
-    }
-
-    @Override
-    public void cancelMember(CancelGroupMemberCommandDTO request) {
-        groupBuyApplicationService.cancelMember(request);
-    }
-
-    @Override
-    public void refundMember(RefundGroupMemberCommandDTO request) {
-        groupBuyApplicationService.refundMember(request);
-    }
-
-    @Override
-    public void closeTimeoutTeam(CloseTimeoutTeamCommandDTO request) {
-        groupBuyApplicationService.closeTimeoutTeam(request);
     }
 }
