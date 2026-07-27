@@ -18,8 +18,10 @@ import java.util.stream.Collectors;
 @Repository
 public class TeamRepositoryImpl implements TeamRepository {
 
-    @Resource private TeamMapper teamMapper;
-    @Resource private TeamMemberMapper memberMapper;
+    @Resource
+    private TeamMapper teamMapper;
+    @Resource
+    private TeamMemberMapper memberMapper;
 
     @Override
     public GroupTeam findById(Long teamId) {

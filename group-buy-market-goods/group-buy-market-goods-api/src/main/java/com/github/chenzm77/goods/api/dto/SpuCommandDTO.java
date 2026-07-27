@@ -23,4 +23,5 @@ public class SpuCommandDTO implements Serializable {
     private List<String> tags;
     private Long sales;
     private Integer status;
+    private List<SpecKeyDTO> specKeys;
 }

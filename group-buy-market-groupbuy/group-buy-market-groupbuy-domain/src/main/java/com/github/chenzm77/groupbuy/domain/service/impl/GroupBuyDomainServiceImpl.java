@@ -52,7 +52,8 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     public TeamMember occupyTeamSeat(String requestId, Long userId, Long activityId, Long skuId,
                                      String groupAction, Long teamId, Integer targetCount, Long expireSeconds) {
         TeamMember existing = teamRepository.findMemberByRequestId(requestId);
-        if (existing != null) return existing;
+        if (existing != null)
+            return existing;
 
         if ("OPEN_TEAM".equals(groupAction)) {
             return openTeam(requestId, userId, activityId, skuId, targetCount, expireSeconds);
@@ -82,11 +83,14 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
     private TeamMember joinTeam(String requestId, Long userId, Long activityId, Long skuId, Long teamId) {
         GroupTeam team = teamRepository.findById(teamId);
-        if (team == null) throw new AppException(ResponseCode.TEAM_NOT_FOUND.getCode(), ResponseCode.TEAM_NOT_FOUND.getInfo());
-        if (!team.isJoinable()) throw new AppException(ResponseCode.TEAM_NOT_JOINABLE.getCode(), ResponseCode.TEAM_NOT_JOINABLE.getInfo());
+        if (team == null)
+            throw new AppException(ResponseCode.TEAM_NOT_FOUND.getCode(), ResponseCode.TEAM_NOT_FOUND.getInfo());
+        if (!team.isJoinable())
+            throw new AppException(ResponseCode.TEAM_NOT_JOINABLE.getCode(), ResponseCode.TEAM_NOT_JOINABLE.getInfo());
 
         int updated = teamRepository.casOccupySeat(teamId, team.getTargetCount());
-        if (updated != 1) throw new AppException(ResponseCode.TEAM_FULL.getCode(), ResponseCode.TEAM_FULL.getInfo());
+        if (updated != 1)
+            throw new AppException(ResponseCode.TEAM_FULL.getCode(), ResponseCode.TEAM_FULL.getInfo());
 
         TeamMember member = TeamMember.builder()
                 .teamId(teamId).activityId(activityId).userId(userId).requestId(requestId).build();
@@ -163,8 +167,10 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     @Override
     public GroupTeam closeTimeoutTeam(Long teamId) {
         GroupTeam team = teamRepository.findByIdWithMembers(teamId);
-        if (team == null) return null;
-        if (team.isSuccess()) return team;
+        if (team == null)
+            return null;
+        if (team.isSuccess())
+            return team;
 
         team.timeout();
         teamRepository.casUpdateStatus(teamId, Constants.TeamStatus.FORMING, Constants.TeamStatus.FAILED_TIMEOUT);
@@ -186,8 +192,10 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     }
 
     private int toInt(Object obj) {
-        if (obj == null) return 0;
-        if (obj instanceof Number) return ((Number) obj).intValue();
+        if (obj == null)
+            return 0;
+        if (obj instanceof Number)
+            return ((Number) obj).intValue();
         return Integer.parseInt(obj.toString());
     }
 }

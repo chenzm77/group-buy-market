@@ -23,6 +23,8 @@ public class ProductDetailDTO implements Serializable {
     private List<String> tags;
     private Long sales;
     private Integer status;
+    private List<SpecKeyDTO> specKeys;
     private List<SkuDTO> skus;
     private ActivityDTO activity;
+    private ActivityStatsDTO activityStats;
 }

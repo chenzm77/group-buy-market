@@ -11,7 +11,10 @@ import com.github.chenzm77.goods.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.goods.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.goods.types.common.Constants;
 import com.github.chenzm77.goods.types.enums.ProductQueryType;
+import com.github.chenzm77.goods.types.enums.ResponseCode;
+import com.github.chenzm77.goods.types.exception.AppException;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -22,7 +25,8 @@ import java.util.stream.Collectors;
 @Repository
 public class SpuIndexRepositoryImpl implements SpuIndexRepository {
 
-    private static final int PAGE_SIZE = 20;
+    @Value("${goods.search.page-size:20}")
+    private int pageSize;
 
     @Resource
     private ElasticsearchClient goodsElasticsearchClient;
@@ -35,7 +39,7 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     .id(String.valueOf(doc.getSpuId()))
                     .document(doc));
         } catch (IOException e) {
-            throw new RuntimeException("同步SPU索引失败", e);
+            throw new AppException(ResponseCode.ES_INDEX_SAVE_ERROR.getCode(), ResponseCode.ES_INDEX_SAVE_ERROR.getInfo());
         }
     }
 
@@ -46,7 +50,7 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     .index(Constants.EsIndex.SPU_INDEX)
                     .id(String.valueOf(spuId)));
         } catch (IOException e) {
-            throw new RuntimeException("删除SPU索引失败", e);
+            throw new AppException(ResponseCode.ES_INDEX_DELETE_ERROR.getCode(), ResponseCode.ES_INDEX_DELETE_ERROR.getInfo());
         }
     }
 
@@ -61,18 +65,18 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     .map(Hit::source)
                     .collect(Collectors.toList());
             int total = response.hits().total() == null ? items.size() : Math.toIntExact(response.hits().total().value());
-            int totalPages = total == 0 ? 0 : (total + PAGE_SIZE - 1) / PAGE_SIZE;
+            int totalPages = total == 0 ? 0 : (total + pageSize - 1) / pageSize;
             return new SearchResult(items, total, totalPages, currentPage);
         } catch (IOException e) {
-            throw new RuntimeException("查询SPU索引失败", e);
+            throw new AppException(ResponseCode.ES_INDEX_QUERY_ERROR.getCode(), ResponseCode.ES_INDEX_QUERY_ERROR.getInfo());
         }
     }
 
     private SearchRequest buildSearchRequest(String keyword, ProductQueryType type, int currentPage) {
         SearchRequest.Builder builder = new SearchRequest.Builder()
                 .index(Constants.EsIndex.SPU_INDEX)
-                .from((currentPage - 1) * PAGE_SIZE)
-                .size(PAGE_SIZE);
+                .from((currentPage - 1) * pageSize)
+                .size(pageSize);
 
         if (type == ProductQueryType.HOME) {
             builder.query(matchAllQuery())

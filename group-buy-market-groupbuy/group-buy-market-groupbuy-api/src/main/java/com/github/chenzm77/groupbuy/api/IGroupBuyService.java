@@ -1,21 +1,21 @@
 package com.github.chenzm77.groupbuy.api;
 
 import com.github.chenzm77.groupbuy.api.dto.*;
-import com.github.chenzm77.groupbuy.api.response.Response;
 
+/** GroupBuy RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IGroupBuyService {
 
-    Response<ShopDetailGroupResponseDTO> serveForShopDetail(ShopDetailGroupRequestDTO request);
+    ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request);
 
-    Response<OccupyTeamSeatResponseDTO> occupyTeamSeat(OccupyTeamSeatCommandDTO request);
+    OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request);
 
-    Response<Void> bindOrder(BindGroupOrderCommandDTO request);
+    void bindOrder(BindGroupOrderCommandDTO request);
 
-    Response<Void> memberPaid(GroupMemberPaidCommandDTO request);
+    void memberPaid(GroupMemberPaidCommandDTO request);
 
-    Response<Void> cancelMember(CancelGroupMemberCommandDTO request);
+    void cancelMember(CancelGroupMemberCommandDTO request);
 
-    Response<Void> refundMember(RefundGroupMemberCommandDTO request);
+    void refundMember(RefundGroupMemberCommandDTO request);
 
-    Response<Void> closeTimeoutTeam(CloseTimeoutTeamCommandDTO request);
+    void closeTimeoutTeam(CloseTimeoutTeamCommandDTO request);
 }

@@ -1,4 +1,4 @@
-package com.github.chenzm77.goods.app.message;
+package com.github.chenzm77.goods.api.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,10 +11,11 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class SpuIndexRebuildMessage implements Serializable {
+public class SpecValueDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long spuId;
-    private String reason;
-    private Long eventTime;
+    private Long specValueId;
+    private String specValue;
+    private String image;
+    private Integer sortOrder;
 }

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.goods.infrastructure.dao.SpecKeyMapper">
+
+    <resultMap id="SpecKeyResultMap" type="com.github.chenzm77.goods.infrastructure.dao.po.SpecKeyPO">
+        <id column="id" property="id"/>
+        <result column="spu_id" property="spuId"/>
+        <result column="spec_name" property="specName"/>
+        <result column="image_enabled" property="imageEnabled"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectBySpuId" resultMap="SpecKeyResultMap">
+        SELECT id, spu_id, spec_name, image_enabled, sort_order, create_time, update_time
+        FROM spu_spec_key
+        WHERE spu_id = #{spuId}
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpecKeyPO"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO spu_spec_key (id, spu_id, spec_name, image_enabled, sort_order, create_time, update_time)
+        VALUES (#{id}, #{spuId}, #{specName}, #{imageEnabled}, #{sortOrder}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpecKeyPO">
+        UPDATE spu_spec_key
+        SET spec_name    = #{specName},
+            image_enabled = #{imageEnabled},
+            sort_order    = #{sortOrder},
+            update_time   = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM spu_spec_key WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteBySpuId">
+        DELETE FROM spu_spec_key WHERE spu_id = #{spuId}
+    </delete>
+
+</mapper>

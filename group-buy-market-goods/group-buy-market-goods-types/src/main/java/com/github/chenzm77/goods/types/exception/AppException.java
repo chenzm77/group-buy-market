@@ -13,4 +13,9 @@ public class AppException extends RuntimeException {
         super(message);
         this.code = code;
     }
+
+    public AppException(ResponseCode responseCode) {
+        super(responseCode.getInfo());
+        this.code = responseCode.getCode();
+    }
 }

@@ -1,6 +1,7 @@
 package com.github.chenzm77.goods.domain.product.model.aggregate;
 
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
+import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -28,6 +29,7 @@ public class Spu implements Serializable {
     private Long createTime;
     private Long updateTime;
     private List<Sku> skus;
+    private List<SpecKey> specKeys;
 
     public void create() {
         long now = Instant.now().getEpochSecond();
