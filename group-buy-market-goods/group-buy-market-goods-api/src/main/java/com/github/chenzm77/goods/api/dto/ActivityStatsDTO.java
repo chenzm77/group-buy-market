@@ -16,8 +16,8 @@ public class ActivityStatsDTO implements Serializable {
 
     private Long activityId;
     private Long spuId;
-    private Integer joinedCount;
-    private Integer groupCount;
-    private Integer successGroupCount;
-    private Integer remainingSlots;
+    private Integer successTeamCount;
+    private Integer activeTeamCount;
+    private Integer successMemberCount;
+    private Integer joinedMemberCount;
 }

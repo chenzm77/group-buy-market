@@ -52,6 +52,8 @@ public class TeamRepositoryImpl implements TeamRepository {
     @Override
     public int casUpdateStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.casUpdateStatus(teamId, fromStatus, toStatus); }
     @Override
+    public int updateStatus(Long teamId, String status) { return teamMapper.updateStatus(teamId, status); }
+    @Override
     public int casMemberPaid(Long teamId, Integer targetCount) { return teamMapper.casMemberPaid(teamId, targetCount); }
     @Override
     public int batchUpdateMemberStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.batchUpdateMemberStatus(teamId, fromStatus, toStatus); }

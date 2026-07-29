@@ -27,4 +27,5 @@ public class ProductDetailDTO implements Serializable {
     private List<SkuDTO> skus;
     private ActivityDTO activity;
     private ActivityStatsDTO activityStats;
+    private List<WaitingTeamDTO> topWaitingTeams;
 }

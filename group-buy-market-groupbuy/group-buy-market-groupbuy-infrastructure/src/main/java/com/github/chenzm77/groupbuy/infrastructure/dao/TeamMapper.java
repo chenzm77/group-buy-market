@@ -10,6 +10,8 @@ public interface TeamMapper {
     void insert(GroupTeamPO po);
     int casOccupySeat(@Param("teamId") Long teamId, @Param("targetCount") Integer targetCount);
     int casUpdateStatus(@Param("teamId") Long teamId, @Param("fromStatus") String fromStatus, @Param("toStatus") String toStatus);
+    /** 直接更新团状态（终态操作如超时关团，不需要 CAS） */
+    int updateStatus(@Param("teamId") Long teamId, @Param("status") String status);
     int casMemberPaid(@Param("teamId") Long teamId, @Param("targetCount") Integer targetCount);
 
     /** 查询活动成团统计：successTeamCount + successPeopleCount（SUCCESS 团的 paid_count 之和） */

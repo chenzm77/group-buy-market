@@ -22,6 +22,9 @@ public interface TeamRepository {
     /** CAS：更新状态 */
     int casUpdateStatus(Long teamId, String fromStatus, String toStatus);
 
+    /** 直接更新团状态（终态操作如超时关团，不需要 CAS） */
+    int updateStatus(Long teamId, String status);
+
     /** CAS：paid_count + 1，满员则状态变 SUCCESS */
     int casMemberPaid(Long teamId, Integer targetCount);
 

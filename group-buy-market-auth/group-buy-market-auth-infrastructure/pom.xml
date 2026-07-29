@@ -41,6 +41,7 @@
         <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-user-api</artifactId>
+            <version>1.0-SNAPSHOT</version>
         </dependency>
     </dependencies>
 </project>

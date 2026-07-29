@@ -1,0 +1,79 @@
+package com.github.chenzm77.goods.infrastructure.adapter.acl;
+
+import com.github.chenzm77.goods.domain.product.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
+import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
+import com.github.chenzm77.groupbuy.api.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
+import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
+import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
+
+import org.apache.dubbo.config.annotation.DubboReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(GroupBuyActivityStatsProviderImpl.class);
+
+    @DubboReference(version = "2.0.0", check = false)
+
+    private IGroupBuyService groupBuyService;
+
+    @Override
+    public GroupBuyShopDetail queryShopDetail(Long activityId) {
+        if (activityId == null) {
+            return null;
+        }
+        try {
+            ShopDetailGroupResponseDTO response = groupBuyService.serveForShopDetail(
+                    ShopDetailGroupRequestDTO.builder().activityId(activityId).build());
+            return toDomain(response);
+        } catch (Exception e) {
+            // groupbuy-service 不可用时降级，商品基础详情正常返回
+            log.warn("Failed to query group-buy shop detail, activityId={}", activityId, e);
+            return null;
+        }
+    }
+
+    private GroupBuyShopDetail toDomain(ShopDetailGroupResponseDTO response) {
+        if (response == null) {
+            return null;
+        }
+        return GroupBuyShopDetail.builder()
+                .activityId(response.getActivityId())
+                .spuId(response.getSpuId())
+                .successTeamCount(response.getSuccessTeamCount())
+                .activeTeamCount(response.getActiveTeamCount())
+                .successMemberCount(response.getSuccessMemberCount())
+                .joinedMemberCount(response.getJoinedMemberCount())
+                .topWaitingTeams(toDomainTeams(response.getTopWaitingTeams()))
+                .build();
+    }
+
+    private List<GroupBuyTeamBrief> toDomainTeams(List<TeamDTO> teamDTOs) {
+        if (teamDTOs == null) {
+            return Collections.emptyList();
+        }
+        return teamDTOs.stream()
+                .map(t -> GroupBuyTeamBrief.builder()
+                        .teamId(t.getTeamId())
+                        .activityId(t.getActivityId())
+                        .skuId(t.getSkuId())
+                        .leaderUserId(t.getLeaderUserId())
+                        .targetCount(t.getTargetCount())
+                        .lockedCount(t.getLockedCount())
+                        .paidCount(t.getPaidCount())
+                        .remainingCount(t.getRemainingCount())
+                        .status(t.getStatus())
+                        .expireTime(t.getExpireTime())
+                        .build())
+                .collect(Collectors.toList());
+    }
+}

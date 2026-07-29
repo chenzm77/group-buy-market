@@ -16,6 +16,7 @@ import com.github.chenzm77.groupbuy.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -209,23 +210,60 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
     @Override
     public GroupTeam closeTimeoutTeam(Long teamId) {
+        // 1. 加载团及成员
         GroupTeam team = teamRepository.findByIdWithMembers(teamId);
-        if (team == null)
+        if (team == null) {
             return null;
-        if (team.isSuccess())
-            return team;
+        }
+        if (team.isSuccess()) {
+            return team; // 已成团，不超时
+        }
 
-        team.timeout();
-        teamRepository.casUpdateStatus(teamId, Constants.TeamStatus.FORMING, Constants.TeamStatus.FAILED_TIMEOUT);
-        teamRepository.casUpdateStatus(teamId, Constants.TeamStatus.WAIT_LEADER_ORDER, Constants.TeamStatus.FAILED_TIMEOUT);
+        List<TeamMember> members = team.getMembers();
+        List<Long> cancelOrderIds = new ArrayList<>();
+        List<Long> refundOrderIds = new ArrayList<>();
 
-        // 团超时：从 ZSet 移除
+        // 2. 按成员状态分类处理
+        if (members != null) {
+            for (TeamMember member : members) {
+                String status = member.getStatus();
+                if (Constants.MemberStatus.PENDING_ORDER.equals(status)) {
+                    // 只占了位没下单 → 标记取消，释放占位
+                    member.cancel();
+                    teamRepository.updateMemberStatus(member.getId(), member.getStatus());
+
+                } else if (Constants.MemberStatus.WAIT_PAY.equals(status)) {
+                    // 下了单没付钱 → 标记取消，通知订单服务取消订单
+                    member.cancel();
+                    teamRepository.updateMemberStatus(member.getId(), member.getStatus());
+                    if (member.getOrderId() != null) {
+                        cancelOrderIds.add(member.getOrderId());
+                    }
+
+                } else if (Constants.MemberStatus.GROUPING.equals(status)) {
+                    // 付了钱但团没成 → 标记退款，通知订单服务退款
+                    member.refund();
+                    teamRepository.updateMemberStatus(member.getId(), member.getStatus());
+                    if (member.getOrderId() != null) {
+                        refundOrderIds.add(member.getOrderId());
+                    }
+
+                }
+            }
+        }
+
+        // 3. 团状态 → FAILED_TIMEOUT（终态操作，不需要 CAS）
+        teamRepository.updateStatus(teamId, Constants.TeamStatus.FAILED_TIMEOUT);
+
+        // 4. 从活动 ZSet 移除
         teamRankingRepository.removeTeam(team.getActivityId(), teamId);
 
-        // v2.0：发布 TeamClosedEvent，驱动 stats/zset 投影
+        // 5. 发布事件，通知订单服务处理取消/退款 + stats/zset 投影
         domainEventPublisher.publish(new TeamClosedEvent(
-                teamId, team.getActivityId(), team.getSkuId(), "TIMEOUT"));
+                teamId, team.getActivityId(), team.getSkuId(), "TIMEOUT",
+                cancelOrderIds, refundOrderIds));
 
+        // 6. 返回最新状态
         return teamRepository.findByIdWithMembers(teamId);
     }
 

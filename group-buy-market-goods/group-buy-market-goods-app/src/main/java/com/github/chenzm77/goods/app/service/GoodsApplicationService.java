@@ -14,6 +14,7 @@ import com.github.chenzm77.goods.api.dto.SkuDTO;
 import com.github.chenzm77.goods.api.dto.SpecKeyDTO;
 import com.github.chenzm77.goods.api.dto.SpecValueDTO;
 import com.github.chenzm77.goods.api.dto.SpuCommandDTO;
+import com.github.chenzm77.goods.api.dto.WaitingTeamDTO;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
@@ -26,6 +27,8 @@ import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
+import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
+import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
 import com.github.chenzm77.goods.domain.product.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import org.springframework.stereotype.Service;
@@ -34,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,7 +60,9 @@ public class GoodsApplicationService {
     public ProductDetailDTO queryProductDetail(Long spuId) {
         Spu spu = productDomainService.getProductDetail(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
-        return toDetailDTO(spu, activity);
+        GroupBuyShopDetail groupBuyDetail = activity == null ? null
+                : groupBuyActivityStatsProvider.queryShopDetail(activity.getId());
+        return toDetailDTO(spu, activity, groupBuyDetail);
     }
 
     public ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request) {
@@ -240,21 +244,7 @@ public class GoodsApplicationService {
                 .build();
     }
 
-    private ProductDetailDTO toDetailDTO(Spu spu, Activity activity) {
-        ActivityStatsDTO activityStats = null;
-        if (activity != null) {
-            Map<String, Object> statsMap = groupBuyActivityStatsProvider.queryActivityStats(activity.getId());
-            if (statsMap != null && !statsMap.isEmpty()) {
-                activityStats = ActivityStatsDTO.builder()
-                        .activityId(activity.getId())
-                        .spuId(spu.getId())
-                        .joinedCount(toInt(statsMap.get("joinedCount")))
-                        .groupCount(toInt(statsMap.get("groupCount")))
-                        .successGroupCount(toInt(statsMap.get("successGroupCount")))
-                        .remainingSlots(toInt(statsMap.get("remainingSlots")))
-                        .build();
-            }
-        }
+    private ProductDetailDTO toDetailDTO(Spu spu, Activity activity, GroupBuyShopDetail groupBuyDetail) {
         return ProductDetailDTO.builder()
                 .spuId(spu.getId())
                 .spuName(spu.getName())
@@ -267,8 +257,44 @@ public class GoodsApplicationService {
                 .specKeys(toSpecKeyDTOs(spu.getSpecKeys()))
                 .skus(toSkuDTOs(spu.getSkus()))
                 .activity(toActivityDTO(activity))
-                .activityStats(activityStats)
+                .activityStats(toActivityStatsDTO(groupBuyDetail))
+                .topWaitingTeams(toWaitingTeamDTOs(
+                        groupBuyDetail == null ? null : groupBuyDetail.getTopWaitingTeams()))
                 .build();
+    }
+
+    private ActivityStatsDTO toActivityStatsDTO(GroupBuyShopDetail detail) {
+        if (detail == null) {
+            return null;
+        }
+        return ActivityStatsDTO.builder()
+                .activityId(detail.getActivityId())
+                .spuId(detail.getSpuId())
+                .successTeamCount(detail.getSuccessTeamCount())
+                .activeTeamCount(detail.getActiveTeamCount())
+                .successMemberCount(detail.getSuccessMemberCount())
+                .joinedMemberCount(detail.getJoinedMemberCount())
+                .build();
+    }
+
+    private List<WaitingTeamDTO> toWaitingTeamDTOs(List<GroupBuyTeamBrief> teams) {
+        if (teams == null) {
+            return Collections.emptyList();
+        }
+        return teams.stream()
+                .map(t -> WaitingTeamDTO.builder()
+                        .teamId(t.getTeamId())
+                        .activityId(t.getActivityId())
+                        .skuId(t.getSkuId())
+                        .leaderUserId(t.getLeaderUserId())
+                        .targetCount(t.getTargetCount())
+                        .lockedCount(t.getLockedCount())
+                        .paidCount(t.getPaidCount())
+                        .remainingCount(t.getRemainingCount())
+                        .status(t.getStatus())
+                        .expireTime(t.getExpireTime())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     private List<SpecKeyDTO> toSpecKeyDTOs(List<SpecKey> specKeys) {
@@ -298,20 +324,6 @@ public class GoodsApplicationService {
                         .sortOrder(value.getSortOrder())
                         .build())
                 .collect(Collectors.toList());
-    }
-
-    private Integer toInt(Object obj) {
-        if (obj instanceof Number) {
-            return ((Number) obj).intValue();
-        }
-        if (obj instanceof String) {
-            try {
-                return Integer.parseInt((String) obj);
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
     }
 
     private List<SkuDTO> toSkuDTOs(List<Sku> skus) {

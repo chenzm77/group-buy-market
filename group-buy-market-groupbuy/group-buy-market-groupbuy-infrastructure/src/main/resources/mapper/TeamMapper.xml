@@ -38,6 +38,10 @@
         UPDATE t_group_team SET status = #{toStatus} WHERE id = #{teamId} AND status = #{fromStatus}
     </update>
 
+    <update id="updateStatus">
+        UPDATE t_group_team SET status = #{status} WHERE id = #{teamId}
+    </update>
+
     <update id="casMemberPaid">
         UPDATE t_group_team SET paid_count = paid_count + 1,
           status = CASE WHEN paid_count + 1 >= target_count THEN 'SUCCESS' ELSE status END
