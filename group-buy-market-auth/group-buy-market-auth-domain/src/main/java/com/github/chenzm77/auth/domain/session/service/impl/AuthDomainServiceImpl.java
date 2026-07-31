@@ -24,9 +24,12 @@ public class AuthDomainServiceImpl implements AuthDomainService {
     private static final long SESSION_TTL_SECONDS = 30 * 60L;
     private static final long REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60L;
 
-    @Resource private SmsVerifyProvider smsVerifyProvider;
-    @Resource private UserProfileProvider userProfileProvider;
-    @Resource private AuthSessionRepository authSessionRepository;
+    @Resource
+    private SmsVerifyProvider smsVerifyProvider;
+    @Resource
+    private UserProfileProvider userProfileProvider;
+    @Resource
+    private AuthSessionRepository authSessionRepository;
 
     @Override
     public void sendVerifyCode(String phone) {

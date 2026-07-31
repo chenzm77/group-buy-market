@@ -1,0 +1,1 @@
+orderServiceExceptionFilter=com.github.chenzm77.order.trigger.filter.OrderServiceExceptionFilter

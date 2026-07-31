@@ -1,13 +1,13 @@
 package com.github.chenzm77.order.api;
 
 import com.github.chenzm77.order.api.dto.*;
-import com.github.chenzm77.order.api.response.Response;
 
+/** Order RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IOrderService {
 
-    Response<CreateOrderResponseDTO> createOrder(CreateOrderCommandDTO request);
+    CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request);
 
-    Response<OrderDTO> queryOrder(QueryOrderRequestDTO request);
+    OrderDTO queryOrder(QueryOrderRequestDTO request);
 
-    Response<Void> cancelOrder(CancelOrderCommandDTO request);
+    void cancelOrder(CancelOrderCommandDTO request);
 }

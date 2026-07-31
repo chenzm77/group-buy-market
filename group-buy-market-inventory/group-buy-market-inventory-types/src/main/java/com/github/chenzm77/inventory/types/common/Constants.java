@@ -26,4 +26,15 @@ public class Constants {
         public static final String FAILED = "FAILED";
         public static final String COMPENSATED = "COMPENSATED";
     }
+
+    /** v2.0：订单库存状态（OrderInventory 聚合状态） */
+    public static class OrderInventoryStatus {
+        public static final String LOCK_PROCESSING = "LOCK_PROCESSING";
+        public static final String LOCKED = "LOCKED";
+        public static final String CONFIRMED = "CONFIRMED";
+        public static final String RELEASED = "RELEASED";
+        public static final String REFUNDED = "REFUNDED";
+        public static final String COMPENSATED = "COMPENSATED";
+        public static final String FAILED = "FAILED";
+    }
 }

@@ -9,10 +9,7 @@ import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
 import com.github.chenzm77.inventory.api.dto.RefundInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
-import com.github.chenzm77.inventory.api.response.Response;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
-import com.github.chenzm77.inventory.types.enums.ResponseCode;
-import com.github.chenzm77.inventory.types.exception.AppException;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
@@ -24,60 +21,17 @@ public class InventoryServiceRpc implements IInventoryService {
     private InventoryApplicationService inventoryApplicationService;
 
     @Override
-    public Response<LockInventoryResponseDTO> lockInventory(LockInventoryCommandDTO request) {
-        try {
-            return Response.success(inventoryApplicationService.lockInventory(request));
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            return Response.fail(ResponseCode.SYSTEM_ERROR.getCode(), ResponseCode.SYSTEM_ERROR.getInfo());
-        }
+    public LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request) {
+        return inventoryApplicationService.lockInventory(request);
     }
 
     @Override
-    public Response<Void> markDeductionSuccess(MarkDeductionSuccessCommandDTO request) {
-        return execute(() -> inventoryApplicationService.markDeductionSuccess(request));
+    public void markDeductionSuccess(MarkDeductionSuccessCommandDTO request) {
+        inventoryApplicationService.markDeductionSuccess(request);
     }
 
     @Override
-    public Response<Void> confirmInventory(ConfirmInventoryCommandDTO request) {
-        return execute(() -> inventoryApplicationService.confirmInventory(request));
-    }
-
-    @Override
-    public Response<Void> releaseInventory(ReleaseInventoryCommandDTO request) {
-        return execute(() -> inventoryApplicationService.releaseInventory(request));
-    }
-
-    @Override
-    public Response<Void> refundInventory(RefundInventoryCommandDTO request) {
-        return execute(() -> inventoryApplicationService.refundInventory(request));
-    }
-
-    @Override
-    public Response<StockResponseDTO> queryStock(QueryStockRequestDTO request) {
-        try {
-            return Response.success(inventoryApplicationService.queryStock(request));
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            return Response.fail(ResponseCode.SYSTEM_ERROR.getCode(), ResponseCode.SYSTEM_ERROR.getInfo());
-        }
-    }
-
-    private Response<Void> execute(Command cmd) {
-        try {
-            cmd.execute();
-            return Response.success(null);
-        } catch (AppException e) {
-            return Response.fail(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            return Response.fail(ResponseCode.SYSTEM_ERROR.getCode(), ResponseCode.SYSTEM_ERROR.getInfo());
-        }
-    }
-
-    @FunctionalInterface
-    private interface Command {
-        void execute();
+    public StockResponseDTO queryStock(QueryStockRequestDTO request) {
+        return inventoryApplicationService.queryStock(request);
     }
 }

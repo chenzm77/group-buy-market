@@ -16,5 +16,7 @@ public class LockInventoryResponseDTO implements Serializable {
 
     private String requestId;
     private Boolean success;
-    private Long deductionId;
+    private Long deductionId;        // 兼容旧字段，语义同 orderInventoryId
+    private Long orderInventoryId;   // v2.0 新增
+    private String status;           // v2.0 新增：OrderInventory 状态
 }

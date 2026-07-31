@@ -8,19 +8,13 @@ import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
 import com.github.chenzm77.inventory.api.dto.RefundInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
-import com.github.chenzm77.inventory.api.response.Response;
 
+/** Inventory RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IInventoryService {
 
-    Response<LockInventoryResponseDTO> lockInventory(LockInventoryCommandDTO request);
+    LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request);
 
-    Response<Void> markDeductionSuccess(MarkDeductionSuccessCommandDTO request);
+    void markDeductionSuccess(MarkDeductionSuccessCommandDTO request);
 
-    Response<Void> confirmInventory(ConfirmInventoryCommandDTO request);
-
-    Response<Void> releaseInventory(ReleaseInventoryCommandDTO request);
-
-    Response<Void> refundInventory(RefundInventoryCommandDTO request);
-
-    Response<StockResponseDTO> queryStock(QueryStockRequestDTO request);
+    StockResponseDTO queryStock(QueryStockRequestDTO request);
 }

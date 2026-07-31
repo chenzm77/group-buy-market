@@ -1,24 +1,20 @@
 package com.github.chenzm77.inventory.types.event;
 
 import lombok.Getter;
-import lombok.Setter;
 
-import java.util.Date;
+import java.io.Serializable;
+import java.time.Instant;
+import java.util.UUID;
 
 @Getter
-@Setter
-public class BaseEvent<T> {
+public class BaseEvent implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-    private String eventId;
-    private Date eventTime;
-    private T data;
+    private final String eventId;
+    private final Long eventTime;
 
     public BaseEvent() {
-        this.eventTime = new Date();
-    }
-
-    public BaseEvent(T data) {
-        this.eventTime = new Date();
-        this.data = data;
+        this.eventId = UUID.randomUUID().toString();
+        this.eventTime = Instant.now().getEpochSecond();
     }
 }

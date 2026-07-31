@@ -9,13 +9,13 @@ public class AppException extends RuntimeException {
 
     private final String code;
 
-    public AppException(String message) {
-        super(message);
-        this.code = ResponseCode.SYSTEM_ERROR.getCode();
-    }
-
     public AppException(String code, String message) {
         super(message);
         this.code = code;
+    }
+
+    public AppException(ResponseCode responseCode) {
+        super(responseCode.getInfo());
+        this.code = responseCode.getCode();
     }
 }

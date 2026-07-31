@@ -10,9 +10,9 @@ import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
-import com.github.chenzm77.inventory.domain.deduction.model.aggregate.InventoryDeduction;
+import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
 import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
-import com.github.chenzm77.inventory.domain.stock.service.StockDomainService;
+import com.github.chenzm77.inventory.domain.service.StockDomainService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,41 +51,41 @@ public class InventoryApplicationService {
 
     @Transactional
     public LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request) {
-        InventoryDeduction deduction = stockDomainService.lockInventory(
+        OrderInventory oi = stockDomainService.lockInventory(
                 request.getRequestId(), request.getSkuId(), request.getActivityId(), request.getQuantity());
         return LockInventoryResponseDTO.builder()
-                .requestId(deduction.getRequestId())
-                .success(deduction.isSuccess())
-                .deductionId(deduction.getId())
+                .requestId(oi.getRequestId())
+                .success(oi.isLockSuccess())
+                .deductionId(oi.getId())       // 兼容旧字段
+                .orderInventoryId(oi.getId())  // v2.0 新增
+                .status(oi.getStatus())        // v2.0 新增
                 .build();
     }
 
     @Transactional
     public void markDeductionSuccess(MarkDeductionSuccessCommandDTO request) {
-        stockDomainService.markDeductionSuccess(request.getRequestId(), request.getOrderId());
+        // v2.0：内部已改为 bindOrderInventory
+        stockDomainService.bindOrderInventory(request.getRequestId(), request.getOrderId());
     }
 
     @Transactional
     public void confirmInventory(ConfirmInventoryCommandDTO request) {
-        stockDomainService.confirmInventory(
-                request.getOrderId(), request.getSkuId(), request.getActivityId(), request.getQuantity());
+        // v2.0：只信任 orderId，不从外部取 skuId/activityId/quantity
+        stockDomainService.confirmInventory(request.getOrderId());
     }
 
     @Transactional
     public void releaseInventory(ReleaseInventoryCommandDTO request) {
-        stockDomainService.releaseInventory(
-                request.getOrderId(), request.getSkuId(), request.getActivityId(), request.getQuantity());
+        stockDomainService.releaseInventory(request.getOrderId());
     }
 
     @Transactional
     public void refundInventory(RefundInventoryCommandDTO request) {
-        stockDomainService.refundInventory(
-                request.getRefundId(), request.getOrderId(), request.getSkuId(),
-                request.getActivityId(), request.getQuantity());
+        stockDomainService.refundInventory(request.getRefundId(), request.getOrderId());
     }
 
     @Transactional
-    public int compensateGhostDeductions(long timeoutSeconds) {
-        return stockDomainService.compensateGhostDeductions(timeoutSeconds);
+    public int compensateGhostLocks(long timeoutSeconds) {
+        return stockDomainService.compensateGhostLocks(timeoutSeconds);
     }
 }

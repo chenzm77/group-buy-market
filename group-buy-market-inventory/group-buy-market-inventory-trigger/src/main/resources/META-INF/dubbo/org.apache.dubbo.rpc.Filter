@@ -1,0 +1,1 @@
+inventoryServiceExceptionFilter=com.github.chenzm77.inventory.trigger.filter.InventoryServiceExceptionFilter

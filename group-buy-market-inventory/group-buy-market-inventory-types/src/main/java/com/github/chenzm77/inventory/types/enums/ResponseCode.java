@@ -16,7 +16,19 @@ public enum ResponseCode {
     DEDUCTION_PROCESSING("3001", "前一请求处理中"),
     DEDUCTION_ALREADY_SUCCESS("3002", "已扣减成功"),
     DEDUCTION_FAILED("3003", "扣减已失败"),
-    BIZ_KEY_DUPLICATE("4001", "业务键重复");
+    BIZ_KEY_DUPLICATE("4001", "业务键重复"),
+
+    ORDER_INVENTORY_NOT_FOUND("1101", "订单库存记录不存在"),
+    ORDER_INVENTORY_STATUS_INVALID("1102", "订单库存状态非法"),
+    ORDER_INVENTORY_LOCK_PROCESSING("1103", "订单库存锁定处理中"),
+    ORDER_INVENTORY_LOCK_FAILED("1104", "订单库存锁定失败"),
+    ORDER_INVENTORY_ALREADY_COMPENSATED("1105", "订单库存已补偿"),
+
+    SYSTEM_INTERNAL_ERROR("500", "系统内部异常"),
+    DB_QUERY_TIMEOUT("501", "数据库查询超时"),
+    RPC_TIMEOUT("502", "依赖服务响应超时"),
+    DB_CONNECTION_BUSY("503", "数据库连接繁忙"),
+    DUPLICATE_KEY("409", "数据已存在");
 
     private final String code;
     private final String info;
