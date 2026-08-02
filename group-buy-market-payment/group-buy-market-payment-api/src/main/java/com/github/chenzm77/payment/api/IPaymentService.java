@@ -1,18 +1,22 @@
 package com.github.chenzm77.payment.api;
 
+import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentResponseDTO;
 import com.github.chenzm77.payment.api.dto.PaymentDTO;
 import com.github.chenzm77.payment.api.dto.QueryPaymentRequestDTO;
 import com.github.chenzm77.payment.api.dto.RefundPaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.RefundPaymentResponseDTO;
-import com.github.chenzm77.payment.api.response.Response;
 
+/** Payment RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IPaymentService {
 
-    Response<CreatePaymentResponseDTO> createPayment(CreatePaymentCommandDTO request);
+    CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request);
 
-    Response<RefundPaymentResponseDTO> refundPayment(RefundPaymentCommandDTO request);
+    RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request);
 
-    Response<PaymentDTO> queryPayment(QueryPaymentRequestDTO request);
+    PaymentDTO queryPayment(QueryPaymentRequestDTO request);
+
+    /** 支付宝异步回调 RPC 入口。网关将 HTTP 参数转为 AlipayNotifyCommandDTO 后通过 Dubbo 调用 */
+    String handleAlipayNotify(AlipayNotifyCommandDTO request);
 }

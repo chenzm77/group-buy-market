@@ -10,7 +10,10 @@ public interface GoodsProvider {
 
     ProductInfo validateProduct(Long spuId, Long skuId, Long activityId);
 
-    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     class ProductInfo {
         private Long spuId;
         private Long skuId;

@@ -4,9 +4,23 @@ public class Constants {
 
     public static class MqTopic {
         public static final String ORDER_DELAY_CANCEL = "order.delay.cancel";
-        public static final String INVENTORY_COMMAND = "inventory.command.topic";
-        public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
-        public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
+
+        // v2.0：行为 topic，与下游消费者监听 topic 对齐
+        public static final String INVENTORY_CONFIRM = "inventory.confirm";
+        public static final String INVENTORY_RELEASE = "inventory.release";
+        public static final String INVENTORY_REFUND = "inventory.refund";
+
+        public static final String GROUPBUY_MEMBER_PAID = "groupbuy.member.paid";
+        public static final String GROUPBUY_MEMBER_CANCEL = "groupbuy.member.cancel";
+        public static final String GROUPBUY_MEMBER_REFUND = "groupbuy.member.refund";
+        public static final String GROUPBUY_TEAM_TIMEOUT = "groupbuy.team.timeout";
+
+        public static final String FULFILLMENT_CREATE = "fulfillment.create";
+
+        // 保留旧 topic 常量便于过渡
+        @Deprecated public static final String INVENTORY_COMMAND = "inventory.command.topic";
+        @Deprecated public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
+        @Deprecated public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
     }
 
     public static class OrderType {

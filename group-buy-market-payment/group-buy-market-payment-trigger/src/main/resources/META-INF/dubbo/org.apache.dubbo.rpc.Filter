@@ -1,0 +1,1 @@
+paymentServiceExceptionFilter=com.github.chenzm77.payment.trigger.filter.PaymentServiceExceptionFilter

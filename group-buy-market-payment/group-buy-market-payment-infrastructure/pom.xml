@@ -39,6 +39,16 @@
         </dependency>
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-payment-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-payment-app</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-payment-domain</artifactId>
             <version>${project.version}</version>
         </dependency>

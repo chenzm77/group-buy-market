@@ -15,6 +15,6 @@ public class CreatePaymentCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long userId;
+    // userId 由网关通过 RpcContext 透传，不在 DTO 中传递
     private String channel;
 }

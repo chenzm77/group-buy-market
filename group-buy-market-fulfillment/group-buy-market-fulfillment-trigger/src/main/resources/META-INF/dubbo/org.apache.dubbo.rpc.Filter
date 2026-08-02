@@ -1,0 +1,1 @@
+fulfillmentServiceExceptionFilter=com.github.chenzm77.fulfillment.trigger.filter.FulfillmentServiceExceptionFilter

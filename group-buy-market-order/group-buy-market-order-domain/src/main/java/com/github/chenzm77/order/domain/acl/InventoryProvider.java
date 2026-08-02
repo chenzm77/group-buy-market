@@ -17,7 +17,10 @@ public interface InventoryProvider {
     /** 查询可售库存 */
     StockInfo queryStock(Long skuId, Long activityId);
 
-    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     class StockInfo {
         private Integer availableStock;
         private Integer availableQuota;

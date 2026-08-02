@@ -1,4 +1,4 @@
-package com.github.chenzm77.payment.infrastructure.config;
+package com.github.chenzm77.payment.app.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;

@@ -9,6 +9,6 @@ import java.io.Serializable;
 @AllArgsConstructor
 public class ApplyRefundCommandDTO implements Serializable {
     private Long orderId;
-    private Long userId;
+    // userId 由网关通过 RpcContext 透传，不在 DTO 中传递
     private String reason;
 }

@@ -18,17 +18,24 @@ import javax.annotation.Resource;
 @Component
 public class NormalOrderPlaceStrategy implements OrderPlaceStrategy {
 
-    @Resource private GoodsProvider goodsProvider;
-    @Resource private InventoryProvider inventoryProvider;
+    @Resource
+    private GoodsProvider goodsProvider;
+    @Resource
+    private InventoryProvider inventoryProvider;
 
-    @Override public String orderType() { return Constants.OrderType.NORMAL; }
+    @Override
+    public String orderType() {
+        return Constants.OrderType.NORMAL;
+    }
 
     @Override
     public void preValidate(OrderPlaceContext ctx) {
         // 校验商品（上架、SKU存在、价格）
         ProductInfo info = goodsProvider.validateProduct(ctx.getSpuId(), ctx.getSkuId(), null);
-        if (!info.getSpuOnShelf()) throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架");
-        if (info.getSkuPrice() == null) throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在");
+        if (!info.getSpuOnShelf())
+            throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架");
+        if (info.getSkuPrice() == null)
+            throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在");
 
         // 校验价格
         long expectedAmount = info.getSkuPrice() * ctx.getQuantity();

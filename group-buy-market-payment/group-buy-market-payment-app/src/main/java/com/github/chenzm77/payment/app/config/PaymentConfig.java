@@ -1,4 +1,4 @@
-package com.github.chenzm77.payment.infrastructure.config;
+package com.github.chenzm77.payment.app.config;
 
 import com.alipay.api.AlipayClient;
 import com.alipay.api.DefaultAlipayClient;

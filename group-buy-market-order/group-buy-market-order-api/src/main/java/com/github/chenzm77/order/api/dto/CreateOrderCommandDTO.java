@@ -15,7 +15,7 @@ public class CreateOrderCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String requestId;
-    private Long userId;
+    // userId 由网关通过 RpcContext 透传，不在 DTO 中传递
     private Long spuId;
     private Long skuId;
     private Integer quantity;

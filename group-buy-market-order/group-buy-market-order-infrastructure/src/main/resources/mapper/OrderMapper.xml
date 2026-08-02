@@ -11,8 +11,12 @@
         <result column="address_id" property="addressId"/><result column="status" property="status"/>
         <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
     </resultMap>
-    <select id="selectById" resultMap="OrderResult">SELECT * FROM t_order WHERE id = #{id}</select>
-    <select id="selectByRequestId" resultMap="OrderResult">SELECT * FROM t_order WHERE request_id = #{requestId}</select>
+    <select id="selectById" resultMap="OrderResult">
+        SELECT * FROM t_order WHERE id = #{id}
+    </select>
+    <select id="selectByRequestId" resultMap="OrderResult">
+        SELECT * FROM t_order WHERE request_id = #{requestId}
+    </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO t_order (request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
           quantity, amount, address_id, status, create_time, update_time)

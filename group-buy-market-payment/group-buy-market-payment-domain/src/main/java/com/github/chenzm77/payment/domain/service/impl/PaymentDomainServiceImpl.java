@@ -1,5 +1,8 @@
 package com.github.chenzm77.payment.domain.service.impl;
 
+import com.github.chenzm77.payment.domain.acl.OrderProvider;
+import com.github.chenzm77.payment.domain.acl.PayChannelProvider;
+import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderRepository;
 import com.github.chenzm77.payment.domain.service.PaymentDomainService;
@@ -9,12 +12,20 @@ import com.github.chenzm77.payment.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class PaymentDomainServiceImpl implements PaymentDomainService {
 
     @Resource
     private PaymentOrderRepository paymentOrderRepository;
+    @Resource
+    private OrderProvider orderProvider;
+    @Resource
+    private PayChannelProvider payChannelProvider;
 
     @Override
     public PaymentOrder getByOrderId(Long orderId) {
@@ -31,14 +42,114 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     }
 
     @Override
-    public PaymentOrder save(PaymentOrder paymentOrder) {
+    public PaymentOrder createPayment(Long orderId, String channel, Long userId) {
+        // 1. 校验订单
+        OrderProvider.OrderInfo orderInfo = orderProvider.getOrderInfo(orderId);
+        if (!orderInfo.getUserId().equals(userId)) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "无权为该订单发起支付");
+        }
+        if (!"CREATED".equals(orderInfo.getStatus())) {
+            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "订单当前状态不可支付");
+        }
+
+        // 2. 幂等
+        PaymentOrder existing = paymentOrderRepository.findByOrderId(orderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        // 3. 创建支付单
+        String paymentNo = UUID.randomUUID().toString().replace("-", "");
+        PaymentOrder paymentOrder = PaymentOrder.init(
+                orderId, paymentNo, channel == null ? Constants.PaymentChannel.ALIPAY : channel,
+                orderInfo.getAmount(), buildSubject(orderId));
         paymentOrderRepository.save(paymentOrder);
-        return paymentOrderRepository.findByOrderId(paymentOrder.getOrderId());
+        PaymentOrder saved = paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
+
+        // 4. 调用支付宝 pagePay
+        PayChannelProvider.PagePayResult pagePayResult = payChannelProvider.pagePay(
+                saved.getPaymentNo(), saved.getAmount(), saved.getSubject(), saved.getSubject(), "15m");
+
+        // 5. 标记 PAYING
+        saved.paying(pagePayResult.getPayForm(), pagePayResult.getPayUrl());
+        saved.setChannelResponse(pagePayResult.getRawResponse());
+        paymentOrderRepository.update(saved);
+        return paymentOrderRepository.findByPaymentNo(saved.getPaymentNo());
     }
 
     @Override
-    public PaymentOrder markPaying(Long paymentId, String payForm, String payUrl, String rawResponse) {
-        PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(paymentId);
+    public PayNotifyResult handleAlipayNotify(Map<String, String> params) {
+        // 1. 验签
+        PayChannelProvider.NotifyVerifyResult verifyResult = payChannelProvider.verifyNotify(params);
+        if (!verifyResult.isSuccess()) {
+            throw new AppException(ResponseCode.ALIPAY_VERIFY_FAILED.getCode(), ResponseCode.ALIPAY_VERIFY_FAILED.getInfo());
+        }
+        if (!Constants.TradeStatus.TRADE_SUCCESS.equals(verifyResult.getTradeStatus())
+                && !Constants.TradeStatus.TRADE_FINISHED.equals(verifyResult.getTradeStatus())) {
+            return PayNotifyResult.builder().paymentOrder(null).statusChanged(false).build();
+        }
+
+        // 2. 查支付单 + 金额校验
+        PaymentOrder paymentOrder = getByPaymentNo(verifyResult.getPaymentNo());
+        if (!toYuan(paymentOrder.getAmount()).equals(verifyResult.getTotalAmountYuan())) {
+            throw new AppException(ResponseCode.AMOUNT_NOT_MATCH.getCode(), ResponseCode.AMOUNT_NOT_MATCH.getInfo());
+        }
+
+        // 3. 幂等：已成功不再重复处理
+        if (paymentOrder.isSuccess()) {
+            return PayNotifyResult.builder().paymentOrder(paymentOrder).statusChanged(false).build();
+        }
+
+        // 4. CAS PAYING → SUCCESS
+        int updated = paymentOrderRepository.casUpdateStatus(
+                paymentOrder.getId(), Constants.PaymentStatus.PAYING, Constants.PaymentStatus.SUCCESS);
+        if (updated != 1) {
+            return PayNotifyResult.builder()
+                    .paymentOrder(paymentOrderRepository.findByPaymentNo(verifyResult.getPaymentNo()))
+                    .statusChanged(false).build();
+        }
+        paymentOrder.success(verifyResult.getChannelOrderNo(), verifyResult.getRawResponse());
+        paymentOrderRepository.update(paymentOrder);
+        PaymentOrder latest = paymentOrderRepository.findByPaymentNo(verifyResult.getPaymentNo());
+        return PayNotifyResult.builder().paymentOrder(latest).statusChanged(true).build();
+    }
+
+    @Override
+    public PaymentOrder refundPayment(Long orderId, String refundNo, String refundReason) {
+        // 1. 标记 REFUNDING
+        PaymentOrder paymentOrder = getByOrderId(orderId);
+        if (paymentOrder == null) {
+            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+        }
+        if (paymentOrder.isRefunded()) {
+            return paymentOrder;
+        }
+        int updated = paymentOrderRepository.casUpdateStatus(
+                paymentOrder.getId(), Constants.PaymentStatus.SUCCESS, Constants.PaymentStatus.REFUNDING);
+        if (updated != 1) {
+            return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
+        }
+        paymentOrder.refunding();
+        paymentOrderRepository.update(paymentOrder);
+        paymentOrder = paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
+
+        // 2. 调用支付宝退款
+        PayChannelProvider.RefundResult refundResult = payChannelProvider.refund(
+                paymentOrder.getPaymentNo(), paymentOrder.getChannelOrderNo(), paymentOrder.getAmount(),
+                refundNo, refundReason);
+        if (!refundResult.isSuccess()) {
+            throw new AppException(ResponseCode.CHANNEL_CALL_FAILED.getCode(), "支付宝退款失败");
+        }
+
+        // 3. 标记 REFUNDED
+        paymentOrder.refunded(refundResult.getRawResponse());
+        paymentOrderRepository.update(paymentOrder);
+        return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
+    }
+
+    @Override
+    public PaymentOrder markPaying(Long orderId, String payForm, String payUrl, String rawResponse) {
+        PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(orderId);
         if (paymentOrder == null) {
             throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
         }
@@ -49,46 +160,23 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     }
 
     @Override
-    public PaymentOrder handlePaySuccess(String paymentNo, String channelOrderNo, String rawResponse) {
-        PaymentOrder paymentOrder = getByPaymentNo(paymentNo);
-        if (paymentOrder.isSuccess()) {
-            return paymentOrder;
-        }
-        int updated = paymentOrderRepository.casUpdateStatus(paymentOrder.getId(), Constants.PaymentStatus.PAYING, Constants.PaymentStatus.SUCCESS);
-        if (updated != 1) {
-            return paymentOrderRepository.findByPaymentNo(paymentNo);
-        }
-        paymentOrder.success(channelOrderNo, rawResponse);
-        paymentOrderRepository.update(paymentOrder);
-        return paymentOrderRepository.findByPaymentNo(paymentNo);
-    }
-
-    @Override
-    public PaymentOrder markRefunding(String refundNo, Long orderId) {
-        PaymentOrder paymentOrder = getByOrderId(orderId);
-        if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
-        }
-        if (paymentOrder.isRefunded()) {
-            return paymentOrder;
-        }
-        int updated = paymentOrderRepository.casUpdateStatus(paymentOrder.getId(), Constants.PaymentStatus.SUCCESS, Constants.PaymentStatus.REFUNDING);
-        if (updated != 1) {
-            return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
-        }
-        paymentOrder.refunding();
-        paymentOrderRepository.update(paymentOrder);
-        return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
-    }
-
-    @Override
-    public PaymentOrder markRefunded(Long paymentId, String rawResponse) {
-        PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(paymentId);
+    public PaymentOrder markRefunded(Long orderId, String rawResponse) {
+        PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(orderId);
         if (paymentOrder == null) {
             throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
         }
         paymentOrder.refunded(rawResponse);
         paymentOrderRepository.update(paymentOrder);
         return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
+    }
+
+    private String buildSubject(Long orderId) {
+        return "group-buy-market-order-" + orderId;
+    }
+
+    private String toYuan(Long fen) {
+        return BigDecimal.valueOf(fen)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                .toPlainString();
     }
 }

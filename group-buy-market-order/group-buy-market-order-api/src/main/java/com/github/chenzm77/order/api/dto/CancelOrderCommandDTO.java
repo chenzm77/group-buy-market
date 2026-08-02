@@ -15,5 +15,5 @@ public class CancelOrderCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long userId;
+
 }

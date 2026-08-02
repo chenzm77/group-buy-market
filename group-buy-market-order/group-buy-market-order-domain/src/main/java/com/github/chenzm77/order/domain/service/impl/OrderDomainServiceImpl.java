@@ -21,9 +21,12 @@ import java.util.Map;
 @Service
 public class OrderDomainServiceImpl implements OrderDomainService {
 
-    @Resource private OrderRepository orderRepository;
-    @Resource private NormalOrderPlaceStrategy normalStrategy;
-    @Resource private GroupBuyOrderPlaceStrategy groupBuyStrategy;
+    @Resource
+    private OrderRepository orderRepository;
+    @Resource
+    private NormalOrderPlaceStrategy normalStrategy;
+    @Resource
+    private GroupBuyOrderPlaceStrategy groupBuyStrategy;
     private Map<String, OrderPlaceStrategy> strategyMap;
 
     @PostConstruct
@@ -75,22 +78,20 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     @Override
     public Order cancelOrder(Long orderId, Long userId) {
         Order order = getOrder(orderId);
-        if (!order.getUserId().equals(userId))
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "无权操作");
-        if (!order.isCreated())
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "仅待支付订单可取消");
+        order.assertOwner(userId);
+        String oldStatus = order.getStatus();
+        order.cancelByUser();
 
-        int updated = orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
+        int updated = orderRepository.casUpdateStatus(orderId, oldStatus, order.getStatus());
         if (updated != 1)
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "取消失败，状态已变更");
-        order.setStatus(Constants.OrderStatus.CANCELLED);
         return order;
     }
 
     @Override
     public Order handlePaymentSuccess(Long orderId) {
         Order order = getOrder(orderId);
-        order.markPaid();
+        order.paySuccess();
         orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, order.getStatus());
         return orderRepository.findById(orderId);
     }
@@ -98,36 +99,45 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     @Override
     public void handleGroupSuccessForOrder(Long orderId) {
         Order order = getOrder(orderId);
-        order.markGroupSuccess();
-        orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.WAIT_SHIP);
+        String oldStatus = order.getStatus();
+        order.groupSuccess();
+        orderRepository.casUpdateStatus(orderId, oldStatus, Constants.OrderStatus.WAIT_SHIP);
     }
 
     @Override
     public String handleTeamTimeout(Long orderId) {
         Order order = getOrder(orderId);
-        if (order.isCreated()) {
-            orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
-            return Constants.OrderStatus.CANCELLED;
-        } else if (order.isWaitGroup()) {
-            orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.REFUNDING);
-            return Constants.OrderStatus.REFUNDING;
+        String oldStatus = order.getStatus();
+        String newStatus = order.timeoutByGroupFailed();
+
+        if (oldStatus.equals(newStatus)) {
+            return newStatus; // 状态未变，幂等
         }
-        return order.getStatus(); // 已成团/已发货等，不再处理
+
+        int updated = orderRepository.casUpdateStatus(orderId, oldStatus, newStatus);
+        if (updated != 1)
+            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "团超时处理失败，状态已变更");
+        return newStatus;
     }
 
-    @Override public void markShipped(Long orderId) {
+    @Override
+    public void markShipped(Long orderId) {
         cas(orderId, Constants.OrderStatus.WAIT_SHIP, Constants.OrderStatus.SHIPPED);
     }
-    @Override public void markReceived(Long orderId) {
+    @Override
+    public void markReceived(Long orderId) {
         cas(orderId, Constants.OrderStatus.SHIPPED, Constants.OrderStatus.RECEIVED);
     }
-    @Override public void markRefundApplying(Long orderId) {
+    @Override
+    public void markRefundApplying(Long orderId) {
         cas(orderId, null, Constants.OrderStatus.REFUND_APPLYING);
     }
-    @Override public void markRefunding(Long orderId) {
+    @Override
+    public void markRefunding(Long orderId) {
         cas(orderId, null, Constants.OrderStatus.REFUNDING);
     }
-    @Override public void markRefunded(Long orderId) {
+    @Override
+    public void markRefunded(Long orderId) {
         cas(orderId, null, Constants.OrderStatus.REFUNDED);
     }
 

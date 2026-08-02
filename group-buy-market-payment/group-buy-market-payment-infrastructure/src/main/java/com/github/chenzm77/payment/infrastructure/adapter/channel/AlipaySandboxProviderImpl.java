@@ -10,7 +10,7 @@ import com.alipay.api.response.AlipayTradePagePayResponse;
 import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.alipay.api.internal.util.AlipaySignature;
 import com.github.chenzm77.payment.domain.acl.PayChannelProvider;
-import com.github.chenzm77.payment.infrastructure.config.AlipaySandboxProperties;
+import com.github.chenzm77.payment.app.config.AlipaySandboxProperties;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.payment.types.exception.AppException;
 import org.springframework.stereotype.Component;

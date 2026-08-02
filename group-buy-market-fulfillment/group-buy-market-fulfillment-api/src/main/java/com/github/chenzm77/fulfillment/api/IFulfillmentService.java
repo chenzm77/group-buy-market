@@ -1,12 +1,12 @@
 package com.github.chenzm77.fulfillment.api;
 
 import com.github.chenzm77.fulfillment.api.dto.*;
-import com.github.chenzm77.fulfillment.api.response.Response;
 
+/** Fulfillment RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IFulfillmentService {
-    Response<Void> createFulfillment(CreateFulfillmentCommandDTO request);
-    Response<Void> shipFulfillment(ShipFulfillmentCommandDTO request);
-    Response<Void> receiveFulfillment(ReceiveFulfillmentCommandDTO request);
-    Response<Void> refundFulfillment(RefundFulfillmentCommandDTO request);
-    Response<FulfillmentDTO> queryFulfillment(QueryFulfillmentRequestDTO request);
+    void createFulfillment(CreateFulfillmentCommandDTO request);
+    void shipFulfillment(ShipFulfillmentCommandDTO request);
+    void receiveFulfillment(ReceiveFulfillmentCommandDTO request);
+    void refundFulfillment(RefundFulfillmentCommandDTO request);
+    FulfillmentDTO queryFulfillment(QueryFulfillmentRequestDTO request);
 }

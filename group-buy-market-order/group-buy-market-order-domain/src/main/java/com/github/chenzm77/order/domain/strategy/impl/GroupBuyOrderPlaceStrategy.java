@@ -20,23 +20,32 @@ import javax.annotation.Resource;
 @Component
 public class GroupBuyOrderPlaceStrategy implements OrderPlaceStrategy {
 
-    @Resource private GoodsProvider goodsProvider;
-    @Resource private InventoryProvider inventoryProvider;
-    @Resource private GroupBuyProvider groupBuyProvider;
+    @Resource
+    private GoodsProvider goodsProvider;
+    @Resource
+    private InventoryProvider inventoryProvider;
+    @Resource
+    private GroupBuyProvider groupBuyProvider;
 
-    @Override public String orderType() { return Constants.OrderType.GROUP_BUY; }
+    @Override
+    public String orderType() {
+        return Constants.OrderType.GROUP_BUY;
+    }
 
     @Override
     public void preValidate(OrderPlaceContext ctx) {
         if (ctx.getActivityId() == null)
             throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "拼团订单需活动ID");
+
         if (ctx.getGroupAction() == null)
             throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "拼团订单需 groupAction");
 
         // 校验商品 + 活动
         ProductInfo info = goodsProvider.validateProduct(ctx.getSpuId(), ctx.getSkuId(), ctx.getActivityId());
+
         if (!info.getSpuOnShelf())
             throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架");
+
         if (!info.getActivityValid())
             throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动无效或已过期");
 
@@ -44,14 +53,17 @@ public class GroupBuyOrderPlaceStrategy implements OrderPlaceStrategy {
         Long unitPrice = info.getActivityItemPrice() != null ? info.getActivityItemPrice() : info.getSkuPrice();
         if (unitPrice == null)
             throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在");
+
         if (!Long.valueOf(unitPrice * ctx.getQuantity()).equals(ctx.getAmount())) {
             throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "价格不一致");
         }
 
         // 校验可售库存 + 活动限额
         StockInfo stock = inventoryProvider.queryStock(ctx.getSkuId(), ctx.getActivityId());
+
         if (stock.getAvailableStock() < ctx.getQuantity())
             throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "库存不足");
+
         if (stock.getAvailableQuota() != null && stock.getAvailableQuota() < ctx.getQuantity())
             throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(), "活动限额不足");
     }

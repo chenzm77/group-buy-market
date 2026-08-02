@@ -44,10 +44,10 @@ public class Order implements Serializable {
                 .createTime(now).updateTime(now).build();
     }
 
-    // ===== 状态转移 =====
+    // ===== 业务动作方法 =====
 
     /** 支付成功：CREATED → WAIT_GROUP（拼团）或 WAIT_SHIP（普通） */
-    public void markPaid() {
+    public void paySuccess() {
         if (!Constants.OrderStatus.CREATED.equals(this.status))
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可支付");
         if (Constants.OrderType.GROUP_BUY.equals(this.orderType))
@@ -58,23 +58,52 @@ public class Order implements Serializable {
     }
 
     /** 成团成功：WAIT_GROUP → WAIT_SHIP */
-    public void markGroupSuccess() {
+    public void groupSuccess() {
         if (!Constants.OrderStatus.WAIT_GROUP.equals(this.status))
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可成团");
         this.status = Constants.OrderStatus.WAIT_SHIP;
         touch();
     }
 
-    /** 取消：CREATED → CANCELLED */
-    public void cancel() {
+    /** 用户取消：CREATED → CANCELLED */
+    public void cancelByUser() {
         if (!Constants.OrderStatus.CREATED.equals(this.status))
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可取消");
         this.status = Constants.OrderStatus.CANCELLED;
         touch();
     }
 
-    /** 超时关单退款（团超时已支付）：WAIT_GROUP → REFUNDING */
-    public void timeoutRefund() {
+    /**
+     * 团超时处理，根据当前状态自动分流：
+     * CREATED → CANCELLED（未支付直接取消）
+     * WAIT_GROUP → REFUNDING（已支付需退款）
+     * 其他状态返回原状态不变
+     */
+    public String timeoutByGroupFailed() {
+        if (isCreated()) {
+            this.status = Constants.OrderStatus.CANCELLED;
+            touch();
+            return Constants.OrderStatus.CANCELLED;
+        }
+        if (isWaitGroup()) {
+            this.status = Constants.OrderStatus.REFUNDING;
+            touch();
+            return Constants.OrderStatus.REFUNDING;
+        }
+        return this.status;
+    }
+
+    /** 校验订单所属用户 */
+    public void assertOwner(Long userId) {
+        if (!this.userId.equals(userId))
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "无权操作该订单");
+    }
+
+    // ===== 兼容旧方法名 =====
+    @Deprecated public void markPaid() { paySuccess(); }
+    @Deprecated public void markGroupSuccess() { groupSuccess(); }
+    @Deprecated public void cancel() { cancelByUser(); }
+    @Deprecated public void timeoutRefund() {
         if (!Constants.OrderStatus.WAIT_GROUP.equals(this.status))
             throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可超时退款");
         this.status = Constants.OrderStatus.REFUNDING;

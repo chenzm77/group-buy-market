@@ -15,7 +15,10 @@ public interface GroupBuyProvider {
 
     void memberPaid(Long teamMemberId);
 
-    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     class OccupyResult {
         private Long teamId;
         private Long teamMemberId;
