@@ -7,8 +7,6 @@ public interface IGoodsService {
 
     ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request);
 
-    ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request);
-
     void createSpu(SpuCommandDTO request);
 
     void updateSpu(SpuCommandDTO request);

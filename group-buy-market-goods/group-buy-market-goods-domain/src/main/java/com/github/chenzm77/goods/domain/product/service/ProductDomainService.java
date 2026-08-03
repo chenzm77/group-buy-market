@@ -23,6 +23,4 @@ public interface ProductDomainService {
     void deleteSku(Long skuId);
 
     void validateSkuSpec(Long spuId, Sku sku, List<SpecKey> specKeys);
-
-    void rebuildProductIndex(Long spuId);
 }

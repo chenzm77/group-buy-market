@@ -1,0 +1,8 @@
+package com.github.chenzm77.search.api;
+
+import com.github.chenzm77.search.api.dto.ProductSearchRequestDTO;
+import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
+
+public interface ISearchService {
+    ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request);
+}

@@ -1,10 +1,5 @@
 package com.github.chenzm77.goods.domain.product.service.impl;
 
-import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
-import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
-import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
-import com.github.chenzm77.goods.domain.index.model.aggregate.SpuIndexDoc;
-import com.github.chenzm77.goods.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
@@ -19,7 +14,6 @@ import com.alibaba.fastjson.JSONObject;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,12 +24,6 @@ public class ProductDomainServiceImpl implements ProductDomainService {
 
     @Resource
     private ProductRepository productRepository;
-
-    @Resource
-    private ActivityRepository activityRepository;
-
-    @Resource
-    private SpuIndexRepository spuIndexRepository;
 
     @Override
     public Spu getProductDetail(Long spuId) {
@@ -61,7 +49,6 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     @Override
     public void deleteSpu(Long spuId) {
         productRepository.delete(spuId);
-        spuIndexRepository.delete(spuId);
     }
 
     @Override
@@ -106,7 +93,6 @@ public class ProductDomainServiceImpl implements ProductDomainService {
             throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "specJson不能为空");
         }
 
-        // 1. 校验每个keyId/valueId有效性
         Set<Long> keyIdSet = specKeys.stream().map(SpecKey::getId).collect(Collectors.toSet());
         for (int i = 0; i < specArray.size(); i++) {
             JSONObject specObj = specArray.getJSONObject(i);
@@ -131,7 +117,6 @@ public class ProductDomainServiceImpl implements ProductDomainService {
             }
         }
 
-        // 2. 校验是否覆盖所有SpecKey
         Set<Long> coveredKeyIds = specArray.stream()
                 .map(obj -> ((JSONObject) obj).getLong("keyId"))
                 .collect(Collectors.toSet());
@@ -142,7 +127,6 @@ public class ProductDomainServiceImpl implements ProductDomainService {
             }
         }
 
-        // 3. 校验同一个SPU下规格组合不重复
         Spu spu = productRepository.findById(spuId);
         if (spu != null && spu.getSkus() != null) {
             for (Sku existingSku : spu.getSkus()) {
@@ -216,61 +200,5 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     @Override
     public void deleteSku(Long skuId) {
         productRepository.deleteSku(skuId);
-    }
-
-    @Override
-    public void rebuildProductIndex(Long spuId) {
-        Spu spu = productRepository.findById(spuId);
-        if (spu == null || !spu.isSearchable()) {
-            spuIndexRepository.delete(spuId);
-            return;
-        }
-        Activity activity = activityRepository.findCurrentBySpuId(spuId);
-        Long minPrice = calculateMinPrice(spu.getSkus());
-        Long activityMinPrice = calculateActivityMinPrice(activity);
-        SpuIndexDoc doc = SpuIndexDoc.builder()
-                .spuId(spu.getId())
-                .spuName(spu.getName())
-                .tags(spu.getTags())
-                .mainImage(spu.getMainImage())
-                .minPrice(minPrice)
-                .activityMinPrice(activityMinPrice)
-                .sortPrice(calculateSortPrice(minPrice, activityMinPrice))
-                .sales(spu.getSales())
-                .activityStatus(activity != null && activity.isEffectiveNow() ? 1 : 0)
-                .createTime(spu.getCreateTime())
-                .build();
-        spuIndexRepository.save(doc);
-    }
-
-    private Long calculateMinPrice(List<Sku> skus) {
-        if (skus == null || skus.isEmpty()) {
-            return null;
-        }
-        return skus.stream()
-                .filter(Sku::isEnabled)
-                .map(Sku::getPrice)
-                .min(Comparator.naturalOrder())
-                .orElse(null);
-    }
-
-    private Long calculateActivityMinPrice(Activity activity) {
-        if (activity == null || !activity.isEffectiveNow() || activity.getItems() == null || activity.getItems().isEmpty()) {
-            return null;
-        }
-        return activity.getItems().stream()
-                .map(ActivityItem::getSeckillPrice)
-                .min(Comparator.naturalOrder())
-                .orElse(null);
-    }
-
-    private Long calculateSortPrice(Long minPrice, Long activityMinPrice) {
-        if (minPrice == null) {
-            return activityMinPrice;
-        }
-        if (activityMinPrice == null) {
-            return minPrice;
-        }
-        return Math.min(minPrice, activityMinPrice);
     }
 }
