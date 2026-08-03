@@ -110,19 +110,32 @@ public class Order implements Serializable {
         touch();
     }
 
+    /** 履约已发货：WAIT_SHIP → SHIPPED */
     public void markShipped() {
         mustBe(Constants.OrderStatus.WAIT_SHIP); this.status = Constants.OrderStatus.SHIPPED; touch();
     }
+    /** 履约已到货：SHIPPED → ARRIVED */
+    public void markArrived() {
+        mustBe(Constants.OrderStatus.SHIPPED); this.status = Constants.OrderStatus.ARRIVED; touch();
+    }
+    /** 用户确认收货：ARRIVED → RECEIVED */
     public void markReceived() {
-        mustBe(Constants.OrderStatus.SHIPPED); this.status = Constants.OrderStatus.RECEIVED; touch();
+        mustBe(Constants.OrderStatus.ARRIVED); this.status = Constants.OrderStatus.RECEIVED; touch();
     }
     public void markRefundApplying() {
+        mustBe(Constants.OrderStatus.RECEIVED);
         this.status = Constants.OrderStatus.REFUND_APPLYING; touch();
     }
     public void markRefunding() {
+        mustBe(Constants.OrderStatus.REFUND_APPLYING);
         this.status = Constants.OrderStatus.REFUNDING; touch();
     }
+    public void markRefundRejected() {
+        mustBe(Constants.OrderStatus.REFUND_APPLYING);
+        this.status = Constants.OrderStatus.REFUND_REJECTED; touch();
+    }
     public void markRefunded() {
+        mustBe(Constants.OrderStatus.REFUNDING);
         this.status = Constants.OrderStatus.REFUNDED; touch();
     }
     public void markClosed() {

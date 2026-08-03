@@ -14,27 +14,18 @@ public class FulfillmentServiceRpc implements IFulfillmentService {
     private FulfillmentApplicationService fulfillmentApplicationService;
 
     @Override
-    public void createFulfillment(CreateFulfillmentCommandDTO request) {
-        fulfillmentApplicationService.createFulfillment(request);
-    }
-
-    @Override
     public void shipFulfillment(ShipFulfillmentCommandDTO request) {
         fulfillmentApplicationService.shipFulfillment(request);
     }
 
     @Override
-    public void receiveFulfillment(ReceiveFulfillmentCommandDTO request) {
-        fulfillmentApplicationService.receiveFulfillment(request);
-    }
-
-    @Override
-    public void refundFulfillment(RefundFulfillmentCommandDTO request) {
-        fulfillmentApplicationService.refundFulfillment(request);
+    public void arriveFulfillment(ArriveFulfillmentCommandDTO request) {
+        fulfillmentApplicationService.arriveFulfillment(request);
     }
 
     @Override
     public FulfillmentDTO queryFulfillment(QueryFulfillmentRequestDTO request) {
         return fulfillmentApplicationService.queryFulfillment(request);
     }
+
 }

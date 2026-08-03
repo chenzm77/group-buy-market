@@ -26,6 +26,9 @@ public interface OrderDomainService {
     /** 发货 */
     void markShipped(Long orderId);
 
+    /** 到货 */
+    void markArrived(Long orderId);
+
     /** 收货 */
     void markReceived(Long orderId);
 
@@ -34,6 +37,9 @@ public interface OrderDomainService {
 
     /** 退款处理中 */
     void markRefunding(Long orderId);
+
+    /** 退款已拒绝 */
+    void markRefundRejected(Long orderId);
 
     /** 已退款 */
     void markRefunded(Long orderId);

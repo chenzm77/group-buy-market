@@ -13,7 +13,6 @@ public class RefundServiceRpc implements IRefundService {
 
     @Resource
     private RefundApplicationService refundApplicationService;
-
     @Resource
     private RpcUserContext rpcUserContext;
 
@@ -31,6 +30,11 @@ public class RefundServiceRpc implements IRefundService {
     @Override
     public void rejectRefund(RejectRefundCommandDTO request) {
         refundApplicationService.rejectRefund(request);
+    }
+
+    @Override
+    public void shipRefundGoods(ShipRefundGoodsCommandDTO request) {
+        refundApplicationService.shipRefundGoods(request);
     }
 
     @Override

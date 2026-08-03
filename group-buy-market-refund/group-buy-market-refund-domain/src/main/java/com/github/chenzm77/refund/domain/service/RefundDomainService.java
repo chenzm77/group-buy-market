@@ -6,7 +6,9 @@ public interface RefundDomainService {
     RefundOrder apply(Long orderId, Long userId, String reason);
     RefundOrder approve(Long refundId, Long approveUserId);
     RefundOrder reject(Long refundId, String rejectReason);
-    RefundOrder execute(Long refundId);
-    RefundOrder success(Long refundId);
+    RefundOrder shipGoods(Long refundId, String refundNo, String logisticsCompany, String logisticsNo);
+    RefundOrder execute(Long refundId, String refundNo);
+    RefundOrder successByRefundNo(String refundNo);
+    RefundOrder failByRefundNo(String refundNo, String failReason);
     RefundOrder get(Long refundId, String refundNo);
 }

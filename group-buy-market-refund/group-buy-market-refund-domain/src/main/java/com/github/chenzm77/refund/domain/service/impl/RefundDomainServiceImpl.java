@@ -19,50 +19,68 @@ public class RefundDomainServiceImpl implements RefundDomainService {
     @Override
     public RefundOrder apply(Long orderId, Long userId, String reason) {
         RefundOrder existing = refundOrderRepository.findByOrderId(orderId);
-        if (existing != null) {
+        if (existing != null)
             return existing;
-        }
-        RefundOrder refundOrder = RefundOrder.apply(UUID.randomUUID().toString().replace("-", ""), orderId, userId, reason);
-        refundOrderRepository.save(refundOrder);
-        return refundOrder;
+        RefundOrder order = RefundOrder.apply(UUID.randomUUID().toString().replace("-", ""), orderId, userId, reason);
+        refundOrderRepository.save(order);
+        return order;
     }
 
     @Override
     public RefundOrder approve(Long refundId, Long approveUserId) {
-        RefundOrder refundOrder = get(refundId, null);
-        refundOrder.approve(approveUserId);
-        refundOrderRepository.update(refundOrder);
-        return refundOrder;
+        RefundOrder o = get(refundId, null);
+        o.approve(approveUserId);
+        refundOrderRepository.update(o);
+        return o;
     }
 
     @Override
     public RefundOrder reject(Long refundId, String rejectReason) {
-        RefundOrder refundOrder = get(refundId, null);
-        refundOrder.reject(rejectReason);
-        refundOrderRepository.update(refundOrder);
-        return refundOrder;
+        RefundOrder o = get(refundId, null);
+        o.reject(rejectReason);
+        refundOrderRepository.update(o);
+        return o;
     }
 
     @Override
-    public RefundOrder execute(Long refundId) {
-        RefundOrder refundOrder = get(refundId, null);
-        refundOrder.refunding();
-        refundOrderRepository.update(refundOrder);
-        return refundOrder;
+    public RefundOrder shipGoods(Long refundId, String refundNo, String logisticsCompany, String logisticsNo) {
+        RefundOrder o = get(refundId, refundNo);
+        o.shipGoods(logisticsCompany, logisticsNo);
+        refundOrderRepository.update(o);
+        return o;
     }
 
     @Override
-    public RefundOrder success(Long refundId) {
-        RefundOrder refundOrder = get(refundId, null);
-        refundOrder.success();
-        refundOrderRepository.update(refundOrder);
-        return refundOrder;
+    public RefundOrder execute(Long refundId, String refundNo) {
+        RefundOrder o = get(refundId, refundNo);
+        o.refunding();
+        refundOrderRepository.update(o);
+        return o;
+    }
+
+    @Override
+    public RefundOrder successByRefundNo(String refundNo) {
+        RefundOrder o = get(null, refundNo);
+        o.success();
+        refundOrderRepository.update(o);
+        return o;
+    }
+
+    @Override
+    public RefundOrder failByRefundNo(String refundNo, String failReason) {
+        RefundOrder o = get(null, refundNo);
+        o.fail(failReason);
+        refundOrderRepository.update(o);
+        return o;
     }
 
     @Override
     public RefundOrder get(Long refundId, String refundNo) {
-        RefundOrder refundOrder = refundId != null ? refundOrderRepository.findById(refundId) : refundOrderRepository.findByRefundNo(refundNo);
-        if (refundOrder == null) throw new AppException(ResponseCode.REFUND_NOT_FOUND.getCode(), ResponseCode.REFUND_NOT_FOUND.getInfo());
-        return refundOrder;
+        RefundOrder o = refundId != null
+                ? refundOrderRepository.findById(refundId)
+                : refundOrderRepository.findByRefundNo(refundNo);
+        if (o == null)
+            throw new AppException(ResponseCode.REFUND_NOT_FOUND.getCode(), ResponseCode.REFUND_NOT_FOUND.getInfo());
+        return o;
     }
 }

@@ -125,20 +125,28 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         cas(orderId, Constants.OrderStatus.WAIT_SHIP, Constants.OrderStatus.SHIPPED);
     }
     @Override
+    public void markArrived(Long orderId) {
+        cas(orderId, Constants.OrderStatus.SHIPPED, Constants.OrderStatus.ARRIVED);
+    }
+    @Override
     public void markReceived(Long orderId) {
-        cas(orderId, Constants.OrderStatus.SHIPPED, Constants.OrderStatus.RECEIVED);
+        cas(orderId, Constants.OrderStatus.ARRIVED, Constants.OrderStatus.RECEIVED);
     }
     @Override
     public void markRefundApplying(Long orderId) {
-        cas(orderId, null, Constants.OrderStatus.REFUND_APPLYING);
+        cas(orderId, Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING);
     }
     @Override
     public void markRefunding(Long orderId) {
-        cas(orderId, null, Constants.OrderStatus.REFUNDING);
+        cas(orderId, Constants.OrderStatus.REFUND_APPLYING, Constants.OrderStatus.REFUNDING);
+    }
+    @Override
+    public void markRefundRejected(Long orderId) {
+        cas(orderId, Constants.OrderStatus.REFUND_APPLYING, Constants.OrderStatus.REFUND_REJECTED);
     }
     @Override
     public void markRefunded(Long orderId) {
-        cas(orderId, null, Constants.OrderStatus.REFUNDED);
+        cas(orderId, Constants.OrderStatus.REFUNDING, Constants.OrderStatus.REFUNDED);
     }
 
     private void cas(Long orderId, String from, String to) {

@@ -40,8 +40,16 @@ public class FulfillmentOrder implements Serializable {
         touch();
     }
 
-    public void receive() {
+    /** 管理员确认到货：SHIPPED → ARRIVED */
+    public void arrive() {
         mustBe(Constants.FulfillmentStatus.SHIPPED);
+        this.status = Constants.FulfillmentStatus.ARRIVED;
+        touch();
+    }
+
+    /** 用户确认收货：ARRIVED → RECEIVED */
+    public void receive() {
+        mustBe(Constants.FulfillmentStatus.ARRIVED);
         this.receiveTime = Instant.now().getEpochSecond();
         this.status = Constants.FulfillmentStatus.RECEIVED;
         touch();

@@ -14,6 +14,10 @@ public class RefundOrderPO {
     private Long approveTime;
     private String rejectReason;
     private String failReason;
+    private String returnLogisticsCompany;
+    private String returnLogisticsNo;
+    private Long returnShipTime;
+    private Long refundTime;
     private Long createTime;
     private Long updateTime;
 }

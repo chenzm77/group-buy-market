@@ -1,5 +1,6 @@
 package com.github.chenzm77.fulfillment.domain.service.impl;
 
+import com.github.chenzm77.fulfillment.domain.acl.OrderProvider;
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
 import com.github.chenzm77.fulfillment.domain.fulfillment.repository.FulfillmentOrderRepository;
 import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
@@ -14,14 +15,20 @@ public class FulfillmentDomainServiceImpl implements FulfillmentDomainService {
 
     @Resource
     private FulfillmentOrderRepository fulfillmentOrderRepository;
+    @Resource
+    private OrderProvider orderProvider;
 
     @Override
-    public FulfillmentOrder create(Long orderId, Long userId, String addressSnapshot) {
+    public FulfillmentOrder createByOrder(Long orderId) {
+        // 幂等
         FulfillmentOrder existing = fulfillmentOrderRepository.findByOrderId(orderId);
         if (existing != null) {
             return existing;
         }
-        FulfillmentOrder order = FulfillmentOrder.create(orderId, userId, addressSnapshot);
+        // 查订单获取 userId + 地址
+        OrderProvider.OrderInfo orderInfo = orderProvider.getOrderInfo(orderId);
+        FulfillmentOrder order = FulfillmentOrder.create(orderId, orderInfo.getUserId(),
+                "addressId=" + orderInfo.getAddressId());
         fulfillmentOrderRepository.save(order);
         return order;
     }
@@ -30,6 +37,14 @@ public class FulfillmentDomainServiceImpl implements FulfillmentDomainService {
     public FulfillmentOrder ship(Long orderId, String logisticsCompany, String logisticsNo) {
         FulfillmentOrder order = get(orderId);
         order.ship(logisticsCompany, logisticsNo);
+        fulfillmentOrderRepository.update(order);
+        return order;
+    }
+
+    @Override
+    public FulfillmentOrder arrive(Long orderId) {
+        FulfillmentOrder order = get(orderId);
+        order.arrive();
         fulfillmentOrderRepository.update(order);
         return order;
     }

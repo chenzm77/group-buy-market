@@ -47,7 +47,10 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
     private RefundOrder toEntity(RefundOrderPO po) {
         return RefundOrder.builder().id(po.getId()).refundNo(po.getRefundNo()).orderId(po.getOrderId()).userId(po.getUserId())
                 .reason(po.getReason()).status(po.getStatus()).approveUserId(po.getApproveUserId()).approveTime(po.getApproveTime())
-                .rejectReason(po.getRejectReason()).failReason(po.getFailReason()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
+                .rejectReason(po.getRejectReason()).failReason(po.getFailReason())
+                .returnLogisticsCompany(po.getReturnLogisticsCompany()).returnLogisticsNo(po.getReturnLogisticsNo())
+                .returnShipTime(po.getReturnShipTime()).refundTime(po.getRefundTime())
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
     }
 
     private RefundOrderPO toPO(RefundOrder refundOrder) {
@@ -62,6 +65,10 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
         po.setApproveTime(refundOrder.getApproveTime());
         po.setRejectReason(refundOrder.getRejectReason());
         po.setFailReason(refundOrder.getFailReason());
+        po.setReturnLogisticsCompany(refundOrder.getReturnLogisticsCompany());
+        po.setReturnLogisticsNo(refundOrder.getReturnLogisticsNo());
+        po.setReturnShipTime(refundOrder.getReturnShipTime());
+        po.setRefundTime(refundOrder.getRefundTime());
         po.setCreateTime(refundOrder.getCreateTime());
         po.setUpdateTime(refundOrder.getUpdateTime());
         return po;

@@ -1,13 +1,11 @@
 package com.github.chenzm77.refund.app.service;
 
-import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
-import com.github.chenzm77.payment.api.IPaymentService;
-import com.github.chenzm77.payment.api.dto.RefundPaymentCommandDTO;
 import com.github.chenzm77.refund.api.dto.*;
+import com.github.chenzm77.refund.api.event.*;
+import com.github.chenzm77.refund.domain.event.DomainEventPublisher;
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
-import org.apache.dubbo.config.annotation.DubboReference;
+import com.github.chenzm77.refund.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,52 +16,59 @@ public class RefundApplicationService {
 
     @Resource
     private RefundDomainService refundDomainService;
-    @DubboReference(version = "1.0.0", check = false)
-    private IOrderService orderService;
-    @DubboReference(version = "1.0.0", check = false)
-    private IPaymentService paymentService;
+    @Resource
+    private DomainEventPublisher domainEventPublisher;
 
     @Transactional
     public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request, Long userId) {
-        RefundOrder refundOrder = refundDomainService.apply(request.getOrderId(), userId, request.getReason());
-        return ApplyRefundResponseDTO.builder()
-                .refundId(refundOrder.getId()).refundNo(refundOrder.getRefundNo())
-                .status(refundOrder.getStatus()).build();
+        RefundOrder o = refundDomainService.apply(request.getOrderId(), userId, request.getReason());
+        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT,
+                new RefundAppliedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()));
+        return ApplyRefundResponseDTO.builder().refundId(o.getId()).refundNo(o.getRefundNo()).status(o.getStatus()).build();
     }
 
     @Transactional
     public void approveRefund(ApproveRefundCommandDTO request) {
-        RefundOrder refundOrder = refundDomainService.approve(request.getRefundId(), request.getApproveUserId());
-        executeRefund(ExecuteRefundCommandDTO.builder().refundId(refundOrder.getId()).build());
+        RefundOrder o = refundDomainService.approve(request.getRefundId(), request.getApproveUserId());
+        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT,
+                new RefundApprovedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getApproveUserId()));
     }
 
     @Transactional
     public void rejectRefund(RejectRefundCommandDTO request) {
-        refundDomainService.reject(request.getRefundId(), request.getRejectReason());
+        RefundOrder o = refundDomainService.reject(request.getRefundId(), request.getRejectReason());
+        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT,
+                new RefundRejectedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getRejectReason()));
+    }
+
+    @Transactional
+    public void shipRefundGoods(ShipRefundGoodsCommandDTO request) {
+        refundDomainService.shipGoods(request.getRefundId(), request.getRefundNo(),
+                request.getReturnLogisticsCompany(), request.getReturnLogisticsNo());
     }
 
     @Transactional
     public void executeRefund(ExecuteRefundCommandDTO request) {
-        RefundOrder refundOrder = refundDomainService.execute(request.getRefundId());
-        com.github.chenzm77.order.api.dto.OrderDTO order = orderService.queryOrder(
-                QueryOrderRequestDTO.builder().orderId(refundOrder.getOrderId()).build());
+        RefundOrder o = refundDomainService.execute(request.getRefundId(), null);
+        // 发送 RefundPaymentCommand 给 payment 服务（MQ Command）
+        domainEventPublisher.publish(Constants.MqTopic.PAYMENT_COMMAND,
+                new com.github.chenzm77.refund.api.command.RefundPaymentCommand(
+                        o.getRefundNo(), o.getOrderId(), o.getReason()));
+    }
 
-        // 调用支付服务退款
-        paymentService.refundPayment(RefundPaymentCommandDTO.builder()
-                .refundNo(refundOrder.getRefundNo()).orderId(order.getOrderId())
-                .refundReason(refundOrder.getReason()).build());
-
-        refundDomainService.success(refundOrder.getId());
+    /** 消费 PaymentRefundedEvent：REFUNDING → SUCCESS，发布 RefundSucceededEvent */
+    @Transactional
+    public void handlePaymentRefunded(String refundNo) {
+        RefundOrder o = refundDomainService.successByRefundNo(refundNo);
+        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT,
+                new RefundSucceededEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()));
     }
 
     public RefundDTO queryRefund(QueryRefundRequestDTO request) {
-        RefundOrder refundOrder = refundDomainService.get(request.getRefundId(), request.getRefundNo());
-        return RefundDTO.builder()
-                .id(refundOrder.getId()).refundNo(refundOrder.getRefundNo())
-                .orderId(refundOrder.getOrderId()).userId(refundOrder.getUserId())
-                .reason(refundOrder.getReason()).status(refundOrder.getStatus())
-                .approveUserId(refundOrder.getApproveUserId()).approveTime(refundOrder.getApproveTime())
-                .rejectReason(refundOrder.getRejectReason()).failReason(refundOrder.getFailReason())
-                .createTime(refundOrder.getCreateTime()).updateTime(refundOrder.getUpdateTime()).build();
+        RefundOrder o = refundDomainService.get(request.getRefundId(), request.getRefundNo());
+        return RefundDTO.builder().id(o.getId()).refundNo(o.getRefundNo()).orderId(o.getOrderId()).userId(o.getUserId())
+                .reason(o.getReason()).status(o.getStatus()).approveUserId(o.getApproveUserId())
+                .approveTime(o.getApproveTime()).rejectReason(o.getRejectReason()).failReason(o.getFailReason())
+                .createTime(o.getCreateTime()).updateTime(o.getUpdateTime()).build();
     }
 }

@@ -159,6 +159,11 @@ public class OrderApplicationService {
     }
 
     @Transactional
+    public void markArrived(Long orderId) {
+        orderDomainService.markArrived(orderId);
+    }
+
+    @Transactional
     public void markReceived(Long orderId) {
         orderDomainService.markReceived(orderId);
     }
@@ -174,8 +179,30 @@ public class OrderApplicationService {
     }
 
     @Transactional
+    public void markRefundRejected(Long orderId) {
+        orderDomainService.markRefundRejected(orderId);
+    }
+
+    @Transactional
     public void markRefunded(Long orderId) {
         orderDomainService.markRefunded(orderId);
+    }
+
+    /** 退款成功后由订单服务统一中转库存和拼团 */
+    @Transactional
+    public void handleRefundSucceeded(Long orderId) {
+        orderDomainService.markRefunded(orderId);
+        Order order = orderDomainService.getOrder(orderId);
+        // 通知库存服务退款
+        domainEventPublisher.publish(Constants.MqTopic.INVENTORY_REFUND,
+                com.github.chenzm77.inventory.api.dto.RefundInventoryCommandDTO.builder()
+                        .refundId(String.valueOf(orderId)).orderId(order.getId()).skuId(order.getSkuId())
+                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build());
+        // 拼团订单通知拼团服务
+        if (order.isGroupBuy() && order.getTeamMemberId() != null) {
+            domainEventPublisher.publish(Constants.MqTopic.GROUPBUY_MEMBER_REFUND,
+                    CancelGroupMemberCommandDTO.builder().teamMemberId(order.getTeamMemberId()).build());
+        }
     }
 
     private OrderDTO toOrderDTO(Order o) {

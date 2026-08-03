@@ -1,12 +1,14 @@
 package com.github.chenzm77.fulfillment.app.service;
 
+import com.github.chenzm77.fulfillment.api.command.CreateFulfillmentCommand;
+import com.github.chenzm77.fulfillment.api.command.ReceiveFulfillmentCommand;
 import com.github.chenzm77.fulfillment.api.dto.*;
-import com.github.chenzm77.fulfillment.domain.acl.OrderProvider;
+import com.github.chenzm77.fulfillment.api.event.FulfillmentArrivedEvent;
+import com.github.chenzm77.fulfillment.api.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
 import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
+import com.github.chenzm77.fulfillment.domain.event.DomainEventPublisher;
 import com.github.chenzm77.fulfillment.types.common.Constants;
-import com.github.chenzm77.fulfillment.types.enums.ResponseCode;
-import com.github.chenzm77.fulfillment.types.exception.AppException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,24 +20,43 @@ public class FulfillmentApplicationService {
     @Resource
     private FulfillmentDomainService fulfillmentDomainService;
     @Resource
-    private OrderProvider orderProvider;
+    private DomainEventPublisher domainEventPublisher;
 
+    /** v2.0：通过 MQ Command 创建履约单 */
     @Transactional
-    public void createFulfillment(CreateFulfillmentCommandDTO request) {
-        OrderProvider.OrderInfo orderInfo = orderProvider.getOrderInfo(request.getOrderId());
-        if (!Constants.FulfillmentStatus.WAIT_SHIP.equals(orderInfo.getStatus())) {
-            throw new AppException(ResponseCode.FULFILLMENT_STATUS_INVALID.getCode(), "订单当前状态不可创建履约单");
-        }
-        fulfillmentDomainService.create(orderInfo.getOrderId(), orderInfo.getUserId(), "addressId=" + orderInfo.getAddressId());
+    public void createFulfillment(CreateFulfillmentCommand command) {
+        fulfillmentDomainService.createByOrder(command.getOrderId());
     }
 
+    /** 管理员发货，成功后发布 FulfillmentShippedEvent */
     @Transactional
     public void shipFulfillment(ShipFulfillmentCommandDTO request) {
-        fulfillmentDomainService.ship(request.getOrderId(), request.getLogisticsCompany(), request.getLogisticsNo());
+        FulfillmentOrder order = fulfillmentDomainService.ship(
+                request.getOrderId(), request.getLogisticsCompany(), request.getLogisticsNo());
+        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT,
+                new FulfillmentShippedEvent(order.getOrderId(),
+                        order.getLogisticsCompany(), order.getLogisticsNo()));
     }
 
+    /** 管理员确认到货，成功后发布 FulfillmentArrivedEvent */
     @Transactional
-    public void receiveFulfillment(ReceiveFulfillmentCommandDTO request) {
+    public void arriveFulfillment(ArriveFulfillmentCommandDTO request) {
+        FulfillmentOrder order = fulfillmentDomainService.arrive(request.getOrderId());
+        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT,
+                new FulfillmentArrivedEvent(order.getOrderId()));
+    }
+
+    /** v2.0：通过 MQ Command 确认收货（ARRIVED → RECEIVED） */
+    @Transactional
+    public void receiveFulfillment(ReceiveFulfillmentCommand command) {
+        fulfillmentDomainService.receive(command.getOrderId());
+    }
+
+
+    /** @deprecated RPC 保留但标记废弃 */
+    @Deprecated
+    @Transactional
+    public void receiveFulfillmentLegacy(ReceiveFulfillmentCommandDTO request) {
         fulfillmentDomainService.receive(request.getOrderId());
     }
 
@@ -47,8 +68,9 @@ public class FulfillmentApplicationService {
     public FulfillmentDTO queryFulfillment(QueryFulfillmentRequestDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.get(request.getOrderId());
         return FulfillmentDTO.builder().id(order.getId()).orderId(order.getOrderId()).userId(order.getUserId())
-                .addressSnapshot(order.getAddressSnapshot()).status(order.getStatus()).logisticsCompany(order.getLogisticsCompany())
-                .logisticsNo(order.getLogisticsNo()).shipTime(order.getShipTime()).receiveTime(order.getReceiveTime())
+                .addressSnapshot(order.getAddressSnapshot()).status(order.getStatus())
+                .logisticsCompany(order.getLogisticsCompany()).logisticsNo(order.getLogisticsNo())
+                .shipTime(order.getShipTime()).receiveTime(order.getReceiveTime())
                 .createTime(order.getCreateTime()).updateTime(order.getUpdateTime()).build();
     }
 }

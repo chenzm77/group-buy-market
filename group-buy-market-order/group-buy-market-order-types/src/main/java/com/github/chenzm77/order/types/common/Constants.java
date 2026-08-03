@@ -15,7 +15,7 @@ public class Constants {
         public static final String GROUPBUY_MEMBER_REFUND = "groupbuy.member.refund";
         public static final String GROUPBUY_TEAM_TIMEOUT = "groupbuy.team.timeout";
 
-        public static final String FULFILLMENT_CREATE = "fulfillment.create";
+        public static final String FULFILLMENT_CREATE = "fulfillment.command.topic";
 
         // 保留旧 topic 常量便于过渡
         @Deprecated public static final String INVENTORY_COMMAND = "inventory.command.topic";
@@ -33,9 +33,11 @@ public class Constants {
         public static final String WAIT_GROUP = "WAIT_GROUP";
         public static final String WAIT_SHIP = "WAIT_SHIP";
         public static final String SHIPPED = "SHIPPED";
+        public static final String ARRIVED = "ARRIVED";
         public static final String RECEIVED = "RECEIVED";
         public static final String CANCELLED = "CANCELLED";
         public static final String REFUND_APPLYING = "REFUND_APPLYING";
+        public static final String REFUND_REJECTED = "REFUND_REJECTED";
         public static final String REFUNDING = "REFUNDING";
         public static final String REFUNDED = "REFUNDED";
         public static final String CLOSED = "CLOSED";

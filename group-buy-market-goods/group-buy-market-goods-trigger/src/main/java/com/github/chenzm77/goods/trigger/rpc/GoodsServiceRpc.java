@@ -21,7 +21,7 @@ public class GoodsServiceRpc implements IGoodsService {
     @Override
     public ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request) {
         return goodsApplicationService.searchProducts(request);
-}
+    }
 
     @Override
     public void createSpu(SpuCommandDTO request) {
