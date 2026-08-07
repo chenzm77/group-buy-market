@@ -23,8 +23,8 @@ import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
-import com.github.chenzm77.goods.domain.product.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
+import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,14 +47,11 @@ public class GoodsApplicationService {
     private DomainEventPublisher domainEventPublisher;
 
     @Resource
-    private GroupBuyActivityStatsProvider groupBuyActivityStatsProvider;
+    private GoodsDomainService goodsDomainService;
 
     public ProductDetailDTO queryProductDetail(Long spuId) {
-        Spu spu = productDomainService.getProductDetail(spuId);
-        Activity activity = activityDomainService.getCurrentActivity(spuId);
-        GroupBuyShopDetail groupBuyDetail = activity == null ? null
-                : groupBuyActivityStatsProvider.queryShopDetail(activity.getId());
-        return toDetailDTO(spu, activity, groupBuyDetail);
+        GoodsDomainService.ProductDetailResult result = goodsDomainService.queryProductDetail(spuId);
+        return toDetailDTO(result.getSpu(), result.getActivity(), result.getGroupBuyDetail());
     }
 
     @Transactional

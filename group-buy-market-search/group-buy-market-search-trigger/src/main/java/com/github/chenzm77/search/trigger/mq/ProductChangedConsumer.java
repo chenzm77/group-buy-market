@@ -1,32 +1,25 @@
 package com.github.chenzm77.search.trigger.mq;
 
 import com.github.chenzm77.search.app.service.SearchApplicationService;
+import com.github.chenzm77.search.trigger.mq.dto.ProductChangedEventMessage;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
-import java.util.Map;
 
 @Component
 @RocketMQMessageListener(topic = "goods.event.topic",
         consumerGroup = "search-product-changed-consumer")
-public class ProductChangedConsumer implements RocketMQListener<Map> {
+public class ProductChangedConsumer implements RocketMQListener<ProductChangedEventMessage> {
 
     @Resource
     private SearchApplicationService searchApplicationService;
 
     @Override
-    public void onMessage(Map event) {
-        Long spuId = toLong(event.get("spuId"));
-        String changeType = event.get("changeType") != null ? event.get("changeType").toString() : null;
-        if (spuId != null && changeType != null) {
-            searchApplicationService.handleProductChanged(spuId, changeType);
+    public void onMessage(ProductChangedEventMessage message) {
+        if (message.getSpuId() != null && message.getChangeType() != null) {
+            searchApplicationService.handleProductChanged(message.getSpuId(), message.getChangeType());
         }
-    }
-
-    private Long toLong(Object v) {
-        if (v instanceof Number) return ((Number) v).longValue();
-        return null;
     }
 }
