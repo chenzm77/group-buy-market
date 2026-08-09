@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/MarkGroupMemberPaid-v1.json",
+  "title": "MarkGroupMemberPaid",
+  "description": "MarkGroupMemberPaid (Command groupbuy schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "teamId",
+    "teamMemberId",
+    "paidAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "teamId": {
+      "type": "integer"
+    },
+    "teamMemberId": {
+      "type": "integer"
+    },
+    "paidAt": {
+      "type": "integer"
+    }
+  }
+}

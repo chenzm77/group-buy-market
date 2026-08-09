@@ -6,6 +6,9 @@ public interface StockRepository {
 
     Stock findBySkuId(Long skuId);
 
+    /** 批量查询库存 */
+    java.util.List<Stock> findBySkuIds(java.util.List<Long> skuIds);
+
     void save(Stock stock);
 
     /** CAS更新: 锁定库存 availableStock-quantity, lockedStock+quantity */

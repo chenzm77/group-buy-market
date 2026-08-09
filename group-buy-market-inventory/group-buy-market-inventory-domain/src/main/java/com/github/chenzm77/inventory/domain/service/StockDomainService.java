@@ -43,4 +43,10 @@ public interface StockDomainService {
      * 扫描 LOCK_PROCESSING 超时记录，释放库存。
      */
     int compensateGhostLocks(long timeoutSeconds);
+
+    /** 撤销预留（订单创建失败/补偿）：LOCK_PROCESSING→COMPENSATED；已绑定 LOCKED→RELEASED */
+    void cancelReservation(String requestId, String reason);
+
+    /** 查询预留状态 */
+    OrderInventory getOrderInventory(String requestId);
 }

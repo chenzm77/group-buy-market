@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/order/OrderReadyToShip-v1.json",
+  "title": "OrderReadyToShip",
+  "description": "OrderReadyToShip (Event order schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "spuId",
+    "skuId",
+    "orderType",
+    "quantity"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "spuId": {
+      "type": "integer"
+    },
+    "skuId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "orderType": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "integer"
+    }
+  }
+}

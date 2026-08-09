@@ -1,0 +1,25 @@
+package com.github.chenzm77.marketing.trigger.mq;
+
+import com.github.chenzm77.marketing.app.message.ReleaseCouponCommand;
+import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
+import org.apache.rocketmq.spring.core.RocketMQListener;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.Resource;
+
+/** 取消释放：marketing.command.topic:ReleaseCoupon → LOCKED→AVAILABLE/EXPIRED */
+@Component
+@RocketMQMessageListener(topic = "marketing.command.topic",
+        selectorExpression = "ReleaseCoupon",
+        consumerGroup = "marketing-release-coupon-v1")
+public class ReleaseCouponConsumer implements RocketMQListener<ReleaseCouponCommand> {
+
+    @Resource
+    private MarketingApplicationService marketingApplicationService;
+
+    @Override
+    public void onMessage(ReleaseCouponCommand message) {
+        marketingApplicationService.handleReleaseCoupon(message);
+    }
+}

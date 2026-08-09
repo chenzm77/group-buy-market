@@ -13,6 +13,12 @@ public interface GroupBuyProvider {
 
     void bindOrder(Long teamMemberId, Long orderId);
 
+    /** v2.1：按 requestId 绑定订单 */
+    void bindGroupOrder(String requestId, Long orderId);
+
+    /** v2.1：撤销团位预留 */
+    void cancelGroupReservation(String requestId, String reason);
+
     void memberPaid(Long teamMemberId);
 
     @Data

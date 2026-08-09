@@ -9,6 +9,9 @@ public interface StockMapper {
 
     StockPO selectBySkuId(Long skuId);
 
+    /** 批量查询库存 */
+    java.util.List<StockPO> selectBySkuIds(@org.apache.ibatis.annotations.Param("skuIds") java.util.List<Long> skuIds);
+
     void insert(StockPO po);
 
     /** CAS: available = available - quantity, locked = locked + quantity, WHERE available >= quantity */

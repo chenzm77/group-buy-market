@@ -23,6 +23,7 @@ public class OrderProviderImpl implements OrderProvider {
                 .orderType(data.getOrderType())
                 .skuId(data.getSkuId())
                 .amount(data.getAmount())
+                .payableAmount(data.getPayableAmount())
                 .status(data.getStatus())
                 .build();
     }

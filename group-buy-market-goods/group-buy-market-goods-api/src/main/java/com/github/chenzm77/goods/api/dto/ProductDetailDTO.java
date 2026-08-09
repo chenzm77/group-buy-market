@@ -28,4 +28,10 @@ public class ProductDetailDTO implements Serializable {
     private ActivityDTO activity;
     private ActivityStatsDTO activityStats;
     private List<WaitingTeamDTO> topWaitingTeams;
+    /** v2.1：库存服务是否可用（不可用时禁止购买） */
+    private Boolean inventoryAvailable;
+    /** v2.1：拼团统计是否可用 */
+    private Boolean groupbuyStatsAvailable;
+    /** v2.1：券展示是否可用（marketing 扩展点） */
+    private Boolean couponInfoAvailable;
 }

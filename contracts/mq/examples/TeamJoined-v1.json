@@ -1,0 +1,19 @@
+{
+  "messageId": "01JEXAMPLEMESSAGEID000000000000000",
+  "messageType": "TeamJoined",
+  "schemaVersion": 1,
+  "source": "groupbuy",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "TeamJoined:10001",
+  "payload": {
+    "teamId": 20001,
+    "teamMemberId": 20001,
+    "activityId": 20001,
+    "skuId": 20001,
+    "userId": 20001,
+    "lockedCount": 20001,
+    "remainingSlots": 20001
+  }
+}

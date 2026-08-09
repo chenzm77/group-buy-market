@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/goods/ProductChanged-v1.json",
+  "title": "ProductChanged",
+  "description": "ProductChanged (Event goods schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "spuId",
+    "changeType"
+  ],
+  "properties": {
+    "spuId": {
+      "type": "integer"
+    },
+    "changeType": {
+      "type": "string"
+    }
+  }
+}

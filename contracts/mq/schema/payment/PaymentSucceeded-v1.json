@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/payment/PaymentSucceeded-v1.json",
+  "title": "PaymentSucceeded",
+  "description": "PaymentSucceeded (Event payment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "paymentNo",
+    "orderId",
+    "paidAmount",
+    "channel",
+    "paidAt"
+  ],
+  "properties": {
+    "paymentNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "paidAmount": {
+      "type": "integer"
+    },
+    "channel": {
+      "type": "string"
+    },
+    "paidAt": {
+      "type": "integer"
+    }
+  }
+}

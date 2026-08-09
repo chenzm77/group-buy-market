@@ -8,9 +8,20 @@ public interface IGroupBuyService {
     /** 商品详情页拼团数据（同步） */
     ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request);
 
+    // ===== v2.1 对称预留接口 =====
     /** 占团位-开团/参团（同步，订单创建前必须确认） */
-    OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request);
+    OccupyTeamSeatResponseDTO reserveTeamSeat(OccupyTeamSeatCommandDTO request);
 
-    /** 订单创建后绑定 orderId（同步，必须尽快绑定） */
+    /** 订单创建后按 requestId 绑定 orderId（同步，必须尽快绑定） */
+    void bindGroupOrder(BindGroupOrderRequestDTO request);
+
+    /** 撤销预留（订单创建失败/补偿） */
+    void cancelGroupReservation(CancelGroupReservationRequestDTO request);
+
+    /** 查询预留状态 */
+    GroupReservationDTO queryGroupReservation(QueryGroupReservationRequestDTO request);
+
+    // ===== 旧接口（迁移后废弃） =====
+    OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request);
     void bindOrder(BindGroupOrderCommandDTO request);
 }

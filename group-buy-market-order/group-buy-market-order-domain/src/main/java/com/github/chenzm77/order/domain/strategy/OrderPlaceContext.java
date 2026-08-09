@@ -21,4 +21,5 @@ public class OrderPlaceContext {
     private Long activityId;
     private Long teamId;
     private String groupAction;
+    private Integer groupSize;
 }

@@ -16,4 +16,10 @@ public class RocketMqDomainEventPublisher implements DomainEventPublisher {
     public void publish(String topic, Object event) {
         rocketMQTemplate.convertAndSend(topic, event);
     }
+
+    @Override
+    public void publish(String topic, String tag, Object event) {
+        // v2.1：精确 Tag 发送（如 FulfillmentShipped/FulfillmentArrived），order 端按 Tag 订阅
+        rocketMQTemplate.convertAndSend(topic + ":" + tag, event);
+    }
 }

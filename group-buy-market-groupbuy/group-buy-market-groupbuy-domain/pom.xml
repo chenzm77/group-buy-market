@@ -13,5 +13,10 @@
         <dependency><groupId>javax.annotation</groupId><artifactId>javax.annotation-api</artifactId></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-types</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-api</artifactId><version>${project.version}</version></dependency>
+            <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

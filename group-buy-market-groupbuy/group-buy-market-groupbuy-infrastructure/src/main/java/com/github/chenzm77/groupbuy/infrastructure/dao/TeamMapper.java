@@ -9,6 +9,9 @@ public interface TeamMapper {
     GroupTeamPO selectById(Long id);
     void insert(GroupTeamPO po);
     int casOccupySeat(@Param("teamId") Long teamId, @Param("targetCount") Integer targetCount);
+
+    /** 释放一个占位：locked_count - 1 WHERE locked_count > 0 */
+    int releaseSeat(@Param("teamId") Long teamId);
     int casUpdateStatus(@Param("teamId") Long teamId, @Param("fromStatus") String fromStatus, @Param("toStatus") String toStatus);
     /** 直接更新团状态（终态操作如超时关团，不需要 CAS） */
     int updateStatus(@Param("teamId") Long teamId, @Param("status") String status);

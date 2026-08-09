@@ -1,0 +1,16 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "ProductSalesChanged",
+  "schemaVersion": 1,
+  "source": "goods",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "ProductSalesChanged:10001",
+  "payload": {
+    "effectiveSaleQuantity": 20001,
+    "refundedQuantity": 20001,
+    "netSaleQuantity": 20001,
+    "projectionVersion": 20001
+  }
+}

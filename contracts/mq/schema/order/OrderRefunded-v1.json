@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/order/OrderRefunded-v1.json",
+  "title": "OrderRefunded",
+  "description": "OrderRefunded (Event order schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId",
+    "spuId",
+    "skuId",
+    "orderType",
+    "quantity"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "spuId": {
+      "type": "integer"
+    },
+    "skuId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "orderType": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "integer"
+    }
+  }
+}

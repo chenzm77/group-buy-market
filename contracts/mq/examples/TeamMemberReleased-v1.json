@@ -1,0 +1,20 @@
+{
+  "messageId": "01JEXAMPLEMESSAGEID000000000000000",
+  "messageType": "TeamMemberReleased",
+  "schemaVersion": 1,
+  "source": "groupbuy",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "TeamMemberReleased:10001",
+  "payload": {
+    "teamId": 20001,
+    "teamMemberId": 20001,
+    "activityId": 20001,
+    "skuId": 20001,
+    "userId": 20001,
+    "previousStatus": "PENDING_ORDER",
+    "remainingSlots": 20001,
+    "reason": "EXAMPLE"
+  }
+}

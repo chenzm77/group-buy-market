@@ -54,6 +54,7 @@ public class GoodsProviderImpl implements GoodsProvider {
                 .spuId(spuId).skuId(skuId)
                 .skuPrice(skuPrice).activityItemPrice(activityItemPrice)
                 .spuOnShelf(spuOnShelf).activityValid(activityValid)
+                .groupSize(detail.getActivity() == null ? null : detail.getActivity().getGroupSize())
                 .build();
     }
 }

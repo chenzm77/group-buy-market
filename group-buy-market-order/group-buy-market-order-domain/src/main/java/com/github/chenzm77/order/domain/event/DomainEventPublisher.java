@@ -5,5 +5,8 @@ public interface DomainEventPublisher {
 
     void publish(String topic, Object payload);
 
+    /** 发送到 topic:tag，消费者按精确 Tag 订阅 */
+    void publish(String topic, String tag, Object payload);
+
     void sendDelayMessage(String topic, Object payload, int delaySeconds);
 }

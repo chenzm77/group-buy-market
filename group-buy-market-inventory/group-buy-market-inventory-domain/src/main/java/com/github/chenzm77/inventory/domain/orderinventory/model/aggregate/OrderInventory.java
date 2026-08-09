@@ -125,6 +125,22 @@ public class OrderInventory implements Serializable {
     }
 
     /**
+     * 主动撤销预留（订单创建失败/补偿）：
+     * LOCK_PROCESSING → COMPENSATED，立即生效不要求超时。
+     */
+    public boolean cancelReservation() {
+        if (isCompensated()) {
+            return false; // 幂等
+        }
+        if (!isLockProcessing()) {
+            return false;
+        }
+        this.status = Constants.OrderInventoryStatus.COMPENSATED;
+        this.updateTime = now();
+        return true;
+    }
+
+    /**
      * 幽灵锁单补偿。
      * LOCK_PROCESSING（超时）→ COMPENSATED
      */

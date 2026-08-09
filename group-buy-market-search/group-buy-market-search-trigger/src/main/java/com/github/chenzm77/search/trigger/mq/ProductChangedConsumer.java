@@ -10,7 +10,8 @@ import javax.annotation.Resource;
 
 @Component
 @RocketMQMessageListener(topic = "goods.event.topic",
-        consumerGroup = "search-product-changed-consumer")
+        selectorExpression = "ProductChanged",
+        consumerGroup = "search-product-changed-v1")
 public class ProductChangedConsumer implements RocketMQListener<ProductChangedEventMessage> {
 
     @Resource

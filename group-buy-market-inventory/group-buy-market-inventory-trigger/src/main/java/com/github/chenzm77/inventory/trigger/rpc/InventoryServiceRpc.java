@@ -1,14 +1,7 @@
 package com.github.chenzm77.inventory.trigger.rpc;
 
 import com.github.chenzm77.inventory.api.IInventoryService;
-import com.github.chenzm77.inventory.api.dto.ConfirmInventoryCommandDTO;
-import com.github.chenzm77.inventory.api.dto.LockInventoryCommandDTO;
-import com.github.chenzm77.inventory.api.dto.LockInventoryResponseDTO;
-import com.github.chenzm77.inventory.api.dto.MarkDeductionSuccessCommandDTO;
-import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
-import com.github.chenzm77.inventory.api.dto.RefundInventoryCommandDTO;
-import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
-import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
+import com.github.chenzm77.inventory.api.dto.*;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 
@@ -19,6 +12,31 @@ public class InventoryServiceRpc implements IInventoryService {
 
     @Resource
     private InventoryApplicationService inventoryApplicationService;
+
+    @Override
+    public java.util.List<SaleableInventoryDTO> batchQuerySaleableInventory(java.util.List<Long> skuIds, Long activityId) {
+        return inventoryApplicationService.batchQuerySaleableInventory(skuIds, activityId);
+    }
+
+    @Override
+    public ReserveInventoryResponseDTO reserveInventory(ReserveInventoryRequestDTO request) {
+        return inventoryApplicationService.reserveInventory(request);
+    }
+
+    @Override
+    public void bindOrderInventory(BindOrderInventoryRequestDTO request) {
+        inventoryApplicationService.bindOrderInventory(request);
+    }
+
+    @Override
+    public void cancelInventoryReservation(CancelInventoryReservationRequestDTO request) {
+        inventoryApplicationService.cancelInventoryReservation(request);
+    }
+
+    @Override
+    public InventoryReservationDTO queryInventoryReservation(QueryInventoryReservationRequestDTO request) {
+        return inventoryApplicationService.queryInventoryReservation(request);
+    }
 
     @Override
     public LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request) {

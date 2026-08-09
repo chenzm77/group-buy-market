@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/TeamSucceeded-v1.json",
+  "title": "TeamSucceeded",
+  "description": "TeamSucceeded (Event groupbuy schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "teamId",
+    "activityId",
+    "skuId",
+    "teamSize",
+    "orderIds"
+  ],
+  "properties": {
+    "teamId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "skuId": {
+      "type": "integer"
+    },
+    "teamSize": {
+      "type": "integer"
+    },
+    "orderIds": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    }
+  }
+}

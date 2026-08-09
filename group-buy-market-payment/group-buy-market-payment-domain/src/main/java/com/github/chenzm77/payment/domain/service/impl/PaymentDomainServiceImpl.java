@@ -58,11 +58,17 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
             return existing;
         }
 
+        // 2.1 v2.1：支付金额读取订单权威 payableAmount；零元订单禁止创建支付单（由 order 本地零元完成分支处理）
+        Long payableAmount = orderInfo.getPayableAmount();
+        if (payableAmount == null || payableAmount <= 0) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "订单应付金额无效，零元订单无需支付");
+        }
+
         // 3. 创建支付单
         String paymentNo = UUID.randomUUID().toString().replace("-", "");
         PaymentOrder paymentOrder = PaymentOrder.init(
                 orderId, paymentNo, channel == null ? Constants.PaymentChannel.ALIPAY : channel,
-                orderInfo.getAmount(), buildSubject(orderId));
+                payableAmount, buildSubject(orderId));
         paymentOrderRepository.save(paymentOrder);
         PaymentOrder saved = paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
 

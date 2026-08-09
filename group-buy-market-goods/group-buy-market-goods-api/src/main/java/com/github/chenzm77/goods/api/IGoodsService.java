@@ -7,6 +7,9 @@ public interface IGoodsService {
 
     ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request);
 
+    /** v2.1：搜索索引专用快照（不调用 groupbuy/marketing/inventory） */
+    ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request);
+
     void createSpu(SpuCommandDTO request);
 
     void updateSpu(SpuCommandDTO request);

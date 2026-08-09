@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/marketing/RestoreCoupon-v1.json",
+  "title": "RestoreCoupon",
+  "description": "RestoreCoupon (Command marketing schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId",
+    "userCouponId",
+    "reason"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "userCouponId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

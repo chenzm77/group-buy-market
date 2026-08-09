@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/FulfillmentArrived-v1.json",
+  "title": "FulfillmentArrived",
+  "description": "FulfillmentArrived (Event fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "arrivedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "arrivedAt": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 package com.github.chenzm77.order.domain.order.model.aggregate;
 
+import com.github.chenzm77.order.domain.pricing.PriceQuote;
+import com.github.chenzm77.order.domain.pricing.PriceSnapshot;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.order.types.exception.AppException;
@@ -24,8 +26,21 @@ public class Order implements Serializable {
     private Long teamId;
     private Long teamMemberId;
     private Integer quantity;
+    /** 兼容镜像：定义为 payableAmount 的别名，历史数据与 payableAmount 相同；新代码以 payableAmount 为权威 */
     private Long amount;
     private Long addressId;
+    /** v2.1：使用的用户券（可选） */
+    private Long userCouponId;
+    /** v2.1：权威计价字段 */
+    private Long originalAmount;
+    private Long activityDiscountAmount;
+    private Long couponDiscountAmount;
+    private Long payableAmount;
+    private String priceRuleVersion;
+    /** v2.1：价格快照 JSON（PriceSnapshot） */
+    private String priceSnapshotJson;
+    /** 乐观锁版本 */
+    private Long version;
     private String status;
     private Long createTime;
     private Long updateTime;
@@ -40,8 +55,60 @@ public class Order implements Serializable {
                 .spuId(spuId).skuId(skuId).activityId(activityId)
                 .teamId(teamId).teamMemberId(teamMemberId)
                 .quantity(quantity).amount(amount).addressId(addressId)
+                .version(0L)
                 .status(Constants.OrderStatus.CREATED)
                 .createTime(now).updateTime(now).build();
+    }
+
+    // ===== Saga 内部创建态 =====
+
+    /** v2.1：以 CREATING 内部态创建（资源绑定完成前不可见/不可支付），绑定成功后 markCreated */
+    public static Order createCreating(String requestId, Long userId, String orderType, Long spuId, Long skuId,
+                                       Long activityId, Long teamId, Long teamMemberId,
+                                       Integer quantity, Long amount, Long addressId) {
+        Order o = create(requestId, userId, orderType, spuId, skuId,
+                activityId, teamId, teamMemberId, quantity, amount, addressId);
+        o.status = Constants.OrderStatus.CREATING;
+        return o;
+    }
+
+    /** CREATING → CREATED：全部资源绑定成功后 */
+    public void markCreated() {
+        mustBe(Constants.OrderStatus.CREATING);
+        this.status = Constants.OrderStatus.CREATED;
+        touch();
+    }
+
+    /** CREATING → CREATE_FAILED：创建流程失败 */
+    public void markCreateFailed() {
+        mustBe(Constants.OrderStatus.CREATING);
+        this.status = Constants.OrderStatus.CREATE_FAILED;
+        touch();
+    }
+
+    // ===== v2.1 权威计价 =====
+
+    /** 应用权威计价快照：写入结构化价格列 + 价格快照 JSON；amount 保持 payableAmount 兼容镜像 */
+    public void applyPrice(PriceQuote quote) {
+        this.originalAmount = quote.getGoodsOriginalAmount();
+        this.activityDiscountAmount = quote.getActivityDiscountAmount();
+        this.couponDiscountAmount = quote.getCouponDiscountAmount();
+        this.payableAmount = quote.getPayableAmount();
+        this.priceRuleVersion = quote.getPriceRuleVersion();
+        this.amount = quote.getPayableAmount();
+        this.priceSnapshotJson = PriceSnapshot.of(quote).toJson();
+        this.version = 0L;
+        touch();
+    }
+
+    /** 反序列化价格快照 */
+    public PriceSnapshot getPriceSnapshot() {
+        return PriceSnapshot.fromJson(this.priceSnapshotJson);
+    }
+
+    /** 是否零元订单（应付金额为 0） */
+    public boolean isZeroPay() {
+        return this.payableAmount != null && this.payableAmount == 0L;
     }
 
     // ===== 业务动作方法 =====

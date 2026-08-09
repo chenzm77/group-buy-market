@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/marketing/ReleaseCoupon-v1.json",
+  "title": "ReleaseCoupon",
+  "description": "ReleaseCoupon (Command marketing schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "userCouponId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "userCouponId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

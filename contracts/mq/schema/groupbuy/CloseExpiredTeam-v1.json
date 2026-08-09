@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/CloseExpiredTeam-v1.json",
+  "title": "CloseExpiredTeam",
+  "description": "CloseExpiredTeam (Command groupbuy schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "teamId",
+    "expectedExpireAt"
+  ],
+  "properties": {
+    "teamId": {
+      "type": "integer"
+    },
+    "expectedExpireAt": {
+      "type": "integer"
+    }
+  }
+}

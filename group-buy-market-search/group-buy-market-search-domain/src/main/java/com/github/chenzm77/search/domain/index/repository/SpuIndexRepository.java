@@ -8,6 +8,9 @@ public interface SpuIndexRepository {
 
     void save(SpuIndexDoc doc);
 
+    /** 按 spuId 查文档（销量局部更新用） */
+    SpuIndexDoc findById(Long spuId);
+
     void delete(Long spuId);
 
     SearchResult search(String keyword, String queryType, Integer page);

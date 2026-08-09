@@ -19,6 +19,26 @@ public class GroupBuyServiceRpc implements IGroupBuyService {
     }
 
     @Override
+    public OccupyTeamSeatResponseDTO reserveTeamSeat(OccupyTeamSeatCommandDTO request) {
+        return groupBuyApplicationService.occupyTeamSeat(request);
+    }
+
+    @Override
+    public void bindGroupOrder(BindGroupOrderRequestDTO request) {
+        groupBuyApplicationService.bindGroupOrder(request);
+    }
+
+    @Override
+    public void cancelGroupReservation(CancelGroupReservationRequestDTO request) {
+        groupBuyApplicationService.cancelGroupReservation(request);
+    }
+
+    @Override
+    public GroupReservationDTO queryGroupReservation(QueryGroupReservationRequestDTO request) {
+        return groupBuyApplicationService.queryGroupReservation(request);
+    }
+
+    @Override
     public OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request) {
         return groupBuyApplicationService.occupyTeamSeat(request);
     }

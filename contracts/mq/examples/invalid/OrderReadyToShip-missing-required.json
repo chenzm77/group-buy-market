@@ -1,0 +1,17 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "OrderReadyToShip",
+  "schemaVersion": 1,
+  "source": "order",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "OrderReadyToShip:10001",
+  "payload": {
+    "spuId": 20001,
+    "skuId": 20001,
+    "activityId": 20001,
+    "orderType": "NORMAL",
+    "quantity": 20001
+  }
+}

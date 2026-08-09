@@ -2,6 +2,7 @@ package com.github.chenzm77.groupbuy.trigger.mq;
 
 import com.github.chenzm77.groupbuy.api.dto.CloseTimeoutTeamCommandDTO;
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
+import com.github.chenzm77.groupbuy.trigger.mq.message.CloseExpiredTeamMessage;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
@@ -9,20 +10,20 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 
-/**
- * 团超时关团 MQ 消费者。
- * v2.0：closeTimeoutTeam 从同步 RPC 改为 MQ 异步消费。
- */
+/** v2.1：groupbuy.command.topic:CloseExpiredTeam（本地消息模型，不共享 RPC DTO） */
 @Component
-@RocketMQMessageListener(topic = Constants.MqTopic.GROUP_TEAM_TIMEOUT,
-        consumerGroup = "groupbuy-timeout-consumer")
-public class GroupTeamTimeoutConsumer implements RocketMQListener<CloseTimeoutTeamCommandDTO> {
+@RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
+        selectorExpression = Constants.MqTag.CLOSE_EXPIRED_TEAM,
+        consumerGroup = "groupbuy-close-expired-team-v1")
+public class GroupTeamTimeoutConsumer implements RocketMQListener<CloseExpiredTeamMessage> {
 
     @Resource
     private GroupBuyApplicationService groupBuyApplicationService;
 
     @Override
-    public void onMessage(CloseTimeoutTeamCommandDTO message) {
-        groupBuyApplicationService.closeTimeoutTeam(message);
+    public void onMessage(CloseExpiredTeamMessage message) {
+        groupBuyApplicationService.closeTimeoutTeam(CloseTimeoutTeamCommandDTO.builder()
+                .teamId(message.getTeamId()).expectedExpireAt(message.getExpectedExpireAt())
+                .build());
     }
 }

@@ -137,6 +137,11 @@
                 <artifactId>group-buy-market-groupbuy-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-inventory-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

@@ -44,4 +44,8 @@
         UPDATE t_group_team_member SET order_id = #{orderId}, status = 'WAIT_PAY' WHERE id = #{id}
     </update>
 
+    <select id="selectTimeoutPendingOrders" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO">
+        SELECT * FROM t_group_team_member
+        WHERE status = #{status} AND create_time &lt;= #{deadline}
+    </select>
 </mapper>

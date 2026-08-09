@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/ConfirmInventory-v1.json",
+  "title": "ConfirmInventory",
+  "description": "ConfirmInventory (Command inventory schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "skuId",
+    "quantity"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "skuId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "quantity": {
+      "type": "integer"
+    }
+  }
+}

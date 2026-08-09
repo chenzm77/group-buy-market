@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/refund/RefundApproved-v1.json",
+  "title": "RefundApproved",
+  "description": "RefundApproved (Event refund schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "refundNo",
+    "orderId",
+    "userId",
+    "approveUserId"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "refundNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "userId": {
+      "type": "integer"
+    },
+    "approveUserId": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,10 +1,14 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
 import com.github.chenzm77.inventory.api.IInventoryService;
+import com.github.chenzm77.inventory.api.dto.BindOrderInventoryRequestDTO;
+import com.github.chenzm77.inventory.api.dto.CancelInventoryReservationRequestDTO;
 import com.github.chenzm77.inventory.api.dto.LockInventoryCommandDTO;
 import com.github.chenzm77.inventory.api.dto.LockInventoryResponseDTO;
 import com.github.chenzm77.inventory.api.dto.MarkDeductionSuccessCommandDTO;
 import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
+import com.github.chenzm77.inventory.api.dto.ReserveInventoryRequestDTO;
+import com.github.chenzm77.inventory.api.dto.ReserveInventoryResponseDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
 import com.github.chenzm77.order.domain.acl.InventoryProvider;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -25,9 +29,29 @@ public class InventoryProviderImpl implements InventoryProvider {
     }
 
     @Override
+    public Long reserveInventory(String requestId, Long skuId, Long activityId, Integer quantity) {
+        ReserveInventoryResponseDTO resp = inventoryService.reserveInventory(
+                ReserveInventoryRequestDTO.builder()
+                        .requestId(requestId).skuId(skuId).activityId(activityId).quantity(quantity).build());
+        return resp.getOrderInventoryId();
+    }
+
+    @Override
     public void markDeductionSuccess(String requestId, Long orderId) {
         inventoryService.markDeductionSuccess(
                 MarkDeductionSuccessCommandDTO.builder().requestId(requestId).orderId(orderId).build());
+    }
+
+    @Override
+    public void bindOrderInventory(String requestId, Long orderId) {
+        inventoryService.bindOrderInventory(
+                BindOrderInventoryRequestDTO.builder().requestId(requestId).orderId(orderId).build());
+    }
+
+    @Override
+    public void cancelInventoryReservation(String requestId, String reason) {
+        inventoryService.cancelInventoryReservation(
+                CancelInventoryReservationRequestDTO.builder().requestId(requestId).reason(reason).build());
     }
 
     @Override

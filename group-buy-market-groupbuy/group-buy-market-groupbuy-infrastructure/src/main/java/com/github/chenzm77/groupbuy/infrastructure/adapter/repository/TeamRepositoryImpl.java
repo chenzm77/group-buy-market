@@ -50,6 +50,8 @@ public class TeamRepositoryImpl implements TeamRepository {
     @Override
     public int casOccupySeat(Long teamId, Integer targetCount) { return teamMapper.casOccupySeat(teamId, targetCount); }
     @Override
+    public int releaseSeat(Long teamId) { return teamMapper.releaseSeat(teamId); }
+    @Override
     public int casUpdateStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.casUpdateStatus(teamId, fromStatus, toStatus); }
     @Override
     public int updateStatus(Long teamId, String status) { return teamMapper.updateStatus(teamId, status); }
@@ -82,6 +84,13 @@ public class TeamRepositoryImpl implements TeamRepository {
     public void updateMemberStatus(Long memberId, String status) { memberMapper.updateStatus(memberId, status); }
     @Override
     public void updateMemberOrderId(Long memberId, Long orderId) { memberMapper.updateOrderId(memberId, orderId); }
+
+    @Override
+    public List<Long> findTimeoutPendingOrderMemberIds(Long deadlineSeconds) {
+        List<TeamMemberPO> pos = memberMapper.selectTimeoutPendingOrders(
+                com.github.chenzm77.groupbuy.types.common.Constants.MemberStatus.PENDING_ORDER, deadlineSeconds);
+        return pos.stream().map(TeamMemberPO::getId).collect(Collectors.toList());
+    }
 
     @Override
     public List<GroupTeam> findTimeoutTeams(Long nowSeconds) {

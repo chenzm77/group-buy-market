@@ -1,0 +1,15 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "FulfillmentShipped",
+  "schemaVersion": 1,
+  "source": "fulfillment",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "FulfillmentShipped:10001",
+  "payload": {
+    "logisticsCompany": "SF",
+    "logisticsNo": "NO-20260807-0001",
+    "shippedAt": 1786000000000
+  }
+}

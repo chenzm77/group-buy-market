@@ -41,7 +41,12 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .id(po.getId()).requestId(po.getRequestId()).userId(po.getUserId())
                 .orderType(po.getOrderType()).spuId(po.getSpuId()).skuId(po.getSkuId())
                 .activityId(po.getActivityId()).teamId(po.getTeamId()).teamMemberId(po.getTeamMemberId())
-                .quantity(po.getQuantity()).amount(po.getAmount()).addressId(po.getAddressId())
+                .quantity(po.getQuantity()).amount(po.getAmount())
+                .originalAmount(po.getOriginalAmount()).activityDiscountAmount(po.getActivityDiscountAmount())
+                .couponDiscountAmount(po.getCouponDiscountAmount()).payableAmount(po.getPayableAmount())
+                .priceRuleVersion(po.getPriceRuleVersion()).priceSnapshotJson(po.getPriceSnapshotJson())
+                .version(po.getVersion())
+                .addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
                 .status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
     }
@@ -51,7 +56,12 @@ public class OrderRepositoryImpl implements OrderRepository {
         po.setId(o.getId()); po.setRequestId(o.getRequestId()); po.setUserId(o.getUserId());
         po.setOrderType(o.getOrderType()); po.setSpuId(o.getSpuId()); po.setSkuId(o.getSkuId());
         po.setActivityId(o.getActivityId()); po.setTeamId(o.getTeamId()); po.setTeamMemberId(o.getTeamMemberId());
-        po.setQuantity(o.getQuantity()); po.setAmount(o.getAmount()); po.setAddressId(o.getAddressId());
+        po.setQuantity(o.getQuantity()); po.setAmount(o.getAmount());
+        po.setOriginalAmount(o.getOriginalAmount()); po.setActivityDiscountAmount(o.getActivityDiscountAmount());
+        po.setCouponDiscountAmount(o.getCouponDiscountAmount()); po.setPayableAmount(o.getPayableAmount());
+        po.setPriceRuleVersion(o.getPriceRuleVersion()); po.setPriceSnapshotJson(o.getPriceSnapshotJson());
+        po.setVersion(o.getVersion());
+        po.setAddressId(o.getAddressId()); po.setUserCouponId(o.getUserCouponId());
         po.setStatus(o.getStatus()); po.setCreateTime(o.getCreateTime()); po.setUpdateTime(o.getUpdateTime());
         return po;
     }

@@ -1,5 +1,6 @@
 package com.github.chenzm77.groupbuy.domain.service.impl;
 
+import com.github.chenzm77.groupbuy.api.dto.CloseTimeoutTeamCommandDTO;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
 import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
 import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
@@ -16,6 +17,7 @@ import com.github.chenzm77.groupbuy.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -151,7 +153,84 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         GroupTeam team = teamRepository.findById(member.getTeamId());
         if (team != null && Constants.TeamStatus.WAIT_LEADER_ORDER.equals(team.getStatus())) {
             teamRepository.casUpdateStatus(team.getId(), Constants.TeamStatus.WAIT_LEADER_ORDER, Constants.TeamStatus.FORMING);
+            // v2.1：团进入 FORMING 后发送 CloseExpiredTeam 延时命令，DB 扫描兜底
+            long expireAtSec = team.getExpireTime() != null ? team.getExpireTime() : 0L;
+            long remainSec = Math.max(0, expireAtSec - Instant.now().getEpochSecond());
+            domainEventPublisher.sendDelayCommand(Constants.MqTopic.GROUPBUY_COMMAND,
+                    Constants.MqTag.CLOSE_EXPIRED_TEAM,
+                    CloseTimeoutTeamCommandDTO.builder()
+                            .teamId(team.getId())
+                            .expectedExpireAt(expireAtSec * 1000L)
+                            .build(),
+                    (int) remainSec);
         }
+    }
+
+    @Override
+    public List<Long> findExpiredTeamIds(long nowSeconds) {
+        return teamRepository.findTimeoutTeams(nowSeconds).stream()
+                .map(GroupTeam::getId)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void bindGroupOrder(String requestId, Long orderId) {
+        TeamMember member = teamRepository.findMemberByRequestId(requestId);
+        if (member == null) {
+            throw new AppException(ResponseCode.MEMBER_NOT_FOUND.getCode(), ResponseCode.MEMBER_NOT_FOUND.getInfo());
+        }
+        bindOrder(member.getId(), orderId);
+    }
+
+    @Override
+    public void cancelGroupReservation(String requestId, String reason) {
+        TeamMember member = teamRepository.findMemberByRequestId(requestId);
+        if (member == null) {
+            return;
+        }
+        String status = member.getStatus();
+        // 只允许未支付成员状态取消；已支付/已成团需走退款
+        if (!Constants.MemberStatus.PENDING_ORDER.equals(status)
+                && !Constants.MemberStatus.WAIT_PAY.equals(status)) {
+            return;
+        }
+        member.cancel();
+        teamRepository.updateMemberStatus(member.getId(), member.getStatus());
+
+        // 团 locked_count - 1（原子）
+        teamRepository.releaseSeat(member.getTeamId());
+
+        GroupTeam team = teamRepository.findById(member.getTeamId());
+        if (team != null) {
+            // ZSet：团还需更多人支付 → score +1
+            teamRankingRepository.incrementScore(team.getActivityId(), team.getId());
+            // v2.1：成员释放（预留取消/补偿）→ TeamMemberReleased 事件；PENDING_ORDER 释放公开投影不得"反向加回"
+            domainEventPublisher.publish(new TeamMemberReleasedEvent(
+                    team.getId(), member.getId(), team.getActivityId(), team.getSkuId(),
+                    member.getUserId(), status, team.remainingCount(), reason));
+            // 团长取消且团尚未进入 FORMING → 关闭 WAIT_LEADER_ORDER 团
+            if (Constants.MemberRole.LEADER.equals(member.getRole())
+                    && Constants.TeamStatus.WAIT_LEADER_ORDER.equals(team.getStatus())) {
+                team.cancel();
+                teamRepository.updateStatus(team.getId(), Constants.TeamStatus.CANCELED);
+                teamRankingRepository.removeTeam(team.getActivityId(), team.getId());
+            }
+        }
+    }
+
+    @Override
+    public TeamMember queryGroupReservation(String requestId) {
+        return teamRepository.findMemberByRequestId(requestId);
+    }
+
+    @Override
+    public TeamMember findMemberById(Long memberId) {
+        return teamRepository.findMemberById(memberId);
+    }
+
+    @Override
+    public List<Long> findExpiredPendingOrderMemberIds(long deadlineSeconds) {
+        return teamRepository.findTimeoutPendingOrderMemberIds(deadlineSeconds);
     }
 
     @Override
@@ -171,9 +250,14 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
             // 成团：从 ZSet 移除
             teamRankingRepository.removeTeam(team.getActivityId(), team.getId());
             teamRepository.batchUpdateMemberStatus(team.getId(), Constants.MemberStatus.GROUPING, Constants.MemberStatus.GROUP_SUCCESS);
-            // v2.0：发布 TeamSucceededEvent，驱动 stats 投影
+            // v2.1：TeamSucceeded 携带 orderIds（来自已绑定成员，order 据此推进各订单进入 WAIT_SHIP）
+            List<Long> orderIds = team.getMembers() == null ? java.util.Collections.emptyList()
+                    : team.getMembers().stream()
+                        .filter(m -> m.getOrderId() != null)
+                        .map(TeamMember::getOrderId)
+                        .collect(Collectors.toList());
             domainEventPublisher.publish(new TeamSucceededEvent(
-                    team.getId(), team.getActivityId(), team.getSkuId(), team.getTargetCount()));
+                    team.getId(), team.getActivityId(), team.getSkuId(), team.getTargetCount(), orderIds));
         } else {
             // 支付成功但未成团：ZSet score -1
             teamRankingRepository.decrementScore(team.getActivityId(), team.getId());

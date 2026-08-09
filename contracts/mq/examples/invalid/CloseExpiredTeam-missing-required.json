@@ -1,0 +1,13 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "CloseExpiredTeam",
+  "schemaVersion": 1,
+  "source": "groupbuy",
+  "occurredAt": null,
+  "requestedAt": 1786000000000,
+  "traceId": "trace-00000001",
+  "businessKey": "CloseExpiredTeam:10001",
+  "payload": {
+    "expectedExpireAt": 1786000000000
+  }
+}

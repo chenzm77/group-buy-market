@@ -15,4 +15,12 @@ public class Constants {
         public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
         public static final String FULFILLMENT_EVENT = "fulfillment.event.topic";
     }
+
+    public static class MqTag {
+        public static final String CREATE_FULFILLMENT = "CreateFulfillment";
+        public static final String RECEIVE_FULFILLMENT = "ReceiveFulfillment";
+        public static final String REFUND_FULFILLMENT = "RefundFulfillment";
+        public static final String FULFILLMENT_SHIPPED = "FulfillmentShipped";
+        public static final String FULFILLMENT_ARRIVED = "FulfillmentArrived";
+    }
 }

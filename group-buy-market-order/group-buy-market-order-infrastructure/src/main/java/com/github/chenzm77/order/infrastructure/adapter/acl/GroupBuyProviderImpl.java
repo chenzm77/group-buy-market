@@ -35,6 +35,18 @@ public class GroupBuyProviderImpl implements GroupBuyProvider {
     }
 
     @Override
+    public void bindGroupOrder(String requestId, Long orderId) {
+        groupBuyService.bindGroupOrder(
+                BindGroupOrderRequestDTO.builder().requestId(requestId).orderId(orderId).build());
+    }
+
+    @Override
+    public void cancelGroupReservation(String requestId, String reason) {
+        groupBuyService.cancelGroupReservation(
+                CancelGroupReservationRequestDTO.builder().requestId(requestId).reason(reason).build());
+    }
+
+    @Override
     public void memberPaid(Long teamMemberId) {
         // v2.0: memberPaid 已从 RPC 改为 MQ 异步消费，order 服务通过 MQ 通知 groupbuy 服务
         log.warn("memberPaid RPC deprecated in v2.0, use MQ instead. teamMemberId={}", teamMemberId);

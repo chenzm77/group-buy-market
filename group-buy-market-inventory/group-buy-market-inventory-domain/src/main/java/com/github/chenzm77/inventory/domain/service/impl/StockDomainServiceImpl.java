@@ -203,6 +203,42 @@ public class StockDomainServiceImpl implements StockDomainService {
     }
 
     @Override
+    public void cancelReservation(String requestId, String reason) {
+        OrderInventory oi = orderInventoryRepository.findByRequestId(requestId);
+        if (oi == null) {
+            return; // 找不到记录，幂等忽略
+        }
+        // LOCK_PROCESSING → COMPENSATED（主动立即撤销）
+        boolean changed = oi.cancelReservation();
+        if (changed) {
+            int stockUpdated = stockRepository.releaseStock(oi.getSkuId(), oi.getQuantity());
+            if (stockUpdated != 1) {
+                throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "撤销预留释放库存失败");
+            }
+            if (oi.getActivityId() != null) {
+                activityQuotaRepository.releaseQuota(oi.getActivityId(), oi.getSkuId(), oi.getQuantity());
+            }
+            int cas = orderInventoryRepository.updateStatusCas(oi.getId(),
+                    Constants.OrderInventoryStatus.LOCK_PROCESSING,
+                    Constants.OrderInventoryStatus.COMPENSATED);
+            if (cas != 1) {
+                throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                        "cancelReservation CAS 失败 requestId=" + requestId + " status=" + oi.getStatus());
+            }
+            return;
+        }
+        // 已绑定 LOCKED：订单创建失败允许 LOCKED→RELEASED
+        if (oi.isLocked() && oi.getOrderId() != null) {
+            releaseInventory(oi.getOrderId());
+        }
+    }
+
+    @Override
+    public OrderInventory getOrderInventory(String requestId) {
+        return orderInventoryRepository.findByRequestId(requestId);
+    }
+
+    @Override
     public int compensateGhostLocks(long timeoutSeconds) {
         List<OrderInventory> ghostList = orderInventoryRepository.findLockProcessingTimeout(timeoutSeconds);
         int count = 0;

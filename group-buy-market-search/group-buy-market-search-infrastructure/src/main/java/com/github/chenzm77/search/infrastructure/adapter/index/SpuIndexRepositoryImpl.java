@@ -43,6 +43,17 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     @Override
+    public SpuIndexDoc findById(Long spuId) {
+        try {
+            co.elastic.clients.elasticsearch.core.GetResponse<SpuIndexDoc> resp = elasticsearchClient.get(
+                    g -> g.index(Constants.EsIndex.SPU_INDEX).id(String.valueOf(spuId)), SpuIndexDoc.class);
+            return resp.found() ? resp.source() : null;
+        } catch (IOException e) {
+            throw new AppException(ResponseCode.ES_INDEX_QUERY_ERROR);
+        }
+    }
+
+    @Override
     public void delete(Long spuId) {
         try {
             elasticsearchClient.delete(d -> d

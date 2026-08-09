@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/payment/PaymentRefunded-v1.json",
+  "title": "PaymentRefunded",
+  "description": "PaymentRefunded (Event payment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundNo",
+    "orderId",
+    "paymentNo",
+    "refundAmount",
+    "refundedAt"
+  ],
+  "properties": {
+    "refundNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "paymentNo": {
+      "type": "string"
+    },
+    "refundAmount": {
+      "type": "integer"
+    },
+    "refundedAt": {
+      "type": "integer"
+    }
+  }
+}

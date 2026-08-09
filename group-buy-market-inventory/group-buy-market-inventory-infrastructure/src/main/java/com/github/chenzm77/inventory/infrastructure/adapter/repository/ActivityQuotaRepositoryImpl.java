@@ -15,6 +15,12 @@ public class ActivityQuotaRepositoryImpl implements ActivityQuotaRepository {
     private ActivityQuotaMapper activityQuotaMapper;
 
     @Override
+    public java.util.List<ActivityQuota> findByActivityIdAndSkuIds(Long activityId, java.util.List<Long> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) return java.util.Collections.emptyList();
+        return activityQuotaMapper.selectByActivityIdAndSkuIds(activityId, skuIds).stream().map(this::toEntity).collect(java.util.stream.Collectors.toList());
+    }
+
+    @Override
     public ActivityQuota findByActivityIdAndSkuId(Long activityId, Long skuId) {
         ActivityQuotaPO po = activityQuotaMapper.selectByActivityIdAndSkuId(activityId, skuId);
         return po == null ? null : toEntity(po);

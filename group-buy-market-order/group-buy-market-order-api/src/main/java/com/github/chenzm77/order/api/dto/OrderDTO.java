@@ -25,6 +25,11 @@ public class OrderDTO implements Serializable {
     private Long teamMemberId;
     private Integer quantity;
     private Long amount;
+    /** v2.1：权威应付金额（分），支付创建金额读取该值 */
+    private Long payableAmount;
+    private Long originalAmount;
+    private Long activityDiscountAmount;
+    private Long couponDiscountAmount;
     private Long addressId;
     private String status;
     private Long createTime;

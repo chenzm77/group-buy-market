@@ -83,4 +83,10 @@ public class RefundDomainServiceImpl implements RefundDomainService {
             throw new AppException(ResponseCode.REFUND_NOT_FOUND.getCode(), ResponseCode.REFUND_NOT_FOUND.getInfo());
         return o;
     }
+
+    @Override
+    public RefundOrder findByOrderId(Long orderId) {
+        return refundOrderRepository.findByOrderId(orderId);
+    }
+
 }

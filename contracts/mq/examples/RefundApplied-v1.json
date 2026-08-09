@@ -1,0 +1,16 @@
+{
+  "messageId": "01JEXAMPLEMESSAGEID000000000000000",
+  "messageType": "RefundApplied",
+  "schemaVersion": 1,
+  "source": "refund",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "RefundApplied:10001",
+  "payload": {
+    "refundId": "EXAMPLE-VALUE",
+    "refundNo": "NO-20260807-0001",
+    "orderId": 10001,
+    "userId": 20001
+  }
+}

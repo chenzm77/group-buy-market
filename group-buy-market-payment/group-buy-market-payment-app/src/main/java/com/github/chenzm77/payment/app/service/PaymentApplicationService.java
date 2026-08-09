@@ -1,7 +1,8 @@
 package com.github.chenzm77.payment.app.service;
 
 import com.github.chenzm77.payment.api.dto.*;
-import com.github.chenzm77.payment.api.event.PaymentSuccessEvent;
+import com.github.chenzm77.payment.api.event.PaymentRefundedEvent;
+import com.github.chenzm77.payment.api.event.PaymentSucceededEvent;
 import com.github.chenzm77.payment.domain.event.DomainEventPublisher;
 import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
@@ -38,18 +39,28 @@ public class PaymentApplicationService {
         if (result.getPaymentOrder() == null) {
             return "success";
         }
-        // 只有真实状态变更才发布 PaymentSuccessEvent
+        // 只有真实状态变更才发布 PaymentSucceeded（精确 Tag）
         if (result.isStatusChanged()) {
             PaymentOrder order = result.getPaymentOrder();
-            domainEventPublisher.publish(new PaymentSuccessEvent(order.getOrderId(), order.getPaymentNo()));
+            domainEventPublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_SUCCEEDED,
+                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo()));
         }
         return "success";
     }
 
     @Transactional
     public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
+        PaymentOrder before = paymentDomainService.getByOrderId(request.getOrderId());
         PaymentOrder paymentOrder = paymentDomainService.refundPayment(
                 request.getOrderId(), request.getRefundNo(), request.getRefundReason());
+        // v2.1：退款首次状态变化（→REFUNDED）才发布 PaymentRefunded
+        boolean firstRefunded = before != null
+                && !Constants.PaymentStatus.REFUNDED.equals(before.getStatus())
+                && Constants.PaymentStatus.REFUNDED.equals(paymentOrder.getStatus());
+        if (firstRefunded) {
+            domainEventPublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_REFUNDED,
+                    new PaymentRefundedEvent(request.getRefundNo(), paymentOrder.getOrderId(), paymentOrder.getPaymentNo()));
+        }
         return toRefundResponse(paymentOrder);
     }
 

@@ -1,0 +1,16 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "PaymentSucceeded",
+  "schemaVersion": 1,
+  "source": "payment",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "PaymentSucceeded:10001",
+  "payload": {
+    "orderId": 10001,
+    "paidAmount": 20001,
+    "channel": "ALIPAY",
+    "paidAt": 1786000000000
+  }
+}

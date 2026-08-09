@@ -1,0 +1,42 @@
+package com.github.chenzm77.marketing.infrastructure.dao;
+
+import com.github.chenzm77.marketing.infrastructure.dao.po.*;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+@Mapper
+public interface MarketingMapper {
+
+    // ===== user_coupon =====
+    UserCouponPO selectUserCouponById(Long userCouponId);
+    UserCouponPO selectUserCouponByReservationRequestId(String requestId);
+    List<UserCouponPO> selectUserCouponAvailable(@Param("userId") Long userId, @Param("spuId") Long spuId);
+    int countUserCouponByUserTemplate(@Param("userId") Long userId, @Param("templateId") Long templateId);
+    void insertUserCoupon(UserCouponPO po);
+    void updateUserCoupon(UserCouponPO po);
+
+    // ===== coupon_template =====
+    CouponTemplatePO selectCouponTemplateById(Long templateId);
+    List<CouponTemplatePO> selectActiveCouponTemplateBySpuId(Long spuId);
+    void insertCouponTemplate(CouponTemplatePO po);
+    void updateCouponTemplate(CouponTemplatePO po);
+    int incrCouponTemplateIssued(@Param("templateId") Long templateId);
+
+    // ===== lottery_activity =====
+    LotteryActivityPO selectLotteryActivityById(Long activityId);
+    void insertLotteryActivity(LotteryActivityPO po);
+    void updateLotteryActivity(LotteryActivityPO po);
+
+    // ===== lottery_prize =====
+    List<LotteryPrizePO> selectLotteryPrizeByActivityId(Long activityId);
+    LotteryPrizePO selectLotteryPrizeById(Long prizeId);
+    int casDeductLotteryPrizeStock(@Param("prizeId") Long prizeId);
+    void insertLotteryPrize(LotteryPrizePO po);
+    void updateLotteryPrize(LotteryPrizePO po);
+
+    // ===== draw_record =====
+    DrawRecordPO selectDrawRecordByRequestId(String requestId);
+    void insertDrawRecord(DrawRecordPO po);
+}

@@ -18,4 +18,6 @@ public class ReleaseInventoryCommandDTO implements Serializable {
     private Long skuId;
     private Long activityId;
     private Integer quantity;
+    /** v2.1：释放原因（取消/超时等） */
+    private String reason;
 }

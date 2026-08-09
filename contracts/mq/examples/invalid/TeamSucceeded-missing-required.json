@@ -1,0 +1,19 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "TeamSucceeded",
+  "schemaVersion": 1,
+  "source": "groupbuy",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "TeamSucceeded:10001",
+  "payload": {
+    "activityId": 20001,
+    "skuId": 20001,
+    "teamSize": 20001,
+    "orderIds": [
+      10001,
+      10002
+    ]
+  }
+}

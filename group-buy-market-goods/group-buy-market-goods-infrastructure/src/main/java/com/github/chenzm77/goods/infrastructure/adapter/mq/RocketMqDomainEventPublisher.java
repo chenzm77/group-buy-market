@@ -22,4 +22,13 @@ public class RocketMqDomainEventPublisher implements DomainEventPublisher {
             throw new AppException(ResponseCode.MQ_EVENT_PUBLISH_ERROR.getCode(), ResponseCode.MQ_EVENT_PUBLISH_ERROR.getInfo());
         }
     }
+
+    @Override
+    public void publish(String topic, String tag, Object event) {
+        try {
+            rocketMQTemplate.convertAndSend(topic + ":" + tag, event);
+        } catch (Exception e) {
+            throw new AppException(ResponseCode.MQ_EVENT_PUBLISH_ERROR.getCode(), ResponseCode.MQ_EVENT_PUBLISH_ERROR.getInfo());
+        }
+    }
 }

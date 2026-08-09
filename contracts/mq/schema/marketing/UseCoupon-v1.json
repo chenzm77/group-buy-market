@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/marketing/UseCoupon-v1.json",
+  "title": "UseCoupon",
+  "description": "UseCoupon (Command marketing schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "userCouponId",
+    "usedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "userCouponId": {
+      "type": "integer"
+    },
+    "usedAt": {
+      "type": "integer"
+    }
+  }
+}

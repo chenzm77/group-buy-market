@@ -13,4 +13,7 @@ public interface TeamMemberMapper {
     void insert(TeamMemberPO po);
     void updateStatus(@Param("id") Long id, @Param("status") String status);
     void updateOrderId(@Param("id") Long id, @Param("orderId") Long orderId);
+
+    /** 查询 PENDING_ORDER 且 create_time 早于截止时间的占位成员（幽灵占位短超时扫描） */
+    List<TeamMemberPO> selectTimeoutPendingOrders(@Param("status") String status, @Param("deadline") Long deadline);
 }

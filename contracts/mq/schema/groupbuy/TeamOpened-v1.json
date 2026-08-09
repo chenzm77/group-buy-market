@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/TeamOpened-v1.json",
+  "title": "TeamOpened",
+  "description": "TeamOpened (Event groupbuy schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "teamId",
+    "activityId",
+    "skuId",
+    "leaderUserId",
+    "targetCount",
+    "lockedCount",
+    "expireAt"
+  ],
+  "properties": {
+    "teamId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "skuId": {
+      "type": "integer"
+    },
+    "leaderUserId": {
+      "type": "integer"
+    },
+    "targetCount": {
+      "type": "integer"
+    },
+    "lockedCount": {
+      "type": "integer"
+    },
+    "expireAt": {
+      "type": "integer"
+    }
+  }
+}

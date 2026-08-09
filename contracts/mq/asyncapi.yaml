@@ -1,0 +1,405 @@
+asyncapi: '2.6.0'
+info:
+  title: group-buy-market MQ contract
+  version: '1.0.0'
+  description: >-
+    v2.1 目标态 13 Topic / 33 messageType。Schema 强契约 + Java 弱耦合；
+    messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。
+channels:
+  fulfillment_command_topic:
+    publish:
+      summary: "fulfillment.command.topic"
+      message:
+        oneOf:
+          - name: CreateFulfillment
+            title: CreateFulfillment (command)
+            messageId: CreateFulfillment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CreateFulfillment'
+              x-tag: CreateFulfillment
+          - name: ReceiveFulfillment
+            title: ReceiveFulfillment (command)
+            messageId: ReceiveFulfillment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ReceiveFulfillment'
+              x-tag: ReceiveFulfillment
+          - name: RefundFulfillment
+            title: RefundFulfillment (command)
+            messageId: RefundFulfillment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundFulfillment'
+              x-tag: RefundFulfillment
+  fulfillment_event_topic:
+    publish:
+      summary: "fulfillment.event.topic"
+      message:
+        oneOf:
+          - name: FulfillmentShipped
+            title: FulfillmentShipped (event)
+            messageId: FulfillmentShipped
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/FulfillmentShipped'
+              x-tag: FulfillmentShipped
+          - name: FulfillmentArrived
+            title: FulfillmentArrived (event)
+            messageId: FulfillmentArrived
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/FulfillmentArrived'
+              x-tag: FulfillmentArrived
+  goods_event_topic:
+    publish:
+      summary: "goods.event.topic"
+      message:
+        oneOf:
+          - name: ProductChanged
+            title: ProductChanged (event)
+            messageId: ProductChanged
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ProductChanged'
+              x-tag: ProductChanged
+          - name: ProductSalesChanged
+            title: ProductSalesChanged (event)
+            messageId: ProductSalesChanged
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ProductSalesChanged'
+              x-tag: ProductSalesChanged
+  groupbuy_command_topic:
+    publish:
+      summary: "groupbuy.command.topic"
+      message:
+        oneOf:
+          - name: MarkGroupMemberPaid
+            title: MarkGroupMemberPaid (command)
+            messageId: MarkGroupMemberPaid
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/MarkGroupMemberPaid'
+              x-tag: MarkGroupMemberPaid
+          - name: CancelGroupMember
+            title: CancelGroupMember (command)
+            messageId: CancelGroupMember
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CancelGroupMember'
+              x-tag: CancelGroupMember
+          - name: RefundGroupMember
+            title: RefundGroupMember (command)
+            messageId: RefundGroupMember
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundGroupMember'
+              x-tag: RefundGroupMember
+          - name: CloseExpiredTeam
+            title: CloseExpiredTeam (command)
+            messageId: CloseExpiredTeam
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CloseExpiredTeam'
+              x-tag: CloseExpiredTeam
+  groupbuy_event_topic:
+    publish:
+      summary: "groupbuy.event.topic"
+      message:
+        oneOf:
+          - name: TeamOpened
+            title: TeamOpened (event)
+            messageId: TeamOpened
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/TeamOpened'
+              x-tag: TeamOpened
+          - name: TeamJoined
+            title: TeamJoined (event)
+            messageId: TeamJoined
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/TeamJoined'
+              x-tag: TeamJoined
+          - name: TeamMemberReleased
+            title: TeamMemberReleased (event)
+            messageId: TeamMemberReleased
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/TeamMemberReleased'
+              x-tag: TeamMemberReleased
+          - name: TeamSucceeded
+            title: TeamSucceeded (event)
+            messageId: TeamSucceeded
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/TeamSucceeded'
+              x-tag: TeamSucceeded
+          - name: TeamClosed
+            title: TeamClosed (event)
+            messageId: TeamClosed
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/TeamClosed'
+              x-tag: TeamClosed
+  inventory_command_topic:
+    publish:
+      summary: "inventory.command.topic"
+      message:
+        oneOf:
+          - name: ConfirmInventory
+            title: ConfirmInventory (command)
+            messageId: ConfirmInventory
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ConfirmInventory'
+              x-tag: ConfirmInventory
+          - name: ReleaseInventory
+            title: ReleaseInventory (command)
+            messageId: ReleaseInventory
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ReleaseInventory'
+              x-tag: ReleaseInventory
+          - name: RefundInventory
+            title: RefundInventory (command)
+            messageId: RefundInventory
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundInventory'
+              x-tag: RefundInventory
+  marketing_command_topic:
+    publish:
+      summary: "marketing.command.topic"
+      message:
+        oneOf:
+          - name: UseCoupon
+            title: UseCoupon (command)
+            messageId: UseCoupon
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/UseCoupon'
+              x-tag: UseCoupon
+          - name: ReleaseCoupon
+            title: ReleaseCoupon (command)
+            messageId: ReleaseCoupon
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ReleaseCoupon'
+              x-tag: ReleaseCoupon
+          - name: RestoreCoupon
+            title: RestoreCoupon (command)
+            messageId: RestoreCoupon
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RestoreCoupon'
+              x-tag: RestoreCoupon
+  order_delay_command_topic:
+    publish:
+      summary: "order.delay.command.topic"
+      message:
+        oneOf:
+          - name: CancelUnpaidOrder
+            title: CancelUnpaidOrder (command)
+            messageId: CancelUnpaidOrder
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CancelUnpaidOrder'
+              x-tag: CancelUnpaidOrder
+  order_event_topic:
+    publish:
+      summary: "order.event.topic"
+      message:
+        oneOf:
+          - name: OrderReadyToShip
+            title: OrderReadyToShip (event)
+            messageId: OrderReadyToShip
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/OrderReadyToShip'
+              x-tag: OrderReadyToShip
+          - name: OrderRefunded
+            title: OrderRefunded (event)
+            messageId: OrderRefunded
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/OrderRefunded'
+              x-tag: OrderRefunded
+  payment_command_topic:
+    publish:
+      summary: "payment.command.topic"
+      message:
+        oneOf:
+          - name: RefundPayment
+            title: RefundPayment (command)
+            messageId: RefundPayment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundPayment'
+              x-tag: RefundPayment
+  payment_event_topic:
+    publish:
+      summary: "payment.event.topic"
+      message:
+        oneOf:
+          - name: PaymentSucceeded
+            title: PaymentSucceeded (event)
+            messageId: PaymentSucceeded
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/PaymentSucceeded'
+              x-tag: PaymentSucceeded
+          - name: PaymentRefunded
+            title: PaymentRefunded (event)
+            messageId: PaymentRefunded
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/PaymentRefunded'
+              x-tag: PaymentRefunded
+  refund_command_topic:
+    publish:
+      summary: "refund.command.topic"
+      message:
+        oneOf:
+          - name: CreateSystemRefund
+            title: CreateSystemRefund (command)
+            messageId: CreateSystemRefund
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CreateSystemRefund'
+              x-tag: CreateSystemRefund
+  refund_event_topic:
+    publish:
+      summary: "refund.event.topic"
+      message:
+        oneOf:
+          - name: RefundApplied
+            title: RefundApplied (event)
+            messageId: RefundApplied
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundApplied'
+              x-tag: RefundApplied
+          - name: RefundApproved
+            title: RefundApproved (event)
+            messageId: RefundApproved
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundApproved'
+              x-tag: RefundApproved
+          - name: RefundRejected
+            title: RefundRejected (event)
+            messageId: RefundRejected
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundRejected'
+              x-tag: RefundRejected
+          - name: RefundSucceeded
+            title: RefundSucceeded (event)
+            messageId: RefundSucceeded
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundSucceeded'
+              x-tag: RefundSucceeded
+components:
+  schemas:
+    CancelGroupMember:
+      $ref: "schema/groupbuy/CancelGroupMember-v1.json"
+    CancelUnpaidOrder:
+      $ref: "schema/order/CancelUnpaidOrder-v1.json"
+    CloseExpiredTeam:
+      $ref: "schema/groupbuy/CloseExpiredTeam-v1.json"
+    ConfirmInventory:
+      $ref: "schema/inventory/ConfirmInventory-v1.json"
+    CreateFulfillment:
+      $ref: "schema/fulfillment/CreateFulfillment-v1.json"
+    CreateSystemRefund:
+      $ref: "schema/refund/CreateSystemRefund-v1.json"
+    FulfillmentArrived:
+      $ref: "schema/fulfillment/FulfillmentArrived-v1.json"
+    FulfillmentShipped:
+      $ref: "schema/fulfillment/FulfillmentShipped-v1.json"
+    MarkGroupMemberPaid:
+      $ref: "schema/groupbuy/MarkGroupMemberPaid-v1.json"
+    OrderReadyToShip:
+      $ref: "schema/order/OrderReadyToShip-v1.json"
+    OrderRefunded:
+      $ref: "schema/order/OrderRefunded-v1.json"
+    PaymentRefunded:
+      $ref: "schema/payment/PaymentRefunded-v1.json"
+    PaymentSucceeded:
+      $ref: "schema/payment/PaymentSucceeded-v1.json"
+    ProductChanged:
+      $ref: "schema/goods/ProductChanged-v1.json"
+    ProductSalesChanged:
+      $ref: "schema/goods/ProductSalesChanged-v1.json"
+    ReceiveFulfillment:
+      $ref: "schema/fulfillment/ReceiveFulfillment-v1.json"
+    RefundApplied:
+      $ref: "schema/refund/RefundApplied-v1.json"
+    RefundApproved:
+      $ref: "schema/refund/RefundApproved-v1.json"
+    RefundFulfillment:
+      $ref: "schema/fulfillment/RefundFulfillment-v1.json"
+    RefundGroupMember:
+      $ref: "schema/groupbuy/RefundGroupMember-v1.json"
+    RefundInventory:
+      $ref: "schema/inventory/RefundInventory-v1.json"
+    RefundPayment:
+      $ref: "schema/payment/RefundPayment-v1.json"
+    RefundRejected:
+      $ref: "schema/refund/RefundRejected-v1.json"
+    RefundSucceeded:
+      $ref: "schema/refund/RefundSucceeded-v1.json"
+    ReleaseCoupon:
+      $ref: "schema/marketing/ReleaseCoupon-v1.json"
+    ReleaseInventory:
+      $ref: "schema/inventory/ReleaseInventory-v1.json"
+    RestoreCoupon:
+      $ref: "schema/marketing/RestoreCoupon-v1.json"
+    TeamClosed:
+      $ref: "schema/groupbuy/TeamClosed-v1.json"
+    TeamJoined:
+      $ref: "schema/groupbuy/TeamJoined-v1.json"
+    TeamMemberReleased:
+      $ref: "schema/groupbuy/TeamMemberReleased-v1.json"
+    TeamOpened:
+      $ref: "schema/groupbuy/TeamOpened-v1.json"
+    TeamSucceeded:
+      $ref: "schema/groupbuy/TeamSucceeded-v1.json"
+    UseCoupon:
+      $ref: "schema/marketing/UseCoupon-v1.json"

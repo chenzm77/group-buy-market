@@ -4,6 +4,15 @@ public class Constants {
 
     public static class MqTopic {
         public static final String PAYMENT_EVENT = "payment.event.topic";
+        public static final String PAYMENT_COMMAND = "payment.command.topic";
+    }
+
+    public static class MqTag {
+        // payment.event.topic
+        public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
+        public static final String PAYMENT_REFUNDED = "PaymentRefunded";
+        // payment.command.topic
+        public static final String REFUND_PAYMENT = "RefundPayment";
     }
 
     public static class PaymentChannel {

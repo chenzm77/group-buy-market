@@ -9,11 +9,24 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String GROUP_TEAM_SUCCESS = "groupbuy.team.success";
-        public static final String GROUP_TEAM_TIMEOUT = "groupbuy.team.timeout";
-        public static final String GROUP_MEMBER_PAID = "groupbuy.member.paid";
-        /** v2.0：拼团领域事件 topic，驱动 stats/zset 投影 */
+        // ===== v2.1 目标 Topic =====
+        public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
         public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
+    }
+
+    public static class MqTag {
+        // groupbuy.command.topic
+        public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
+        public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
+        public static final String REFUND_GROUP_MEMBER = "RefundGroupMember";
+        public static final String CLOSE_EXPIRED_TEAM = "CloseExpiredTeam";
+
+        // groupbuy.event.topic
+        public static final String TEAM_OPENED = "TeamOpened";
+        public static final String TEAM_JOINED = "TeamJoined";
+        public static final String TEAM_MEMBER_RELEASED = "TeamMemberReleased";
+        public static final String TEAM_SUCCEEDED = "TeamSucceeded";
+        public static final String TEAM_CLOSED = "TeamClosed";
     }
 
     public static class TeamStatus {

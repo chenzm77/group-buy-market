@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/FulfillmentShipped-v1.json",
+  "title": "FulfillmentShipped",
+  "description": "FulfillmentShipped (Event fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "logisticsCompany",
+    "logisticsNo",
+    "shippedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "logisticsCompany": {
+      "type": "string"
+    },
+    "logisticsNo": {
+      "type": "string"
+    },
+    "shippedAt": {
+      "type": "integer"
+    }
+  }
+}

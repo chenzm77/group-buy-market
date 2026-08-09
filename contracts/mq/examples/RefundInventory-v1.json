@@ -1,0 +1,17 @@
+{
+  "messageId": "01JEXAMPLEMESSAGEID000000000000000",
+  "messageType": "RefundInventory",
+  "schemaVersion": 1,
+  "source": "order",
+  "occurredAt": null,
+  "requestedAt": 1786000000000,
+  "traceId": "trace-00000001",
+  "businessKey": "RefundInventory:10001",
+  "payload": {
+    "refundId": "EXAMPLE-VALUE",
+    "orderId": 10001,
+    "skuId": 20001,
+    "activityId": 20001,
+    "quantity": 20001
+  }
+}

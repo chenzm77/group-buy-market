@@ -58,6 +58,14 @@ public class GroupBuyOrderPlaceStrategy implements OrderPlaceStrategy {
             throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "价格不一致");
         }
 
+        // v2.1：开团 targetCount 必须来自活动 groupSize，禁止 null
+        if (Constants.GroupAction.OPEN_TEAM.equals(ctx.getGroupAction())) {
+            if (info.getGroupSize() == null || info.getGroupSize() <= 0) {
+                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动缺少成团人数配置");
+            }
+            ctx.setGroupSize(info.getGroupSize());
+        }
+
         // 校验可售库存 + 活动限额
         StockInfo stock = inventoryProvider.queryStock(ctx.getSkuId(), ctx.getActivityId());
 
@@ -73,7 +81,7 @@ public class GroupBuyOrderPlaceStrategy implements OrderPlaceStrategy {
         inventoryProvider.lockInventory(ctx.getRequestId(), ctx.getSkuId(), ctx.getActivityId(), ctx.getQuantity());
         OccupyResult result = groupBuyProvider.occupyTeamSeat(
                 ctx.getRequestId(), ctx.getUserId(), ctx.getActivityId(), ctx.getSkuId(),
-                ctx.getGroupAction(), ctx.getTeamId(), null, 900L);
+                ctx.getGroupAction(), ctx.getTeamId(), ctx.getGroupSize(), 900L);
         return ReserveResult.builder().teamId(result.getTeamId()).teamMemberId(result.getTeamMemberId()).build();
     }
 

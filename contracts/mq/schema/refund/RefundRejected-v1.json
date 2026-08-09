@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/refund/RefundRejected-v1.json",
+  "title": "RefundRejected",
+  "description": "RefundRejected (Event refund schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "refundNo",
+    "orderId",
+    "userId",
+    "rejectReason"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "refundNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "userId": {
+      "type": "integer"
+    },
+    "rejectReason": {
+      "type": "string"
+    }
+  }
+}

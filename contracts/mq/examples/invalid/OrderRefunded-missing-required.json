@@ -1,0 +1,18 @@
+{
+  "messageId": "01JINVALIDMESSAGEID0000000000000000",
+  "messageType": "OrderRefunded",
+  "schemaVersion": 1,
+  "source": "order",
+  "occurredAt": 1786000000000,
+  "requestedAt": null,
+  "traceId": "trace-00000001",
+  "businessKey": "OrderRefunded:10001",
+  "payload": {
+    "orderId": 10001,
+    "spuId": 20001,
+    "skuId": 20001,
+    "activityId": 20001,
+    "orderType": "NORMAL",
+    "quantity": 20001
+  }
+}

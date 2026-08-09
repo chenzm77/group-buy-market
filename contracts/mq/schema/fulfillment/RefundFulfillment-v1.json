@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/RefundFulfillment-v1.json",
+  "title": "RefundFulfillment",
+  "description": "RefundFulfillment (Command fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

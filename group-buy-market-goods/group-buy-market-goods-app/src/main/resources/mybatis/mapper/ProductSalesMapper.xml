@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.goods.infrastructure.dao.ProductSalesMapper">
+
+    <select id="selectBySpuId" resultType="com.github.chenzm77.goods.infrastructure.dao.po.ProductSalesStatsPO">
+        SELECT spu_id AS spuId, effective_sale_quantity AS effectiveSaleQuantity,
+               refunded_quantity AS refundedQuantity, version, update_time AS updateTime
+        FROM product_sales_stats WHERE spu_id = #{spuId}
+    </select>
+
+    <insert id="upsertStats">
+        INSERT INTO product_sales_stats
+            (spu_id, effective_sale_quantity, refunded_quantity, version, update_time)
+        VALUES
+            (#{spuId}, #{effectiveSaleQuantity}, #{refundedQuantity}, #{version}, #{updateTime})
+        ON DUPLICATE KEY UPDATE
+            effective_sale_quantity = #{effectiveSaleQuantity},
+            refunded_quantity = #{refundedQuantity},
+            version = #{version},
+            update_time = #{updateTime}
+    </insert>
+
+    <select id="countEventLog" resultType="int">
+        SELECT COUNT(*) FROM product_sales_event_log WHERE order_id = #{orderId} AND message_type = #{messageType}
+    </select>
+
+    <insert id="insertEventLog">
+        INSERT IGNORE INTO product_sales_event_log (event_id, message_type, order_id, spu_id, create_time)
+        VALUES (#{eventId}, #{messageType}, #{orderId}, #{spuId}, #{createTime})
+    </insert>
+
+</mapper>

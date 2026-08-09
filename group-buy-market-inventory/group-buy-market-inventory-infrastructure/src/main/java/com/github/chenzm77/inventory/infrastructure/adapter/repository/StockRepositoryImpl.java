@@ -15,6 +15,12 @@ public class StockRepositoryImpl implements StockRepository {
     private StockMapper stockMapper;
 
     @Override
+    public java.util.List<Stock> findBySkuIds(java.util.List<Long> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) return java.util.Collections.emptyList();
+        return stockMapper.selectBySkuIds(skuIds).stream().map(this::toEntity).collect(java.util.stream.Collectors.toList());
+    }
+
+    @Override
     public Stock findBySkuId(Long skuId) {
         StockPO po = stockMapper.selectBySkuId(skuId);
         return po == null ? null : toEntity(po);

@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/payment/RefundPayment-v1.json",
+  "title": "RefundPayment",
+  "description": "RefundPayment (Command payment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "refundNo",
+    "orderId",
+    "refundAmount",
+    "refundReason"
+  ],
+  "properties": {
+    "refundNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "refundAmount": {
+      "type": "integer"
+    },
+    "refundReason": {
+      "type": "string"
+    }
+  }
+}

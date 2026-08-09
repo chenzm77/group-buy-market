@@ -34,6 +34,11 @@
         WHERE id = #{teamId} AND locked_count &lt; #{targetCount}
     </update>
 
+    <update id="releaseSeat">
+        UPDATE t_group_team SET locked_count = locked_count - 1
+        WHERE id = #{teamId} AND locked_count &gt; 0
+    </update>
+
     <update id="casUpdateStatus">
         UPDATE t_group_team SET status = #{toStatus} WHERE id = #{teamId} AND status = #{fromStatus}
     </update>

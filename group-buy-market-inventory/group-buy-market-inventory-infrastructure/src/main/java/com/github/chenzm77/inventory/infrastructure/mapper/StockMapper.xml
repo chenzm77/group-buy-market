@@ -17,6 +17,11 @@
         SELECT * FROM t_sku_stock WHERE sku_id = #{skuId}
     </select>
 
+    <select id="selectBySkuIds" resultType="com.github.chenzm77.inventory.infrastructure.dao.po.StockPO">
+        SELECT * FROM t_stock WHERE sku_id IN
+        <foreach collection="skuIds" item="skuId" open="(" separator="," close=")">#{skuId}</foreach>
+    </select>
+
     <insert id="insert">
         INSERT INTO t_sku_stock (id, sku_id, total_stock, available_stock, locked_stock, sold_stock, create_time, update_time)
         VALUES (#{id}, #{skuId}, #{totalStock}, #{availableStock}, #{lockedStock}, #{soldStock}, #{createTime}, #{updateTime})

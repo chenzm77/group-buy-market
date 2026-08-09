@@ -19,6 +19,11 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
+    public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
+        return goodsApplicationService.queryProductIndexSnapshot(request.getSpuId());
+    }
+
+    @Override
     public void createSpu(SpuCommandDTO request) {
         goodsApplicationService.createSpu(request);
     }

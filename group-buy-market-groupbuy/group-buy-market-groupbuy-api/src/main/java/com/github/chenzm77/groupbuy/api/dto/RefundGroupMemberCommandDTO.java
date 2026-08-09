@@ -8,4 +8,10 @@ public class RefundGroupMemberCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
     private String refundId;
     private Long teamMemberId;
+    /** v2.1：订单 id */
+    private Long orderId;
+    /** v2.1：团 id */
+    private Long teamId;
+    /** v2.1：退款原因 */
+    private String reason;
 }

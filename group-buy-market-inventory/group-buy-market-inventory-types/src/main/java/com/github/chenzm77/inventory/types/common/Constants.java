@@ -8,9 +8,14 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String CONFIRM_INVENTORY = "inventory.confirm";
-        public static final String RELEASE_INVENTORY = "inventory.release";
-        public static final String REFUND_INVENTORY = "inventory.refund";
+        /** v2.1 目标命令 Topic（order → inventory 命令） */
+        public static final String INVENTORY_COMMAND = "inventory.command.topic";
+    }
+
+    public static class MqTag {
+        public static final String CONFIRM_INVENTORY = "ConfirmInventory";
+        public static final String RELEASE_INVENTORY = "ReleaseInventory";
+        public static final String REFUND_INVENTORY = "RefundInventory";
     }
 
     public static class BizType {

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.order.infrastructure.dao.OrderCreateSagaMapper">
+
+    <resultMap id="sagaMap" type="com.github.chenzm77.order.infrastructure.dao.po.OrderCreateSagaPO">
+        <id property="id" column="id"/>
+        <result property="requestId" column="request_id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="orderType" column="order_type"/>
+        <result property="orderInventoryId" column="order_inventory_id"/>
+        <result property="teamId" column="team_id"/>
+        <result property="teamMemberId" column="team_member_id"/>
+        <result property="userCouponId" column="user_coupon_id"/>
+        <result property="currentPhase" column="current_phase"/>
+        <result property="sagaStatus" column="saga_status"/>
+        <result property="requestFingerprint" column="request_fingerprint"/>
+        <result property="lastError" column="last_error"/>
+        <result property="retryCount" column="retry_count"/>
+        <result property="version" column="version"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <select id="selectByRequestId" resultMap="sagaMap">
+        SELECT * FROM t_order_create_saga WHERE request_id = #{requestId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_order_create_saga
+            (request_id, order_id, user_id, order_type, order_inventory_id, team_id, team_member_id,
+             user_coupon_id, current_phase, saga_status, request_fingerprint, last_error, retry_count,
+             version, create_time, update_time)
+        VALUES
+            (#{requestId}, #{orderId}, #{userId}, #{orderType}, #{orderInventoryId}, #{teamId}, #{teamMemberId},
+             #{userCouponId}, #{currentPhase}, #{sagaStatus}, #{requestFingerprint}, #{lastError}, #{retryCount},
+             #{version}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="updatePhaseCas">
+        UPDATE t_order_create_saga
+        SET current_phase = #{toPhase}, version = version + 1, update_time = #{toPhase}
+        WHERE id = #{id} AND current_phase = #{fromPhase} AND version = #{version}
+    </update>
+
+    <update id="updateSaga">
+        UPDATE t_order_create_saga
+        SET current_phase = #{currentPhase}, saga_status = #{sagaStatus}, last_error = #{lastError},
+            retry_count = #{retryCount}, version = version + 1, update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectCompensating" resultMap="sagaMap">
+        SELECT * FROM t_order_create_saga
+        WHERE saga_status = 'COMPENSATING' AND current_phase != 'COMPENSATED'
+    </select>
+
+</mapper>

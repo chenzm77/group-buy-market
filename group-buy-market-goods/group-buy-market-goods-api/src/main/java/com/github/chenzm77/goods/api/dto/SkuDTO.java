@@ -19,4 +19,8 @@ public class SkuDTO implements Serializable {
     private Long price;
     private String image;
     private Integer status;
+    /** v2.1：可售库存（inventory 批量查询） */
+    private Integer availableStock;
+    /** v2.1：IN_STOCK / LOW_STOCK / SOLD_OUT */
+    private String stockStatus;
 }

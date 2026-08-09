@@ -15,7 +15,15 @@ public class OrderPO {
     private Long teamMemberId;
     private Integer quantity;
     private Long amount;
+    private Long originalAmount;
+    private Long activityDiscountAmount;
+    private Long couponDiscountAmount;
+    private Long payableAmount;
+    private String priceRuleVersion;
+    private String priceSnapshotJson;
+    private Long version;
     private Long addressId;
+    private Long userCouponId;
     private String status;
     private Long createTime;
     private Long updateTime;

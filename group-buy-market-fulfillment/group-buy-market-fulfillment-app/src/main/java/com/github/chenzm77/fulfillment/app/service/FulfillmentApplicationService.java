@@ -28,21 +28,21 @@ public class FulfillmentApplicationService {
         fulfillmentDomainService.createByOrder(command.getOrderId());
     }
 
-    /** 管理员发货，成功后发布 FulfillmentShippedEvent */
+    /** 管理员发货，成功后发布 FulfillmentShipped（精确 Tag，order 按 Tag 订阅） */
     @Transactional
     public void shipFulfillment(ShipFulfillmentCommandDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.ship(
                 request.getOrderId(), request.getLogisticsCompany(), request.getLogisticsNo());
-        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT,
+        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_SHIPPED,
                 new FulfillmentShippedEvent(order.getOrderId(),
                         order.getLogisticsCompany(), order.getLogisticsNo()));
     }
 
-    /** 管理员确认到货，成功后发布 FulfillmentArrivedEvent */
+    /** 管理员确认到货，成功后发布 FulfillmentArrived（精确 Tag，order 按 Tag 订阅） */
     @Transactional
     public void arriveFulfillment(ArriveFulfillmentCommandDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.arrive(request.getOrderId());
-        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT,
+        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_ARRIVED,
                 new FulfillmentArrivedEvent(order.getOrderId()));
     }
 

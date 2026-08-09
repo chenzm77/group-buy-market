@@ -19,6 +19,9 @@ public interface TeamRepository {
     /** CAS：locked_count + 1 WHERE locked_count < target_count */
     int casOccupySeat(Long teamId, Integer targetCount);
 
+    /** 释放一个占位（取消预留时 locked_count - 1） */
+    int releaseSeat(Long teamId);
+
     /** CAS：更新状态 */
     int casUpdateStatus(Long teamId, String fromStatus, String toStatus);
 
@@ -43,6 +46,9 @@ public interface TeamRepository {
 
     /** 查询超时未成团的 team */
     List<GroupTeam> findTimeoutTeams(Long nowSeconds);
+
+    /** 查询 PENDING_ORDER 超时占位成员 ID 列表（幽灵占位短超时扫描） */
+    List<Long> findTimeoutPendingOrderMemberIds(Long deadlineSeconds);
 
     /** 活动成团统计：successTeamCount + successPeopleCount */
     Map<String, Object> getActivityGroupStats(Long activityId);

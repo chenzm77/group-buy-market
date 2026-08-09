@@ -6,6 +6,9 @@ public interface ActivityQuotaRepository {
 
     ActivityQuota findByActivityIdAndSkuId(Long activityId, Long skuId);
 
+    /** 批量查询活动限额 */
+    java.util.List<ActivityQuota> findByActivityIdAndSkuIds(Long activityId, java.util.List<Long> skuIds);
+
     void save(ActivityQuota quota);
 
     int lockQuota(Long activityId, Long skuId, Integer quantity);

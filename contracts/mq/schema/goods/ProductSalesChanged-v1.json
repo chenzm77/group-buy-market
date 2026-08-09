@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/goods/ProductSalesChanged-v1.json",
+  "title": "ProductSalesChanged",
+  "description": "ProductSalesChanged (Event goods schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "spuId",
+    "effectiveSaleQuantity",
+    "refundedQuantity",
+    "netSaleQuantity",
+    "projectionVersion"
+  ],
+  "properties": {
+    "spuId": {
+      "type": "integer"
+    },
+    "effectiveSaleQuantity": {
+      "type": "integer"
+    },
+    "refundedQuantity": {
+      "type": "integer"
+    },
+    "netSaleQuantity": {
+      "type": "integer"
+    },
+    "projectionVersion": {
+      "type": "integer"
+    }
+  }
+}

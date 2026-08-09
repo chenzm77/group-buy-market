@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/common/message-envelope-v1.json",
+  "title": "MessageEnvelope",
+  "description": "v2.1 MQ 统一信封。金额单位分；时间 Unix epoch 毫秒；messageType 与 Tag 完全一致。",
+  "type": "object",
+  "required": [
+    "messageId",
+    "messageType",
+    "schemaVersion",
+    "source",
+    "traceId",
+    "businessKey",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "description": "全局唯一；重试同一个逻辑消息必须复用原 messageId"
+    },
+    "messageType": {
+      "type": "string",
+      "description": "不带 Event/Command 后缀，与 Tag 一致"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "type": "string",
+      "description": "服务短名 order/payment/refund/groupbuy/inventory/fulfillment/goods/search/marketing"
+    },
+    "occurredAt": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Event 必填（epoch 毫秒）"
+    },
+    "requestedAt": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Command 必填（epoch 毫秒）"
+    },
+    "traceId": {
+      "type": "string"
+    },
+    "businessKey": {
+      "type": "string",
+      "description": "日志/顺序键；不替代 messageId 幂等"
+    },
+    "payload": {
+      "type": "object",
+      "description": "见各 messageType 的 payload Schema"
+    }
+  }
+}

@@ -1,10 +1,10 @@
 package com.github.chenzm77.search.infrastructure.adapter.acl;
 
 import com.github.chenzm77.goods.api.IGoodsService;
-import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
-import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotRequestDTO;
 import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
-import com.github.chenzm77.search.domain.product.model.vo.ProductDetailVO;
+import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 
@@ -18,53 +18,55 @@ public class GoodsProviderImpl implements GoodsProvider {
     private IGoodsService goodsService;
 
     @Override
-    public ProductDetailVO getProductDetail(Long spuId) {
-        ProductDetailDTO dto = goodsService.queryProductDetail(ProductDetailRequestDTO.builder().spuId(spuId).build());
+    public ProductIndexVO getProductIndexSnapshot(Long spuId) {
+        ProductIndexSnapshotDTO dto = goodsService.queryProductIndexSnapshot(
+                ProductIndexSnapshotRequestDTO.builder().spuId(spuId).build());
         if (dto == null) {
             return null;
         }
-        return toProductDetailVO(dto);
+        return toProductIndexVO(dto);
     }
 
-    private ProductDetailVO toProductDetailVO(ProductDetailDTO dto) {
-        return ProductDetailVO.builder()
+    private ProductIndexVO toProductIndexVO(ProductIndexSnapshotDTO dto) {
+        return ProductIndexVO.builder()
                 .spuId(dto.getSpuId())
-                .spuName(dto.getSpuName())
-                .mainImage(dto.getMainImage())
+                .name(dto.getName())
                 .tags(dto.getTags())
-                .sales(dto.getSales())
+                .mainImage(dto.getMainImage())
                 .status(dto.getStatus())
-                .createTime(null)
-                .skus(dto.getSkus() == null ? Collections.emptyList()
-                        : dto.getSkus().stream()
-                                .map(s -> ProductDetailVO.SkuBrief.builder()
-                                        .skuId(s.getSkuId())
-                                        .price(s.getPrice())
-                                        .status(s.getStatus())
-                                        .build())
+                .createTime(dto.getCreateTime())
+                .skuPrices(dto.getSkuPrices() == null ? Collections.emptyList()
+                        : dto.getSkuPrices().stream()
+                                .map(s -> ProductIndexVO.SkuPrice.builder()
+                                        .skuId(s.getSkuId()).price(s.getPrice()).status(s.getStatus()).build())
                                 .collect(Collectors.toList()))
-                .activity(toActivityBrief(dto.getActivity()))
+                .activity(toActivityIndex(dto.getActivity()))
+                .sales(toSalesIndex(dto.getSales()))
                 .build();
     }
 
-    private ProductDetailVO.ActivityBrief toActivityBrief(com.github.chenzm77.goods.api.dto.ActivityDTO activity) {
-        if (activity == null) {
+    private ProductIndexVO.ActivityIndex toActivityIndex(ProductIndexSnapshotDTO.ActivitySnapshot a) {
+        if (a == null) {
             return null;
         }
-        return ProductDetailVO.ActivityBrief.builder()
-                .activityId(activity.getActivityId())
-                .name(activity.getName())
-                .startTime(activity.getStartTime())
-                .endTime(activity.getEndTime())
-                .status(activity.getStatus())
-                .items(activity.getItems() == null ? Collections.emptyList()
-                        : activity.getItems().stream()
-                                .map(i -> ProductDetailVO.ActivityItemBrief.builder()
-                                        .activityItemId(i.getActivityItemId())
-                                        .skuId(i.getSkuId())
-                                        .seckillPrice(i.getSeckillPrice())
-                                        .build())
+        return ProductIndexVO.ActivityIndex.builder()
+                .activityId(a.getActivityId()).status(a.getStatus())
+                .startTime(a.getStartTime()).endTime(a.getEndTime())
+                .items(a.getItems() == null ? Collections.emptyList()
+                        : a.getItems().stream()
+                                .map(i -> ProductIndexVO.ActivityItemIndex.builder()
+                                        .skuId(i.getSkuId()).activityPrice(i.getActivityPrice()).build())
                                 .collect(Collectors.toList()))
+                .build();
+    }
+
+    private ProductIndexVO.SalesIndex toSalesIndex(ProductIndexSnapshotDTO.SalesSnapshot s) {
+        if (s == null) {
+            return null;
+        }
+        return ProductIndexVO.SalesIndex.builder()
+                .effective(s.getEffective()).refunded(s.getRefunded())
+                .net(s.getNet()).version(s.getVersion())
                 .build();
     }
 }

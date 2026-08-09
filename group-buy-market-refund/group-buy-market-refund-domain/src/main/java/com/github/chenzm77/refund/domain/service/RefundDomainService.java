@@ -11,4 +11,7 @@ public interface RefundDomainService {
     RefundOrder successByRefundNo(String refundNo);
     RefundOrder failByRefundNo(String refundNo, String failReason);
     RefundOrder get(Long refundId, String refundNo);
+
+    /** 按订单查退款单（系统退款幂等） */
+    RefundOrder findByOrderId(Long orderId);
 }

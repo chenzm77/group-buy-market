@@ -1,0 +1,16 @@
+{
+  "messageId": "01JEXAMPLEMESSAGEID000000000000000",
+  "messageType": "CancelGroupMember",
+  "schemaVersion": 1,
+  "source": "order",
+  "occurredAt": null,
+  "requestedAt": 1786000000000,
+  "traceId": "trace-00000001",
+  "businessKey": "CancelGroupMember:10001",
+  "payload": {
+    "orderId": 10001,
+    "teamId": 20001,
+    "teamMemberId": 20001,
+    "reason": "EXAMPLE"
+  }
+}

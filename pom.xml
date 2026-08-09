@@ -19,6 +19,7 @@
         <module>group-buy-market-fulfillment</module>
         <module>group-buy-market-refund</module>
         <module>group-buy-market-search</module>
+        <module>group-buy-market-marketing</module>
     </modules>
 
     <properties>
