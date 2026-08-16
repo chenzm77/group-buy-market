@@ -3,8 +3,10 @@ package com.github.chenzm77.order.app;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableDubbo
+@EnableScheduling
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.order")
 public class Application {
 

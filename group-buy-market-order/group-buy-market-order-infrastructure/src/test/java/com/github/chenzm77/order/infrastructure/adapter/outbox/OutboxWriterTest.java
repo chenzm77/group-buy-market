@@ -1,0 +1,139 @@
+package com.github.chenzm77.order.infrastructure.adapter.outbox;
+
+import com.github.chenzm77.order.infrastructure.dao.po.MqOutboxPO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * OutboxMessagePublisher 单测：
+ * 1) 无事务时 INSERT PENDING 后立即派发；
+ * 2) 有事务时仅注册 afterCommit，提交后才派发；
+ * 3) dedup_key 唯一键冲突按幂等跳过，不重复派发；
+ * 4) 其他 INSERT 失败必须向外抛，禁止 best-effort。
+ */
+@ExtendWith(MockitoExtension.class)
+class OutboxWriterTest {
+
+    @Mock private OutboxRepository outboxRepository;
+    @Mock private OutboxDispatcher outboxDispatcher;
+    private OutboxWriter publisher;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        publisher = new OutboxWriter();
+        inject(publisher, "outboxStore", outboxRepository);
+        inject(publisher, "outboxDispatcher", outboxDispatcher);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    private void inject(Object target, String fieldName, Object value) throws Exception {
+        java.lang.reflect.Field f = OutboxWriter.class.getDeclaredField(fieldName);
+        f.setAccessible(true);
+        f.set(target, value);
+    }
+
+    private Map<String, Object> payload() {
+        Map<String, Object> m = new HashMap<>();
+        m.put("orderId", 10001L);
+        m.put("quantity", 2);
+        return m;
+    }
+
+    @Test
+    void publish_noTransaction_insertsPendingAndDispatchesImmediately() {
+        String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
+                payload(), "10001", "ConfirmInventory:10001", null);
+
+        assertNotNull(messageId);
+        ArgumentCaptor<MqOutboxPO> poCaptor = ArgumentCaptor.forClass(MqOutboxPO.class);
+        verify(outboxRepository).insert(poCaptor.capture());
+        MqOutboxPO po = poCaptor.getValue();
+        assertEquals(OutboxStatus.PENDING, po.getStatus());
+        assertEquals("ConfirmInventory", po.getTag());
+        assertEquals("ConfirmInventory", po.getMessageType());
+        assertEquals(OutboxWriter.SOURCE_SERVICE, po.getSourceService());
+        assertEquals("10001", po.getBusinessKey());
+        assertEquals("ConfirmInventory:10001", po.getDedupKey());
+        assertNull(po.getDeliverAt());
+        assertNotNull(po.getPayloadJson());
+        verify(outboxDispatcher).dispatch(messageId);
+    }
+
+    @Test
+    void publishDelay_setsDeliverAt() {
+        long deliverAt = System.currentTimeMillis() / 1000 + 900;
+        String messageId = publisher.publishDelay("order.command.topic", "CancelUnpaidOrder",
+                payload(), "10001", "CancelUnpaidOrder:10001:123", null, deliverAt);
+
+        assertNotNull(messageId);
+        ArgumentCaptor<MqOutboxPO> poCaptor = ArgumentCaptor.forClass(MqOutboxPO.class);
+        verify(outboxRepository).insert(poCaptor.capture());
+        assertEquals(Long.valueOf(deliverAt), poCaptor.getValue().getDeliverAt());
+    }
+
+    @Test
+    void publish_withTransaction_defersDispatchToAfterCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
+                    payload(), "10001", "ConfirmInventory:10001", null);
+
+            // 提交前不得派发
+            verify(outboxDispatcher, never()).dispatch(anyString());
+            assertNotNull(messageId);
+
+            // 模拟事务提交：afterCommit 触发派发
+            for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) {
+                s.afterCommit();
+            }
+            for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) {
+                s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+            }
+            verify(outboxDispatcher).dispatch(messageId);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void publish_duplicateDedupKey_idempotentSkipNoDispatch() {
+        doThrow(new DuplicateKeyException("dup key"))
+                .when(outboxRepository).insert(any(MqOutboxPO.class));
+
+        String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
+                payload(), "10001", "ConfirmInventory:10001", null);
+
+        assertNull(messageId);
+        verify(outboxDispatcher, never()).dispatch(anyString());
+    }
+
+    @Test
+    void publish_insertFailure_propagates() {
+        doThrow(new RuntimeException("db down")).when(outboxRepository).insert(any(MqOutboxPO.class));
+
+        assertThrows(RuntimeException.class, () -> publisher.publish(
+                "inventory.command.topic", "ConfirmInventory", payload(), "10001", null, null));
+        verify(outboxDispatcher, never()).dispatch(anyString());
+    }
+}

@@ -120,7 +120,7 @@ MESSAGES = [
     dict(type="RestoreCoupon", kind="command", topic="marketing.command.topic", producer="order", fields=[
         F("refundId", "string"), F("orderId", "integer"), F("userCouponId", "integer"),
         F("reason", "string")]),
-    dict(type="CancelUnpaidOrder", kind="command", topic="order.delay.command.topic", producer="order", fields=[
+    dict(type="CancelUnpaidOrder", kind="command", topic="order.command.topic", producer="order", fields=[
         F("orderId", "integer"), F("expectedStatus", "string"), F("deadlineAt", "integer")]),
 ]
 

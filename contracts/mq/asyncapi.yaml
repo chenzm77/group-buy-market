@@ -217,9 +217,9 @@ channels:
             payload:
               $ref: '#/components/schemas/RestoreCoupon'
               x-tag: RestoreCoupon
-  order_delay_command_topic:
+  order_command_topic:
     publish:
-      summary: "order.delay.command.topic"
+      summary: "order.command.topic"
       message:
         oneOf:
           - name: CancelUnpaidOrder

@@ -30,6 +30,12 @@
           #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{userCouponId}, #{status}, #{createTime}, #{updateTime})
     </insert>
     <update id="casUpdateStatus">
-        UPDATE t_order SET status = #{toStatus} WHERE id = #{id} AND status = #{fromStatus}
+        UPDATE t_order SET status = #{toStatus}, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND status = #{fromStatus}
+    </update>
+    <update id="casUpdateStatusIn">
+        UPDATE t_order SET status = #{toStatus}, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND status IN
+        <foreach collection="fromStatuses" item="s" open="(" separator="," close=")">#{s}</foreach>
     </update>
 </mapper>

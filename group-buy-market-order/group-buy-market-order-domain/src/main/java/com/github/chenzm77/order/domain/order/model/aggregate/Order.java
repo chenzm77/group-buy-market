@@ -106,11 +106,6 @@ public class Order implements Serializable {
         return PriceSnapshot.fromJson(this.priceSnapshotJson);
     }
 
-    /** 是否零元订单（应付金额为 0） */
-    public boolean isZeroPay() {
-        return this.payableAmount != null && this.payableAmount == 0L;
-    }
-
     // ===== 业务动作方法 =====
 
     /** 支付成功：CREATED → WAIT_GROUP（拼团）或 WAIT_SHIP（普通） */

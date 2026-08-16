@@ -1,14 +1,9 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.infrastructure.adapter.consume.MqConsumeGuard;
-import com.github.chenzm77.order.infrastructure.adapter.consume.MqConsumeStatus;
 import com.github.chenzm77.order.trigger.mq.message.FulfillmentArrivedMessage;
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.order.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
@@ -16,43 +11,24 @@ import org.springframework.stereotype.Component;
 import javax.annotation.Resource;
 
 /**
- * v2.1：fulfillment.event.topic:FulfillmentArrived → SHIPPED→ARRIVED。
- * 消费幂等：mq_consume_log（consumer_group, msgId）SUCCESS 跳过；业务 CAS 兜底。
+ * v2.1：fulfillment.event.topic:FulfillmentArrived → 单调推进到 ARRIVED（抗乱序）。
+ * 到货可先于发货到达：WAIT_SHIP|SHIPPED 均可推进，后到 Shipped 不倒退。
  */
 @Slf4j
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.FULFILLMENT_EVENT,
         selectorExpression = Constants.MqTag.FULFILLMENT_ARRIVED,
         consumerGroup = "order-fulfillment-arrived-v1")
-public class FulfillmentArrivedConsumer implements RocketMQListener<MessageExt> {
-
-    public static final String CONSUMER_GROUP = "order-fulfillment-arrived-v1";
-    public static final String MESSAGE_TYPE = "FulfillmentArrived";
-
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+public class FulfillmentArrivedConsumer implements RocketMQListener<FulfillmentArrivedMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
-    @Resource
-    private MqConsumeGuard consumeGuard;
-
     @Override
-    public void onMessage(MessageExt msg) {
-        String msgId = msg.getMsgId();
-        if (!consumeGuard.tryConsume(CONSUMER_GROUP, msgId, MESSAGE_TYPE)) {
-            return;
+    public void onMessage(FulfillmentArrivedMessage m) {
+        if (m.getOrderId() == null) {
+            throw new IllegalArgumentException("FulfillmentArrived 缺少必填 orderId");
         }
-        try {
-            FulfillmentArrivedMessage m = MAPPER.readValue(msg.getBody(), FulfillmentArrivedMessage.class);
-            orderApplicationService.markArrived(m.getOrderId());
-            consumeGuard.markSuccess(CONSUMER_GROUP, msgId);
-        } catch (AppException e) {
-            consumeGuard.markFailed(CONSUMER_GROUP, msgId, MqConsumeStatus.DEAD, e.getMessage());
-            log.warn("FulfillmentArrived dead msgId={} msg={}", msgId, e.getMessage());
-        } catch (Exception e) {
-            consumeGuard.markFailed(CONSUMER_GROUP, msgId, MqConsumeStatus.RETRYABLE_FAILED, e.getMessage());
-            throw new RuntimeException(e);
-        }
+        orderApplicationService.markArrived(m.getOrderId());
     }
 }

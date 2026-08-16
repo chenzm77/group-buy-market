@@ -1,7 +1,11 @@
 package com.github.chenzm77.order.trigger.rpc;
 
 import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.*;
+import com.github.chenzm77.order.api.dto.CancelOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
+import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
@@ -19,8 +23,7 @@ public class OrderServiceRpc implements IOrderService {
 
     @Override
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request) {
-        Long userId = rpcUserContext.getUserIdRequired();
-        return orderApplicationService.createOrder(request, userId);
+        return orderApplicationService.createOrder(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override
@@ -30,7 +33,6 @@ public class OrderServiceRpc implements IOrderService {
 
     @Override
     public void cancelOrder(CancelOrderCommandDTO request) {
-        Long userId = rpcUserContext.getUserIdRequired();
-        orderApplicationService.cancelOrder(request.getOrderId(), userId);
+        orderApplicationService.cancelOrder(request.getOrderId(), rpcUserContext.getUserIdRequired());
     }
 }

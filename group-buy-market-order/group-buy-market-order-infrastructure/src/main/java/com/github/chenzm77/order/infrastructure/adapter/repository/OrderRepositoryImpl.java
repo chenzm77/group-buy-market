@@ -16,19 +16,21 @@ public class OrderRepositoryImpl implements OrderRepository {
 
     @Override
     public Order findByRequestId(String requestId) {
-        OrderPO po = orderMapper.selectByRequestId(requestId);
-        return po == null ? null : toEntity(po);
+        return toEntity(orderMapper.selectByRequestId(requestId));
     }
 
     @Override
     public Order findById(Long orderId) {
-        OrderPO po = orderMapper.selectById(orderId);
-        return po == null ? null : toEntity(po);
+        return toEntity(orderMapper.selectById(orderId));
     }
 
     @Override
     public void save(Order order) {
-        orderMapper.insert(toPO(order));
+        OrderPO po = toPO(order);
+        orderMapper.insert(po);
+        // MyBatis writes the generated key to the PO passed to the mapper. The
+        // domain object must receive it because the Saga immediately persists it.
+        order.setId(po.getId());
     }
 
     @Override
@@ -36,7 +38,15 @@ public class OrderRepositoryImpl implements OrderRepository {
         return orderMapper.casUpdateStatus(orderId, fromStatus, toStatus);
     }
 
+    @Override
+    public int casUpdateStatusIn(Long orderId, java.util.Collection<String> fromStatuses, String toStatus) {
+        return orderMapper.casUpdateStatusIn(orderId, fromStatuses, toStatus);
+    }
+
     private Order toEntity(OrderPO po) {
+        if (po == null) {
+            return null;
+        }
         return Order.builder()
                 .id(po.getId()).requestId(po.getRequestId()).userId(po.getUserId())
                 .orderType(po.getOrderType()).spuId(po.getSpuId()).skuId(po.getSkuId())
@@ -45,24 +55,36 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .originalAmount(po.getOriginalAmount()).activityDiscountAmount(po.getActivityDiscountAmount())
                 .couponDiscountAmount(po.getCouponDiscountAmount()).payableAmount(po.getPayableAmount())
                 .priceRuleVersion(po.getPriceRuleVersion()).priceSnapshotJson(po.getPriceSnapshotJson())
-                .version(po.getVersion())
-                .addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
+                .version(po.getVersion()).addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
                 .status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
     }
 
-    private OrderPO toPO(Order o) {
+    private OrderPO toPO(Order order) {
         OrderPO po = new OrderPO();
-        po.setId(o.getId()); po.setRequestId(o.getRequestId()); po.setUserId(o.getUserId());
-        po.setOrderType(o.getOrderType()); po.setSpuId(o.getSpuId()); po.setSkuId(o.getSkuId());
-        po.setActivityId(o.getActivityId()); po.setTeamId(o.getTeamId()); po.setTeamMemberId(o.getTeamMemberId());
-        po.setQuantity(o.getQuantity()); po.setAmount(o.getAmount());
-        po.setOriginalAmount(o.getOriginalAmount()); po.setActivityDiscountAmount(o.getActivityDiscountAmount());
-        po.setCouponDiscountAmount(o.getCouponDiscountAmount()); po.setPayableAmount(o.getPayableAmount());
-        po.setPriceRuleVersion(o.getPriceRuleVersion()); po.setPriceSnapshotJson(o.getPriceSnapshotJson());
-        po.setVersion(o.getVersion());
-        po.setAddressId(o.getAddressId()); po.setUserCouponId(o.getUserCouponId());
-        po.setStatus(o.getStatus()); po.setCreateTime(o.getCreateTime()); po.setUpdateTime(o.getUpdateTime());
+        po.setId(order.getId());
+        po.setRequestId(order.getRequestId());
+        po.setUserId(order.getUserId());
+        po.setOrderType(order.getOrderType());
+        po.setSpuId(order.getSpuId());
+        po.setSkuId(order.getSkuId());
+        po.setActivityId(order.getActivityId());
+        po.setTeamId(order.getTeamId());
+        po.setTeamMemberId(order.getTeamMemberId());
+        po.setQuantity(order.getQuantity());
+        po.setAmount(order.getAmount());
+        po.setOriginalAmount(order.getOriginalAmount());
+        po.setActivityDiscountAmount(order.getActivityDiscountAmount());
+        po.setCouponDiscountAmount(order.getCouponDiscountAmount());
+        po.setPayableAmount(order.getPayableAmount());
+        po.setPriceRuleVersion(order.getPriceRuleVersion());
+        po.setPriceSnapshotJson(order.getPriceSnapshotJson());
+        po.setVersion(order.getVersion());
+        po.setAddressId(order.getAddressId());
+        po.setUserCouponId(order.getUserCouponId());
+        po.setStatus(order.getStatus());
+        po.setCreateTime(order.getCreateTime());
+        po.setUpdateTime(order.getUpdateTime());
         return po;
     }
 }

@@ -5,7 +5,8 @@ public class Constants {
     public static class MqTopic {
         // ===== v2.1 目标 Topic =====
         public static final String ORDER_EVENT = "order.event.topic";
-        public static final String ORDER_DELAY_COMMAND = "order.delay.command.topic";
+        /** v2.1：未支付延时关单命令；延时是投递属性，不再用独立的 delay Topic */
+        public static final String ORDER_COMMAND = "order.command.topic";
         public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
         public static final String INVENTORY_COMMAND = "inventory.command.topic";
         public static final String REFUND_COMMAND = "refund.command.topic";
@@ -52,7 +53,7 @@ public class Constants {
         public static final String ORDER_READY_TO_SHIP = "OrderReadyToShip";
         public static final String ORDER_REFUNDED = "OrderRefunded";
 
-        // order.delay.command.topic
+        // order.command.topic
         public static final String CANCEL_UNPAID_ORDER = "CancelUnpaidOrder";
 
         // groupbuy.event.topic
@@ -113,7 +114,7 @@ public class Constants {
     }
 
     /** 下单创建 Saga 阶段 */
-    public static class SagaPhase {
+    public static class OrderCreationStep {
         public static final String STARTED = "STARTED";
         public static final String COUPON_RESERVED = "COUPON_RESERVED";
         public static final String INVENTORY_RESERVED = "INVENTORY_RESERVED";
@@ -121,17 +122,13 @@ public class Constants {
         public static final String ORDER_CREATED = "ORDER_CREATED";
         public static final String RESOURCES_BINDING = "RESOURCES_BINDING";
         public static final String COMPLETED = "COMPLETED";
-        public static final String COMPENSATING = "COMPENSATING";
-        public static final String COMPENSATED = "COMPENSATED";
-        public static final String FAILED = "FAILED";
     }
 
     /** 下单创建 Saga 整体状态 */
-    public static class SagaStatus {
+    public static class OrderCreationSagaStatus {
         public static final String STARTED = "STARTED";
         public static final String COMPLETED = "COMPLETED";
         public static final String COMPENSATING = "COMPENSATING";
         public static final String COMPENSATED = "COMPENSATED";
-        public static final String FAILED = "FAILED";
     }
 }

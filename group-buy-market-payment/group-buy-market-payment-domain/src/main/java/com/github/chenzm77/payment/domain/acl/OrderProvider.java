@@ -19,7 +19,7 @@ public interface OrderProvider {
         private String orderType;
         private Long skuId;
         private Long amount;
-        /** v2.1：订单权威应付金额（分），支付创建金额读取该值；零元订单不创建支付单 */
+        /** v2.1：订单权威应付金额（分），支付创建金额读取该值 */
         private Long payableAmount;
         private String status;
     }
