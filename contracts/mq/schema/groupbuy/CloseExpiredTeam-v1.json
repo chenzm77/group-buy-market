@@ -15,5 +15,11 @@
     "expectedExpireAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "groupbuy",
+  "x-consumers": ["groupbuy-close-expired-team-v1"],
+  "x-business-key": "teamId",
+  "x-idempotency": "CloseExpiredTeam:{teamId}",
+  "x-time-unit": "ms",
+  "examples": [{"teamId": 10, "expectedExpireAt": 1786000000000}]
 }

@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/ReleaseInventory-v2.json",
+  "title": "ReleaseInventory",
+  "description": "ReleaseInventory (Command inventory)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-release-v2"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "ReleaseInventory:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "reason": "USER_CANCEL"
+    }
+  ]
+}

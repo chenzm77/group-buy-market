@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 退款恢复命令（发送 marketing.command.topic:RestoreCoupon，Schema 归 marketing） */
+/** v2：marketing.command.topic:RestoreCoupon（按 orderId，券从 OrderCoupon 读取） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,6 +17,5 @@ public class RestoreCouponCommand implements Serializable {
 
     private String refundId;
     private Long orderId;
-    private Long userCouponId;
     private String reason;
 }

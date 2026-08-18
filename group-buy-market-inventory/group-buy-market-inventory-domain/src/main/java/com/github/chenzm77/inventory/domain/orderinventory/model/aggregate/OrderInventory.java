@@ -1,5 +1,6 @@
 package com.github.chenzm77.inventory.domain.orderinventory.model.aggregate;
 
+import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.types.common.Constants;
 import com.github.chenzm77.inventory.types.enums.ResponseCode;
 import com.github.chenzm77.inventory.types.exception.AppException;
@@ -10,6 +11,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * v2.0：订单库存状态聚合根（充血模型）。
@@ -29,164 +31,141 @@ public class OrderInventory implements Serializable {
     private Long id;
     private String requestId;
     private Long orderId;
+    private Long spuId;
     private Long skuId;
     private Long activityId;
     private Integer quantity;
+    private String resourceFingerprint;
     private String status;
+    private String cancelReason;
+    private String refundId;
+    private Long version;
     private Long createTime;
     private Long updateTime;
+    /** 多 SKU 明细（一单一 SPU、多 SKU；新链路必填） */
+    private List<OrderInventoryItem> items;
 
-    // ===== 初始创建 =====
+    // ===== TCC 创建链路状态机（RESERVED/ORDER_CONFIRMED/SOLD/RELEASED/REFUNDED/CREATION_CANCELLED） =====
 
-    public void createLockProcessing() {
+    /** 首次 Try：按 orderId 建立 RESERVED（含 fingerprint/明细） */
+    public void reserveAsNew(Long orderId, Long spuId, Long activityId, String fingerprint) {
         long now = now();
+        this.orderId = orderId;
+        this.spuId = spuId;
+        this.activityId = activityId;
+        this.resourceFingerprint = fingerprint;
+        this.status = Constants.OrderInventoryStatus.RESERVED;
+        this.version = 0L;
         this.createTime = now;
         this.updateTime = now;
-        this.status = Constants.OrderInventoryStatus.LOCK_PROCESSING;
     }
 
-    // ===== 业务动作方法（返回 boolean 表示是否真实变化） =====
+    /** Cancel 先于 Try 到达时建立空回滚墓碑，阻止迟到 Try（悬挂）。 */
+    public static OrderInventory createCancelledTombstone(Long orderId, String reason) {
+        long now = Instant.now().getEpochSecond();
+        return OrderInventory.builder()
+                .orderId(orderId)
+                .status(Constants.OrderInventoryStatus.CREATION_CANCELLED)
+                .cancelReason(reason)
+                .version(0L)
+                .createTime(now)
+                .updateTime(now)
+                .build();
+    }
 
-    /**
-     * 订单创建成功后绑定 orderId。
-     * LOCK_PROCESSING → LOCKED
-     */
-    public boolean bindOrder(Long orderId) {
-        if (orderId == null) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "orderId不能为空");
+    /** 创建 Confirm：RESERVED -> ORDER_CONFIRMED（只改参与状态，不改库存计数） */
+    public boolean markCreationConfirmed() {
+        if (isOrderConfirmed() || isSold() || isReleased() || isRefunded()) {
+            return false; // 幂等或后继 no-op
         }
-        if (isLocked()) {
-            if (orderId.equals(this.orderId)) {
-                return false; // 幂等
-            }
-            throw invalidStatus("订单库存记录已绑定其他订单, 当前orderId=" + this.orderId + " 请求orderId=" + orderId);
+        if (!isReserved()) {
+            throw invalidStatus("只有 RESERVED 可确认创建");
         }
-        if (!isLockProcessing()) {
-            throw invalidStatus("只有LOCK_PROCESSING状态才能绑定订单");
-        }
-        this.orderId = orderId;
-        this.status = Constants.OrderInventoryStatus.LOCKED;
-        this.updateTime = now();
+        this.status = Constants.OrderInventoryStatus.ORDER_CONFIRMED;
+        touch();
         return true;
     }
 
-    /**
-     * 支付成功后确认库存。
-     * LOCKED → CONFIRMED
-     */
-    public boolean confirmAfterPaid() {
-        if (isConfirmed()) {
+    /** 创建 Cancel：RESERVED -> CREATION_CANCELLED */
+    public boolean markCreationCancelled(String reason) {
+        if (isCreationCancelled()) {
             return false; // 幂等
         }
-        if (!isLocked()) {
-            throw invalidStatus("只有LOCKED状态才能确认库存");
+        if (!isReserved()) {
+            throw invalidStatus("只有 RESERVED 可取消创建");
         }
-        this.status = Constants.OrderInventoryStatus.CONFIRMED;
-        this.updateTime = now();
+        this.status = Constants.OrderInventoryStatus.CREATION_CANCELLED;
+        this.cancelReason = reason;
+        touch();
         return true;
     }
 
-    /**
-     * 订单取消/超时后释放库存。
-     * LOCKED → RELEASED
-     */
-    public boolean releaseAfterOrderClosed() {
+    /** 支付后卖出：RESERVED/ORDER_CONFIRMED -> SOLD（生命周期事实证明已 COMMITTED，允许隐式确认） */
+    public boolean markOrderSold() {
+        if (isSold()) {
+            return false; // 幂等
+        }
+        if (!isReserved() && !isOrderConfirmed()) {
+            throw invalidStatus("只有 RESERVED/ORDER_CONFIRMED 可卖出");
+        }
+        this.status = Constants.OrderInventoryStatus.SOLD;
+        touch();
+        return true;
+    }
+
+    /** 取消释放：RESERVED/ORDER_CONFIRMED -> RELEASED */
+    public boolean release(String reason) {
         if (isReleased()) {
             return false; // 幂等
         }
-        if (isConfirmed()) {
-            throw invalidStatus("已确认库存不能释放，应走退款流程");
+        if (isSold() || isRefunded()) {
+            throw invalidStatus("SOLD/REFUNDED 不能释放，应走退款");
         }
-        if (!isLocked()) {
-            throw invalidStatus("只有LOCKED状态才能释放库存");
+        if (!isReserved() && !isOrderConfirmed()) {
+            throw invalidStatus("只有 RESERVED/ORDER_CONFIRMED 可释放");
         }
         this.status = Constants.OrderInventoryStatus.RELEASED;
-        this.updateTime = now();
+        this.cancelReason = reason;
+        touch();
         return true;
     }
 
-    /**
-     * 退款成功后退回库存。
-     * CONFIRMED → REFUNDED
-     */
-    public boolean refundAfterRefundSuccess(String refundId) {
+    /** 退款：SOLD -> REFUNDED（sold->available）；RESERVED/ORDER_CONFIRMED -> REFUNDED（locked->available，拼团未成团） */
+    public boolean refund(String refundId) {
         if (refundId == null || refundId.trim().isEmpty()) {
             throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "refundId不能为空");
         }
         if (isRefunded()) {
-            return false; // 幂等
+            if (refundId.equals(this.refundId)) {
+                return false; // 幂等
+            }
+            throw invalidStatus("已退款，重复退款 refundId 不一致");
         }
-        if (!isConfirmed()) {
-            throw invalidStatus("只有CONFIRMED状态才能退回库存");
+        if (!isSold() && !isReserved() && !isOrderConfirmed()) {
+            throw invalidStatus("只有 SOLD/RESERVED/ORDER_CONFIRMED 可退款");
         }
         this.status = Constants.OrderInventoryStatus.REFUNDED;
-        this.updateTime = now();
+        this.refundId = refundId;
+        touch();
         return true;
     }
 
-    /**
-     * 主动撤销预留（订单创建失败/补偿）：
-     * LOCK_PROCESSING → COMPENSATED，立即生效不要求超时。
-     */
-    public boolean cancelReservation() {
-        if (isCompensated()) {
-            return false; // 幂等
-        }
-        if (!isLockProcessing()) {
-            return false;
-        }
-        this.status = Constants.OrderInventoryStatus.COMPENSATED;
-        this.updateTime = now();
-        return true;
+    // ===== 新状态查询 =====
+
+    public boolean isReserved() {
+        return Constants.OrderInventoryStatus.RESERVED.equals(this.status);
     }
 
-    /**
-     * 幽灵锁单补偿。
-     * LOCK_PROCESSING（超时）→ COMPENSATED
-     */
-    public boolean compensateGhostLock(long timeoutSeconds) {
-        if (isCompensated()) {
-            return false; // 幂等
-        }
-        if (!isLockProcessing()) {
-            return false; // 非 LOCK_PROCESSING 不处理
-        }
-        if (!isLockProcessingExpired(timeoutSeconds)) {
-            return false; // 未超时
-        }
-        this.status = Constants.OrderInventoryStatus.COMPENSATED;
-        this.updateTime = now();
-        return true;
+    public boolean isOrderConfirmed() {
+        return Constants.OrderInventoryStatus.ORDER_CONFIRMED.equals(this.status);
     }
 
-    /**
-     * 锁库存失败。
-     * LOCK_PROCESSING → FAILED
-     */
-    public boolean failLock() {
-        if (isFailed()) {
-            return false; // 幂等
-        }
-        if (!isLockProcessing()) {
-            throw invalidStatus("只有LOCK_PROCESSING状态才能标记锁库存失败");
-        }
-        this.status = Constants.OrderInventoryStatus.FAILED;
-        this.updateTime = now();
-        return true;
+    public boolean isSold() {
+        return Constants.OrderInventoryStatus.SOLD.equals(this.status);
     }
 
-    // ===== 状态查询 =====
-
-    public boolean isLockProcessing() {
-        return Constants.OrderInventoryStatus.LOCK_PROCESSING.equals(this.status);
-    }
-
-    public boolean isLocked() {
-        return Constants.OrderInventoryStatus.LOCKED.equals(this.status);
-    }
-
-    public boolean isConfirmed() {
-        return Constants.OrderInventoryStatus.CONFIRMED.equals(this.status);
+    public boolean isCreationCancelled() {
+        return Constants.OrderInventoryStatus.CREATION_CANCELLED.equals(this.status);
     }
 
     public boolean isReleased() {
@@ -195,26 +174,6 @@ public class OrderInventory implements Serializable {
 
     public boolean isRefunded() {
         return Constants.OrderInventoryStatus.REFUNDED.equals(this.status);
-    }
-
-    public boolean isCompensated() {
-        return Constants.OrderInventoryStatus.COMPENSATED.equals(this.status);
-    }
-
-    public boolean isFailed() {
-        return Constants.OrderInventoryStatus.FAILED.equals(this.status);
-    }
-
-    /** 锁库存成功：LOCK_PROCESSING / LOCKED / CONFIRMED 都表示锁库存已成功 */
-    public boolean isLockSuccess() {
-        return isLockProcessing() || isLocked() || isConfirmed();
-    }
-
-    public boolean isLockProcessingExpired(long timeoutSeconds) {
-        if (!isLockProcessing() || this.createTime == null) {
-            return false;
-        }
-        return now() - this.createTime > timeoutSeconds;
     }
 
     // ===== 内部工具 =====
@@ -226,5 +185,9 @@ public class OrderInventory implements Serializable {
 
     private long now() {
         return Instant.now().getEpochSecond();
+    }
+
+    private void touch() {
+        this.updateTime = now();
     }
 }

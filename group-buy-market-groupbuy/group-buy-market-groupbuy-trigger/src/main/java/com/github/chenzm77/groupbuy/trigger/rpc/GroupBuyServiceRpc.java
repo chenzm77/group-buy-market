@@ -18,33 +18,15 @@ public class GroupBuyServiceRpc implements IGroupBuyService {
         return groupBuyApplicationService.serveForShopDetail(request);
     }
 
+    // ===== TCC 创建链路 =====
     @Override
-    public OccupyTeamSeatResponseDTO reserveTeamSeat(OccupyTeamSeatCommandDTO request) {
-        return groupBuyApplicationService.occupyTeamSeat(request);
+    public TryReserveGroupSeatResponseDTO tryReserveGroupSeat(TryReserveGroupSeatRequestDTO request) {
+        return groupBuyApplicationService.tryReserveGroupSeat(request);
     }
 
     @Override
-    public void bindGroupOrder(BindGroupOrderRequestDTO request) {
-        groupBuyApplicationService.bindGroupOrder(request);
+    public GroupReservationDTO queryGroupOrderReservation(Long orderId) {
+        return groupBuyApplicationService.queryGroupOrderReservation(orderId);
     }
 
-    @Override
-    public void cancelGroupReservation(CancelGroupReservationRequestDTO request) {
-        groupBuyApplicationService.cancelGroupReservation(request);
-    }
-
-    @Override
-    public GroupReservationDTO queryGroupReservation(QueryGroupReservationRequestDTO request) {
-        return groupBuyApplicationService.queryGroupReservation(request);
-    }
-
-    @Override
-    public OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request) {
-        return groupBuyApplicationService.occupyTeamSeat(request);
-    }
-
-    @Override
-    public void bindOrder(BindGroupOrderCommandDTO request) {
-        groupBuyApplicationService.bindOrder(request);
-    }
 }

@@ -14,7 +14,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
         selectorExpression = Constants.MqTag.REFUND_GROUP_MEMBER,
-        consumerGroup = "groupbuy-refund-member-v1")
+        consumerGroup = "groupbuy-refund-member-v2")
 public class RefundGroupMemberConsumer implements RocketMQListener<RefundGroupMemberMessage> {
 
     @Resource
@@ -23,8 +23,7 @@ public class RefundGroupMemberConsumer implements RocketMQListener<RefundGroupMe
     @Override
     public void onMessage(RefundGroupMemberMessage message) {
         groupBuyApplicationService.refundMember(RefundGroupMemberCommandDTO.builder()
-                .refundId(message.getRefundId()).teamMemberId(message.getTeamMemberId())
-                .orderId(message.getOrderId()).teamId(message.getTeamId()).reason(message.getReason())
+                .refundId(message.getRefundId()).orderId(message.getOrderId()).reason(message.getReason())
                 .build());
     }
 }

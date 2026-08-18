@@ -45,7 +45,7 @@ class SalesProjectionServiceTest {
         when(productSalesRepository.findBySpuId(100L)).thenReturn(null); // 首次
 
         service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
-                .orderId(1L).spuId(100L).skuId(200L).quantity(2).build());
+                .orderId(1L).spuId(100L).totalQuantity(2).build());
 
         ArgumentCaptor<ProductSalesStats> cap = ArgumentCaptor.forClass(ProductSalesStats.class);
         verify(productSalesRepository).save(cap.capture());
@@ -58,7 +58,7 @@ class SalesProjectionServiceTest {
         when(productSalesRepository.existsEventLog(1L, "ORDER_READY_TO_SHIP")).thenReturn(false);
         when(productSalesRepository.findBySpuId(100L)).thenReturn(null);
         service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
-                .orderId(1L).spuId(100L).skuId(200L).quantity(5).build());
+                .orderId(1L).spuId(100L).totalQuantity(5).build());
 
         // 退款 2 件
         ProductSalesStats stats = ProductSalesStats.builder()
@@ -66,7 +66,7 @@ class SalesProjectionServiceTest {
         when(productSalesRepository.existsEventLog(1L, "ORDER_REFUNDED")).thenReturn(false);
         when(productSalesRepository.findBySpuId(100L)).thenReturn(stats);
         service.handleOrderRefunded(OrderRefundedMessage.builder()
-                .refundId("r1").orderId(1L).spuId(100L).skuId(200L).quantity(2).build());
+                .refundId("r1").orderId(1L).spuId(100L).totalQuantity(2).build());
 
         ArgumentCaptor<ProductSalesStats> cap = ArgumentCaptor.forClass(ProductSalesStats.class);
         verify(productSalesRepository, times(2)).save(cap.capture());
@@ -81,7 +81,7 @@ class SalesProjectionServiceTest {
         when(productSalesRepository.existsEventLog(1L, "ORDER_READY_TO_SHIP")).thenReturn(true);
 
         service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
-                .orderId(1L).spuId(100L).skuId(200L).quantity(2).build());
+                .orderId(1L).spuId(100L).totalQuantity(2).build());
 
         verify(productSalesRepository, never()).save(any());
         verify(domainEventPublisher, never()).publish(anyString(), anyString(), any());
@@ -93,7 +93,7 @@ class SalesProjectionServiceTest {
         when(productSalesRepository.findBySpuId(100L)).thenReturn(null);
 
         service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
-                .orderId(1L).spuId(100L).skuId(200L).quantity(3).build());
+                .orderId(1L).spuId(100L).totalQuantity(3).build());
 
         ArgumentCaptor<ProductSalesChangedMessage> cap = ArgumentCaptor.forClass(ProductSalesChangedMessage.class);
         verify(domainEventPublisher).publish(eq("goods.event.topic"), eq("ProductSalesChanged"), cap.capture());

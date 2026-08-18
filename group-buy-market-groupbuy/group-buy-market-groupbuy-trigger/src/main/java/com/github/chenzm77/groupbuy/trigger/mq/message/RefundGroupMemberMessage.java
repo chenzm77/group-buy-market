@@ -20,7 +20,5 @@ public class RefundGroupMemberMessage implements Serializable {
 
     private String refundId;
     private Long orderId;
-    private Long teamId;
-    private Long teamMemberId;
     private String reason;
 }

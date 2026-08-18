@@ -1,16 +1,21 @@
 package com.github.chenzm77.order.app.pricing;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.pricing.PriceChangedException;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
+import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.order.types.exception.AppException;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * v2.1 阶段 5-A/5-B：订单权威计价服务。
@@ -32,30 +37,6 @@ public class OrderPricingPolicy {
     @Resource
     private MarketingProvider marketingProvider;
 
-    /**
-     * 权威计价（STARTED 阶段）：goods 校验 + 券 preview 校验 → PriceQuote。
-     * 用于 expectedPayableAmount 校验。券不可用/过期/金额超限由 marketing 抛出，禁止静默按原价下单。
-     */
-    public PriceQuote quote(CreateOrderCommandDTO request, Long userId) {
-        GoodsInfo info = resolveGoods(request);
-        long couponDiscount = 0L;
-        if (request.getUserCouponId() != null) {
-            couponDiscount = marketingProvider.previewCoupon(
-                    userId, request.getUserCouponId(), request.getSpuId(), info.dealAmount);
-        }
-        return buildQuote(request, info, couponDiscount);
-    }
-
-    /**
-     * 以已知券优惠金额生成权威报价（券预留成功后的最终快照）。
-     * 不重新 preview（券已 RESERVING，preview 会因非 AVAILABLE 抛错）；金额来自 reserve/query 结果。
-     */
-    public PriceQuote quoteWithCouponDiscount(CreateOrderCommandDTO request, Long userId, Long couponDiscount) {
-        GoodsInfo info = resolveGoods(request);
-        long discount = couponDiscount == null ? 0L : couponDiscount;
-        return buildQuote(request, info, discount);
-    }
-
     /** 期望金额校验：不一致抛 PRICE_CHANGED（携带最新 quote），不创建任何预留 */
     public void assertPriceUnchanged(PriceQuote quote, Long expectedPayableAmount) {
         if (expectedPayableAmount != null && !expectedPayableAmount.equals(quote.getPayableAmount())) {
@@ -63,67 +44,70 @@ public class OrderPricingPolicy {
         }
     }
 
-    /** 商品校验 + 金额基础计算（普通价/活动价、数量、溢出安全） */
-    private GoodsInfo resolveGoods(CreateOrderCommandDTO request) {
-        boolean isGroupBuy = Constants.OrderType.GROUP_BUY.equals(request.getOrderType());
-        GoodsProvider.ProductInfo info = goodsProvider.validateProduct(
-                request.getSpuId(), request.getSkuId(), request.getActivityId());
-        if (!Boolean.TRUE.equals(info.getSpuOnShelf())) {
-            throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架");
+    /**
+     * 多 SKU 权威计价：逐项校验商品/活动价，聚合订单金额，可选券 preview。
+     * 金额 Long 分；乘法 Math.multiplyExact，汇总 Math.addExact；payable<=0 拒绝。
+     */
+    public PriceQuote quote(NormalizedOrderRequest req, Long userId) {
+        boolean isGroupBuy = Constants.OrderType.GROUP_BUY.equals(req.getOrderType());
+        List<PriceQuoteItem> items = new ArrayList<>();
+        long goodsOriginalAmount = 0L;
+        long activityDiscountAmount = 0L;
+        long dealAmount = 0L;
+        Integer groupSize = null;
+        for (CreateOrderItemDTO item : req.getItems()) {
+            GoodsProvider.ProductInfo info = goodsProvider.validateProduct(req.getSpuId(), item.getSkuId(), req.getActivityId());
+            if (!Boolean.TRUE.equals(info.getSpuOnShelf())) {
+                throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架 skuId=" + item.getSkuId());
+            }
+            if (isGroupBuy && !Boolean.TRUE.equals(info.getActivityValid())) {
+                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动无效或已过期");
+            }
+            if (isGroupBuy && info.getActivityItemPrice() == null) {
+                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "SKU 未配置到当前拼团活动 skuId=" + item.getSkuId());
+            }
+            Long originalUnitPrice = info.getSkuPrice();
+            if (originalUnitPrice == null) {
+                throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在 skuId=" + item.getSkuId());
+            }
+            Long dealUnitPrice = isGroupBuy ? info.getActivityItemPrice() : originalUnitPrice;
+            long originalSubtotal = Math.multiplyExact(originalUnitPrice, item.getQuantity());
+            long dealSubtotal = Math.multiplyExact(dealUnitPrice, item.getQuantity());
+            long itemDiscount = Math.max(0L, originalSubtotal - dealSubtotal);
+            items.add(PriceQuoteItem.builder()
+                    .skuId(item.getSkuId()).quantity(item.getQuantity())
+                    .originalUnitPrice(originalUnitPrice).dealUnitPrice(dealUnitPrice)
+                    .originalSubtotal(originalSubtotal).activityDiscountSubtotal(itemDiscount)
+                    .dealSubtotal(dealSubtotal).build());
+            goodsOriginalAmount = Math.addExact(goodsOriginalAmount, originalSubtotal);
+            activityDiscountAmount = Math.addExact(activityDiscountAmount, itemDiscount);
+            dealAmount = Math.addExact(dealAmount, dealSubtotal);
+            if (groupSize == null) {
+                groupSize = info.getGroupSize();
+            } else if (isGroupBuy && !Objects.equals(groupSize, info.getGroupSize())) {
+                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "同一活动下 SKU 成团人数配置不一致 skuId=" + item.getSkuId());
+            }
         }
-        if (isGroupBuy && !Boolean.TRUE.equals(info.getActivityValid())) {
-            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动无效或已过期");
+        long couponDiscount = 0L;
+        if (req.getUserCouponId() != null) {
+            couponDiscount = marketingProvider.previewCoupon(userId, req.getUserCouponId(), req.getSpuId(), dealAmount);
         }
-        if (request.getQuantity() == null || request.getQuantity() <= 0) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "购买数量非法");
-        }
-        Long originalUnitPrice = info.getSkuPrice();
-        if (originalUnitPrice == null) {
-            throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在");
-        }
-        Long dealUnitPrice = (isGroupBuy && info.getActivityItemPrice() != null)
-                ? info.getActivityItemPrice() : originalUnitPrice;
-
-        // 溢出安全：Math.multiplyExact 在溢出时抛 ArithmeticException
-        long goodsOriginalAmount = Math.multiplyExact(originalUnitPrice, request.getQuantity());
-        long dealAmount = Math.multiplyExact(dealUnitPrice, request.getQuantity());
-        long activityDiscount = Math.max(0, goodsOriginalAmount - dealAmount);
-
-        return GoodsInfo.builder()
-                .originalUnitPrice(originalUnitPrice).dealUnitPrice(dealUnitPrice)
-                .goodsOriginalAmount(goodsOriginalAmount).dealAmount(dealAmount)
-                .activityDiscount(activityDiscount).groupSize(info.getGroupSize())
-                .build();
-    }
-
-    private PriceQuote buildQuote(CreateOrderCommandDTO request, GoodsInfo info, long couponDiscount) {
-        long payableAmount = Math.max(0, info.dealAmount - couponDiscount);
+        long payableAmount = Math.max(0L, dealAmount - couponDiscount);
         if (payableAmount == 0L) {
             throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "订单应付金额必须大于 0");
         }
         return PriceQuote.builder()
-                .spuId(request.getSpuId()).skuId(request.getSkuId()).activityId(request.getActivityId())
-                .orderType(request.getOrderType()).quantity(request.getQuantity())
-                .originalUnitPrice(info.originalUnitPrice).dealUnitPrice(info.dealUnitPrice)
-                .goodsOriginalAmount(info.goodsOriginalAmount).activityDiscountAmount(info.activityDiscount)
-                .userCouponId(request.getUserCouponId()).couponDiscountAmount(couponDiscount)
+                .spuId(req.getSpuId()).activityId(req.getActivityId()).orderType(req.getOrderType())
+                .items(items)
+                .goodsOriginalAmount(goodsOriginalAmount).activityDiscountAmount(activityDiscountAmount)
+                .userCouponId(req.getUserCouponId()).couponDiscountAmount(couponDiscount)
                 .payableAmount(payableAmount)
                 .priceRuleVersion(Constants.PriceRuleVersion.V1)
                 .quotedAt(System.currentTimeMillis())
-                .groupSize(info.groupSize)
+                .groupSize(groupSize)
                 .build();
     }
 
-    @lombok.Data
-    @lombok.Builder
-    @lombok.NoArgsConstructor
-    @lombok.AllArgsConstructor
-    private static class GoodsInfo {
-        Long originalUnitPrice;
-        Long dealUnitPrice;
-        long goodsOriginalAmount;
-        long dealAmount;
-        long activityDiscount;
-        Integer groupSize;
-    }
 }

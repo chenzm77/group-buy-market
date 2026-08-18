@@ -17,6 +17,5 @@ public class RestoreCouponCommand implements Serializable {
 
     private String refundId;
     private Long orderId;
-    private Long userCouponId;
     private String reason;
 }

@@ -77,7 +77,7 @@ class OrderApplicationServiceTest {
         verify(messagePublisher).publish(eq(Constants.MqTopic.ORDER_EVENT),
                 eq(Constants.MqTag.ORDER_READY_TO_SHIP), any(), anyString(), eq("OrderReadyToShip:1"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
-                eq(Constants.MqTag.USE_COUPON), any(), anyString(), eq("UseCoupon:1:5"), isNull());
+                eq(Constants.MqTag.USE_COUPON), any(), anyString(), eq("UseCoupon:1"), isNull());
     }
 
     @Test
@@ -121,7 +121,7 @@ class OrderApplicationServiceTest {
         verify(messagePublisher).publish(eq(Constants.MqTopic.FULFILLMENT_COMMAND),
                 eq(Constants.MqTag.REFUND_FULFILLMENT), any(), anyString(), eq("RefundFulfillment:refund-1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
-                eq(Constants.MqTag.RESTORE_COUPON), any(), anyString(), eq("RestoreCoupon:refund-1:5"), isNull());
+                eq(Constants.MqTag.RESTORE_COUPON), any(), anyString(), eq("RestoreCoupon:refund-1:2"), isNull());
     }
 
     @Test
@@ -168,7 +168,7 @@ class OrderApplicationServiceTest {
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
                 eq(Constants.MqTag.RELEASE_INVENTORY), any(), anyString(), eq("ReleaseInventory:1"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
-                eq(Constants.MqTag.RELEASE_COUPON), any(), anyString(), eq("ReleaseCoupon:1:5"), isNull());
+                eq(Constants.MqTag.RELEASE_COUPON), any(), anyString(), eq("ReleaseCoupon:1"), isNull());
     }
 
     @Test

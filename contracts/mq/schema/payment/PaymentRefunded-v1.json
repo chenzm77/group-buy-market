@@ -27,5 +27,11 @@
     "refundedAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "payment",
+  "x-consumers": ["refund-payment-refunded-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "PaymentRefunded:{refundNo}",
+  "x-time-unit": "ms",
+  "examples": [{"refundNo": "R202608170001", "orderId": 10001, "paymentNo": "P202608170001", "refundAmount": 9900, "refundedAt": 1786000000000}]
 }

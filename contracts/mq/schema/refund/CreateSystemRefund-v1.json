@@ -31,5 +31,11 @@
     "sourceBizId": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": ["refund-create-system-v1"],
+  "x-business-key": "requestId",
+  "x-idempotency": "CreateSystemRefund:{requestId}",
+  "x-time-unit": "ms",
+  "examples": [{"requestId": "refund-request-1", "orderId": 10001, "userId": 20001, "refundAmount": 9900, "reason": "TEAM_CLOSED", "sourceBizId": "ORDER:10001"}]
 }

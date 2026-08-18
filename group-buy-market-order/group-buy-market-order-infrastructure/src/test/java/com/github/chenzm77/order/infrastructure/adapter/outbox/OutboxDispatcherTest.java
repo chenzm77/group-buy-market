@@ -37,7 +37,7 @@ class OutboxDispatcherTest {
     void setUp() throws Exception {
         dispatcher = new OutboxDispatcher();
         inject(dispatcher, "rocketMQTemplate", rocketMQTemplate);
-        inject(dispatcher, "outboxStore", outboxRepository);
+        inject(dispatcher, "outboxRepository", outboxRepository);
     }
 
     private void inject(Object target, String fieldName, Object value) throws Exception {

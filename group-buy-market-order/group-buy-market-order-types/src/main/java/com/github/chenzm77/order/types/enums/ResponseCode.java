@@ -29,7 +29,11 @@ public enum ResponseCode {
     DB_QUERY_TIMEOUT("501", "数据库查询超时"),
     RPC_TIMEOUT("502", "依赖服务响应超时"),
     DB_CONNECTION_BUSY("503", "数据库连接繁忙"),
-    DUPLICATE_KEY("409", "数据已存在");
+    DUPLICATE_KEY("409", "数据已存在"),
+    IDEMPOTENCY_CONFLICT("0006", "同一 requestId 携带不同业务参数"),
+    ORDER_CREATION_PROCESSING("0007", "订单创建处理中，请稍后重试"),
+    ORDER_CREATION_ABORTED("0008", "订单创建已终止（可换 requestId 重试）"),
+    ORDER_CREATION_LEASE_LOST("0009", "订单创建流程租约失效");
 
     private final String code;
     private final String info;

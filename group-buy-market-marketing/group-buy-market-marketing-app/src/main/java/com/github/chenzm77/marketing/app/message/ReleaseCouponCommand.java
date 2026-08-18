@@ -16,6 +16,5 @@ public class ReleaseCouponCommand implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long userCouponId;
     private String reason;
 }

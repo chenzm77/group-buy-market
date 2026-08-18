@@ -1,8 +1,9 @@
 package com.github.chenzm77.order.app.strategy;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
+import com.github.chenzm77.order.app.process.exception.OrderCreationBusinessException;
 import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider.OccupyResult;
+import com.github.chenzm77.order.domain.acl.GroupBuyProvider.GroupTryResult;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 
-/** 拼团订单负责校验、占团位、绑定团位与补偿团位。 */
+/** 拼团订单只表达普通单与拼团单在创建 TCC 中的真实差异。 */
 @Component
 public class GroupBuyOrderCreationStrategy implements OrderCreationStrategy {
 
@@ -24,7 +25,7 @@ public class GroupBuyOrderCreationStrategy implements OrderCreationStrategy {
     }
 
     @Override
-    public void validate(CreateOrderCommandDTO request, PriceQuote quote) {
+    public void validate(NormalizedOrderRequest request, PriceQuote quote) {
         if (request.getActivityId() == null) {
             throw invalid("拼团订单必须提供 activityId");
         }
@@ -38,30 +39,20 @@ public class GroupBuyOrderCreationStrategy implements OrderCreationStrategy {
         }
         if (Constants.GroupAction.OPEN_TEAM.equals(action)
                 && (quote.getGroupSize() == null || quote.getGroupSize() <= 0)) {
-            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动未配置有效成团人数");
+            throw new OrderCreationBusinessException(
+                    ResponseCode.ACTIVITY_INVALID.getCode(), "活动未配置有效成团人数");
         }
     }
 
     @Override
-    public OccupyResult reserveGroup(CreateOrderCommandDTO request, Long userId, PriceQuote quote) {
-        Integer targetCount = Constants.GroupAction.OPEN_TEAM.equals(request.getGroupAction())
-                ? quote.getGroupSize() : null;
-        return groupBuyProvider.occupyTeamSeat(
-                request.getRequestId(), userId, request.getActivityId(), request.getSkuId(),
-                request.getGroupAction(), request.getTeamId(), targetCount, 900L);
-    }
-
-    @Override
-    public void bindGroup(String requestId, Long orderId) {
-        groupBuyProvider.bindGroupOrder(requestId, orderId);
-    }
-
-    @Override
-    public void compensateGroup(String requestId, String reason) {
-        groupBuyProvider.cancelGroupReservation(requestId, reason);
+    public GroupTryResult tryReserveGroup(Long orderId, NormalizedOrderRequest request, PriceQuote quote) {
+        Integer targetCount = Constants.GroupAction.OPEN_TEAM
+                .equals(request.getGroupAction()) ? quote.getGroupSize() : null;
+        return groupBuyProvider.tryReserveGroupSeat(orderId, request.getUserId(), request.getSpuId(),
+                request.getActivityId(), request.getGroupAction(), request.getTeamId(), targetCount, 900L);
     }
 
     private AppException invalid(String message) {
-        return new AppException(ResponseCode.INVALID_PARAMETER.getCode(), message);
+        return new OrderCreationBusinessException(ResponseCode.INVALID_PARAMETER.getCode(), message);
     }
 }

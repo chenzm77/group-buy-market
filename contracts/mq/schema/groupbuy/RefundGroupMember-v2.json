@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/RefundGroupMember-v2.json",
+  "title": "RefundGroupMember",
+  "description": "RefundGroupMember (Command groupbuy)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "groupbuy-refund-member-v2"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundGroupMember:{refundId}:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundId": "R1",
+      "orderId": 10001,
+      "reason": "ORDER_REFUNDED"
+    }
+  ]
+}

@@ -23,6 +23,8 @@ public enum ResponseCode {
     ORDER_INVENTORY_LOCK_PROCESSING("1103", "订单库存锁定处理中"),
     ORDER_INVENTORY_LOCK_FAILED("1104", "订单库存锁定失败"),
     ORDER_INVENTORY_ALREADY_COMPENSATED("1105", "订单库存已补偿"),
+    INVENTORY_RESERVATION_CONFLICT("1106", "订单库存预留冲突（同一 orderId 不同 fingerprint）"),
+    ORDER_CREATION_PROTOCOL_CONFLICT("1107", "创建决策协议冲突（订单已确认/售出/退款，不能按创建失败处理）"),
 
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常"),
     DB_QUERY_TIMEOUT("501", "数据库查询超时"),

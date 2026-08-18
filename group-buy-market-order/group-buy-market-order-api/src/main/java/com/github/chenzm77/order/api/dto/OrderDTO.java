@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.util.List;
 
 import java.io.Serializable;
 
@@ -34,4 +35,6 @@ public class OrderDTO implements Serializable {
     private String status;
     private Long createTime;
     private Long updateTime;
+    /** 多 SKU 明细 */
+    private List<OrderItemDTO> items;
 }

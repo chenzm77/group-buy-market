@@ -7,10 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/**
- * v2.1 MQ 契约：inventory.command.topic:ConfirmInventory（order 本地 producer 模型）。
- * 与 contracts/mq/schema/inventory/ConfirmInventory-v1.json 一致，不共享 RPC DTO。
- */
+/** v2：inventory.command.topic:ConfirmInventory（只信 orderId，明细从库存总表读取） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -19,7 +16,4 @@ public class ConfirmInventoryMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long skuId;
-    private Long activityId;
-    private Integer quantity;
 }

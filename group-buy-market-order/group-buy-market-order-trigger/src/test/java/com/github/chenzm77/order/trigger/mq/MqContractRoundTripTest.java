@@ -49,36 +49,37 @@ class MqContractRoundTripTest {
 
     @Test
     void producedMessages_roundTrip() throws Exception {
-        assertRoundTrip(ReleaseInventoryMessage.builder().orderId(1L).skuId(2L).activityId(3L)
-                .quantity(2).reason("USER_CANCEL").build(), "orderId", "skuId", "quantity", "reason");
-        assertRoundTrip(ConfirmInventoryMessage.builder().orderId(1L).skuId(2L).activityId(3L)
-                .quantity(2).build(), "orderId", "skuId", "quantity");
-        assertRoundTrip(RefundInventoryMessage.builder().refundId("R1").orderId(1L).skuId(2L)
-                .quantity(2).build(), "refundId", "orderId", "quantity");
-        assertRoundTrip(MarkGroupMemberPaidMessage.builder().orderId(1L).teamId(10L).teamMemberId(20L)
-                .paidAt(1786000000000L).build(), "orderId", "teamId", "teamMemberId", "paidAt");
-        assertRoundTrip(CancelGroupMemberMessage.builder().orderId(1L).teamId(10L).teamMemberId(20L)
-                .reason("TIMEOUT").build(), "orderId", "teamMemberId");
-        assertRoundTrip(RefundGroupMemberMessage.builder().refundId("R1").orderId(1L).teamId(10L)
-                .teamMemberId(20L).reason("ORDER_REFUNDED").build(), "refundId", "orderId", "teamMemberId");
+        assertRoundTrip(ReleaseInventoryMessage.builder().orderId(1L).reason("USER_CANCEL").build(),
+                "orderId", "reason");
+        assertRoundTrip(ConfirmInventoryMessage.builder().orderId(1L).build(), "orderId");
+        assertRoundTrip(RefundInventoryMessage.builder().refundId("R1").orderId(1L).build(),
+                "refundId", "orderId");
+        assertRoundTrip(MarkGroupMemberPaidMessage.builder().orderId(1L).paidAt(1786000000000L).build(),
+                "orderId", "paidAt");
+        assertRoundTrip(CancelGroupMemberMessage.builder().orderId(1L).reason("TIMEOUT").build(),
+                "orderId", "reason");
+        assertRoundTrip(RefundGroupMemberMessage.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
+                .build(), "refundId", "orderId", "reason");
         assertRoundTrip(CreateFulfillmentMessage.builder().orderId(1L).build(), "orderId");
         assertRoundTrip(ReceiveFulfillmentMessage.builder().orderId(1L).receivedAt(1786000000000L)
                 .build(), "orderId", "receivedAt");
         assertRoundTrip(RefundFulfillmentMessage.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
                 .build(), "refundId", "orderId");
-        assertRoundTrip(OrderReadyToShipMessage.builder().orderId(1L).spuId(100L).skuId(200L)
-                .orderType("NORMAL").quantity(2).build(), "orderId", "orderType", "quantity");
-        assertRoundTrip(OrderRefundedMessage.builder().refundId("R1").orderId(1L).spuId(100L).skuId(200L)
-                .orderType("NORMAL").quantity(2).build(), "refundId", "orderId", "orderType");
+        assertRoundTrip(OrderReadyToShipMessage.builder().orderId(1L).spuId(100L)
+                .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
+                "orderId", "orderType", "totalQuantity", "occurredAt");
+        assertRoundTrip(OrderRefundedMessage.builder().refundId("R1").orderId(1L).spuId(100L)
+                .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
+                "refundId", "orderId", "orderType", "totalQuantity");
         assertRoundTrip(CreateSystemRefundCommand.builder().requestId("SYS_REFUND:1").orderId(1L)
                 .userId(1L).refundAmount(1000L).reason("TEAM_TIMEOUT_REFUND").sourceBizId("1")
                 .build(), "requestId", "orderId", "refundAmount", "reason");
-        assertRoundTrip(UseCouponCommand.builder().orderId(1L).userCouponId(5L).usedAt(1786000000000L)
-                .build(), "orderId", "userCouponId", "usedAt");
-        assertRoundTrip(ReleaseCouponCommand.builder().orderId(1L).userCouponId(5L).reason("USER_CANCEL")
-                .build(), "orderId", "userCouponId");
-        assertRoundTrip(RestoreCouponCommand.builder().refundId("R1").orderId(1L).userCouponId(5L)
-                .reason("ORDER_REFUNDED").build(), "refundId", "orderId", "userCouponId");
+        assertRoundTrip(UseCouponCommand.builder().orderId(1L).usedAt(1786000000000L).build(),
+                "orderId", "usedAt");
+        assertRoundTrip(ReleaseCouponCommand.builder().orderId(1L).reason("USER_CANCEL").build(),
+                "orderId", "reason");
+        assertRoundTrip(RestoreCouponCommand.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
+                .build(), "refundId", "orderId", "reason");
         assertRoundTrip(CancelUnpaidOrderMessage.builder().orderId(1L)
                 .expectedStatus("CREATED").deadlineAt(1786000000000L).build(),
                 "orderId", "expectedStatus", "deadlineAt");
@@ -110,11 +111,11 @@ class MqContractRoundTripTest {
                 json("orderId", 1L, "arrivedAt", 1786000000000L),
                 "orderId", "arrivedAt");
         assertConsume(TeamSucceededMessage.class,
-                json("teamId", 10L, "activityId", 300L, "skuId", 200L, "teamSize", 3,
-                        "orderIds", Arrays.asList(1L, 2L)),
-                "teamId", "orderIds");
+                json("teamId", 10L, "activityId", 300L, "spuId", 100L, "teamSize", 3,
+                        "orderIds", Arrays.asList(1L, 2L), "occurredAt", 1786000000000L),
+                "teamId", "spuId", "orderIds");
         assertConsume(TeamClosedMessage.class,
-                json("teamId", 10L, "activityId", 300L, "skuId", 200L, "reason", "TIMEOUT",
+                json("teamId", 10L, "activityId", 300L, "spuId", 100L, "reason", "TIMEOUT",
                         "cancelOrderIds", Collections.singletonList(1L),
                         "refundOrderIds", Collections.singletonList(2L)),
                 "teamId", "cancelOrderIds", "refundOrderIds");

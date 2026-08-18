@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 支付核销命令（发送 marketing.command.topic:UseCoupon，Schema 归 marketing） */
+/** v2：marketing.command.topic:UseCoupon（按 orderId，券从 OrderCoupon 读取） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -16,6 +16,5 @@ public class UseCouponCommand implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long userCouponId;
     private Long usedAt;
 }

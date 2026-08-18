@@ -27,5 +27,11 @@
     "rejectReason": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "refund",
+  "x-consumers": ["order-refund-rejected-v1"],
+  "x-business-key": "refundId",
+  "x-idempotency": "RefundRejected:{refundId}",
+  "x-time-unit": "ms",
+  "examples": [{"refundId": "refund-1", "refundNo": "R202608170001", "orderId": 10001, "userId": 20001, "rejectReason": "REJECTED_BY_RULE"}]
 }

@@ -13,6 +13,7 @@
         <result column="status" property="status"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
     </resultMap>
 
     <select id="selectByRequestId" resultMap="MemberResult">
@@ -21,6 +22,18 @@
 
     <select id="selectById" resultMap="MemberResult">
         SELECT * FROM t_group_team_member WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="selectByOrderId" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE order_id = #{orderId}
+    </select>
+
+    <select id="selectByOrderIdForUpdate" resultMap="MemberResult">
+        SELECT * FROM t_group_team_member WHERE order_id = #{orderId} FOR UPDATE
     </select>
 
     <select id="selectByTeamId" resultMap="MemberResult">
@@ -32,16 +45,25 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_group_team_member (team_id, activity_id, user_id, order_id, request_id, role, status, create_time, update_time)
-        VALUES (#{teamId}, #{activityId}, #{userId}, #{orderId}, #{requestId}, #{role}, #{status}, #{createTime}, #{updateTime})
+        INSERT INTO t_group_team_member (team_id, activity_id, user_id, order_id, request_id, role, status, version, create_time, update_time)
+        VALUES (#{teamId}, #{activityId}, #{userId}, #{orderId}, #{requestId}, #{role}, #{status}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateStatus">
-        UPDATE t_group_team_member SET status = #{status} WHERE id = #{id}
+        UPDATE t_group_team_member SET status = #{status}, version = version + 1,
+          update_time = UNIX_TIMESTAMP() WHERE id = #{id}
     </update>
 
     <update id="updateOrderId">
-        UPDATE t_group_team_member SET order_id = #{orderId}, status = 'WAIT_PAY' WHERE id = #{id}
+        UPDATE t_group_team_member SET order_id = #{orderId}, status = 'WAIT_PAY',
+          version = version + 1, update_time = UNIX_TIMESTAMP() WHERE id = #{id}
+    </update>
+
+    <update id="casUpdateStatus">
+        UPDATE t_group_team_member
+        SET status = #{toStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND order_id = #{orderId} AND status = #{fromStatus}
+          AND version = #{expectedVersion}
     </update>
 
     <select id="selectTimeoutPendingOrders" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO">

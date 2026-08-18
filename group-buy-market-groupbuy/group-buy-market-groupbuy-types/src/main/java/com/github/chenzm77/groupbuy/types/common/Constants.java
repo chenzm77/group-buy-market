@@ -12,6 +12,8 @@ public class Constants {
         // ===== v2.1 目标 Topic =====
         public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
         public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
+        /** 创建决策事件 Topic（order → 参与者） */
+        public static final String ORDER_EVENT = "order.event.topic";
     }
 
     public static class MqTag {
@@ -27,6 +29,10 @@ public class Constants {
         public static final String TEAM_MEMBER_RELEASED = "TeamMemberReleased";
         public static final String TEAM_SUCCEEDED = "TeamSucceeded";
         public static final String TEAM_CLOSED = "TeamClosed";
+
+        // 创建决策事件
+        public static final String ORDER_CREATION_COMMITTED = "OrderCreationCommitted";
+        public static final String ORDER_CREATION_ABORTED = "OrderCreationAborted";
     }
 
     public static class TeamStatus {
@@ -49,5 +55,16 @@ public class Constants {
     public static class MemberRole {
         public static final String LEADER = "LEADER";
         public static final String MEMBER = "MEMBER";
+    }
+
+    public static class GroupAction {
+        public static final String OPEN_TEAM = "OPEN_TEAM";
+        public static final String JOIN_TEAM = "JOIN_TEAM";
+    }
+
+    public static class ReservationStatus {
+        public static final String TRIED = "TRIED";
+        public static final String CONFIRMED = "CONFIRMED";
+        public static final String CANCELLED = "CANCELLED";
     }
 }

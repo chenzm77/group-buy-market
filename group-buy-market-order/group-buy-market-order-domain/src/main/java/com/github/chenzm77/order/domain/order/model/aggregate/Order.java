@@ -1,5 +1,6 @@
 package com.github.chenzm77.order.domain.order.model.aggregate;
 
+import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.domain.pricing.PriceSnapshot;
 import com.github.chenzm77.order.types.common.Constants;
@@ -8,6 +9,7 @@ import com.github.chenzm77.order.types.exception.AppException;
 import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; import lombok.NoArgsConstructor;
 
 import java.io.Serializable; import java.time.Instant;
+import java.util.List;
 
 @Data
 @Builder
@@ -39,6 +41,8 @@ public class Order implements Serializable {
     private String priceRuleVersion;
     /** v2.1：价格快照 JSON（PriceSnapshot） */
     private String priceSnapshotJson;
+    /** 多 SKU 明细（一单一 SPU、多 SKU、同 SKU 合并） */
+    private List<OrderItem> items;
     /** 乐观锁版本 */
     private Long version;
     private String status;
@@ -60,30 +64,28 @@ public class Order implements Serializable {
                 .createTime(now).updateTime(now).build();
     }
 
-    // ===== Saga 内部创建态 =====
-
-    /** v2.1：以 CREATING 内部态创建（资源绑定完成前不可见/不可支付），绑定成功后 markCreated */
-    public static Order createCreating(String requestId, Long userId, String orderType, Long spuId, Long skuId,
-                                       Long activityId, Long teamId, Long teamMemberId,
-                                       Integer quantity, Long amount, Long addressId) {
-        Order o = create(requestId, userId, orderType, spuId, skuId,
-                activityId, teamId, teamMemberId, quantity, amount, addressId);
-        o.status = Constants.OrderStatus.CREATING;
+    /**
+     * TCC：直接创建 CREATED 订单（orderId 由 Process 预先分配，Try 前稳定）。
+     * 一单一 SPU、多 SKU；amount 继续镜像 payable_amount。
+     */
+    public static Order createDirect(Long orderId, String requestId, Long userId, String orderType, Long spuId,
+                                     Long activityId, Long teamId, Long teamMemberId, Long addressId,
+                                     Long userCouponId, PriceQuote quote, List<OrderItem> items) {
+        long now = Instant.now().getEpochSecond();
+        Order o = Order.builder()
+                .id(orderId).requestId(requestId).userId(userId).orderType(orderType)
+                .spuId(spuId).activityId(activityId).teamId(teamId).teamMemberId(teamMemberId)
+                .addressId(addressId).userCouponId(userCouponId)
+                .originalAmount(quote.getGoodsOriginalAmount())
+                .activityDiscountAmount(quote.getActivityDiscountAmount())
+                .couponDiscountAmount(quote.getCouponDiscountAmount())
+                .payableAmount(quote.getPayableAmount())
+                .amount(quote.getPayableAmount())
+                .priceRuleVersion(quote.getPriceRuleVersion())
+                .priceSnapshotJson(com.github.chenzm77.order.domain.pricing.PriceSnapshot.of(quote).toJson())
+                .items(items).version(0L).status(Constants.OrderStatus.CREATED)
+                .createTime(now).updateTime(now).build();
         return o;
-    }
-
-    /** CREATING → CREATED：全部资源绑定成功后 */
-    public void markCreated() {
-        mustBe(Constants.OrderStatus.CREATING);
-        this.status = Constants.OrderStatus.CREATED;
-        touch();
-    }
-
-    /** CREATING → CREATE_FAILED：创建流程失败 */
-    public void markCreateFailed() {
-        mustBe(Constants.OrderStatus.CREATING);
-        this.status = Constants.OrderStatus.CREATE_FAILED;
-        touch();
     }
 
     // ===== v2.1 权威计价 =====

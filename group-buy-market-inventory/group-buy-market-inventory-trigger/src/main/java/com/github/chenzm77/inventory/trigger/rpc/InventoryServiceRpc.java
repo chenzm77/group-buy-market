@@ -6,6 +6,7 @@ import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
+import java.util.List;
 
 @DubboService(version = "1.0.0")
 public class InventoryServiceRpc implements IInventoryService {
@@ -14,38 +15,18 @@ public class InventoryServiceRpc implements IInventoryService {
     private InventoryApplicationService inventoryApplicationService;
 
     @Override
-    public java.util.List<SaleableInventoryDTO> batchQuerySaleableInventory(java.util.List<Long> skuIds, Long activityId) {
+    public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         return inventoryApplicationService.batchQuerySaleableInventory(skuIds, activityId);
     }
 
     @Override
-    public ReserveInventoryResponseDTO reserveInventory(ReserveInventoryRequestDTO request) {
-        return inventoryApplicationService.reserveInventory(request);
+    public TryReserveOrderInventoryResponseDTO tryReserveOrderInventory(TryReserveOrderInventoryRequestDTO request) {
+        return inventoryApplicationService.tryReserveOrderInventory(request);
     }
 
     @Override
-    public void bindOrderInventory(BindOrderInventoryRequestDTO request) {
-        inventoryApplicationService.bindOrderInventory(request);
-    }
-
-    @Override
-    public void cancelInventoryReservation(CancelInventoryReservationRequestDTO request) {
-        inventoryApplicationService.cancelInventoryReservation(request);
-    }
-
-    @Override
-    public InventoryReservationDTO queryInventoryReservation(QueryInventoryReservationRequestDTO request) {
-        return inventoryApplicationService.queryInventoryReservation(request);
-    }
-
-    @Override
-    public LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request) {
-        return inventoryApplicationService.lockInventory(request);
-    }
-
-    @Override
-    public void markDeductionSuccess(MarkDeductionSuccessCommandDTO request) {
-        inventoryApplicationService.markDeductionSuccess(request);
+    public InventoryReservationDTO queryOrderInventoryReservation(Long orderId) {
+        return inventoryApplicationService.queryOrderInventoryReservation(orderId);
     }
 
     @Override

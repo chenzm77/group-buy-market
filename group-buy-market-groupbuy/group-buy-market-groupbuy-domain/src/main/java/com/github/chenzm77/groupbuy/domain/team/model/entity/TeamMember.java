@@ -20,6 +20,7 @@ public class TeamMember implements Serializable {
     private String status;
     private Long createTime;
     private Long updateTime;
+    private Long version;
 
     /** 占位后初始化（PENDING_ORDER） */
     public void init(String role) {
@@ -28,6 +29,7 @@ public class TeamMember implements Serializable {
         this.updateTime = now;
         this.role = role;
         this.status = Constants.MemberStatus.PENDING_ORDER;
+        this.version = 0L;
     }
 
     /** 订单创建后绑定 orderId：PENDING_ORDER → WAIT_PAY */

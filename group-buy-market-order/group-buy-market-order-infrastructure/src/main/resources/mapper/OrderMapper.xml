@@ -21,11 +21,11 @@
     <select id="selectByRequestId" resultMap="OrderResult">
         SELECT * FROM t_order WHERE request_id = #{requestId}
     </select>
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_order (request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
+    <insert id="insert">
+        INSERT INTO t_order (id, request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
           quantity, amount, original_amount, activity_discount_amount, coupon_discount_amount, payable_amount,
           price_rule_version, price_snapshot_json, version, address_id, user_coupon_id, status, create_time, update_time)
-        VALUES (#{requestId}, #{userId}, #{orderType}, #{spuId}, #{skuId}, #{activityId}, #{teamId}, #{teamMemberId},
+        VALUES (#{id}, #{requestId}, #{userId}, #{orderType}, #{spuId}, #{skuId}, #{activityId}, #{teamId}, #{teamMemberId},
           #{quantity}, #{amount}, #{originalAmount}, #{activityDiscountAmount}, #{couponDiscountAmount}, #{payableAmount},
           #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{userCouponId}, #{status}, #{createTime}, #{updateTime})
     </insert>

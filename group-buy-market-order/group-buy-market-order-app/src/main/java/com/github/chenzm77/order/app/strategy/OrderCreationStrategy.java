@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.app.strategy;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider.OccupyResult;
+import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
+import com.github.chenzm77.order.domain.acl.GroupBuyProvider.GroupTryResult;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 
 /** 普通订单与拼团订单在下单流程中的差异。 */
@@ -9,16 +9,11 @@ public interface OrderCreationStrategy {
 
     String orderType();
 
-    default void validate(CreateOrderCommandDTO request, PriceQuote quote) {
+    default void validate(NormalizedOrderRequest request, PriceQuote quote) {
     }
 
-    default OccupyResult reserveGroup(CreateOrderCommandDTO request, Long userId, PriceQuote quote) {
+    /** TCC Try：按 orderId 占团位（一单一个 TeamMember/一个团位）；普通订单返回 null */
+    default GroupTryResult tryReserveGroup(Long orderId, NormalizedOrderRequest request, PriceQuote quote) {
         return null;
-    }
-
-    default void bindGroup(String requestId, Long orderId) {
-    }
-
-    default void compensateGroup(String requestId, String reason) {
     }
 }

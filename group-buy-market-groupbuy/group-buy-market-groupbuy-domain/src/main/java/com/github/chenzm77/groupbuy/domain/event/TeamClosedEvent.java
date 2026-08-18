@@ -2,6 +2,7 @@ package com.github.chenzm77.groupbuy.domain.event;
 
 import com.github.chenzm77.groupbuy.types.event.BaseEvent;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.util.Collections;
 import java.util.List;
@@ -13,24 +14,27 @@ import java.util.List;
  * - refundOrderIds：已支付但团未成的，订单服务需退款
  */
 @Getter
+@NoArgsConstructor
 public class TeamClosedEvent extends BaseEvent {
     private static final long serialVersionUID = 1L;
 
-    private final Long teamId;
-    private final Long activityId;
-    private final Long skuId;
-    private final String reason; // TIMEOUT / CANCELED
-    private final List<Long> cancelOrderIds;
-    private final List<Long> refundOrderIds;
+    private Long teamId;
+    private Long activityId;
+    private Long spuId;
+    private String reason; // TIMEOUT / CANCELED
+    private List<Long> cancelOrderIds;
+    private List<Long> refundOrderIds;
+    private Long occurredAt;
 
-    public TeamClosedEvent(Long teamId, Long activityId, Long skuId, String reason,
-                           List<Long> cancelOrderIds, List<Long> refundOrderIds) {
+    public TeamClosedEvent(Long teamId, Long activityId, Long spuId, String reason,
+                           List<Long> cancelOrderIds, List<Long> refundOrderIds, Long occurredAt) {
         super();
         this.teamId = teamId;
         this.activityId = activityId;
-        this.skuId = skuId;
+        this.spuId = spuId;
         this.reason = reason;
         this.cancelOrderIds = cancelOrderIds == null ? Collections.emptyList() : cancelOrderIds;
         this.refundOrderIds = refundOrderIds == null ? Collections.emptyList() : refundOrderIds;
+        this.occurredAt = occurredAt;
     }
 }

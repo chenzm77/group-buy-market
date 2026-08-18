@@ -23,5 +23,11 @@
     "shippedAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "fulfillment",
+  "x-consumers": ["order-fulfillment-shipped-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "FulfillmentShipped:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [{"orderId": 10001, "logisticsCompany": "SF", "logisticsNo": "SF1234567890", "shippedAt": 1786000000000}]
 }

@@ -6,9 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.util.List;
 
-/** 成团事实（消费 groupbuy.event.topic:TeamSucceeded 的本地模型，Schema 归 groupbuy） */
+/** v2：groupbuy.event.topic:TeamSucceeded（删除 skuId，增加 spuId/occurredAt） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,7 +17,8 @@ public class TeamSucceededMessage implements Serializable {
 
     private Long teamId;
     private Long activityId;
-    private Long skuId;
+    private Long spuId;
     private Integer teamSize;
-    private List<Long> orderIds;
+    private java.util.List<Long> orderIds;
+    private Long occurredAt;
 }

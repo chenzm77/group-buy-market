@@ -10,4 +10,7 @@ public interface IOrderService {
     OrderDTO queryOrder(QueryOrderRequestDTO request);
 
     void cancelOrder(CancelOrderCommandDTO request);
+
+    /** 创建决策只读查询（供三参与者对账；不改变租约，无需用户上下文） */
+    OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId);
 }

@@ -6,11 +6,12 @@ group-buy-market v2.1 MQ 契约 + 代码一致性校验（无第三方依赖）�
 退出码：0 = 全部通过；非 0 = 有违反项（并打印清单）。
 
 检查项：
-  1. 每个 messageType 有 Schema、合法样例、非法样例、producer、consumer；
-  2. Topic/Tag/messageType 与 asyncapi 注册表一致；
-  3. 所有 @RocketMQMessageListener 均有非 '*' 的 selectorExpression；
-  4. 不存在 RocketMQListener<Object> / RocketMQListener<Map>；
-  5. MQ send 载荷类名不以 DTO 结尾、不属 domain.event（跨服务 domain event 直发不允许）。
+  1. 每个 messageType 的 AsyncAPI 活跃引用都有 Schema、内嵌样例、producer、consumer；
+  2. Schema 的 $id、版本与 AsyncAPI 活跃引用一致；x-consumers 与代码消费者组一致；
+  3. Topic/Tag/messageType 与 asyncapi 注册表一致；
+  4. 所有 @RocketMQMessageListener 均有非 '*' 的 selectorExpression；
+  5. 不存在 RocketMQListener<Object> / RocketMQListener<Map>；
+  6. MQ send 载荷类名不以 DTO 结尾、不属 domain.event（跨服务 domain event 直发不允许）。
 """
 import json
 import os
@@ -30,8 +31,10 @@ def load_registry():
     m = re.search(r"components:\n\s+schemas:\n(.*)", yaml, re.S)
     if not m:
         return reg
-    for name in re.findall(r"^\s{4}([A-Za-z]+):\s*$", m.group(1), re.M):
-        reg[name] = True
+    for name, ref in re.findall(
+            r'^\s{4}([A-Za-z]+):\s*\n\s{6}\$ref:\s*["\']([^"\']+)["\']',
+            m.group(1), re.M):
+        reg[name] = ref
     return reg
 
 
@@ -76,6 +79,50 @@ def tag_value(expr):
     return "".join(part.capitalize() for part in last.split("_"))
 
 
+def literal_value(expr):
+    if not expr:
+        return None
+    expr = expr.strip()
+    if len(expr) >= 2 and expr[0] == expr[-1] == '"':
+        return expr[1:-1]
+    return None
+
+
+def matches_json_type(value, expected):
+    types = expected if isinstance(expected, list) else [expected]
+    for t in types:
+        if t == "null" and value is None:
+            return True
+        if t == "integer" and isinstance(value, int) and not isinstance(value, bool):
+            return True
+        if t == "number" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            return True
+        if t == "string" and isinstance(value, str):
+            return True
+        if t == "boolean" and isinstance(value, bool):
+            return True
+        if t == "array" and isinstance(value, list):
+            return True
+        if t == "object" and isinstance(value, dict):
+            return True
+    return False
+
+
+def validate_embedded_example(message_type, schema, problems):
+    examples = schema.get("examples") or []
+    if not examples or not isinstance(examples[0], dict):
+        problems.append("[contract] embedded payload example missing: %s" % message_type)
+        return
+    example = examples[0]
+    for field in schema.get("required", []):
+        if field not in example:
+            problems.append("[contract] example missing required field %s.%s" % (message_type, field))
+    for field, value in example.items():
+        prop = schema.get("properties", {}).get(field)
+        if prop and not matches_json_type(value, prop.get("type")):
+            problems.append("[contract] example type mismatch %s.%s" % (message_type, field))
+
+
 def main():
     problems = []
     reg = load_registry()
@@ -83,21 +130,31 @@ def main():
         problems.append("asyncapi.yaml 无法解析出 messageType 注册表")
         reg = {}
 
-    # 1. 契约文件完整性
-    for t in sorted(reg):
-        owner = t
-        # 从 asyncapi 拿 topic owner（从 schema 路径推断）
-        schema_path = os.path.join(HERE, "schema")
-        found_schema = None
-        for root, dirs, names in os.walk(schema_path):
-            if t + "-v1.json" in names:
-                found_schema = os.path.join(root, t + "-v1.json")
-        if not found_schema:
-            problems.append("[contract] schema missing: %s" % t)
-        if not os.path.exists(os.path.join(HERE, "examples", t + "-v1.json")):
-            problems.append("[contract] valid example missing: %s" % t)
-        if not os.path.exists(os.path.join(HERE, "examples", "invalid", t + "-missing-required.json")):
-            problems.append("[contract] invalid example missing: %s" % t)
+    # 1-2. 只认 AsyncAPI components 当前指向的版本，避免“目录里随便有个旧 Schema”也通过。
+    active_schemas = {}
+    for t, ref in sorted(reg.items()):
+        schema_file = os.path.normpath(os.path.join(HERE, ref))
+        if not os.path.exists(schema_file):
+            problems.append("[contract] active schema missing: %s -> %s" % (t, ref))
+            continue
+        try:
+            with open(schema_file, encoding="utf-8") as fh:
+                schema = json.load(fh)
+        except (OSError, ValueError) as e:
+            problems.append("[contract] invalid schema json: %s (%s)" % (ref, e))
+            continue
+        active_schemas[t] = schema
+        expected_id = "contracts/mq/" + ref.replace("\\", "/")
+        if schema.get("$id") != expected_id:
+            problems.append("[contract] $id mismatch: %s expected=%s actual=%s"
+                            % (t, expected_id, schema.get("$id")))
+        if schema.get("title") != t:
+            problems.append("[contract] title mismatch: %s" % t)
+        if not schema.get("x-producer"):
+            problems.append("[contract] x-producer missing: %s" % t)
+        if not schema.get("x-consumers"):
+            problems.append("[contract] x-consumers missing: %s" % t)
+        validate_embedded_example(t, schema, problems)
 
     # 2-4. 扫描 Java listener
     listener_seen = {}
@@ -110,6 +167,7 @@ def main():
             tag_expr = attr(body, "selectorExpression")
             tag = tag_value(tag_expr)
             cg = attr(body, "consumerGroup")
+            consumer_group = literal_value(cg)
             # 3. 必须有非 '*' Tag（字面量或常量表达式均可）
             if not tag or tag == "*":
                 problems.append("[listener] no precise Tag: %s (topic=%s cg=%s)"
@@ -119,12 +177,19 @@ def main():
                re.search(r"implements\s+RocketMQListener<\s*Map\s*>", src):
                 problems.append("[listener] Object/Map listener: %s" % os.path.relpath(f, ROOT))
             if tag:
-                listener_seen[tag] = listener_seen.get(tag, 0) + 1
+                listener_seen.setdefault(tag, set())
+                if consumer_group:
+                    listener_seen[tag].add(consumer_group)
 
     # 2. messageType 与 Tag 一致性：注册表中每条消息至少一个消费方
     for t in sorted(reg):
         if t not in listener_seen:
             problems.append("[consumer] messageType without consumer listener: %s" % t)
+        schema_consumers = set(active_schemas.get(t, {}).get("x-consumers") or [])
+        code_consumers = listener_seen.get(t, set())
+        if schema_consumers and code_consumers and schema_consumers != code_consumers:
+            problems.append("[consumer] x-consumers mismatch %s: schema=%s code=%s"
+                            % (t, sorted(schema_consumers), sorted(code_consumers)))
 
     # 5. MQ send 载荷不得是 DTO / domain.event
     dto_pat = re.compile(r"new\s+(\w*DTO\w*)\(|\.build\(\).*?(\w*DTO\w*)", re.S)

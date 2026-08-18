@@ -15,5 +15,11 @@
     "changeType": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "goods",
+  "x-consumers": ["search-product-changed-v1"],
+  "x-business-key": "spuId",
+  "x-idempotency": "ProductChanged:{spuId}:{changeType}",
+  "x-time-unit": "ms",
+  "examples": [{"spuId": 100, "changeType": "SPU_UPDATED"}]
 }

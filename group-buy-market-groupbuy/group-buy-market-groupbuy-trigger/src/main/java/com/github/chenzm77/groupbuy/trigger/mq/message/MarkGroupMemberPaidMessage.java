@@ -19,7 +19,5 @@ public class MarkGroupMemberPaidMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
-    private Long teamId;
-    private Long teamMemberId;
     private Long paidAt;
 }

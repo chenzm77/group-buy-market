@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.util.List;
 
 @Data
 @Builder
@@ -17,8 +18,8 @@ public class CreateOrderCommandDTO implements Serializable {
     private String requestId;
     // userId 由网关通过 RpcContext 透传，不在 DTO 中传递
     private Long spuId;
-    private Long skuId;
-    private Integer quantity;
+    /** v2.1 TCC：多 SKU 明细（一单一 SPU、多 SKU、同 SKU 合并）；不允许为空 */
+    private List<CreateOrderItemDTO> items;
     /**
      * v2.1：客户端期望应付金额（可选）。仅用于发现页面价格与服务端权威报价不一致；
      * 服务端始终重算，不一致返回 PRICE_CHANGED + 最新 quote，不创建任何资源预留。

@@ -12,7 +12,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = "order.event.topic",
         selectorExpression = "OrderRefunded",
-        consumerGroup = "goods-order-refunded-v1")
+        consumerGroup = "goods-order-refunded-v2")
 public class OrderRefundedConsumer implements RocketMQListener<OrderRefundedMessage> {
 
     @Resource

@@ -27,5 +27,11 @@
     "projectionVersion": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "goods",
+  "x-consumers": ["search-product-sales-changed-v1"],
+  "x-business-key": "spuId",
+  "x-idempotency": "ProductSalesChanged:{spuId}:{projectionVersion}",
+  "x-time-unit": "ms",
+  "examples": [{"spuId": 100, "effectiveSaleQuantity": 30, "refundedQuantity": 2, "netSaleQuantity": 28, "projectionVersion": 7}]
 }

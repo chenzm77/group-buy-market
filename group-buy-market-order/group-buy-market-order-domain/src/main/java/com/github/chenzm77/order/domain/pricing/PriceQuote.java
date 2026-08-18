@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.util.List;
 
 import java.io.Serializable;
 
@@ -22,15 +23,10 @@ public class PriceQuote implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long spuId;
-    private Long skuId;
     private Long activityId;
     private String orderType;
-    private Integer quantity;
-
-    /** 原价单价（普通价） */
-    private Long originalUnitPrice;
-    /** 成交单价（普通价或活动价） */
-    private Long dealUnitPrice;
+    /** 多 SKU 报价明细 */
+    private List<PriceQuoteItem> items;
 
     /** 原价小计 = originalUnitPrice * quantity */
     private Long goodsOriginalAmount;

@@ -13,7 +13,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_SUCCEEDED,
-        consumerGroup = "groupbuy-activity-stats-succeeded-v1")
+        consumerGroup = "groupbuy-activity-stats-succeeded-v2")
 public class TeamSucceededActivityStatsConsumer implements RocketMQListener<TeamSucceededEvent> {
 
     @Resource

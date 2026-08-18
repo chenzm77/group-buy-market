@@ -15,5 +15,11 @@
     "receivedAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": ["fulfillment-receive-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "ReceiveFulfillment:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [{"orderId": 10001, "receivedAt": 1786000000000}]
 }

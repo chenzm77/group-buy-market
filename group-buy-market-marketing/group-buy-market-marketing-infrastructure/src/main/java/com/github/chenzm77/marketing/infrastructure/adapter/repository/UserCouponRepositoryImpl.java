@@ -22,6 +22,37 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
     }
 
     @Override
+    public UserCoupon findByIdForUpdate(Long userCouponId) {
+        return toEntity(mapper.selectUserCouponByIdForUpdate(userCouponId));
+    }
+
+    @Override
+    public int reserveByOrderIdCas(Long userCouponId, Long orderId, Long expectedVersion) {
+        return mapper.updateUserCouponReservation(userCouponId, "AVAILABLE", "RESERVING", orderId, expectedVersion);
+    }
+
+    @Override
+    public int confirmReservationCas(Long userCouponId, Long orderId, Long expectedVersion) {
+        return mapper.casUserCouponConfirm(userCouponId, orderId, expectedVersion);
+    }
+
+    @Override
+    public int releaseReservationCas(Long userCouponId, Long orderId, String targetStatus, Long expectedVersion) {
+        return mapper.casUserCouponRelease(userCouponId, orderId, targetStatus, expectedVersion);
+    }
+
+    @Override
+    public int useByOrderIdCas(Long userCouponId, Long orderId, Long expectedVersion) {
+        return mapper.casUserCouponUse(userCouponId, orderId, expectedVersion);
+    }
+
+    @Override
+    public int restoreByRefundCas(Long userCouponId, Long orderId, String refundId,
+                                  String targetStatus, Long expectedVersion) {
+        return mapper.casUserCouponRestore(userCouponId, orderId, refundId, targetStatus, expectedVersion);
+    }
+
+    @Override
     public UserCoupon findByReservationRequestId(String requestId) {
         return toEntity(mapper.selectUserCouponByReservationRequestId(requestId));
     }
@@ -53,7 +84,7 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
                 .spuId(p.getSpuId()).discountAmountSnapshot(p.getDiscountAmountSnapshot())
                 .status(p.getStatus()).receivedAt(p.getReceivedAt()).validFrom(p.getValidFrom())
                 .validUntil(p.getValidUntil()).reservationRequestId(p.getReservationRequestId())
-                .reservationExpireTime(p.getReservationExpireTime()).lockOrderId(p.getLockOrderId())
+                .reservationExpireTime(p.getReservationExpireTime()).reservationOrderId(p.getReservationOrderId()).lockOrderId(p.getLockOrderId())
                 .usedOrderId(p.getUsedOrderId()).restoreRefundId(p.getRestoreRefundId())
                 .version(p.getVersion()).createTime(p.getCreateTime()).updateTime(p.getUpdateTime())
                 .build();
@@ -65,7 +96,7 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
                 .spuId(c.getSpuId()).discountAmountSnapshot(c.getDiscountAmountSnapshot())
                 .status(c.getStatus()).receivedAt(c.getReceivedAt()).validFrom(c.getValidFrom())
                 .validUntil(c.getValidUntil()).reservationRequestId(c.getReservationRequestId())
-                .reservationExpireTime(c.getReservationExpireTime()).lockOrderId(c.getLockOrderId())
+                .reservationExpireTime(c.getReservationExpireTime()).reservationOrderId(c.getReservationOrderId()).lockOrderId(c.getLockOrderId())
                 .usedOrderId(c.getUsedOrderId()).restoreRefundId(c.getRestoreRefundId())
                 .version(c.getVersion()).createTime(c.getCreateTime()).updateTime(c.getUpdateTime())
                 .build();

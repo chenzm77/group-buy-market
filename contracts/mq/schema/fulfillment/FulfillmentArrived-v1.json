@@ -15,5 +15,11 @@
     "arrivedAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "fulfillment",
+  "x-consumers": ["order-fulfillment-arrived-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "FulfillmentArrived:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [{"orderId": 10001, "arrivedAt": 1786000000000}]
 }

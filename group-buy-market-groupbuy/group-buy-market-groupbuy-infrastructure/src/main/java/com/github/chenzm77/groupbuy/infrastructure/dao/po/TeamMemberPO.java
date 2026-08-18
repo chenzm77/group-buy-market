@@ -14,4 +14,5 @@ public class TeamMemberPO {
     private String status;
     private Long createTime;
     private Long updateTime;
+    private Long version;
 }

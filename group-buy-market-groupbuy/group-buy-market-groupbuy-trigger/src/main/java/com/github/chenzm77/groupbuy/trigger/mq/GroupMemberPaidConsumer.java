@@ -14,7 +14,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
         selectorExpression = Constants.MqTag.MARK_GROUP_MEMBER_PAID,
-        consumerGroup = "groupbuy-member-paid-v1")
+        consumerGroup = "groupbuy-member-paid-v2")
 public class GroupMemberPaidConsumer implements RocketMQListener<MarkGroupMemberPaidMessage> {
 
     @Resource
@@ -23,8 +23,7 @@ public class GroupMemberPaidConsumer implements RocketMQListener<MarkGroupMember
     @Override
     public void onMessage(MarkGroupMemberPaidMessage message) {
         groupBuyApplicationService.memberPaid(GroupMemberPaidCommandDTO.builder()
-                .teamMemberId(message.getTeamMemberId()).orderId(message.getOrderId())
-                .teamId(message.getTeamId()).paidAt(message.getPaidAt())
+                .orderId(message.getOrderId()).paidAt(message.getPaidAt())
                 .build());
     }
 }

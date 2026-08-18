@@ -4,6 +4,7 @@ import com.github.chenzm77.order.api.IOrderService;
 import com.github.chenzm77.order.api.dto.CancelOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
+import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
 import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
@@ -34,5 +35,11 @@ public class OrderServiceRpc implements IOrderService {
     @Override
     public void cancelOrder(CancelOrderCommandDTO request) {
         orderApplicationService.cancelOrder(request.getOrderId(), rpcUserContext.getUserIdRequired());
+    }
+
+    @Override
+    public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
+        // M6：接入 OrderCreationProcessRepository 真实查询；当前返回 found=false（不改变租约）
+        return orderApplicationService.queryOrderCreationDecision(orderId);
     }
 }

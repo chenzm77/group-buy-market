@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 订单首次进入 WAIT_SHIP 事实（发送 order.event.topic:OrderReadyToShip，Schema 归 order） */
+/** v2：order.event.topic:OrderReadyToShip（销量 totalQuantity，删除单 SKU） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,8 +17,8 @@ public class OrderReadyToShipMessage implements Serializable {
 
     private Long orderId;
     private Long spuId;
-    private Long skuId;
     private Long activityId;
     private String orderType;
-    private Integer quantity;
+    private Integer totalQuantity;
+    private Long occurredAt;
 }

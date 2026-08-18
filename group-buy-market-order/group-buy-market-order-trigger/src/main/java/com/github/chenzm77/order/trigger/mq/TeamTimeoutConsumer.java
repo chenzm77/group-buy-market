@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_CLOSED,
-        consumerGroup = "order-team-closed-v1")
+        consumerGroup = "order-team-closed-v2")
 public class TeamTimeoutConsumer implements RocketMQListener<TeamClosedMessage> {
 
     @Resource

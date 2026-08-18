@@ -52,6 +52,8 @@ public class Constants {
         // order.event.topic
         public static final String ORDER_READY_TO_SHIP = "OrderReadyToShip";
         public static final String ORDER_REFUNDED = "OrderRefunded";
+        public static final String ORDER_CREATION_COMMITTED = "OrderCreationCommitted";
+        public static final String ORDER_CREATION_ABORTED = "OrderCreationAborted";
 
         // order.command.topic
         public static final String CANCEL_UNPAID_ORDER = "CancelUnpaidOrder";
@@ -92,7 +94,9 @@ public class Constants {
     }
 
     public static class OrderStatus {
+        /** 仅用于解释迁移前历史数据；新创建流程的中间态只存在于 OrderCreationProcess。 */
         public static final String CREATING = "CREATING";
+        /** 仅用于解释迁移前历史数据，禁止新写入。 */
         public static final String CREATE_FAILED = "CREATE_FAILED";
         public static final String CREATED = "CREATED";
         public static final String WAIT_GROUP = "WAIT_GROUP";
@@ -113,22 +117,5 @@ public class Constants {
         public static final String JOIN_TEAM = "JOIN_TEAM";
     }
 
-    /** 下单创建 Saga 阶段 */
-    public static class OrderCreationStep {
-        public static final String STARTED = "STARTED";
-        public static final String COUPON_RESERVED = "COUPON_RESERVED";
-        public static final String INVENTORY_RESERVED = "INVENTORY_RESERVED";
-        public static final String GROUP_RESERVED = "GROUP_RESERVED";
-        public static final String ORDER_CREATED = "ORDER_CREATED";
-        public static final String RESOURCES_BINDING = "RESOURCES_BINDING";
-        public static final String COMPLETED = "COMPLETED";
-    }
 
-    /** 下单创建 Saga 整体状态 */
-    public static class OrderCreationSagaStatus {
-        public static final String STARTED = "STARTED";
-        public static final String COMPLETED = "COMPLETED";
-        public static final String COMPENSATING = "COMPENSATING";
-        public static final String COMPENSATED = "COMPENSATED";
-    }
 }

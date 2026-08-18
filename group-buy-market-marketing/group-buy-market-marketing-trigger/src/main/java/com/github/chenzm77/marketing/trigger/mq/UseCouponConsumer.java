@@ -12,7 +12,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = "marketing.command.topic",
         selectorExpression = "UseCoupon",
-        consumerGroup = "marketing-use-coupon-v1")
+        consumerGroup = "marketing-use-coupon-v2")
 public class UseCouponConsumer implements RocketMQListener<UseCouponCommand> {
 
     @Resource

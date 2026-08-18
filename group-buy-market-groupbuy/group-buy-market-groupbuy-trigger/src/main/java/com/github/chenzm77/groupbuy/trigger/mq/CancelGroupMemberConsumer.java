@@ -14,7 +14,7 @@ import javax.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
         selectorExpression = Constants.MqTag.CANCEL_GROUP_MEMBER,
-        consumerGroup = "groupbuy-cancel-member-v1")
+        consumerGroup = "groupbuy-cancel-member-v2")
 public class CancelGroupMemberConsumer implements RocketMQListener<CancelGroupMemberMessage> {
 
     @Resource
@@ -23,8 +23,7 @@ public class CancelGroupMemberConsumer implements RocketMQListener<CancelGroupMe
     @Override
     public void onMessage(CancelGroupMemberMessage message) {
         groupBuyApplicationService.cancelMember(CancelGroupMemberCommandDTO.builder()
-                .teamMemberId(message.getTeamMemberId()).orderId(message.getOrderId())
-                .teamId(message.getTeamId()).reason(message.getReason())
+                .orderId(message.getOrderId()).reason(message.getReason())
                 .build());
     }
 }

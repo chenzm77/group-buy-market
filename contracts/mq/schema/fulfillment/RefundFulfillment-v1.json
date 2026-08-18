@@ -19,5 +19,11 @@
     "reason": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": ["fulfillment-refund-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundFulfillment:{refundId}",
+  "x-time-unit": "ms",
+  "examples": [{"refundId": "refund-1", "orderId": 10001, "reason": "USER_REQUEST"}]
 }

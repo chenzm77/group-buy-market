@@ -8,6 +8,9 @@ import org.apache.ibatis.annotations.Param;
 public interface ActivityStatsMapper {
 
     ActivityStatsPO selectByActivityId(@Param("activityId") Long activityId);
+    int insertProjectionEvent(@Param("eventType") String eventType,
+                              @Param("businessId") String businessId,
+                              @Param("createTime") Long createTime);
 
     void insertOrIgnore(ActivityStatsPO po);
 

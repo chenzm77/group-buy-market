@@ -11,5 +11,11 @@
     "orderId": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": ["fulfillment-create-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "CreateFulfillment:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [{"orderId": 10001}]
 }

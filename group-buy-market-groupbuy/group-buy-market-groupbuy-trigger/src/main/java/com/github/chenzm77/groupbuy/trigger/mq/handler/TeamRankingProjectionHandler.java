@@ -5,35 +5,41 @@ import com.github.chenzm77.groupbuy.domain.event.TeamCreatedEvent;
 import com.github.chenzm77.groupbuy.domain.event.TeamJoinedEvent;
 import com.github.chenzm77.groupbuy.domain.event.TeamMemberReleasedEvent;
 import com.github.chenzm77.groupbuy.domain.event.TeamSucceededEvent;
+import com.github.chenzm77.groupbuy.domain.ranking.repository.TeamRankingRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import javax.annotation.Resource;
+
 /**
- * v2.1：TeamRanking（Redis ZSet）由领域命令同步维护（occupySeat/memberPaid/cancelGroupReservation
- * 内直接增删 ZSet），MQ 投影 consumer 仅为精确 Tag 收口、防止重复投影，故这里不重复更新。
- * 若未来改为纯事件驱动投影，把同步更新迁入本 handler 并在领域侧移除即可。
+ * v2.1：TeamOpened 在本地事务提交后由 Outbox 事件建立排行榜项；其余变化由 Application
+ * 在对应业务用例中维护 Redis 读模型。这里保留精确 Tag 的消费入口，但禁止重复投影。
+ * 若未来改为纯事件驱动投影，需要先让事件携带每次变化后的权威剩余人数。
  */
 @Slf4j
 @Component
 public class TeamRankingProjectionHandler {
 
+    @Resource
+    private TeamRankingRepository teamRankingRepository;
+
     public void onTeamOpened(TeamCreatedEvent event) {
-        log.debug("ranking: team opened teamId={} (maintained by domain)", event.getTeamId());
+        teamRankingRepository.addTeam(event.getActivityId(), event.getTeamId(), event.getTargetCount());
     }
 
     public void onTeamJoined(TeamJoinedEvent event) {
-        log.debug("ranking: team joined teamId={} (maintained by domain)", event.getTeamId());
+        log.debug("ranking: team joined teamId={} (maintained by application)", event.getTeamId());
     }
 
     public void onTeamMemberReleased(TeamMemberReleasedEvent event) {
-        log.debug("ranking: member released teamId={} (maintained by domain)", event.getTeamId());
+        log.debug("ranking: member released teamId={} (maintained by application)", event.getTeamId());
     }
 
     public void onTeamSucceeded(TeamSucceededEvent event) {
-        log.debug("ranking: team succeeded teamId={} (maintained by domain)", event.getTeamId());
+        log.debug("ranking: team succeeded teamId={} (maintained by application)", event.getTeamId());
     }
 
     public void onTeamClosed(TeamClosedEvent event) {
-        log.debug("ranking: team closed teamId={} (maintained by domain)", event.getTeamId());
+        log.debug("ranking: team closed teamId={} (maintained by application)", event.getTeamId());
     }
 }

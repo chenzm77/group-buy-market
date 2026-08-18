@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/order/OrderCreationAborted-v1.json",
+  "title": "OrderCreationAborted",
+  "description": "OrderCreationAborted (Event order)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "orderType",
+    "reasonCode",
+    "occurredAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "orderType": {
+      "type": "string"
+    },
+    "userCouponId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "reasonCode": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "integer",
+      "description": "epoch 毫秒"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-order-creation-aborted-v1",
+    "marketing-order-creation-aborted-v1",
+    "groupbuy-order-creation-aborted-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "OrderCreationAborted:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "orderType": "NORMAL",
+      "reasonCode": "STOCK_INSUFFICIENT",
+      "occurredAt": 1786000000000
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import lombok.Data;
 public class GroupTeamPO {
     private Long id;
     private Long activityId;
+    private Long spuId;
     private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
@@ -17,4 +18,5 @@ public class GroupTeamPO {
     private Long expireTime;
     private Long createTime;
     private Long updateTime;
+    private Long version;
 }

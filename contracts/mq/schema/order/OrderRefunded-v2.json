@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/order/OrderRefunded-v2.json",
+  "title": "OrderRefunded",
+  "description": "OrderRefunded (Event order)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId",
+    "spuId",
+    "orderType",
+    "totalQuantity",
+    "occurredAt"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "spuId": {
+      "type": "integer"
+    },
+    "activityId": {
+      "type": "integer"
+    },
+    "orderType": {
+      "type": "string"
+    },
+    "totalQuantity": {
+      "type": "integer"
+    },
+    "occurredAt": {
+      "type": "integer"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "goods-order-refunded-v2"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "OrderRefunded:{refundId}:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundId": "R1",
+      "orderId": 10001,
+      "spuId": 100,
+      "orderType": "NORMAL",
+      "totalQuantity": 3,
+      "occurredAt": 1786000000000
+    }
+  ]
+}

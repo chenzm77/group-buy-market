@@ -33,6 +33,7 @@ public class UserCoupon implements Serializable {
     private Long validFrom;
     private Long validUntil;
     private String reservationRequestId;
+    private Long reservationOrderId;
     private Long reservationExpireTime;
     private Long lockOrderId;
     private Long usedOrderId;
@@ -56,6 +57,18 @@ public class UserCoupon implements Serializable {
         }
         this.status = Constants.CouponStatus.RESERVING;
         this.reservationRequestId = requestId;
+        this.reservationExpireTime = expireAtMs;
+        touch();
+        return true;
+    }
+
+    /** TCC Try：按 orderId 预留 AVAILABLE → RESERVING（reservationOrderId 绑定） */
+    public boolean reserveByOrderId(Long orderId, long expireAtMs) {
+        if (isExpired()) return false;
+        if (!isAvailable()) return false;
+        if (!isEffective()) { this.status = Constants.CouponStatus.EXPIRED; touch(); return false; }
+        this.status = Constants.CouponStatus.RESERVING;
+        this.reservationOrderId = orderId;
         this.reservationExpireTime = expireAtMs;
         touch();
         return true;

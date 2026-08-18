@@ -30,6 +30,12 @@ public class TeamRepositoryImpl implements TeamRepository {
     }
 
     @Override
+    public GroupTeam findByIdForUpdate(Long teamId) {
+        GroupTeamPO po = teamMapper.selectByIdForUpdate(teamId);
+        return po == null ? null : toEntity(po, null);
+    }
+
+    @Override
     public GroupTeam findByIdWithMembers(Long teamId) {
         GroupTeamPO po = teamMapper.selectById(teamId);
         if (po == null) return null;
@@ -45,18 +51,42 @@ public class TeamRepositoryImpl implements TeamRepository {
     }
 
     @Override
-    public void save(GroupTeam team) { teamMapper.insert(toPO(team)); }
+    public void save(GroupTeam team) {
+        GroupTeamPO po = toPO(team);
+        teamMapper.insert(po);
+        team.setId(po.getId());
+    }
 
     @Override
     public int casOccupySeat(Long teamId, Integer targetCount) { return teamMapper.casOccupySeat(teamId, targetCount); }
     @Override
+    public int casOccupySeatForOrder(Long teamId, Integer targetCount, Long expectedVersion) {
+        return teamMapper.casOccupySeatForOrder(teamId, targetCount, expectedVersion);
+    }
+    @Override
     public int releaseSeat(Long teamId) { return teamMapper.releaseSeat(teamId); }
+    @Override
+    public int releaseSeatForOrder(Long teamId, Long expectedVersion) {
+        return teamMapper.releaseSeatForOrder(teamId, expectedVersion);
+    }
+    @Override
+    public int confirmLeaderTeam(Long teamId, Long expireTime, Long expectedVersion) {
+        return teamMapper.confirmLeaderTeam(teamId, expireTime, expectedVersion);
+    }
+    @Override
+    public int cancelLeaderTeam(Long teamId, Long expectedVersion) {
+        return teamMapper.cancelLeaderTeam(teamId, expectedVersion);
+    }
     @Override
     public int casUpdateStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.casUpdateStatus(teamId, fromStatus, toStatus); }
     @Override
     public int updateStatus(Long teamId, String status) { return teamMapper.updateStatus(teamId, status); }
     @Override
     public int casMemberPaid(Long teamId, Integer targetCount) { return teamMapper.casMemberPaid(teamId, targetCount); }
+    @Override
+    public int releasePaidSeat(Long teamId) { return teamMapper.releasePaidSeat(teamId); }
+    @Override
+    public int recordRefundAfterSuccess(Long teamId) { return teamMapper.recordRefundAfterSuccess(teamId); }
     @Override
     public int batchUpdateMemberStatus(Long teamId, String fromStatus, String toStatus) { return teamMapper.batchUpdateMemberStatus(teamId, fromStatus, toStatus); }
 
@@ -71,6 +101,21 @@ public class TeamRepositoryImpl implements TeamRepository {
         return po == null ? null : toMemberEntity(po);
     }
     @Override
+    public TeamMember findMemberByIdForUpdate(Long memberId) {
+        TeamMemberPO po = memberMapper.selectByIdForUpdate(memberId);
+        return po == null ? null : toMemberEntity(po);
+    }
+    @Override
+    public TeamMember findMemberByOrderId(Long orderId) {
+        TeamMemberPO po = memberMapper.selectByOrderId(orderId);
+        return po == null ? null : toMemberEntity(po);
+    }
+    @Override
+    public TeamMember findMemberByOrderIdForUpdate(Long orderId) {
+        TeamMemberPO po = memberMapper.selectByOrderIdForUpdate(orderId);
+        return po == null ? null : toMemberEntity(po);
+    }
+    @Override
     public List<TeamMember> findMembersByTeamId(Long teamId) {
         return memberMapper.selectByTeamId(teamId).stream().map(this::toMemberEntity).collect(Collectors.toList());
     }
@@ -79,11 +124,20 @@ public class TeamRepositoryImpl implements TeamRepository {
         return memberMapper.selectByTeamIdAndStatus(teamId, status).stream().map(this::toMemberEntity).collect(Collectors.toList());
     }
     @Override
-    public void saveMember(TeamMember member) { memberMapper.insert(toMemberPO(member)); }
+    public void saveMember(TeamMember member) {
+        TeamMemberPO po = toMemberPO(member);
+        memberMapper.insert(po);
+        member.setId(po.getId());
+    }
     @Override
     public void updateMemberStatus(Long memberId, String status) { memberMapper.updateStatus(memberId, status); }
     @Override
     public void updateMemberOrderId(Long memberId, Long orderId) { memberMapper.updateOrderId(memberId, orderId); }
+    @Override
+    public int casUpdateMemberStatus(Long memberId, Long orderId, String fromStatus,
+                                     String toStatus, Long expectedVersion) {
+        return memberMapper.casUpdateStatus(memberId, orderId, fromStatus, toStatus, expectedVersion);
+    }
 
     @Override
     public List<Long> findTimeoutPendingOrderMemberIds(Long deadlineSeconds) {
@@ -104,24 +158,25 @@ public class TeamRepositoryImpl implements TeamRepository {
 
     private GroupTeam toEntity(GroupTeamPO po, List<TeamMemberPO> memberPOs) {
         return GroupTeam.builder()
-                .id(po.getId()).activityId(po.getActivityId()).skuId(po.getSkuId())
+                .id(po.getId()).activityId(po.getActivityId()).spuId(po.getSpuId()).skuId(po.getSkuId())
                 .leaderUserId(po.getLeaderUserId()).targetCount(po.getTargetCount())
                 .lockedCount(po.getLockedCount()).paidCount(po.getPaidCount())
                 .refundCount(po.getRefundCount()).hasRefundAfterSuccess(po.getHasRefundAfterSuccess())
                 .status(po.getStatus()).expireTime(po.getExpireTime())
-                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).version(po.getVersion())
                 .members(memberPOs == null ? null : memberPOs.stream().map(this::toMemberEntity).collect(Collectors.toList()))
                 .build();
     }
 
     private GroupTeamPO toPO(GroupTeam team) {
         GroupTeamPO po = new GroupTeamPO();
-        po.setId(team.getId()); po.setActivityId(team.getActivityId()); po.setSkuId(team.getSkuId());
+        po.setId(team.getId()); po.setActivityId(team.getActivityId()); po.setSpuId(team.getSpuId()); po.setSkuId(team.getSkuId());
         po.setLeaderUserId(team.getLeaderUserId()); po.setTargetCount(team.getTargetCount());
         po.setLockedCount(team.getLockedCount()); po.setPaidCount(team.getPaidCount());
         po.setRefundCount(team.getRefundCount()); po.setHasRefundAfterSuccess(team.getHasRefundAfterSuccess());
         po.setStatus(team.getStatus()); po.setExpireTime(team.getExpireTime());
         po.setCreateTime(team.getCreateTime()); po.setUpdateTime(team.getUpdateTime());
+        po.setVersion(team.getVersion());
         return po;
     }
 
@@ -130,7 +185,7 @@ public class TeamRepositoryImpl implements TeamRepository {
                 .id(po.getId()).teamId(po.getTeamId()).activityId(po.getActivityId())
                 .userId(po.getUserId()).orderId(po.getOrderId()).requestId(po.getRequestId())
                 .role(po.getRole()).status(po.getStatus())
-                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
+                .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).version(po.getVersion()).build();
     }
 
     private TeamMemberPO toMemberPO(TeamMember m) {
@@ -139,6 +194,7 @@ public class TeamRepositoryImpl implements TeamRepository {
         po.setUserId(m.getUserId()); po.setOrderId(m.getOrderId()); po.setRequestId(m.getRequestId());
         po.setRole(m.getRole()); po.setStatus(m.getStatus());
         po.setCreateTime(m.getCreateTime()); po.setUpdateTime(m.getUpdateTime());
+        po.setVersion(m.getVersion());
         return po;
     }
 }

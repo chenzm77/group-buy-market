@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_SUCCEEDED,
-        consumerGroup = "order-team-succeeded-v1")
+        consumerGroup = "order-team-succeeded-v2")
 public class GroupTeamSuccessConsumer implements RocketMQListener<TeamSucceededMessage> {
 
     @Resource

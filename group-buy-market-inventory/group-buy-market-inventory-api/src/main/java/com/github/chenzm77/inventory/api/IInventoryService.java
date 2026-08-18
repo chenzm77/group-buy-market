@@ -5,22 +5,16 @@ import com.github.chenzm77.inventory.api.dto.*;
 /** Inventory RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IInventoryService {
 
-    // ===== v2.1 对称预留接口 =====
     /** 批量查询可售库存/活动限额（商品详情页） */
     java.util.List<SaleableInventoryDTO> batchQuerySaleableInventory(java.util.List<Long> skuIds, Long activityId);
 
-    ReserveInventoryResponseDTO reserveInventory(ReserveInventoryRequestDTO request);
+    // ===== TCC 创建链路（orderId 幂等） =====
+    /** 按 orderId 原子预留多 SKU 库存；无同步 Confirm/Cancel，走 MQ 决策事件 */
+    TryReserveOrderInventoryResponseDTO tryReserveOrderInventory(TryReserveOrderInventoryRequestDTO request);
 
-    void bindOrderInventory(BindOrderInventoryRequestDTO request);
+    /** 对账只读查询（读取 Order 决策用） */
+    InventoryReservationDTO queryOrderInventoryReservation(Long orderId);
 
-    void cancelInventoryReservation(CancelInventoryReservationRequestDTO request);
-
-    InventoryReservationDTO queryInventoryReservation(QueryInventoryReservationRequestDTO request);
-
-    // ===== 旧接口（可委托新接口，迁移后废弃） =====
-    LockInventoryResponseDTO lockInventory(LockInventoryCommandDTO request);
-
-    void markDeductionSuccess(MarkDeductionSuccessCommandDTO request);
-
+    /** 只读库存查询，不参与创建订单写链路。 */
     StockResponseDTO queryStock(QueryStockRequestDTO request);
 }

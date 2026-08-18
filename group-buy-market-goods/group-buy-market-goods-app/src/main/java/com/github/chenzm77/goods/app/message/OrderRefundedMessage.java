@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 订单首次进入 REFUNDED 事实（消费 order.event.topic:OrderRefunded，Schema 归 order） */
+/** v2：订单退款事实（销量 totalQuantity，删除单 SKU） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,8 +18,8 @@ public class OrderRefundedMessage implements Serializable {
     private String refundId;
     private Long orderId;
     private Long spuId;
-    private Long skuId;
     private Long activityId;
     private String orderType;
-    private Integer quantity;
+    private Integer totalQuantity;
+    private Long occurredAt;
 }

@@ -16,17 +16,12 @@ public interface IMarketingService {
     /** 下单计价前券预览（只校验，不改变券状态；不可降级） */
     CouponPreviewDTO previewCoupon(PreviewCouponRequestDTO request);
 
-    /** 下单前券预留（同步，不可降级） */
-    ReserveCouponResponseDTO reserveCoupon(ReserveCouponRequestDTO request);
+    // ===== TCC 创建链路（orderId 幂等） =====
+    /** 按 orderId 预留券（Try）；无同步 Confirm/Cancel，走 MQ 决策事件 */
+    TryReserveOrderCouponResponseDTO tryReserveOrderCoupon(TryReserveOrderCouponRequestDTO request);
 
-    /** 订单落库后绑定券 */
-    void bindCouponOrder(BindCouponOrderRequestDTO request);
-
-    /** 撤销券预留（下单失败/补偿） */
-    void releaseCouponReservation(ReleaseCouponRequestDTO request);
-
-    /** 查询券预留状态 */
-    CouponReservationDTO queryCouponReservation(String requestId);
+    /** 对账只读查询（读取 Order 决策用） */
+    CouponReservationDTO queryOrderCouponReservation(Long orderId);
 
     /** 抽奖（同步，requestId 幂等） */
     DrawResponseDTO draw(DrawRequestDTO request);

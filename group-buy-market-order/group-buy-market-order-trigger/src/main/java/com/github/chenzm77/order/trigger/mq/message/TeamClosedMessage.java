@@ -6,9 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.util.List;
 
-/** 关团事实（消费 groupbuy.event.topic:TeamClosed 的本地模型，Schema 归 groupbuy） */
+/** v2：groupbuy.event.topic:TeamClosed（删除 skuId，增加 spuId/occurredAt） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,8 +17,9 @@ public class TeamClosedMessage implements Serializable {
 
     private Long teamId;
     private Long activityId;
-    private Long skuId;
+    private Long spuId;
     private String reason;
-    private List<Long> cancelOrderIds;
-    private List<Long> refundOrderIds;
+    private java.util.List<Long> cancelOrderIds;
+    private java.util.List<Long> refundOrderIds;
+    private Long occurredAt;
 }

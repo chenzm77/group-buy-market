@@ -2,8 +2,11 @@ package com.github.chenzm77.order.app.service;
 
 import com.github.chenzm77.order.api.dto.*;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
-import com.github.chenzm77.order.app.process.OrderCreationProcess;
+import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
+import com.github.chenzm77.order.app.process.OrderCreationTccProcess;
+import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
 import com.github.chenzm77.order.app.message.CancelGroupMemberMessage;
@@ -28,12 +31,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class OrderApplicationService {
-
-    @Resource
-    private OrderCreationProcess orderCreationProcess;
 
     @Resource
     private OrderDomainService orderDomainService;
@@ -41,13 +43,32 @@ public class OrderApplicationService {
     @Resource
     private IntegrationMessagePublisher messagePublisher;
 
+    @Resource
+    private OrderCreationProcessRepository processRepository;
+
+    @Resource
+    private OrderCreationTccProcess orderCreationTccProcess;
+
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
-        return orderCreationProcess.createOrder(request, userId);
+        // v2.1 TCC：Process/lease/顺序 Try/Commit-Abort（替代旧 Saga 编排）
+        return orderCreationTccProcess.createOrder(request, userId);
     }
 
     public OrderDTO queryOrder(Long orderId) {
         Order order = orderDomainService.getOrder(orderId);
-        return toOrderDTO(order);
+        return toOrderDTOWithItems(order);
+    }
+
+    /** 创建决策只读查询（读取 Process，不改变租约；供三参与者对账） */
+    public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
+        OrderCreationProcessState p = processRepository.findByOrderId(orderId);
+        if (p == null) {
+            return OrderCreationDecisionDTO.builder().found(false).orderId(orderId).build();
+        }
+        return OrderCreationDecisionDTO.builder()
+                .found(true).orderId(orderId).status(p.getStatus())
+                .leaseUntil(p.getLeaseUntil()).decisionDeadline(p.getDecisionDeadline())
+                .updateTime(p.getUpdateTime()).build();
     }
 
     @Transactional
@@ -203,29 +224,23 @@ public class OrderApplicationService {
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_REFUNDED,
                 OrderRefundedMessage.builder()
                         .refundId(refundId).orderId(order.getId()).spuId(order.getSpuId())
-                        .skuId(order.getSkuId()).activityId(order.getActivityId())
-                        .orderType(order.getOrderType()).quantity(order.getQuantity())
+                        .activityId(order.getActivityId()).orderType(order.getOrderType())
+                        .totalQuantity(totalQuantity(order)).occurredAt(System.currentTimeMillis())
                         .build(),
                 String.valueOf(order.getId()),
                 "OrderRefunded:" + refundId + ":" + order.getId(),
                 null);
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.REFUND_INVENTORY,
-                RefundInventoryMessage.builder()
-                        .refundId(refundId).orderId(order.getId()).skuId(order.getSkuId())
-                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build(),
+                RefundInventoryMessage.builder().refundId(refundId).orderId(order.getId()).build(),
                 String.valueOf(order.getId()),
                 "RefundInventory:" + refundId + ":" + order.getId(),
                 null);
         if (order.isGroupBuy() && order.getTeamMemberId() != null) {
             messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.REFUND_GROUP_MEMBER,
                     RefundGroupMemberMessage.builder()
-                            .refundId(refundId)
-                            .teamMemberId(order.getTeamMemberId())
-                            .orderId(order.getId())
-                            .teamId(order.getTeamId())
-                            .reason("ORDER_REFUNDED")
+                            .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
                             .build(),
-                    String.valueOf(order.getTeamMemberId()),
+                    String.valueOf(order.getId()),
                     "RefundGroupMember:" + refundId + ":" + order.getId(),
                     null);
         }
@@ -243,9 +258,7 @@ public class OrderApplicationService {
 
     private void publishConfirmInventory(Order order) {
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.CONFIRM_INVENTORY,
-                ConfirmInventoryMessage.builder()
-                        .orderId(order.getId()).skuId(order.getSkuId())
-                        .activityId(order.getActivityId()).quantity(order.getQuantity()).build(),
+                ConfirmInventoryMessage.builder().orderId(order.getId()).build(),
                 String.valueOf(order.getId()),
                 "ConfirmInventory:" + order.getId(),
                 null);
@@ -253,10 +266,7 @@ public class OrderApplicationService {
 
     private void publishReleaseInventory(Order order, String reason) {
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.RELEASE_INVENTORY,
-                ReleaseInventoryMessage.builder()
-                        .orderId(order.getId()).skuId(order.getSkuId())
-                        .activityId(order.getActivityId()).quantity(order.getQuantity())
-                        .reason(reason).build(),
+                ReleaseInventoryMessage.builder().orderId(order.getId()).reason(reason).build(),
                 String.valueOf(order.getId()),
                 "ReleaseInventory:" + order.getId(),
                 null);
@@ -272,13 +282,8 @@ public class OrderApplicationService {
 
     private void publishMarkGroupMemberPaid(Order order, Long paidAt) {
         messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.MARK_GROUP_MEMBER_PAID,
-                MarkGroupMemberPaidMessage.builder()
-                        .teamMemberId(order.getTeamMemberId())
-                        .orderId(order.getId())
-                        .teamId(order.getTeamId())
-                        .paidAt(paidAt)
-                        .build(),
-                String.valueOf(order.getTeamMemberId()),
+                MarkGroupMemberPaidMessage.builder().orderId(order.getId()).paidAt(paidAt).build(),
+                String.valueOf(order.getId()),
                 "MarkGroupMemberPaid:" + order.getId(),
                 null);
     }
@@ -288,13 +293,8 @@ public class OrderApplicationService {
             return;
         }
         messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.CANCEL_GROUP_MEMBER,
-                CancelGroupMemberMessage.builder()
-                        .teamMemberId(order.getTeamMemberId())
-                        .orderId(order.getId())
-                        .teamId(order.getTeamId())
-                        .reason(reason)
-                        .build(),
-                String.valueOf(order.getTeamMemberId()),
+                CancelGroupMemberMessage.builder().orderId(order.getId()).reason(reason).build(),
+                String.valueOf(order.getId()),
                 "CancelGroupMember:" + order.getId(),
                 null);
     }
@@ -306,11 +306,10 @@ public class OrderApplicationService {
         }
         messagePublisher.publish(Constants.MqTopic.MARKETING_COMMAND, Constants.MqTag.USE_COUPON,
                 UseCouponCommand.builder()
-                        .orderId(order.getId()).userCouponId(order.getUserCouponId())
-                        .usedAt(System.currentTimeMillis())
+                        .orderId(order.getId()).usedAt(System.currentTimeMillis())
                         .build(),
-                String.valueOf(order.getUserCouponId()),
-                "UseCoupon:" + order.getId() + ":" + order.getUserCouponId(),
+                String.valueOf(order.getId()),
+                "UseCoupon:" + order.getId(),
                 null);
     }
 
@@ -323,11 +322,10 @@ public class OrderApplicationService {
                 Constants.MqTag.RELEASE_COUPON,
                 ReleaseCouponCommand.builder()
                         .orderId(order.getId())
-                        .userCouponId(order.getUserCouponId())
                         .reason(reason)
                         .build(),
-                String.valueOf(order.getUserCouponId()),
-                "ReleaseCoupon:" + order.getId() + ":" + order.getUserCouponId(),
+                String.valueOf(order.getId()),
+                "ReleaseCoupon:" + order.getId(),
                 null);
     }
 
@@ -338,11 +336,10 @@ public class OrderApplicationService {
         }
         messagePublisher.publish(Constants.MqTopic.MARKETING_COMMAND, Constants.MqTag.RESTORE_COUPON,
                 RestoreCouponCommand.builder()
-                        .refundId(refundId).orderId(order.getId())
-                        .userCouponId(order.getUserCouponId()).reason("ORDER_REFUNDED")
+                        .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
                         .build(),
-                String.valueOf(order.getUserCouponId()),
-                "RestoreCoupon:" + refundId + ":" + order.getUserCouponId(),
+                String.valueOf(order.getId()),
+                "RestoreCoupon:" + refundId + ":" + order.getId(),
                 null);
     }
 
@@ -354,13 +351,25 @@ public class OrderApplicationService {
         }
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_READY_TO_SHIP,
                 OrderReadyToShipMessage.builder()
-                        .orderId(order.getId()).spuId(order.getSpuId()).skuId(order.getSkuId())
+                        .orderId(order.getId()).spuId(order.getSpuId())
                         .activityId(order.getActivityId()).orderType(order.getOrderType())
-                        .quantity(order.getQuantity())
+                        .totalQuantity(totalQuantity(order)).occurredAt(System.currentTimeMillis())
                         .build(),
                 String.valueOf(order.getId()),
                 "OrderReadyToShip:" + order.getId(),
                 null);
+    }
+
+    /** 销量总件数：优先 items 求和，兼容单 SKU 旧列 */
+    private int totalQuantity(Order o) {
+        if (o.getItems() != null && !o.getItems().isEmpty()) {
+            int sum = 0;
+            for (OrderItem it : o.getItems()) {
+                sum += it.getQuantity();
+            }
+            return sum;
+        }
+        return o.getQuantity() == null ? 0 : o.getQuantity();
     }
 
     private OrderDTO toOrderDTO(Order o) {
@@ -374,5 +383,22 @@ public class OrderApplicationService {
                 .addressId(o.getAddressId())
                 .status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
                 .build();
+    }
+
+    private OrderDTO toOrderDTOWithItems(Order o) {
+        OrderDTO dto = toOrderDTO(o);
+        if (o.getItems() != null) {
+            List<OrderItemDTO> itemDtos = new ArrayList<>();
+            for (OrderItem it : o.getItems()) {
+                itemDtos.add(OrderItemDTO.builder()
+                        .skuId(it.getSkuId()).quantity(it.getQuantity())
+                        .originalUnitPrice(it.getOriginalUnitPrice()).dealUnitPrice(it.getDealUnitPrice())
+                        .originalSubtotal(it.getOriginalSubtotal())
+                        .activityDiscountSubtotal(it.getActivityDiscountSubtotal())
+                        .dealSubtotal(it.getDealSubtotal()).build());
+            }
+            dto.setItems(itemDtos);
+        }
+        return dto;
     }
 }

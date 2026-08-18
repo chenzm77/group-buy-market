@@ -23,5 +23,11 @@
     "refundReason": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "refund",
+  "x-consumers": ["payment-refund-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundPayment:{refundNo}",
+  "x-time-unit": "ms",
+  "examples": [{"refundNo": "R202608170001", "orderId": 10001, "refundAmount": 9900, "refundReason": "USER_REQUEST"}]
 }

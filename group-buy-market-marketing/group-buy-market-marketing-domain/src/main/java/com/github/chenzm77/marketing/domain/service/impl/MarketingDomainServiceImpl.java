@@ -28,9 +28,6 @@ import java.util.List;
 @Service
 public class MarketingDomainServiceImpl implements MarketingDomainService {
 
-    /** 券预留超时（毫秒） */
-    private static final long RESERVATION_EXPIRE_MS = 5 * 60 * 1000;
-
     @Resource
     private UserCouponRepository userCouponRepository;
 
@@ -70,61 +67,6 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券优惠金额超过订单金额");
         }
         return discount;
-    }
-
-    @Override
-    public UserCoupon reserveCoupon(String requestId, Long userId, Long userCouponId, Long spuId, Long baseAmount) {
-        UserCoupon coupon = userCouponRepository.findById(userCouponId);
-        if (coupon == null) {
-            throw new AppException(ResponseCode.COUPON_NOT_FOUND);
-        }
-        if (!userId.equals(coupon.getUserId())) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID);
-        }
-        if (!spuId.equals(coupon.getSpuId())) {
-            throw new AppException(ResponseCode.COUPON_NOT_MATCH_SPU);
-        }
-        if (!coupon.isEffective()) {
-            throw new AppException(ResponseCode.COUPON_EXPIRED);
-        }
-        if (baseAmount != null && coupon.getDiscountAmountSnapshot() != null
-                && coupon.getDiscountAmountSnapshot() > baseAmount) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券优惠金额超过订单金额");
-        }
-        long expireAtMs = Instant.now().toEpochMilli() + RESERVATION_EXPIRE_MS;
-        if (coupon.reserve(requestId, expireAtMs)) {
-            userCouponRepository.save(coupon);
-        }
-        return coupon;
-    }
-
-    @Override
-    public UserCoupon bindCouponOrder(String requestId, Long orderId) {
-        UserCoupon coupon = userCouponRepository.findByReservationRequestId(requestId);
-        if (coupon == null) {
-            throw new AppException(ResponseCode.COUPON_NOT_FOUND);
-        }
-        if (coupon.bindOrder(orderId)) {
-            userCouponRepository.save(coupon);
-        }
-        return coupon;
-    }
-
-    @Override
-    public UserCoupon releaseCouponReservation(String requestId, String reason) {
-        UserCoupon coupon = userCouponRepository.findByReservationRequestId(requestId);
-        if (coupon == null) {
-            return null;
-        }
-        if (coupon.release(reason)) {
-            userCouponRepository.save(coupon);
-        }
-        return coupon;
-    }
-
-    @Override
-    public UserCoupon queryCouponReservation(String requestId) {
-        return userCouponRepository.findByReservationRequestId(requestId);
     }
 
     @Override
@@ -201,50 +143,6 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         return hit;
     }
 
-    @Override
-    public UserCoupon useCoupon(Long orderId, Long userCouponId) {
-        UserCoupon coupon = userCouponRepository.findById(userCouponId);
-        if (coupon == null) {
-            return null;
-        }
-        if (coupon.use(orderId)) {
-            userCouponRepository.save(coupon);
-        }
-        return coupon;
-    }
-
-    @Override
-    public UserCoupon releaseCoupon(Long orderId, Long userCouponId, String reason) {
-        UserCoupon coupon = userCouponRepository.findById(userCouponId);
-        if (coupon == null) {
-            return null;
-        }
-        if (coupon.release(reason)) {
-            userCouponRepository.save(coupon);
-        }
-        return coupon;
-    }
-
-    @Override
-    public UserCoupon restoreCoupon(String refundId, Long orderId, Long userCouponId, String reason) {
-        UserCoupon coupon = userCouponRepository.findById(userCouponId);
-        if (coupon == null) {
-            return null;
-        }
-        // refundId 幂等：已恢复过则跳过
-        if (coupon.getRestoreRefundId() != null && coupon.getRestoreRefundId().equals(refundId)) {
-            return coupon;
-        }
-        if (coupon.restoreByRefund(refundId)) {
-            userCouponRepository.save(coupon);
-        }
-        // 已过期保持 USED → 补发一张有效期 7 天同额券
-        if (coupon.isUsed()) {
-            return issueCompensationCoupon(coupon, refundId);
-        }
-        return coupon;
-    }
-
     private LotteryPrize pickByWeight(List<LotteryPrize> prizes) {
         if (prizes == null || prizes.isEmpty()) {
             return null;
@@ -301,20 +199,4 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         return coupon;
     }
 
-    private UserCoupon issueCompensationCoupon(UserCoupon original, String refundId) {
-        CouponTemplate tpl = couponTemplateRepository.findById(original.getTemplateId());
-        long nowMs = Instant.now().toEpochMilli();
-        UserCoupon coupon = UserCoupon.builder()
-                .templateId(original.getTemplateId()).userId(original.getUserId()).spuId(original.getSpuId())
-                .discountAmountSnapshot(original.getDiscountAmountSnapshot())
-                .status(Constants.CouponStatus.AVAILABLE)
-                .receivedAt(Instant.now().getEpochSecond())
-                .validFrom(nowMs).validUntil(nowMs + 7 * 24 * 3600 * 1000L)
-                .restoreRefundId(refundId)
-                .version(0L).createTime(Instant.now().getEpochSecond())
-                .updateTime(Instant.now().getEpochSecond())
-                .build();
-        userCouponRepository.save(coupon);
-        return coupon;
-    }
 }

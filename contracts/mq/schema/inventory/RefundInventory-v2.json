@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/RefundInventory-v2.json",
+  "title": "RefundInventory",
+  "description": "RefundInventory (Command inventory)",
+  "type": "object",
+  "required": [
+    "refundId",
+    "orderId"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-refund-v2"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundInventory:{refundId}:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundId": "R1",
+      "orderId": 10001
+    }
+  ]
+}

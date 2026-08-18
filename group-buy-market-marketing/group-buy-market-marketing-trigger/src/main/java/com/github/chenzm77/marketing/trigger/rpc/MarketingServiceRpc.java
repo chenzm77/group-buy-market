@@ -30,27 +30,18 @@ public class MarketingServiceRpc implements IMarketingService {
     }
 
     @Override
-    public ReserveCouponResponseDTO reserveCoupon(ReserveCouponRequestDTO request) {
-        return marketingApplicationService.reserveCoupon(request);
-    }
-
-    @Override
-    public void bindCouponOrder(BindCouponOrderRequestDTO request) {
-        marketingApplicationService.bindCouponOrder(request);
-    }
-
-    @Override
-    public void releaseCouponReservation(ReleaseCouponRequestDTO request) {
-        marketingApplicationService.releaseCouponReservation(request);
-    }
-
-    @Override
-    public CouponReservationDTO queryCouponReservation(String requestId) {
-        return marketingApplicationService.queryCouponReservation(requestId);
-    }
-
-    @Override
     public DrawResponseDTO draw(DrawRequestDTO request) {
         return marketingApplicationService.draw(request);
+    }
+
+    // ===== TCC 创建链路 =====
+    @Override
+    public TryReserveOrderCouponResponseDTO tryReserveOrderCoupon(TryReserveOrderCouponRequestDTO request) {
+        return marketingApplicationService.tryReserveOrderCoupon(request);
+    }
+
+    @Override
+    public CouponReservationDTO queryOrderCouponReservation(Long orderId) {
+        return marketingApplicationService.queryOrderCouponReservation(orderId);
     }
 }

@@ -36,7 +36,7 @@ class OutboxWriterTest {
     @BeforeEach
     void setUp() throws Exception {
         publisher = new OutboxWriter();
-        inject(publisher, "outboxStore", outboxRepository);
+        inject(publisher, "outboxRepository", outboxRepository);
         inject(publisher, "outboxDispatcher", outboxDispatcher);
     }
 
@@ -72,6 +72,7 @@ class OutboxWriterTest {
         assertEquals(OutboxStatus.PENDING, po.getStatus());
         assertEquals("ConfirmInventory", po.getTag());
         assertEquals("ConfirmInventory", po.getMessageType());
+        assertEquals(Integer.valueOf(2), po.getSchemaVersion());
         assertEquals(OutboxWriter.SOURCE_SERVICE, po.getSourceService());
         assertEquals("10001", po.getBusinessKey());
         assertEquals("ConfirmInventory:10001", po.getDedupKey());
@@ -90,6 +91,7 @@ class OutboxWriterTest {
         ArgumentCaptor<MqOutboxPO> poCaptor = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(outboxRepository).insert(poCaptor.capture());
         assertEquals(Long.valueOf(deliverAt), poCaptor.getValue().getDeliverAt());
+        assertEquals(Integer.valueOf(1), poCaptor.getValue().getSchemaVersion());
     }
 
     @Test

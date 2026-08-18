@@ -8,20 +8,11 @@ public interface IGroupBuyService {
     /** 商品详情页拼团数据（同步） */
     ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request);
 
-    // ===== v2.1 对称预留接口 =====
-    /** 占团位-开团/参团（同步，订单创建前必须确认） */
-    OccupyTeamSeatResponseDTO reserveTeamSeat(OccupyTeamSeatCommandDTO request);
+    // ===== TCC 创建链路（orderId 幂等） =====
+    /** 按 orderId 占团位（Try）；无同步 Confirm/Cancel，走 MQ 决策事件 */
+    TryReserveGroupSeatResponseDTO tryReserveGroupSeat(TryReserveGroupSeatRequestDTO request);
 
-    /** 订单创建后按 requestId 绑定 orderId（同步，必须尽快绑定） */
-    void bindGroupOrder(BindGroupOrderRequestDTO request);
+    /** 对账只读查询（读取 Order 决策用） */
+    GroupReservationDTO queryGroupOrderReservation(Long orderId);
 
-    /** 撤销预留（订单创建失败/补偿） */
-    void cancelGroupReservation(CancelGroupReservationRequestDTO request);
-
-    /** 查询预留状态 */
-    GroupReservationDTO queryGroupReservation(QueryGroupReservationRequestDTO request);
-
-    // ===== 旧接口（迁移后废弃） =====
-    OccupyTeamSeatResponseDTO occupyTeamSeat(OccupyTeamSeatCommandDTO request);
-    void bindOrder(BindGroupOrderCommandDTO request);
 }

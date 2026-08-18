@@ -18,6 +18,9 @@ public enum ResponseCode {
     MEMBER_ALREADY_IN_TEAM("2002", "已在团中"),
     ACTIVITY_NOT_VALID("3001", "活动无效"),
     TEAM_LOCK_FAILED("4001", "团锁失败"),
+    GROUP_RESERVATION_CONFLICT("4002", "拼团预留冲突（同一 orderId 不同参数）"),
+    GROUP_RESERVATION_STATUS_INVALID("4003", "拼团预留状态非法"),
+    ORDER_CREATION_PROTOCOL_CONFLICT("4004", "创建决策协议冲突（团已确认/成团，不能按创建失败处理）"),
 
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常"),
     DB_QUERY_TIMEOUT("501", "数据库查询超时"),

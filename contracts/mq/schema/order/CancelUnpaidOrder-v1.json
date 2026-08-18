@@ -19,5 +19,11 @@
     "deadlineAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": ["order-cancel-unpaid-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "CancelUnpaidOrder:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [{"orderId": 10001, "expectedStatus": "CREATED", "deadlineAt": 1786000000000}]
 }

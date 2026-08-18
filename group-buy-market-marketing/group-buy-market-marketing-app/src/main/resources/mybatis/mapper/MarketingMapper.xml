@@ -34,11 +34,99 @@
     <update id="updateUserCoupon">
         UPDATE user_coupon SET
             status = #{status}, reservation_request_id = #{reservationRequestId},
+            reservation_order_id = #{reservationOrderId},
             reservation_expire_time = #{reservationExpireTime}, lock_order_id = #{lockOrderId},
             used_order_id = #{usedOrderId}, restore_refund_id = #{restoreRefundId},
             version = #{version}, update_time = #{updateTime}
         WHERE user_coupon_id = #{userCouponId}
     </update>
+
+    <select id="selectUserCouponByIdForUpdate" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.UserCouponPO">
+        SELECT * FROM user_coupon WHERE user_coupon_id = #{userCouponId} FOR UPDATE
+    </select>
+
+    <!-- TCC：UserCoupon 状态 CAS（expectedStatus→targetStatus，version+1，校验 reservation_order_id） -->
+    <update id="updateUserCouponReservation">
+        UPDATE user_coupon
+        SET status = #{targetStatus}, reservation_order_id = #{orderId},
+            reservation_expire_time = NULL, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE user_coupon_id = #{userCouponId}
+          AND status = #{expectedStatus}
+          AND version = #{expectedVersion}
+          AND reservation_order_id IS NULL
+    </update>
+
+    <update id="casUserCouponConfirm">
+        UPDATE user_coupon
+        SET status = 'LOCKED', lock_order_id = #{orderId},
+            reservation_expire_time = NULL, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE user_coupon_id = #{userCouponId}
+          AND status = 'RESERVING'
+          AND version = #{expectedVersion}
+          AND reservation_order_id = #{orderId}
+    </update>
+
+    <update id="casUserCouponRelease">
+        UPDATE user_coupon
+        SET status = #{targetStatus}, reservation_order_id = NULL, reservation_request_id = NULL,
+            lock_order_id = NULL, reservation_expire_time = NULL,
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE user_coupon_id = #{userCouponId}
+          AND status IN ('RESERVING','LOCKED')
+          AND version = #{expectedVersion}
+          AND reservation_order_id = #{orderId}
+    </update>
+
+    <update id="casUserCouponUse">
+        UPDATE user_coupon
+        SET status = 'USED', used_order_id = #{orderId}, reservation_expire_time = NULL,
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE user_coupon_id = #{userCouponId}
+          AND status IN ('LOCKED','RESERVING')
+          AND version = #{expectedVersion}
+          AND reservation_order_id = #{orderId}
+    </update>
+
+    <update id="casUserCouponRestore">
+        UPDATE user_coupon
+        SET status = #{targetStatus}, restore_refund_id = #{refundId}, used_order_id = NULL,
+            reservation_order_id = NULL, reservation_request_id = NULL, lock_order_id = NULL,
+            reservation_expire_time = NULL, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE user_coupon_id = #{userCouponId}
+          AND status IN ('USED','RESERVING','LOCKED')
+          AND reservation_order_id = #{orderId}
+          AND version = #{expectedVersion}
+    </update>
+
+    <!-- order_coupon -->
+    <select id="selectOrderCouponByOrderId" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
+        SELECT * FROM t_order_coupon WHERE order_id = #{orderId}
+    </select>
+
+    <select id="selectOrderCouponByOrderIdForUpdate" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
+        SELECT * FROM t_order_coupon WHERE order_id = #{orderId} FOR UPDATE
+    </select>
+
+    <insert id="insertOrderCoupon" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_order_coupon
+            (order_id, user_coupon_id, user_id, spu_id, discount_amount_snapshot, resource_fingerprint,
+             status, cancel_reason, restore_refund_id, version, create_time, update_time)
+        VALUES
+            (#{orderId}, #{userCouponId}, #{userId}, #{spuId}, #{discountAmountSnapshot}, #{resourceFingerprint},
+             #{status}, #{cancelReason}, #{restoreRefundId}, #{version}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="updateOrderCouponStatusCas">
+        UPDATE t_order_coupon
+        SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+    </update>
+
+    <select id="selectOrderCouponReservedBefore" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
+        SELECT * FROM t_order_coupon
+        WHERE status = 'RESERVED' AND create_time &lt; #{beforeSeconds}
+        ORDER BY create_time ASC LIMIT #{limit}
+    </select>
 
     <!-- coupon_template -->
     <select id="selectCouponTemplateById" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.CouponTemplatePO">

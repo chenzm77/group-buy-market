@@ -8,26 +8,19 @@ import lombok.NoArgsConstructor;
 /** 拼团服务防腐层 */
 public interface GroupBuyProvider {
 
-    OccupyResult occupyTeamSeat(String requestId, Long userId, Long activityId, Long skuId,
-                                String groupAction, Long teamId, Integer targetCount, Long expireSeconds);
+    /** TCC Try：按 orderId 占团位（一单一个 TeamMember/一个团位）；返回 team/member IDs */
+    GroupTryResult tryReserveGroupSeat(Long orderId, Long userId, Long spuId, Long activityId,
+                                       String groupAction, Long targetTeamId, Integer targetCount, Long expireSeconds);
 
-    void bindOrder(Long teamMemberId, Long orderId);
-
-    /** v2.1：按 requestId 绑定订单 */
-    void bindGroupOrder(String requestId, Long orderId);
-
-    /** v2.1：撤销团位预留 */
-    void cancelGroupReservation(String requestId, String reason);
-
-    void memberPaid(Long teamMemberId);
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class OccupyResult {
+    @lombok.Data
+    @lombok.Builder
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    class GroupTryResult {
+        private Long orderId;
         private Long teamId;
         private Long teamMemberId;
         private String role;
+        private String status;
     }
 }

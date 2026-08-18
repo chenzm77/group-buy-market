@@ -7,10 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/**
- * v2.1 MQ 契约：inventory.command.topic:RefundInventory（本地 consumer 模型）。
- * 与 contracts/mq/schema/inventory/RefundInventory-v1.json 一致，不共享 RPC DTO。
- */
+/** v2 契约：inventory.command.topic:RefundInventory（只信 orderId，明细从本地总表读取） */
 @Data
 @Builder
 @NoArgsConstructor
@@ -20,7 +17,4 @@ public class RefundInventoryMessage implements Serializable {
 
     private String refundId;
     private Long orderId;
-    private Long skuId;
-    private Long activityId;
-    private Integer quantity;
 }

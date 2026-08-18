@@ -1,18 +1,27 @@
 package com.github.chenzm77.order.infrastructure.adapter.repository;
 
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.order.repository.OrderRepository;
+import com.github.chenzm77.order.infrastructure.dao.OrderItemMapper;
 import com.github.chenzm77.order.infrastructure.dao.OrderMapper;
+import com.github.chenzm77.order.infrastructure.dao.po.OrderItemPO;
 import com.github.chenzm77.order.infrastructure.dao.po.OrderPO;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Repository
 public class OrderRepositoryImpl implements OrderRepository {
 
     @Resource
     private OrderMapper orderMapper;
+
+    @Resource
+    private OrderItemMapper orderItemMapper;
 
     @Override
     public Order findByRequestId(String requestId) {
@@ -26,11 +35,11 @@ public class OrderRepositoryImpl implements OrderRepository {
 
     @Override
     public void save(Order order) {
+        if (order.getId() == null) {
+            throw new IllegalArgumentException("新订单必须使用创建流程预分配的 orderId");
+        }
         OrderPO po = toPO(order);
         orderMapper.insert(po);
-        // MyBatis writes the generated key to the PO passed to the mapper. The
-        // domain object must receive it because the Saga immediately persists it.
-        order.setId(po.getId());
     }
 
     @Override
@@ -47,7 +56,7 @@ public class OrderRepositoryImpl implements OrderRepository {
         if (po == null) {
             return null;
         }
-        return Order.builder()
+        Order order = Order.builder()
                 .id(po.getId()).requestId(po.getRequestId()).userId(po.getUserId())
                 .orderType(po.getOrderType()).spuId(po.getSpuId()).skuId(po.getSkuId())
                 .activityId(po.getActivityId()).teamId(po.getTeamId()).teamMemberId(po.getTeamMemberId())
@@ -58,6 +67,22 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .version(po.getVersion()).addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
                 .status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
+        order.setItems(loadItems(po.getId()));
+        return order;
+    }
+
+    private List<OrderItem> loadItems(Long orderId) {
+        List<OrderItemPO> items = orderItemMapper.selectByOrderId(orderId);
+        if (items == null || items.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return items.stream().map(po -> OrderItem.builder()
+                .id(po.getId()).orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
+                .originalUnitPrice(po.getOriginalUnitPrice()).dealUnitPrice(po.getDealUnitPrice())
+                .originalSubtotal(po.getOriginalSubtotal())
+                .activityDiscountSubtotal(po.getActivityDiscountSubtotal())
+                .dealSubtotal(po.getDealSubtotal()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
+                .build()).collect(Collectors.toList());
     }
 
     private OrderPO toPO(Order order) {

@@ -27,5 +27,11 @@
     "approveUserId": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "refund",
+  "x-consumers": ["order-refund-approved-v1"],
+  "x-business-key": "refundId",
+  "x-idempotency": "RefundApproved:{refundId}",
+  "x-time-unit": "ms",
+  "examples": [{"refundId": "refund-1", "refundNo": "R202608170001", "orderId": 10001, "userId": 20001, "approveUserId": 30001}]
 }

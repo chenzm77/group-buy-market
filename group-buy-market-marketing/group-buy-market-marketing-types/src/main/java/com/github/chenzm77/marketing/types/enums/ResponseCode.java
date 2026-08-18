@@ -25,7 +25,10 @@ public enum ResponseCode {
     LOTTERY_ACTIVITY_INVALID("7102", "抽奖活动不可用"),
     LOTTERY_LIMIT_EXCEEDED("7103", "抽奖次数已达上限"),
     LOTTERY_PRIZE_SOLD_OUT("7104", "奖品已抽完"),
-    DRAW_REQUEST_DUPLICATE("7105", "抽奖请求重复");
+    DRAW_REQUEST_DUPLICATE("7105", "抽奖请求重复"),
+    ORDER_COUPON_STATUS_INVALID("4101", "订单券状态非法"),
+    COUPON_RESERVATION_CONFLICT("4102", "券预留冲突（同一 orderId 不同 fingerprint）"),
+    ORDER_CREATION_PROTOCOL_CONFLICT("4103", "创建决策协议冲突（券已确认/使用/恢复，不能按创建失败处理）");
 
     private final String code;
     private final String info;

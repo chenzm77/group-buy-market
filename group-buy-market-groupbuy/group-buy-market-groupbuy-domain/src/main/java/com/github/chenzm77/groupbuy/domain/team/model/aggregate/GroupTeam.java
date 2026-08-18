@@ -16,6 +16,7 @@ public class GroupTeam implements Serializable {
 
     private Long id;
     private Long activityId;
+    private Long spuId;
     private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
@@ -27,6 +28,7 @@ public class GroupTeam implements Serializable {
     private Long expireTime;
     private Long createTime;
     private Long updateTime;
+    private Long version;
     private List<TeamMember> members;
 
     /** 开团初始化 */
@@ -40,6 +42,7 @@ public class GroupTeam implements Serializable {
         this.hasRefundAfterSuccess = 0;
         this.status = Constants.TeamStatus.WAIT_LEADER_ORDER;
         this.expireTime = now + (expireSeconds == null ? 900 : expireSeconds);
+        this.version = 0L;
     }
 
     /** CAS 占位：lockedCount + 1 */
@@ -92,8 +95,7 @@ public class GroupTeam implements Serializable {
         return Constants.TeamStatus.SUCCESS.equals(this.status);
     }
     public boolean isJoinable() {
-        return (Constants.TeamStatus.WAIT_LEADER_ORDER.equals(this.status)
-                || Constants.TeamStatus.FORMING.equals(this.status))
+        return Constants.TeamStatus.FORMING.equals(this.status)
                 && this.lockedCount < this.targetCount;
     }
     public int remainingCount() {

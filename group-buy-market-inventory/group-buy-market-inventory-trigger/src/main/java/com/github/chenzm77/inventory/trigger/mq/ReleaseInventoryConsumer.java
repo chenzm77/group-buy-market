@@ -1,6 +1,5 @@
 package com.github.chenzm77.inventory.trigger.mq;
 
-import com.github.chenzm77.inventory.api.dto.ReleaseInventoryCommandDTO;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import com.github.chenzm77.inventory.trigger.mq.message.ReleaseInventoryMessage;
 import com.github.chenzm77.inventory.types.common.Constants;
@@ -11,12 +10,12 @@ import org.springframework.stereotype.Component;
 import javax.annotation.Resource;
 
 /**
- * v2.1：inventory.command.topic:ReleaseInventory（精确 Tag；本地消息模型，不共享 RPC DTO）。
+ * v2：inventory.command.topic:ReleaseInventory -> RESERVED/ORDER_CONFIRMED 释放（RELEASED）。
  */
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.INVENTORY_COMMAND,
         selectorExpression = Constants.MqTag.RELEASE_INVENTORY,
-        consumerGroup = "inventory-release-v1")
+        consumerGroup = "inventory-release-v2")
 public class ReleaseInventoryConsumer implements RocketMQListener<ReleaseInventoryMessage> {
 
     @Resource
@@ -24,10 +23,9 @@ public class ReleaseInventoryConsumer implements RocketMQListener<ReleaseInvento
 
     @Override
     public void onMessage(ReleaseInventoryMessage message) {
-        inventoryApplicationService.releaseInventory(ReleaseInventoryCommandDTO.builder()
-                .orderId(message.getOrderId()).skuId(message.getSkuId())
-                .activityId(message.getActivityId()).quantity(message.getQuantity())
-                .reason(message.getReason())
-                .build());
+        if (message.getOrderId() == null) {
+            throw new IllegalArgumentException("ReleaseInventory 缺少必填 orderId");
+        }
+        inventoryApplicationService.releaseOrderInventory(message.getOrderId(), message.getReason());
     }
 }

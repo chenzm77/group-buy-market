@@ -27,5 +27,11 @@
     "paidAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "payment",
+  "x-consumers": ["order-payment-succeeded-v1"],
+  "x-business-key": "orderId",
+  "x-idempotency": "PaymentSucceeded:{paymentNo}",
+  "x-time-unit": "ms",
+  "examples": [{"paymentNo": "P202608170001", "orderId": 10001, "paidAmount": 9900, "channel": "ALIPAY", "paidAt": 1786000000000}]
 }

@@ -1,6 +1,8 @@
 package com.github.chenzm77.order.app.pricing;
 
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.pricing.PriceChangedException;
@@ -42,11 +44,17 @@ class OrderPricingPolicyTest {
         f.set(target, value);
     }
 
-    private CreateOrderCommandDTO request(String orderType, Long activityId, Long userCouponId, Integer quantity) {
-        return CreateOrderCommandDTO.builder()
-                .spuId(100L).skuId(200L).activityId(activityId)
-                .quantity(quantity).orderType(orderType).userCouponId(userCouponId)
+    private NormalizedOrderRequest request(String orderType, Long activityId,
+                                           Long userCouponId, Integer quantity) {
+        boolean groupBuy = Constants.OrderType.GROUP_BUY.equals(orderType);
+        CreateOrderCommandDTO command = CreateOrderCommandDTO.builder()
+                .requestId("pricing-test").spuId(100L).addressId(10L).activityId(activityId)
+                .items(java.util.Collections.singletonList(
+                        CreateOrderItemDTO.builder().skuId(200L).quantity(quantity).build()))
+                .orderType(orderType).userCouponId(userCouponId)
+                .groupAction(groupBuy ? Constants.GroupAction.OPEN_TEAM : null)
                 .build();
+        return NormalizedOrderRequest.normalize(command, 1L);
     }
 
     /** 普通价：originalUnitPrice = dealUnitPrice = skuPrice */
@@ -58,8 +66,8 @@ class OrderPricingPolicyTest {
 
         PriceQuote q = pricingService.quote(request(Constants.OrderType.NORMAL, null, null, 3), 1L);
 
-        assertEquals(Long.valueOf(1000L), q.getOriginalUnitPrice());
-        assertEquals(Long.valueOf(1000L), q.getDealUnitPrice());
+        assertEquals(Long.valueOf(1000L), q.getItems().get(0).getOriginalUnitPrice());
+        assertEquals(Long.valueOf(1000L), q.getItems().get(0).getDealUnitPrice());
         assertEquals(Long.valueOf(3000L), q.getGoodsOriginalAmount());
         assertEquals(Long.valueOf(0L), q.getActivityDiscountAmount());
         assertEquals(Long.valueOf(0L), q.getCouponDiscountAmount());
@@ -78,8 +86,8 @@ class OrderPricingPolicyTest {
         PriceQuote q = pricingService.quote(
                 request(Constants.OrderType.GROUP_BUY, 300L, null, 2), 1L);
 
-        assertEquals(Long.valueOf(1000L), q.getOriginalUnitPrice());
-        assertEquals(Long.valueOf(800L), q.getDealUnitPrice());
+        assertEquals(Long.valueOf(1000L), q.getItems().get(0).getOriginalUnitPrice());
+        assertEquals(Long.valueOf(800L), q.getItems().get(0).getDealUnitPrice());
         assertEquals(Long.valueOf(2000L), q.getGoodsOriginalAmount());
         assertEquals(Long.valueOf(400L), q.getActivityDiscountAmount());
         assertEquals(Long.valueOf(1600L), q.getPayableAmount());

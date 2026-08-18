@@ -20,6 +20,7 @@ public class UserCouponPO {
     private Long validFrom;
     private Long validUntil;
     private String reservationRequestId;
+    private Long reservationOrderId;
     private Long reservationExpireTime;
     private Long lockOrderId;
     private Long usedOrderId;

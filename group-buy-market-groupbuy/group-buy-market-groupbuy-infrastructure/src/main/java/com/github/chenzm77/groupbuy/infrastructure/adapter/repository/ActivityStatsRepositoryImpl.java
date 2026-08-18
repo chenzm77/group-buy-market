@@ -7,6 +7,7 @@ import com.github.chenzm77.groupbuy.infrastructure.dao.po.ActivityStatsPO;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
+import java.time.Instant;
 
 @Repository
 public class ActivityStatsRepositoryImpl implements ActivityStatsRepository {
@@ -28,6 +29,12 @@ public class ActivityStatsRepositoryImpl implements ActivityStatsRepository {
                 .successMemberCount(po.getSuccessMemberCount())
                 .joinedMemberCount(po.getJoinedMemberCount())
                 .build();
+    }
+
+    @Override
+    public boolean tryRecordProjectionEvent(String eventType, String businessId) {
+        return activityStatsMapper.insertProjectionEvent(
+                eventType, businessId, Instant.now().getEpochSecond()) == 1;
     }
 
     @Override

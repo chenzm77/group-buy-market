@@ -11,6 +11,26 @@ public interface MarketingMapper {
 
     // ===== user_coupon =====
     UserCouponPO selectUserCouponById(Long userCouponId);
+    UserCouponPO selectUserCouponByIdForUpdate(Long userCouponId);
+    OrderCouponPO selectOrderCouponByOrderId(Long orderId);
+    OrderCouponPO selectOrderCouponByOrderIdForUpdate(Long orderId);
+    void insertOrderCoupon(OrderCouponPO po);
+    int updateOrderCouponStatusCas(@Param("id") Long id, @Param("expectedStatus") String expectedStatus,
+                                   @Param("targetStatus") String targetStatus, @Param("expectedVersion") Long expectedVersion);
+    int updateUserCouponReservation(@Param("userCouponId") Long userCouponId, @Param("expectedStatus") String expectedStatus,
+                                    @Param("targetStatus") String targetStatus, @Param("orderId") Long orderId,
+                                    @Param("expectedVersion") Long expectedVersion);
+    int casUserCouponConfirm(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
+                             @Param("expectedVersion") Long expectedVersion);
+    int casUserCouponRelease(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
+                             @Param("targetStatus") String targetStatus,
+                             @Param("expectedVersion") Long expectedVersion);
+    int casUserCouponUse(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
+                         @Param("expectedVersion") Long expectedVersion);
+    int casUserCouponRestore(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
+                             @Param("refundId") String refundId, @Param("targetStatus") String targetStatus,
+                             @Param("expectedVersion") Long expectedVersion);
+    List<OrderCouponPO> selectOrderCouponReservedBefore(@Param("beforeSeconds") long beforeSeconds, @Param("limit") int limit);
     UserCouponPO selectUserCouponByReservationRequestId(String requestId);
     List<UserCouponPO> selectUserCouponAvailable(@Param("userId") Long userId, @Param("spuId") Long spuId);
     int countUserCouponByUserTemplate(@Param("userId") Long userId, @Param("templateId") Long templateId);

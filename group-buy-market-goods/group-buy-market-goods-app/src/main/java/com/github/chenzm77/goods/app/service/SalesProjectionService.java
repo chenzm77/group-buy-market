@@ -32,18 +32,18 @@ public class SalesProjectionService {
 
     @Transactional
     public void handleOrderReadyToShip(OrderReadyToShipMessage msg) {
-        if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getQuantity() == null) {
-            return;
+        if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getTotalQuantity() == null) {
+            throw new IllegalArgumentException("OrderReadyToShip 缺少必填 orderId/spuId/totalQuantity");
         }
-        applyEvent(msg.getOrderId(), msg.getSpuId(), msg.getQuantity(), TYPE_READY_TO_SHIP, true);
+        applyEvent(msg.getOrderId(), msg.getSpuId(), msg.getTotalQuantity(), TYPE_READY_TO_SHIP, true);
     }
 
     @Transactional
     public void handleOrderRefunded(OrderRefundedMessage msg) {
-        if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getQuantity() == null) {
-            return;
+        if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getTotalQuantity() == null) {
+            throw new IllegalArgumentException("OrderRefunded 缺少必填 orderId/spuId/totalQuantity");
         }
-        applyEvent(msg.getOrderId(), msg.getSpuId(), msg.getQuantity(), TYPE_REFUNDED, false);
+        applyEvent(msg.getOrderId(), msg.getSpuId(), msg.getTotalQuantity(), TYPE_REFUNDED, false);
     }
 
     private void applyEvent(Long orderId, Long spuId, Integer quantity, String messageType, boolean readyToShip) {
