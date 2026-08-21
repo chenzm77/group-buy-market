@@ -38,8 +38,6 @@
   },
   "x-producer": "groupbuy",
   "x-consumers": [
-    "groupbuy-activity-stats-closed-v2",
-    "groupbuy-team-ranking-closed-v2",
     "order-team-closed-v2"
   ],
   "x-business-key": "teamId",

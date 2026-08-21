@@ -22,11 +22,6 @@
         WHERE activity_id = #{activityId}
     </select>
 
-    <insert id="insertProjectionEvent">
-        INSERT IGNORE INTO t_group_activity_projection_event (event_type, business_id, create_time)
-        VALUES (#{eventType}, #{businessId}, #{createTime})
-    </insert>
-
     <insert id="insertOrIgnore">
         INSERT IGNORE INTO group_buy_activity_stats (activity_id, spu_id, success_team_count, active_team_count,
             success_member_count, joined_member_count, version)

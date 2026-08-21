@@ -8,7 +8,8 @@ import java.util.List;
 
 public interface ProductDomainService {
 
-    Spu getProductDetail(Long spuId);
+    /** 加载完整 SPU 聚合；不存在时抛出领域异常。 */
+    Spu requireSpu(Long spuId);
 
     void createSpu(Spu spu);
 

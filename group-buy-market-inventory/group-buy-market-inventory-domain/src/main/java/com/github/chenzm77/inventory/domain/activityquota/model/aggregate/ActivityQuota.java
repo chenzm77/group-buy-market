@@ -1,14 +1,11 @@
 package com.github.chenzm77.inventory.domain.activityquota.model.aggregate;
 
-import com.github.chenzm77.inventory.types.enums.ResponseCode;
-import com.github.chenzm77.inventory.types.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.time.Instant;
 
 @Data
 @Builder

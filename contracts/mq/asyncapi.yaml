@@ -119,30 +119,6 @@ channels:
       summary: "groupbuy.event.topic"
       message:
         oneOf:
-          - name: TeamOpened
-            title: TeamOpened (event)
-            messageId: TeamOpened
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/TeamOpened'
-              x-tag: TeamOpened
-          - name: TeamJoined
-            title: TeamJoined (event)
-            messageId: TeamJoined
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/TeamJoined'
-              x-tag: TeamJoined
-          - name: TeamMemberReleased
-            title: TeamMemberReleased (event)
-            messageId: TeamMemberReleased
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/TeamMemberReleased'
-              x-tag: TeamMemberReleased
           - name: TeamSucceeded
             title: TeamSucceeded (event)
             messageId: TeamSucceeded
@@ -413,12 +389,6 @@ components:
       $ref: "schema/marketing/RestoreCoupon-v2.json"
     TeamClosed:
       $ref: "schema/groupbuy/TeamClosed-v2.json"
-    TeamJoined:
-      $ref: "schema/groupbuy/TeamJoined-v2.json"
-    TeamMemberReleased:
-      $ref: "schema/groupbuy/TeamMemberReleased-v2.json"
-    TeamOpened:
-      $ref: "schema/groupbuy/TeamOpened-v2.json"
     TeamSucceeded:
       $ref: "schema/groupbuy/TeamSucceeded-v2.json"
     UseCoupon:

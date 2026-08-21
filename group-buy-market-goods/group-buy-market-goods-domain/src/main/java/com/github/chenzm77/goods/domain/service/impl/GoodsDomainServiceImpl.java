@@ -1,22 +1,26 @@
 package com.github.chenzm77.goods.domain.service.impl;
 
+import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
-import com.github.chenzm77.goods.domain.product.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
-import com.github.chenzm77.goods.domain.product.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
+import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import com.github.chenzm77.goods.domain.product.model.vo.ProductIndexSnapshot;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
-
-import java.util.List;
-import java.util.Map;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
+import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
+import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class GoodsDomainServiceImpl implements GoodsDomainService {
@@ -33,9 +37,15 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
     @Resource
     private InventoryStockProvider inventoryStockProvider;
 
+    @Resource
+    private MarketingCouponProvider marketingCouponProvider;
+
+    @Resource
+    private ProductSalesRepository productSalesRepository;
+
     @Override
-    public ProductDetailResult queryProductDetail(Long spuId) {
-        Spu spu = productDomainService.getProductDetail(spuId);
+    public ProductDetailResult queryProductDetail(Long userId, Long spuId) {
+        Spu spu = productDomainService.requireSpu(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
         GroupBuyShopDetail groupBuyDetail = activity == null ? null
                 : groupBuyActivityStatsProvider.queryShopDetail(activity.getId());
@@ -58,12 +68,28 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
                 inventoryAvailable = false;
             }
         }
-        return new ProductDetailResult(spu, activity, groupBuyDetail, stockMap, inventoryAvailable);
+
+        ProductSalesStats salesStats = productSalesRepository.findBySpuId(spuId);
+        long sales = salesStats == null ? 0L : salesStats.net();
+
+        List<AvailableCouponInfo> coupons = Collections.emptyList();
+        boolean couponInfoAvailable = true;
+        if (userId != null) {
+            try {
+                List<AvailableCouponInfo> queried = marketingCouponProvider.queryAvailableCoupons(userId, spuId);
+                coupons = queried == null ? Collections.emptyList() : queried;
+            } catch (Exception e) {
+                // 券只影响个性化展示。Marketing 短暂不可用时保留商品详情，并显式告诉调用方本块已降级。
+                couponInfoAvailable = false;
+            }
+        }
+        return new ProductDetailResult(spu, activity, groupBuyDetail, stockMap, inventoryAvailable,
+                sales, coupons, couponInfoAvailable);
     }
 
     @Override
     public ProductIndexSnapshot queryProductIndexSnapshot(Long spuId) {
-        Spu spu = productDomainService.getProductDetail(spuId);
+        Spu spu = productDomainService.requireSpu(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
         List<ProductIndexSnapshot.SkuPrice> skuPrices =
                 spu.getSkus() == null ? java.util.Collections.emptyList()
@@ -83,10 +109,15 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
                                     .collect(java.util.stream.Collectors.toList()))
                     .build();
         }
-        // v2.1 阶段 2：销量暂以 spu.sales 为初始值；阶段 3 切到 product_sales_stats 投影
-        long effective = spu.getSales() == null ? 0L : spu.getSales();
+        ProductSalesStats stats = productSalesRepository.findBySpuId(spuId);
+        long effective = stats == null || stats.getEffectiveSaleQuantity() == null
+                ? 0L : stats.getEffectiveSaleQuantity();
+        long refunded = stats == null || stats.getRefundedQuantity() == null
+                ? 0L : stats.getRefundedQuantity();
+        long version = stats == null || stats.getVersion() == null ? 0L : stats.getVersion();
         ProductIndexSnapshot.SalesIndex sales = ProductIndexSnapshot.SalesIndex.builder()
-                .effective(effective).refunded(0L).net(effective).version(0L).build();
+                .effective(effective).refunded(refunded).net(Math.max(0L, effective - refunded))
+                .version(version).build();
         return ProductIndexSnapshot.builder()
                 .spuId(spu.getId()).name(spu.getName()).tags(spu.getTags()).mainImage(spu.getMainImage())
                 .status(spu.getStatus()).createTime(spu.getCreateTime())

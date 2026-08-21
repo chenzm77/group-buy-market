@@ -3,6 +3,7 @@ package com.github.chenzm77.goods.trigger.rpc;
 import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.goods.api.dto.*;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
+import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import javax.annotation.Resource;
@@ -13,9 +14,13 @@ public class GoodsServiceRpc implements IGoodsService {
     @Resource
     private GoodsApplicationService goodsApplicationService;
 
+    @Resource
+    private RpcUserContext rpcUserContext;
+
     @Override
     public ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request) {
-        return goodsApplicationService.queryProductDetail(request.getSpuId());
+        // 用户身份来自网关透传的受信 RPC 上下文，不能相信请求 DTO 自报 userId。
+        return goodsApplicationService.queryProductDetail(rpcUserContext.getUserId(), request.getSpuId());
     }
 
     @Override

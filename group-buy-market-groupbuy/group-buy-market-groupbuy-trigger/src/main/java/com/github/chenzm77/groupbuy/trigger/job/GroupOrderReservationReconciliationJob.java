@@ -1,18 +1,18 @@
 package com.github.chenzm77.groupbuy.trigger.job;
 
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
-import com.github.chenzm77.groupbuy.domain.acl.OrderCreationDecisionProvider;
-import com.github.chenzm77.groupbuy.domain.reservation.model.aggregate.GroupOrderReservation;
-import com.github.chenzm77.groupbuy.domain.reservation.repository.GroupOrderReservationRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.time.Instant;
-import java.util.List;
 
-/** 拼团预留对账：扫描长期 TRIED，按 Order 创建决策 Confirm/Cancel；Order 不可用/TRYING 时保留。 */
+/**
+ * 拼团预留对账定时任务：只委托 Application Service。
+ * 扫描长期 TRIED、查 Order 创建决策、分派 Confirm/Cancel 全部在 Application 层编排；
+ * 具体资源 Confirm/Cancel 由 Domain Service 执行。Job 只持有调度常量与触发节奏。
+ */
 @Slf4j
 @Component
 public class GroupOrderReservationReconciliationJob {
@@ -21,45 +21,15 @@ public class GroupOrderReservationReconciliationJob {
     private static final long TRIED_AGE_SECONDS = 60;
 
     @Resource
-    private GroupOrderReservationRepository reservationRepository;
-
-    @Resource
-    private OrderCreationDecisionProvider orderCreationDecisionProvider;
-
-    @Resource
     private GroupBuyApplicationService groupBuyApplicationService;
 
     @Scheduled(fixedDelay = 30_000)
     public void reconcile() {
         try {
             long before = Instant.now().getEpochSecond() - TRIED_AGE_SECONDS;
-            List<GroupOrderReservation> tried = reservationRepository.findTriedBefore(before, BATCH_SIZE);
-            for (GroupOrderReservation r : tried) {
-                reconcileOne(r);
-            }
+            groupBuyApplicationService.reconcileTriedReservations(before, BATCH_SIZE);
         } catch (Exception e) {
             log.error("GroupOrderReservationReconciliationJob failed", e);
         }
-    }
-
-    private void reconcileOne(GroupOrderReservation r) {
-        Long orderId = r.getOrderId();
-        OrderCreationDecisionProvider.OrderCreationDecision decision;
-        try {
-            decision = orderCreationDecisionProvider.query(orderId);
-        } catch (Exception e) {
-            log.warn("Order decision query failed, keep tried orderId={}", orderId, e);
-            return;
-        }
-        if (!decision.isFound()) {
-            log.warn("Order decision not found, keep tried orderId={} (no blind release)", orderId);
-            return;
-        }
-        if (decision.isCommitted()) {
-            groupBuyApplicationService.confirmOrderCreation(orderId);
-        } else if (decision.isAborted()) {
-            groupBuyApplicationService.cancelOrderCreation(orderId);
-        }
-        // TRYING：保留
     }
 }

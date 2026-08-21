@@ -7,7 +7,6 @@ import com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryPO;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -17,12 +16,6 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
 
     @Resource
     private OrderInventoryMapper orderInventoryMapper;
-
-    @Override
-    public OrderInventory findByRequestId(String requestId) {
-        OrderInventoryPO po = orderInventoryMapper.selectByRequestId(requestId);
-        return po == null ? null : toEntity(po);
-    }
 
     @Override
     public OrderInventory findByOrderId(Long orderId) {
@@ -46,26 +39,8 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
     }
 
     @Override
-    public int bindOrderCas(Long id, Long orderId, String expectedStatus, String targetStatus) {
-        return orderInventoryMapper.updateBindOrder(id, orderId, expectedStatus, targetStatus);
-    }
-
-    @Override
-    public int updateStatusCas(Long id, String expectedStatus, String targetStatus) {
-        return orderInventoryMapper.updateStatusCas(id, expectedStatus, targetStatus);
-    }
-
-    @Override
     public int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion) {
         return orderInventoryMapper.updateStatusCasVersion(id, expectedStatus, targetStatus, expectedVersion);
-    }
-
-    @Override
-    public List<OrderInventory> findLockProcessingTimeout(long timeoutSeconds) {
-        long nowSeconds = Instant.now().getEpochSecond();
-        List<OrderInventoryPO> pos = orderInventoryMapper.selectLockProcessingTimeout(timeoutSeconds, nowSeconds);
-        if (pos == null || pos.isEmpty()) return Collections.emptyList();
-        return pos.stream().map(this::toEntity).collect(Collectors.toList());
     }
 
     @Override

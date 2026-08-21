@@ -31,7 +31,7 @@ contracts/mq/
 
 - 下单最终决策：`OrderCreationCommitted / OrderCreationAborted` 仍为 v1。
 - 库存、券、团成员的订单生命周期命令为 v2，只携带 `orderId`。
-- `TeamOpened / TeamJoined / TeamMemberReleased / TeamSucceeded / TeamClosed` 为 v2，商品维度使用 `spuId`。
+- `TeamSucceeded / TeamClosed` 为 v2，商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
 - `OrderReadyToShip / OrderRefunded` 为 v2，销量按订单明细合计数量投影。
 - 其余未发生破坏性字段变化的消息继续使用 v1。
 

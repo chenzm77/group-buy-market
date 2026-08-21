@@ -1,7 +1,9 @@
 package com.github.chenzm77.marketing.trigger.mq;
 
+
 import com.github.chenzm77.marketing.app.message.ReleaseCouponCommand;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;

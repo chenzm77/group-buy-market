@@ -7,10 +7,9 @@ public interface ProductSalesRepository {
 
     ProductSalesStats findBySpuId(Long spuId);
 
-    void save(ProductSalesStats stats);
+    /** 数据库原子累加，避免同一 SPU 的并发订单互相覆盖销量。 */
+    ProductSalesStats applyDelta(Long spuId, long effectiveDelta, long refundedDelta, long updateTime);
 
-    /** 消费日志幂等：同一 orderId+messageType 已消费则跳过 */
-    boolean existsEventLog(Long orderId, String messageType);
-
-    void insertEventLog(SalesEventLog log);
+    /** 同一 orderId+messageType 仅首次插入成功；用于决定是否推进销量。 */
+    boolean tryInsertEventLog(SalesEventLog log);
 }

@@ -19,10 +19,6 @@
         <result column="update_time" property="updateTime"/>
     </resultMap>
 
-    <select id="selectByRequestId" resultMap="OrderInventoryResult">
-        SELECT * FROM t_order_inventory WHERE request_id = #{requestId}
-    </select>
-
     <select id="selectByOrderId" resultMap="OrderInventoryResult">
         SELECT * FROM t_order_inventory WHERE order_id = #{orderId}
     </select>
@@ -40,29 +36,11 @@
              #{status}, #{cancelReason}, #{refundId}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
-    <update id="updateBindOrder">
-        UPDATE t_order_inventory
-        SET order_id = #{orderId}, status = #{targetStatus}, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = #{expectedStatus}
-    </update>
-
-    <update id="updateStatusCas">
-        UPDATE t_order_inventory
-        SET status = #{targetStatus}, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = #{expectedStatus}
-    </update>
-
     <update id="updateStatusCasVersion">
         UPDATE t_order_inventory
         SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
         WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
     </update>
-
-    <select id="selectLockProcessingTimeout" resultMap="OrderInventoryResult">
-        SELECT * FROM t_order_inventory
-        WHERE status = 'LOCK_PROCESSING'
-          AND create_time &lt; #{nowSeconds} - #{timeoutSeconds}
-    </select>
 
     <select id="selectReservedForReconcile" resultMap="OrderInventoryResult">
         SELECT * FROM t_order_inventory

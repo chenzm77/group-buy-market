@@ -10,9 +10,6 @@ public interface ActivityStatsRepository {
 
     ActivityStats queryByActivityId(Long activityId);
 
-    /** 统计投影的业务幂等门；首次记录返回 true。 */
-    boolean tryRecordProjectionEvent(String eventType, String businessId);
-
     void initIfAbsent(Long activityId, Long spuId);
 
     void increaseActiveTeam(Long activityId);

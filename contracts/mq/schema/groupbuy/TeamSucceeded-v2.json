@@ -34,8 +34,6 @@
   },
   "x-producer": "groupbuy",
   "x-consumers": [
-    "groupbuy-activity-stats-succeeded-v2",
-    "groupbuy-team-ranking-succeeded-v2",
     "order-team-succeeded-v2"
   ],
   "x-business-key": "teamId",

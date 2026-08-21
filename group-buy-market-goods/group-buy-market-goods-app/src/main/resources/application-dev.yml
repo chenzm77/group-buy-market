@@ -6,7 +6,9 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis:
-  mapper-locations: classpath:/mybatis/mapper/*.xml
+  mapper-locations:
+    - classpath*:/mybatis/mapper/*.xml
+    - classpath*:/mapper/*.xml
   config-location: classpath:/mybatis/config/mybatis-config.xml
 
 dubbo:
@@ -23,3 +25,8 @@ dubbo:
 goods:
   search:
     page-size: 20
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: goods-producer

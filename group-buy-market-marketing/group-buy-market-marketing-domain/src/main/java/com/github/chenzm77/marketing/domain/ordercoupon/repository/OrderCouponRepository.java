@@ -13,6 +13,9 @@ public interface OrderCouponRepository {
 
     void save(OrderCoupon orderCoupon);
 
+    /** 并发空回滚时尝试插入墓碑；唯一键冲突返回 false。 */
+    boolean saveIfAbsent(OrderCoupon orderCoupon);
+
     int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion);
 
     List<OrderCoupon> findReservedBefore(long beforeSeconds, int limit);

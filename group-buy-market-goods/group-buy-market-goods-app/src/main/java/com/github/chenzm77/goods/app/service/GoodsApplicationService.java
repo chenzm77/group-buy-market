@@ -5,6 +5,7 @@ import com.github.chenzm77.goods.api.dto.ActivityDTO;
 import com.github.chenzm77.goods.api.dto.ActivityItemCommandDTO;
 import com.github.chenzm77.goods.api.dto.ActivityItemDTO;
 import com.github.chenzm77.goods.api.dto.ActivityStatsDTO;
+import com.github.chenzm77.goods.api.dto.CouponInfoDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
 import com.github.chenzm77.goods.api.dto.SkuCommandDTO;
@@ -13,19 +14,20 @@ import com.github.chenzm77.goods.api.dto.SpecKeyDTO;
 import com.github.chenzm77.goods.api.dto.SpecValueDTO;
 import com.github.chenzm77.goods.api.dto.SpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.WaitingTeamDTO;
-import com.github.chenzm77.goods.domain.event.ProductChangedEvent;
+import com.github.chenzm77.goods.app.integration.event.ProductChangedEvent;
+import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
-import com.github.chenzm77.goods.domain.event.publisher.DomainEventPublisher;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
+import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
+import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
 import com.github.chenzm77.goods.domain.product.model.vo.ProductIndexSnapshot;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
@@ -48,13 +50,13 @@ public class GoodsApplicationService {
     private ActivityDomainService activityDomainService;
 
     @Resource
-    private DomainEventPublisher domainEventPublisher;
+    private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Resource
     private GoodsDomainService goodsDomainService;
 
-    public ProductDetailDTO queryProductDetail(Long spuId) {
-        GoodsDomainService.ProductDetailResult result = goodsDomainService.queryProductDetail(spuId);
+    public ProductDetailDTO queryProductDetail(Long userId, Long spuId) {
+        GoodsDomainService.ProductDetailResult result = goodsDomainService.queryProductDetail(userId, spuId);
         return toDetailDTO(result);
     }
 
@@ -93,121 +95,83 @@ public class GoodsApplicationService {
     @Transactional
     public void createSpu(SpuCommandDTO request) {
         productDomainService.createSpu(toSpu(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("SPU_CREATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "SPU_CREATED");
     }
 
     @Transactional
     public void updateSpu(SpuCommandDTO request) {
         productDomainService.updateSpu(toSpu(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("SPU_UPDATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "SPU_UPDATED");
     }
 
     @Transactional
     public void deleteSpu(Long spuId) {
         productDomainService.deleteSpu(spuId);
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(spuId)
-                        .changeType("SPU_DELETED")
-                        .build());
+        publishProductChanged(spuId, "SPU_DELETED");
     }
 
     @Transactional
     public void createSku(SkuCommandDTO request) {
         productDomainService.createSku(toSku(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("SKU_CREATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "SKU_CREATED");
     }
 
     @Transactional
     public void updateSku(SkuCommandDTO request) {
         productDomainService.updateSku(toSku(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("SKU_UPDATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "SKU_UPDATED");
     }
 
     @Transactional
     public void deleteSku(Long skuId, Long spuId) {
         productDomainService.deleteSku(skuId);
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(spuId)
-                        .changeType("SKU_DELETED")
-                        .build());
+        publishProductChanged(spuId, "SKU_DELETED");
     }
 
     @Transactional
     public void createActivity(ActivityCommandDTO request) {
         activityDomainService.createActivity(toActivity(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("ACTIVITY_CREATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "ACTIVITY_CREATED");
     }
 
     @Transactional
     public void updateActivity(ActivityCommandDTO request) {
         activityDomainService.updateActivity(toActivity(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("ACTIVITY_UPDATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "ACTIVITY_UPDATED");
     }
 
     @Transactional
     public void deleteActivity(Long activityId, Long spuId) {
         activityDomainService.deleteActivity(activityId);
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(spuId)
-                        .changeType("ACTIVITY_DELETED")
-                        .build());
+        publishProductChanged(spuId, "ACTIVITY_DELETED");
     }
 
     @Transactional
     public void createActivityItem(ActivityItemCommandDTO request) {
         activityDomainService.createActivityItem(toActivityItem(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("ACTIVITY_ITEM_CREATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_CREATED");
     }
 
     @Transactional
     public void updateActivityItem(ActivityItemCommandDTO request) {
         activityDomainService.updateActivityItem(toActivityItem(request));
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(request.getSpuId())
-                        .changeType("ACTIVITY_ITEM_UPDATED")
-                        .build());
+        publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_UPDATED");
     }
 
     @Transactional
     public void deleteActivityItem(Long activityItemId, Long spuId) {
         activityDomainService.deleteActivityItem(activityItemId);
-        domainEventPublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
-                ProductChangedEvent.builder()
-                        .spuId(spuId)
-                        .changeType("ACTIVITY_ITEM_DELETED")
-                        .build());
+        publishProductChanged(spuId, "ACTIVITY_ITEM_DELETED");
+    }
+
+    private void publishProductChanged(Long spuId, String changeType) {
+        ProductChangedEvent event = ProductChangedEvent.builder()
+                .spuId(spuId)
+                .changeType(changeType)
+                .build();
+        // 配置可被连续修改，因此不设置逻辑 dedupKey；每次真实提交都必须触发一次重建。
+        integrationMessagePublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
+                event, String.valueOf(spuId), null, String.valueOf(spuId));
     }
 
     private Spu toSpu(SpuCommandDTO request) {
@@ -218,7 +182,6 @@ public class GoodsApplicationService {
                 .mainImage(request.getMainImage())
                 .images(request.getImages())
                 .tags(request.getTags())
-                .sales(request.getSales())
                 .status(request.getStatus())
                 .specKeys(toSpecKeys(request.getSpecKeys(), request.getSpuId()))
                 .build();
@@ -307,7 +270,7 @@ public class GoodsApplicationService {
                 .mainImage(spu.getMainImage())
                 .images(spu.getImages())
                 .tags(spu.getTags())
-                .sales(spu.getSales())
+                .sales(result.getSales())
                 .status(spu.getStatus())
                 .specKeys(toSpecKeyDTOs(spu.getSpecKeys()))
                 .skus(toSkuDTOs(spu.getSkus(), stockMap))
@@ -315,10 +278,26 @@ public class GoodsApplicationService {
                 .activityStats(toActivityStatsDTO(groupBuyDetail))
                 .topWaitingTeams(toWaitingTeamDTOs(
                         groupBuyDetail == null ? null : groupBuyDetail.getTopWaitingTeams()))
+                .availableCoupons(toCouponDTOs(result.getAvailableCoupons()))
                 .inventoryAvailable(result.isInventoryAvailable())
                 .groupbuyStatsAvailable(groupBuyDetail != null)
-                .couponInfoAvailable(false)
+                .couponInfoAvailable(result.isCouponInfoAvailable())
                 .build();
+    }
+
+    private List<CouponInfoDTO> toCouponDTOs(List<AvailableCouponInfo> coupons) {
+        if (coupons == null) {
+            return Collections.emptyList();
+        }
+        return coupons.stream()
+                .map(c -> CouponInfoDTO.builder()
+                        .userCouponId(c.getUserCouponId())
+                        .templateId(c.getTemplateId())
+                        .spuId(c.getSpuId())
+                        .discountAmount(c.getDiscountAmount())
+                        .validUntil(c.getValidUntil())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     private ActivityStatsDTO toActivityStatsDTO(GroupBuyShopDetail detail) {

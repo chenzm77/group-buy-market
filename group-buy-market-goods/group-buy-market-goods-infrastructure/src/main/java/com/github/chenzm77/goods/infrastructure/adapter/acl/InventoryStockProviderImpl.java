@@ -1,6 +1,6 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.domain.product.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;

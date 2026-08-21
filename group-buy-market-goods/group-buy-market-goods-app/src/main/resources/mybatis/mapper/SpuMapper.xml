@@ -35,7 +35,6 @@
             main_image  = #{mainImage},
             images      = #{images},
             tags        = #{tags},
-            sales       = #{sales},
             status      = #{status},
             update_time = #{updateTime}
         WHERE id = #{id}

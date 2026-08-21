@@ -10,10 +10,11 @@ public interface ProductSalesMapper {
 
     ProductSalesStatsPO selectBySpuId(Long spuId);
 
-    /** 不存在则插入，存在则按绝对值覆盖（version+1 由业务层控制） */
-    int upsertStats(ProductSalesStatsPO po);
+    /** 数据库原子累加，防止并发读改写丢失更新。 */
+    int applyDelta(@Param("spuId") Long spuId,
+                   @Param("effectiveDelta") Long effectiveDelta,
+                   @Param("refundedDelta") Long refundedDelta,
+                   @Param("updateTime") Long updateTime);
 
-    int countEventLog(@Param("orderId") Long orderId, @Param("messageType") String messageType);
-
-    void insertEventLog(SalesEventLogPO po);
+    int insertEventLog(SalesEventLogPO po);
 }

@@ -26,7 +26,7 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     private ProductRepository productRepository;
 
     @Override
-    public Spu getProductDetail(Long spuId) {
+    public Spu requireSpu(Long spuId) {
         Spu spu = productRepository.findById(spuId);
         if (spu == null) {
             throw new AppException(ResponseCode.SPU_NOT_FOUND.getCode(), ResponseCode.SPU_NOT_FOUND.getInfo());

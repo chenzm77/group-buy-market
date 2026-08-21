@@ -17,14 +17,35 @@ class OutboxWriterTest {
         ReflectionTestUtils.setField(writer, "repository", repository);
         ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
 
-        String id = writer.publish("groupbuy.event.topic", "TeamOpened",
-                new Payload(10L), 2, "10", "TeamOpened:10", null);
+        String id = writer.publish("groupbuy.event.topic", "TeamSucceeded",
+                new Payload(10L), "10", "TeamSucceeded:10", "10");
 
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(repository).insert(captor.capture());
-        assertEquals("PENDING", captor.getValue().getStatus());
-        assertEquals(2, captor.getValue().getSchemaVersion());
+        MqOutboxPO po = captor.getValue();
+        assertEquals("PENDING", po.getStatus());
+        assertEquals(2, po.getSchemaVersion());
+        assertEquals("10", po.getShardingKey()); // shardingKey 由调用方传
+        assertEquals("TeamSucceeded:10", po.getDedupKey());
         verify(dispatcher).dispatch(id);
+    }
+
+    @Test
+    void delayCommandUsesV1SchemaForCloseExpiredTeam() {
+        OutboxRepository repository = mock(OutboxRepository.class);
+        OutboxDispatcher dispatcher = mock(OutboxDispatcher.class);
+        OutboxWriter writer = new OutboxWriter();
+        ReflectionTestUtils.setField(writer, "repository", repository);
+        ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
+
+        writer.publishDelay("groupbuy.command.topic", "CloseExpiredTeam",
+                new Payload(10L), "10", "CloseExpiredTeam:10", "10", 1000L);
+
+        ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
+        verify(repository).insert(captor.capture());
+        MqOutboxPO po = captor.getValue();
+        assertEquals(1, po.getSchemaVersion()); // CloseExpiredTeam 为 v1
+        assertEquals(Long.valueOf(1000L), po.getDeliverAt());
     }
 
     private static class Payload {

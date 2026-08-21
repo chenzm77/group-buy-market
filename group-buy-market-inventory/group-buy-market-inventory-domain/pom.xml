@@ -14,6 +14,7 @@
         <dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId></dependency>
         <dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId></dependency>
         <dependency><groupId>org.springframework</groupId><artifactId>spring-context</artifactId></dependency>
+        <dependency><groupId>org.springframework</groupId><artifactId>spring-tx</artifactId></dependency>
         <dependency><groupId>javax.annotation</groupId><artifactId>javax.annotation-api</artifactId></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-types</artifactId><version>${project.version}</version></dependency>
             <dependency>

@@ -24,9 +24,6 @@ public class Constants {
         public static final String CLOSE_EXPIRED_TEAM = "CloseExpiredTeam";
 
         // groupbuy.event.topic
-        public static final String TEAM_OPENED = "TeamOpened";
-        public static final String TEAM_JOINED = "TeamJoined";
-        public static final String TEAM_MEMBER_RELEASED = "TeamMemberReleased";
         public static final String TEAM_SUCCEEDED = "TeamSucceeded";
         public static final String TEAM_CLOSED = "TeamClosed";
 

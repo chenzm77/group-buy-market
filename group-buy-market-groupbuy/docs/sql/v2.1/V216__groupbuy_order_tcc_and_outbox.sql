@@ -45,17 +45,7 @@ ALTER TABLE t_group_team
   ADD COLUMN IF NOT EXISTS spu_id BIGINT NULL,
   ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
 
--- ============ 4. 活动统计最小业务事件表（统计增量幂等依据，非通用 Inbox） ============
-CREATE TABLE IF NOT EXISTS t_group_activity_projection_event (
-  id            BIGINT NOT NULL AUTO_INCREMENT,
-  event_type    VARCHAR(64) NOT NULL,
-  business_id   VARCHAR(64) NOT NULL,
-  create_time   BIGINT NOT NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_group_activity_projection_event (event_type, business_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ============ 5. Groupbuy 本地 Outbox（同 Order 语义，独立实现） ============
+-- ============ 4. Groupbuy 本地 Outbox（同 Order 语义，独立实现） ============
 CREATE TABLE IF NOT EXISTS mq_outbox (
   message_id       VARCHAR(64)  NOT NULL,
   message_type     VARCHAR(64)  NOT NULL,

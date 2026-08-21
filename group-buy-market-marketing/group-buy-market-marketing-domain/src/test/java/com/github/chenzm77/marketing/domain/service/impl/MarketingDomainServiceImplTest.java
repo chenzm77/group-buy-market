@@ -3,6 +3,9 @@ package com.github.chenzm77.marketing.domain.service.impl;
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
 import com.github.chenzm77.marketing.domain.coupon.repository.CouponTemplateRepository;
 import com.github.chenzm77.marketing.domain.coupon.repository.UserCouponRepository;
+import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
+import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryActivity;
+import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryPrize;
 import com.github.chenzm77.marketing.domain.lottery.repository.DrawRecordRepository;
 import com.github.chenzm77.marketing.domain.lottery.repository.LotteryActivityRepository;
 import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
@@ -16,9 +19,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -103,5 +108,22 @@ class MarketingDomainServiceImplTest {
         when(userCouponRepository.findById(5L)).thenReturn(availableCoupon());
         // 券优惠 200 > baseAmount 100
         assertThrows(AppException.class, () -> service.previewCoupon(1L, 5L, 100L, 100L));
+    }
+
+    @Test
+    void drawPersistsTheRandomOffsetActuallyUsedForSelection() {
+        long now = Instant.now().getEpochSecond();
+        when(drawRecordRepository.findByRequestId("req-1")).thenReturn(null);
+        when(lotteryActivityRepository.findById(20L)).thenReturn(LotteryActivity.builder()
+                .activityId(20L).status(Constants.LotteryActivityStatus.ACTIVE)
+                .startTime(now - 10).endTime(now + 10).build());
+        when(lotteryPrizeRepository.findByActivityId(20L)).thenReturn(Collections.singletonList(
+                LotteryPrize.builder().prizeId(30L).activityId(20L)
+                        .prizeType(Constants.LotteryPrizeType.NONE).weight(1).availableStock(1L).build()));
+
+        DrawRecord result = service.draw("req-1", 1L, 20L);
+
+        assertEquals("0", result.getRandomValue());
+        verify(drawRecordRepository).save(any(DrawRecord.class));
     }
 }

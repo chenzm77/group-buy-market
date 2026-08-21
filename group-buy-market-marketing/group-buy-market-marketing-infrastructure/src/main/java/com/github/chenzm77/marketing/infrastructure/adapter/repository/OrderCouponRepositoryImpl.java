@@ -5,6 +5,7 @@ import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRe
 import com.github.chenzm77.marketing.infrastructure.dao.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO;
 import org.springframework.stereotype.Repository;
+import org.springframework.dao.DuplicateKeyException;
 
 import javax.annotation.Resource;
 import java.util.Collections;
@@ -32,6 +33,16 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
         OrderCouponPO po = toPO(orderCoupon);
         mapper.insertOrderCoupon(po);
         orderCoupon.setId(po.getId());
+    }
+
+    @Override
+    public boolean saveIfAbsent(OrderCoupon orderCoupon) {
+        try {
+            save(orderCoupon);
+            return true;
+        } catch (DuplicateKeyException duplicate) {
+            return false;
+        }
     }
 
     @Override

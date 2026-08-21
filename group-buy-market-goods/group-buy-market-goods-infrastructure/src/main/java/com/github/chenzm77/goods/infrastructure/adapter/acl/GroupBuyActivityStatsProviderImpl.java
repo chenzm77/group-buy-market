@@ -1,6 +1,6 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.domain.product.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;

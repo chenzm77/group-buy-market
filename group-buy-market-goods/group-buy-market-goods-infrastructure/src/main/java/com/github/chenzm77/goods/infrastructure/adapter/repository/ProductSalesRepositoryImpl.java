@@ -23,18 +23,14 @@ public class ProductSalesRepositoryImpl implements ProductSalesRepository {
     }
 
     @Override
-    public void save(ProductSalesStats stats) {
-        salesMapper.upsertStats(toPO(stats));
+    public ProductSalesStats applyDelta(Long spuId, long effectiveDelta, long refundedDelta, long updateTime) {
+        salesMapper.applyDelta(spuId, effectiveDelta, refundedDelta, updateTime);
+        return findBySpuId(spuId);
     }
 
     @Override
-    public boolean existsEventLog(Long orderId, String messageType) {
-        return salesMapper.countEventLog(orderId, messageType) > 0;
-    }
-
-    @Override
-    public void insertEventLog(SalesEventLog log) {
-        salesMapper.insertEventLog(toPO(log));
+    public boolean tryInsertEventLog(SalesEventLog log) {
+        return salesMapper.insertEventLog(toPO(log)) == 1;
     }
 
     private ProductSalesStats toEntity(ProductSalesStatsPO po) {
@@ -44,16 +40,6 @@ public class ProductSalesRepositoryImpl implements ProductSalesRepository {
                 .refundedQuantity(po.getRefundedQuantity())
                 .version(po.getVersion())
                 .updateTime(po.getUpdateTime())
-                .build();
-    }
-
-    private ProductSalesStatsPO toPO(ProductSalesStats s) {
-        return ProductSalesStatsPO.builder()
-                .spuId(s.getSpuId())
-                .effectiveSaleQuantity(s.getEffectiveSaleQuantity())
-                .refundedQuantity(s.getRefundedQuantity())
-                .version(s.getVersion())
-                .updateTime(s.getUpdateTime())
                 .build();
     }
 
