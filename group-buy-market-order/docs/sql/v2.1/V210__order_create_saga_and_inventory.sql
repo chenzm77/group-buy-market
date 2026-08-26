@@ -1,8 +1,8 @@
 -- v2.1 阶段 1：订单创建 Saga 表
 CREATE TABLE IF NOT EXISTS t_order_create_saga (
-                                                                     id BIGINT PRIMARY KEY AUTO_INCREMENT,
-                                                                     request_id VARCHAR(64) NOT NULL,
-    order_id BIGINT NULL,
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    request_id VARCHAR(64) NOT NULL,
+
     user_id BIGINT NOT NULL,
     order_type VARCHAR(32) NOT NULL,
     order_inventory_id BIGINT NULL,

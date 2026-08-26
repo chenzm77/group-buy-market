@@ -1,8 +1,8 @@
 package com.github.chenzm77.auth.infrastructure.adapter.acl;
 
-import com.github.chenzm77.auth.domain.session.acl.UserProfileProvider;
-import com.github.chenzm77.auth.domain.session.model.vo.PhoneNumber;
-import com.github.chenzm77.auth.domain.session.model.vo.UserPrincipal;
+import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
+import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
+import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.auth.types.exception.AppException;
 import com.github.chenzm77.user.api.IUserService;

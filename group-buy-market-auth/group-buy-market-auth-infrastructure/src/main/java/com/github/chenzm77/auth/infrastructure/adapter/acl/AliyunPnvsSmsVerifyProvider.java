@@ -5,10 +5,11 @@ import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeRequest;
 import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeResponse;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeRequest;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponse;
+import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponseBody;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teautil.models.RuntimeOptions;
-import com.github.chenzm77.auth.domain.session.acl.SmsVerifyProvider;
-import com.github.chenzm77.auth.domain.session.model.vo.PhoneNumber;
+import com.github.chenzm77.auth.domain.acl.SmsVerifyProvider;
+import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.auth.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +43,17 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
             request.setTemplateCode(templateCode);
             request.setTemplateParam(templateParam);
             SendSmsVerifyCodeResponse response = aliyunPnvsClient.sendSmsVerifyCodeWithOptions(request, new RuntimeOptions());
-            log.info("PNVS send success, phone={}, requestId={}", phoneNumber.getValue(), response.getBody().getRequestId());
+            SendSmsVerifyCodeResponseBody body = response == null ? null : response.getBody();
+            if (body == null || !Boolean.TRUE.equals(body.getSuccess())) {
+                log.warn("PNVS send rejected, code={}, message={}, requestId={}",
+                        body == null ? null : body.getCode(),
+                        body == null ? null : body.getMessage(),
+                        body == null ? null : body.getRequestId());
+                throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
+            }
+            log.info("PNVS send success, requestId={}", body.getRequestId());
+        } catch (AppException e) {
+            throw e;
         } catch (TeaException e) {
             log.warn("PNVS send business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
             throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);

@@ -20,6 +20,7 @@
         <module>group-buy-market-refund</module>
         <module>group-buy-market-search</module>
         <module>group-buy-market-marketing</module>
+        <module>group-buy-market-media</module>
     </modules>
 
     <properties>

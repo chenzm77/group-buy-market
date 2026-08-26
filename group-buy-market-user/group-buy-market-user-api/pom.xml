@@ -12,6 +12,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-user-types</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>1.18.26</version>

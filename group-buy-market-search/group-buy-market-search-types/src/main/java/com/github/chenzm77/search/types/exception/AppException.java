@@ -1,22 +1,41 @@
 package com.github.chenzm77.search.types.exception;
 
+import com.github.chenzm77.search.types.enums.ErrorCategory;
 import com.github.chenzm77.search.types.enums.ResponseCode;
+import lombok.Getter;
 
+@Getter
 public class AppException extends RuntimeException {
 
-    private final String code;
+    private static final long serialVersionUID = 1L;
 
-    public AppException(String code, String message) {
-        super(message);
+    private final String code;
+    private final String info;
+    private final ErrorCategory category;
+
+    public AppException(String code, String info) {
+        this(code, info, resolveCategory(code));
+    }
+
+    public AppException(String code, String info, ErrorCategory category) {
+        super(info);
         this.code = code;
+        this.info = info;
+        this.category = category;
     }
 
     public AppException(ResponseCode responseCode) {
-        super(responseCode.getInfo());
-        this.code = responseCode.getCode();
+        this(responseCode.getCode(), responseCode.getInfo(), responseCode.getCategory());
     }
 
-    public String getCode() {
-        return code;
+    public AppException(ResponseCode responseCode, String info) {
+        this(responseCode.getCode(), info, responseCode.getCategory());
+    }
+
+    private static ErrorCategory resolveCategory(String code) {
+        for (ResponseCode responseCode : ResponseCode.values()) {
+            if (responseCode.getCode().equals(code)) return responseCode.getCategory();
+        }
+        return ErrorCategory.INTERNAL;
     }
 }

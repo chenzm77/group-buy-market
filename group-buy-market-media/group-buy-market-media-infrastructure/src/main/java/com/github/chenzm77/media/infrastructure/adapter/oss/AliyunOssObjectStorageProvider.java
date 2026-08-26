@@ -1,0 +1,121 @@
+package com.github.chenzm77.media.infrastructure.adapter.oss;
+
+import com.aliyun.oss.ClientException;
+import com.aliyun.oss.HttpMethod;
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSException;
+import com.aliyun.oss.model.GeneratePresignedUrlRequest;
+import com.aliyun.oss.model.ObjectMetadata;
+import com.github.chenzm77.media.domain.acl.ObjectStorageProvider;
+import com.github.chenzm77.media.domain.asset.model.vo.DownloadAuthorization;
+import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
+import com.github.chenzm77.media.domain.asset.model.vo.StorageObjectMetadata;
+import com.github.chenzm77.media.domain.asset.model.vo.UploadAuthorization;
+import com.github.chenzm77.media.types.enums.ResponseCode;
+import com.github.chenzm77.media.types.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.Resource;
+import java.net.URL;
+import java.time.Instant;
+import java.util.Date;
+
+@Slf4j
+@Component
+public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
+
+    @Resource
+    private OSS ossClient;
+    @Value("${aliyun.oss.endpoint}")
+    private String endpoint;
+    @Value("${aliyun.oss.public-bucket-name}")
+    private String publicBucketName;
+    @Value("${aliyun.oss.private-bucket-name}")
+    private String privateBucketName;
+    @Value("${aliyun.oss.public-base-url:}")
+    private String publicBaseUrl;
+    @Value("${aliyun.oss.upload-url-ttl-seconds:600}")
+    private long uploadUrlTtlSeconds;
+    @Value("${aliyun.oss.download-url-ttl-seconds:300}")
+    private long downloadUrlTtlSeconds;
+
+    @Override
+    public UploadAuthorization authorizeUpload(StorageScope storageScope, String objectKey, String contentType) {
+        try {
+            long expiresAt = Instant.now().getEpochSecond() + uploadUrlTtlSeconds;
+            GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
+                    bucketName(storageScope), objectKey, HttpMethod.PUT);
+            request.setExpiration(Date.from(Instant.ofEpochSecond(expiresAt)));
+            request.setContentType(contentType);
+            URL url = ossClient.generatePresignedUrl(request);
+            return new UploadAuthorization(url.toString(), expiresAt);
+        } catch (OSSException | ClientException e) {
+            log.error("OSS authorize upload failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
+            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+        }
+    }
+
+    @Override
+    public StorageObjectMetadata inspect(StorageScope storageScope, String objectKey) {
+        try {
+            String bucketName = bucketName(storageScope);
+            if (!ossClient.doesObjectExist(bucketName, objectKey)) {
+                throw new AppException(ResponseCode.OBJECT_NOT_FOUND);
+            }
+            ObjectMetadata metadata = ossClient.getObjectMetadata(bucketName, objectKey);
+            return new StorageObjectMetadata(metadata.getContentLength(), metadata.getContentType(), metadata.getETag());
+        } catch (AppException e) {
+            throw e;
+        } catch (OSSException | ClientException e) {
+            log.error("OSS inspect object failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
+            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+        }
+    }
+
+    @Override
+    public String publicUrl(StorageScope storageScope, String objectKey) {
+        if (storageScope != StorageScope.PUBLIC) {
+            throw new AppException(ResponseCode.ASSET_NOT_PUBLIC);
+        }
+        String baseUrl = publicBaseUrl;
+        if (baseUrl == null || baseUrl.trim().isEmpty()) {
+            String endpointHost = endpoint.replaceFirst("^https?://", "");
+            baseUrl = "https://" + publicBucketName + "." + endpointHost;
+        }
+        return baseUrl.replaceFirst("/+$", "") + "/" + objectKey;
+    }
+
+    @Override
+    public DownloadAuthorization authorizeDownload(StorageScope storageScope, String objectKey) {
+        if (storageScope != StorageScope.PRIVATE) {
+            throw new AppException(ResponseCode.ASSET_NOT_PRIVATE);
+        }
+        try {
+            long expiresAt = Instant.now().getEpochSecond() + downloadUrlTtlSeconds;
+            GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
+                    privateBucketName, objectKey, HttpMethod.GET);
+            request.setExpiration(Date.from(Instant.ofEpochSecond(expiresAt)));
+            URL url = ossClient.generatePresignedUrl(request);
+            return new DownloadAuthorization(url.toString(), expiresAt);
+        } catch (OSSException | ClientException e) {
+            log.error("OSS authorize download failed, objectKey={}", objectKey, e);
+            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+        }
+    }
+
+    @Override
+    public void delete(StorageScope storageScope, String objectKey) {
+        try {
+            ossClient.deleteObject(bucketName(storageScope), objectKey);
+        } catch (OSSException | ClientException e) {
+            log.error("OSS delete object failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
+            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+        }
+    }
+
+    private String bucketName(StorageScope storageScope) {
+        return storageScope == StorageScope.PRIVATE ? privateBucketName : publicBucketName;
+    }
+}

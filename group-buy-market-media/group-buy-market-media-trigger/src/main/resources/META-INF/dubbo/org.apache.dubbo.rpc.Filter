@@ -1,0 +1,1 @@
+mediaExceptionFilter=com.github.chenzm77.media.trigger.filter.MediaServiceExceptionFilter

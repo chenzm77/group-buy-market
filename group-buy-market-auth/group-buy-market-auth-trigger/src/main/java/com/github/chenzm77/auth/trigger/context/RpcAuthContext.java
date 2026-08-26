@@ -47,7 +47,14 @@ public class RpcAuthContext {
 
     public Long getUserId() {
         String value = getAttachment(USER_ID);
-        return value == null || value.isEmpty() ? null : Long.valueOf(value);
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            throw new AppException(ResponseCode.RPC_CONTEXT_ERROR);
+        }
     }
 
     public Long getUserIdRequired() {
@@ -79,10 +86,6 @@ public class RpcAuthContext {
     }
 
     private String getAttachment(String key) {
-        String value = RpcContext.getServerContext().getAttachment(key);
-        if (value == null || value.isEmpty()) {
-            value = RpcContext.getContext().getAttachment(key);
-        }
-        return value;
+        return RpcContext.getContext().getAttachment(key);
     }
 }

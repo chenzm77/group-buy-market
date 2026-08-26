@@ -1,0 +1,4 @@
+-- Search 服务当前 src/main 源码未使用关系型数据库，因此没有 CREATE TABLE。
+-- 商品搜索数据存储在 Elasticsearch 索引中，当前索引名称由运行时配置提供，默认值为 spu_index。
+-- 索引文档结构以 domain/index/model/aggregate/SpuIndexDoc.java 为唯一事实源。
+-- 本文件仅用于保持各服务 docs/sql 目录结构一致；不得据此创建虚构的搜索数据库表。

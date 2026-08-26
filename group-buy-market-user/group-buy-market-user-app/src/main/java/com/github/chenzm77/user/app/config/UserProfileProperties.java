@@ -9,8 +9,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @ConfigurationProperties(prefix = "user.profile")
 public class UserProfileProperties {
-
-
     /** 新用户默认头像 URL */
-    private String defaultAvatarUrl = "https://static.group-buy-market.com/default-avatar.png";
+    private String defaultAvatarUrl;
 }

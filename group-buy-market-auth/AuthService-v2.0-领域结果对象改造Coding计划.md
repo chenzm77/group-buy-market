@@ -232,7 +232,7 @@ AuthDomainService.SessionCreateResult
 清理无用 import：
 
 ```java
-import com.github.chenzm77.auth.domain.session.model.aggregate.AuthSession;
+import aggregate.model.com.github.chenzm77.auth.domain.AuthSession;
 ```
 
 如果 app 层已经不再直接使用 `AuthSession`，删除相关 import。

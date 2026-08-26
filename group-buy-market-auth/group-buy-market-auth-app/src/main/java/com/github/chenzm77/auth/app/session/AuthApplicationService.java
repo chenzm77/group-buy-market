@@ -3,8 +3,10 @@ package com.github.chenzm77.auth.app.session;
 import com.github.chenzm77.auth.api.dto.AuthCredentialDTO;
 import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
 import com.github.chenzm77.auth.api.dto.AuthUserDTO;
-import com.github.chenzm77.auth.domain.session.model.result.SessionIssueResult;
-import com.github.chenzm77.auth.domain.session.service.AuthDomainService;
+import com.github.chenzm77.auth.domain.model.aggregate.AuthSession;
+import com.github.chenzm77.auth.domain.model.aggregate.RefreshToken;
+import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
+import com.github.chenzm77.auth.domain.service.AuthDomainService;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -31,17 +33,19 @@ public class AuthApplicationService {
         authDomainService.logout(sessionId, refreshTokenId);
     }
 
-    private AuthTokenIssueResultDTO toResponse(SessionIssueResult r) {
+        private AuthTokenIssueResultDTO toResponse(IssuedCredentials issuedCredentials) {
+        AuthSession authSession = issuedCredentials.getAuthSession();
+        RefreshToken refreshToken = issuedCredentials.getRefreshToken();
         return AuthTokenIssueResultDTO.builder()
                 .user(AuthUserDTO.builder()
-                        .userId(r.getUserId()).phone(r.getPhone())
-                        .nickname(r.getNickname()).avatar(r.getAvatar())
-                        .role(r.getRole()).build())
+                .userId(authSession.getUserId()).phone(authSession.getPhone())
+                .nickname(authSession.getNickname()).avatar(authSession.getAvatar())
+                .role(authSession.getRole()).build())
                 .credential(AuthCredentialDTO.builder()
-                        .sessionId(r.getSessionId())
-                        .refreshTokenId(r.getRefreshTokenId())
-                        .sessionTtlSeconds(r.getSessionTtlSeconds())
-                        .refreshTokenTtlSeconds(r.getRefreshTokenTtlSeconds())
+                .sessionId(authSession.getSessionId())
+                .refreshTokenId(refreshToken.getRefreshTokenId())
+                .sessionTtlSeconds(issuedCredentials.getSessionTtlSeconds())
+                .refreshTokenTtlSeconds(issuedCredentials.getRefreshTokenTtlSeconds())
                         .build())
                 .build();
     }
