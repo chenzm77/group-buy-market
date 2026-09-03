@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.app.process;
 
-import com.github.chenzm77.order.app.message.CancelUnpaidOrderMessage;
-import com.github.chenzm77.order.app.message.OrderCreationAbortedMessage;
-import com.github.chenzm77.order.app.message.OrderCreationCommittedMessage;
+import com.github.chenzm77.order.app.integration.outbound.command.CancelUnpaidOrderCommand;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderCreationAbortedEvent;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderCreationCommittedEvent;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.port.OrderIdGenerator;
@@ -94,14 +94,14 @@ public class OrderCreationTxSupport {
         // 同事务 Outbox：Committed + 延时关单
         long deliverAtSec = now + 15 * 60;
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_CREATION_COMMITTED,
-                OrderCreationCommittedMessage.builder()
+                OrderCreationCommittedEvent.builder()
                         .orderId(orderId).orderType(order.getOrderType())
                         .userCouponId(order.getUserCouponId()).activityId(order.getActivityId())
                         .occurredAt(now * 1000L)
                         .build(),
                 String.valueOf(orderId), "OrderCreationCommitted:" + orderId, null);
         messagePublisher.publishDelay(Constants.MqTopic.ORDER_COMMAND, Constants.MqTag.CANCEL_UNPAID_ORDER,
-                CancelUnpaidOrderMessage.builder()
+                CancelUnpaidOrderCommand.builder()
                         .orderId(orderId).expectedStatus(Constants.OrderStatus.CREATED)
                         .deadlineAt(deliverAtSec * 1000L)
                         .build(),
@@ -123,7 +123,7 @@ public class OrderCreationTxSupport {
                     "创建流程已被他人推进，无法终止 orderId=" + orderId);
         }
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_CREATION_ABORTED,
-                OrderCreationAbortedMessage.builder()
+                OrderCreationAbortedEvent.builder()
                         .orderId(orderId).orderType(orderType)
                         .userCouponId(userCouponId).activityId(activityId)
                         .reasonCode(code).occurredAt(now * 1000L)
@@ -147,7 +147,7 @@ public class OrderCreationTxSupport {
             activityId = JSON.parseObject(process.getRequestSnapshotJson()).getLong("activityId");
         }
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_CREATION_ABORTED,
-                OrderCreationAbortedMessage.builder()
+                OrderCreationAbortedEvent.builder()
                         .orderId(process.getOrderId()).orderType(process.getOrderType())
                         .userCouponId(process.getUserCouponId()).activityId(activityId)
                         .reasonCode("ORDER_CREATION_TIMEOUT")

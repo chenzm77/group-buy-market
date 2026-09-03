@@ -1,0 +1,19 @@
+package com.github.chenzm77.user.infrastructure.dao.mapper;
+
+import com.github.chenzm77.user.infrastructure.dao.po.User;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+public interface UserMapper {
+
+    User selectById(Long id);
+
+    User selectByPhone(String phone);
+
+    int insert(User user);
+
+    int updateById(User user);
+
+    List<User> selectByIds(@Param("ids") List<Long> ids);
+}

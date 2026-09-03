@@ -10,6 +10,8 @@ public interface ProductRepository {
 
     Spu findById(Long spuId);
 
+    Sku findSkuById(Long skuId);
+
     void save(Spu spu);
 
     void update(Spu spu);
@@ -24,7 +26,7 @@ public interface ProductRepository {
 
     List<SpecKey> querySpecKeysBySpuId(Long spuId);
 
-    void saveSpecKeys(List<SpecKey> specKeys);
+    void saveSpecKeys(Long spuId, List<SpecKey> specKeys);
 
     void deleteSpecKeysBySpuId(Long spuId);
 }

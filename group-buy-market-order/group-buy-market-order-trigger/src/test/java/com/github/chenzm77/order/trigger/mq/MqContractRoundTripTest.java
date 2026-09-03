@@ -2,31 +2,31 @@ package com.github.chenzm77.order.trigger.mq;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.chenzm77.order.app.message.CancelGroupMemberMessage;
-import com.github.chenzm77.order.app.message.CancelUnpaidOrderMessage;
-import com.github.chenzm77.order.app.message.ConfirmInventoryMessage;
-import com.github.chenzm77.order.app.message.CreateFulfillmentMessage;
-import com.github.chenzm77.order.app.message.CreateSystemRefundCommand;
-import com.github.chenzm77.order.app.message.MarkGroupMemberPaidMessage;
-import com.github.chenzm77.order.app.message.OrderReadyToShipMessage;
-import com.github.chenzm77.order.app.message.OrderRefundedMessage;
-import com.github.chenzm77.order.app.message.ReceiveFulfillmentMessage;
-import com.github.chenzm77.order.app.message.RefundFulfillmentMessage;
-import com.github.chenzm77.order.app.message.RefundGroupMemberMessage;
-import com.github.chenzm77.order.app.message.RefundInventoryMessage;
-import com.github.chenzm77.order.app.message.ReleaseCouponCommand;
-import com.github.chenzm77.order.app.message.ReleaseInventoryMessage;
-import com.github.chenzm77.order.app.message.RestoreCouponCommand;
-import com.github.chenzm77.order.app.message.UseCouponCommand;
-import com.github.chenzm77.order.trigger.mq.message.FulfillmentArrivedMessage;
-import com.github.chenzm77.order.trigger.mq.message.FulfillmentShippedMessage;
-import com.github.chenzm77.order.trigger.mq.message.PaymentSucceededMessage;
-import com.github.chenzm77.order.trigger.mq.message.RefundAppliedMessage;
-import com.github.chenzm77.order.trigger.mq.message.RefundApprovedMessage;
-import com.github.chenzm77.order.trigger.mq.message.RefundRejectedMessage;
-import com.github.chenzm77.order.trigger.mq.message.RefundSucceededMessage;
-import com.github.chenzm77.order.trigger.mq.message.TeamClosedMessage;
-import com.github.chenzm77.order.trigger.mq.message.TeamSucceededMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentArrivedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentShippedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundAppliedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundApprovedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundRejectedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.TeamClosedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.TeamSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMemberCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CancelUnpaidOrderCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CreateSystemRefundCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.MarkGroupMemberPaidCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReceiveFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundGroupMemberCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReleaseCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReleaseInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -49,26 +49,26 @@ class MqContractRoundTripTest {
 
     @Test
     void producedMessages_roundTrip() throws Exception {
-        assertRoundTrip(ReleaseInventoryMessage.builder().orderId(1L).reason("USER_CANCEL").build(),
+        assertRoundTrip(ReleaseInventoryCommand.builder().orderId(1L).reason("USER_CANCEL").build(),
                 "orderId", "reason");
-        assertRoundTrip(ConfirmInventoryMessage.builder().orderId(1L).build(), "orderId");
-        assertRoundTrip(RefundInventoryMessage.builder().refundId("R1").orderId(1L).build(),
+        assertRoundTrip(ConfirmInventoryCommand.builder().orderId(1L).build(), "orderId");
+        assertRoundTrip(RefundInventoryCommand.builder().refundId("R1").orderId(1L).build(),
                 "refundId", "orderId");
-        assertRoundTrip(MarkGroupMemberPaidMessage.builder().orderId(1L).paidAt(1786000000000L).build(),
+        assertRoundTrip(MarkGroupMemberPaidCommand.builder().orderId(1L).paidAt(1786000000000L).build(),
                 "orderId", "paidAt");
-        assertRoundTrip(CancelGroupMemberMessage.builder().orderId(1L).reason("TIMEOUT").build(),
+        assertRoundTrip(CancelGroupMemberCommand.builder().orderId(1L).reason("TIMEOUT").build(),
                 "orderId", "reason");
-        assertRoundTrip(RefundGroupMemberMessage.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
+        assertRoundTrip(RefundGroupMemberCommand.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
                 .build(), "refundId", "orderId", "reason");
-        assertRoundTrip(CreateFulfillmentMessage.builder().orderId(1L).build(), "orderId");
-        assertRoundTrip(ReceiveFulfillmentMessage.builder().orderId(1L).receivedAt(1786000000000L)
+        assertRoundTrip(CreateFulfillmentCommand.builder().orderId(1L).build(), "orderId");
+        assertRoundTrip(ReceiveFulfillmentCommand.builder().orderId(1L).receivedAt(1786000000000L)
                 .build(), "orderId", "receivedAt");
-        assertRoundTrip(RefundFulfillmentMessage.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
+        assertRoundTrip(RefundFulfillmentCommand.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
                 .build(), "refundId", "orderId");
-        assertRoundTrip(OrderReadyToShipMessage.builder().orderId(1L).spuId(100L)
+        assertRoundTrip(OrderReadyToShipEvent.builder().orderId(1L).spuId(100L)
                 .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
                 "orderId", "orderType", "totalQuantity", "occurredAt");
-        assertRoundTrip(OrderRefundedMessage.builder().refundId("R1").orderId(1L).spuId(100L)
+        assertRoundTrip(OrderRefundedEvent.builder().refundId("R1").orderId(1L).spuId(100L)
                 .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
                 "refundId", "orderId", "orderType", "totalQuantity");
         assertRoundTrip(CreateSystemRefundCommand.builder().requestId("SYS_REFUND:1").orderId(1L)
@@ -80,7 +80,7 @@ class MqContractRoundTripTest {
                 "orderId", "reason");
         assertRoundTrip(RestoreCouponCommand.builder().refundId("R1").orderId(1L).reason("ORDER_REFUNDED")
                 .build(), "refundId", "orderId", "reason");
-        assertRoundTrip(CancelUnpaidOrderMessage.builder().orderId(1L)
+        assertRoundTrip(CancelUnpaidOrderCommand.builder().orderId(1L)
                 .expectedStatus("CREATED").deadlineAt(1786000000000L).build(),
                 "orderId", "expectedStatus", "deadlineAt");
     }
@@ -89,32 +89,32 @@ class MqContractRoundTripTest {
 
     @Test
     void consumedMessages_deserialize() throws Exception {
-        assertConsume(PaymentSucceededMessage.class,
+        assertConsume(PaymentSucceededEventMessage.class,
                 json("paymentNo", "NO-1", "orderId", 1L, "paidAmount", 2000L, "channel", "ALIPAY", "paidAt", 1786000000000L),
                 "paymentNo", "orderId", "paidAmount", "channel", "paidAt");
-        assertConsume(RefundAppliedMessage.class,
+        assertConsume(RefundAppliedEventMessage.class,
                 json("refundId", "R1", "refundNo", "RN1", "orderId", 1L, "userId", 1L),
                 "refundId", "refundNo", "orderId", "userId");
-        assertConsume(RefundApprovedMessage.class,
+        assertConsume(RefundApprovedEventMessage.class,
                 json("refundId", "R1", "refundNo", "RN1", "orderId", 1L, "userId", 1L, "approveUserId", 2L),
                 "refundId", "orderId", "approveUserId");
-        assertConsume(RefundRejectedMessage.class,
+        assertConsume(RefundRejectedEventMessage.class,
                 json("refundId", "R1", "refundNo", "RN1", "orderId", 1L, "userId", 1L, "rejectReason", "RULE"),
                 "refundId", "orderId", "rejectReason");
-        assertConsume(RefundSucceededMessage.class,
+        assertConsume(RefundSucceededEventMessage.class,
                 json("refundId", "R1", "refundNo", "RN1", "orderId", 1L, "userId", 1L, "refundAmount", 2000L),
                 "refundId", "orderId", "refundAmount");
-        assertConsume(FulfillmentShippedMessage.class,
+        assertConsume(FulfillmentShippedEventMessage.class,
                 json("orderId", 1L, "logisticsCompany", "SF", "logisticsNo", "SF1", "shippedAt", 1786000000000L),
                 "orderId", "shippedAt");
-        assertConsume(FulfillmentArrivedMessage.class,
+        assertConsume(FulfillmentArrivedEventMessage.class,
                 json("orderId", 1L, "arrivedAt", 1786000000000L),
                 "orderId", "arrivedAt");
-        assertConsume(TeamSucceededMessage.class,
+        assertConsume(TeamSucceededEventMessage.class,
                 json("teamId", 10L, "activityId", 300L, "spuId", 100L, "teamSize", 3,
                         "orderIds", Arrays.asList(1L, 2L), "occurredAt", 1786000000000L),
                 "teamId", "spuId", "orderIds");
-        assertConsume(TeamClosedMessage.class,
+        assertConsume(TeamClosedEventMessage.class,
                 json("teamId", 10L, "activityId", 300L, "spuId", 100L, "reason", "TIMEOUT",
                         "cancelOrderIds", Collections.singletonList(1L),
                         "refundOrderIds", Collections.singletonList(2L)),
@@ -125,7 +125,7 @@ class MqContractRoundTripTest {
     void consumedMessages_missingOrderId_hasNull() throws Exception {
         // 契约要求主键缺失时消费者必须抛异常，而不是静默 ACK（由各 Listener 的 null 校验兜底）
         JsonNode node = MAPPER.readTree(json("paymentNo", "NO-1", "paidAt", 1786000000000L));
-        PaymentSucceededMessage m = MAPPER.treeToValue(node, PaymentSucceededMessage.class);
+        PaymentSucceededEventMessage m = MAPPER.treeToValue(node, PaymentSucceededEventMessage.class);
         assertNull(m.getOrderId());
     }
 

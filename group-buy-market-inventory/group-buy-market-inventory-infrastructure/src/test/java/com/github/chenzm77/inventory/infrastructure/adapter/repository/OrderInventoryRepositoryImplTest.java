@@ -1,7 +1,7 @@
 package com.github.chenzm77.inventory.infrastructure.adapter.repository;
 
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
-import com.github.chenzm77.inventory.infrastructure.dao.OrderInventoryMapper;
+import com.github.chenzm77.inventory.infrastructure.dao.mapper.OrderInventoryMapper;
 import com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryPO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

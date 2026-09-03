@@ -1,9 +1,9 @@
 package com.github.chenzm77.groupbuy.app.service;
 
 import com.github.chenzm77.groupbuy.api.dto.*;
-import com.github.chenzm77.groupbuy.app.integration.message.CloseExpiredTeamCommand;
-import com.github.chenzm77.groupbuy.app.integration.message.TeamClosedEvent;
-import com.github.chenzm77.groupbuy.app.integration.message.TeamSucceededEvent;
+import com.github.chenzm77.groupbuy.app.integration.outbound.command.CloseExpiredTeamCommand;
+import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamClosedEvent;
+import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamSucceededEvent;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
 import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;

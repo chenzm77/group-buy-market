@@ -29,13 +29,18 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
-    public void createSpu(SpuCommandDTO request) {
-        goodsApplicationService.createSpu(request);
+    public Long createSpu(CreateSpuCommandDTO request) {
+        return goodsApplicationService.createSpu(request);
     }
 
     @Override
-    public void updateSpu(SpuCommandDTO request) {
+    public void updateSpu(UpdateSpuCommandDTO request) {
         goodsApplicationService.updateSpu(request);
+    }
+
+    @Override
+    public void replaceSpuSpecs(ReplaceSpuSpecsCommandDTO request) {
+        goodsApplicationService.replaceSpuSpecs(request);
     }
 
     @Override
@@ -44,12 +49,12 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
-    public void createSku(SkuCommandDTO request) {
-        goodsApplicationService.createSku(request);
+    public Long createSku(CreateSkuCommandDTO request) {
+        return goodsApplicationService.createSku(request);
     }
 
     @Override
-    public void updateSku(SkuCommandDTO request) {
+    public void updateSku(UpdateSkuCommandDTO request) {
         goodsApplicationService.updateSku(request);
     }
 

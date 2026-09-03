@@ -1,11 +1,12 @@
 package com.github.chenzm77.refund.app.service;
 
 import com.github.chenzm77.refund.api.dto.*;
-import com.github.chenzm77.refund.api.event.*;
+import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
+import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
+import com.github.chenzm77.refund.app.integration.outbound.event.*;
 import com.github.chenzm77.refund.domain.event.DomainEventPublisher;
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
-import com.github.chenzm77.refund.app.message.CreateSystemRefundMessage;
 import com.github.chenzm77.refund.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +54,7 @@ public class RefundApplicationService {
         RefundOrder o = refundDomainService.execute(request.getRefundId(), null);
         // 发送 RefundPaymentCommand 给 payment 服务（payment.command.topic:RefundPayment）
         domainEventPublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
-                new com.github.chenzm77.refund.api.command.RefundPaymentCommand(
+                new RefundPaymentCommand(
                         o.getRefundNo(), o.getOrderId(), o.getReason()));
     }
 
@@ -67,7 +68,7 @@ public class RefundApplicationService {
 
     /** 系统退款（拼团失败等）：创建退款单并自动审批，随后触发资金退款 */
     @Transactional
-    public void handleCreateSystemRefund(CreateSystemRefundMessage msg) {
+    public void handleCreateSystemRefund(CreateSystemRefundCommandMessage msg) {
         if (msg == null || msg.getOrderId() == null) {
             return;
         }
@@ -79,7 +80,7 @@ public class RefundApplicationService {
         RefundOrder o = refundDomainService.apply(msg.getOrderId(), msg.getUserId(), msg.getReason());
         RefundOrder approved = refundDomainService.approve(o.getId(), Constants.SYSTEM_USER_ID);
         domainEventPublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
-                new com.github.chenzm77.refund.api.command.RefundPaymentCommand(
+                new RefundPaymentCommand(
                         approved.getRefundNo(), approved.getOrderId(), approved.getReason()));
     }
 

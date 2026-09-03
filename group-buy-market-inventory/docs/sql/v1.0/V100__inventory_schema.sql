@@ -32,13 +32,13 @@ CREATE TABLE IF NOT EXISTS t_activity_quota (
 
 CREATE TABLE IF NOT EXISTS t_order_inventory (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT '订单库存预留主键',
-    request_id VARCHAR(128) NOT NULL COMMENT '订单创建请求ID',
+    request_id VARCHAR(128) NULL COMMENT '旧版订单创建请求ID，新流程不依赖',
     order_id BIGINT NOT NULL COMMENT '订单ID，一笔订单对应一条库存预留',
-    spu_id BIGINT NOT NULL COMMENT '商品SPU ID',
-    sku_id BIGINT NOT NULL COMMENT '商品SKU ID',
+    spu_id BIGINT NULL COMMENT '商品SPU ID；取消墓碑可为空',
+    sku_id BIGINT NULL COMMENT '旧版单SKU镜像；多SKU预留及取消墓碑可为空',
     activity_id BIGINT NULL COMMENT '活动ID，普通订单可为空',
-    quantity INT NOT NULL COMMENT '预留商品数量',
-    resource_fingerprint VARCHAR(255) NOT NULL COMMENT '预留资源参数指纹',
+    quantity INT NULL COMMENT '旧版单SKU数量镜像；多SKU预留及取消墓碑可为空',
+    resource_fingerprint VARCHAR(255) NULL COMMENT '预留资源参数指纹；取消墓碑可为空',
     status VARCHAR(32) NOT NULL COMMENT '预留状态：RESERVED、ORDER_CONFIRMED、SOLD、RELEASED、REFUNDED、CREATION_CANCELLED',
     cancel_reason VARCHAR(1024) NULL COMMENT '取消或释放原因',
     refund_id VARCHAR(128) NULL COMMENT '退款操作ID，用于退款幂等',
@@ -59,6 +59,6 @@ CREATE TABLE IF NOT EXISTS t_order_inventory_item (
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
-    KEY idx_inventory_item_reservation (order_inventory_id),
+    UNIQUE KEY uk_order_inventory_item_sku (order_inventory_id, sku_id),
     KEY idx_inventory_item_sku (sku_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单库存预留明细表';

@@ -1,9 +1,9 @@
 package com.github.chenzm77.marketing.app.service;
 
 import com.github.chenzm77.marketing.api.dto.*;
-import com.github.chenzm77.marketing.app.message.ReleaseCouponCommand;
-import com.github.chenzm77.marketing.app.message.RestoreCouponCommand;
-import com.github.chenzm77.marketing.app.message.UseCouponCommand;
+import com.github.chenzm77.marketing.app.integration.inbound.command.ReleaseCouponCommandMessage;
+import com.github.chenzm77.marketing.app.integration.inbound.command.RestoreCouponCommandMessage;
+import com.github.chenzm77.marketing.app.integration.inbound.command.UseCouponCommandMessage;
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
 import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCoupon;
@@ -117,17 +117,17 @@ public class MarketingApplicationService {
     }
 
     @Transactional
-    public void handleUseCoupon(UseCouponCommand command) {
+    public void handleUseCoupon(UseCouponCommandMessage command) {
         marketingDomainService.useOrderCoupon(command.getOrderId(), command.getUsedAt());
     }
 
     @Transactional
-    public void handleReleaseCoupon(ReleaseCouponCommand command) {
+    public void handleReleaseCoupon(ReleaseCouponCommandMessage command) {
         marketingDomainService.releaseOrderCoupon(command.getOrderId(), command.getReason());
     }
 
     @Transactional
-    public void handleRestoreCoupon(RestoreCouponCommand command) {
+    public void handleRestoreCoupon(RestoreCouponCommandMessage command) {
         marketingDomainService.restoreOrderCoupon(
                 command.getRefundId(), command.getOrderId(), command.getReason());
     }

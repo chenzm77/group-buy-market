@@ -2,7 +2,7 @@ package com.github.chenzm77.inventory.infrastructure.adapter.repository;
 
 import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
-import com.github.chenzm77.inventory.infrastructure.dao.StockMapper;
+import com.github.chenzm77.inventory.infrastructure.dao.mapper.StockMapper;
 import com.github.chenzm77.inventory.infrastructure.dao.po.StockPO;
 import org.springframework.stereotype.Repository;
 

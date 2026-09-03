@@ -11,17 +11,18 @@ public interface ProductDomainService {
     /** 加载完整 SPU 聚合；不存在时抛出领域异常。 */
     Spu requireSpu(Long spuId);
 
-    void createSpu(Spu spu);
+    Long createSpu(Spu spu);
 
     void updateSpu(Spu spu);
 
+    void replaceSpuSpecs(Long spuId, List<SpecKey> specKeys);
+
     void deleteSpu(Long spuId);
 
-    void createSku(Sku sku);
+    Long createSku(Sku sku, List<Long> specValueIds);
 
     void updateSku(Sku sku);
 
     void deleteSku(Long skuId);
 
-    void validateSkuSpec(Long spuId, Sku sku, List<SpecKey> specKeys);
 }

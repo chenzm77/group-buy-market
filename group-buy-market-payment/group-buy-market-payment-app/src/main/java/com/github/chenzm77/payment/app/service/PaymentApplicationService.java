@@ -1,8 +1,8 @@
 package com.github.chenzm77.payment.app.service;
 
 import com.github.chenzm77.payment.api.dto.*;
-import com.github.chenzm77.payment.api.event.PaymentRefundedEvent;
-import com.github.chenzm77.payment.api.event.PaymentSucceededEvent;
+import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
+import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;
 import com.github.chenzm77.payment.domain.event.DomainEventPublisher;
 import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;

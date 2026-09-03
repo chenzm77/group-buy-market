@@ -4,11 +4,10 @@
 CREATE TABLE IF NOT EXISTS spu (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'SPU主键',
     name VARCHAR(255) NOT NULL COMMENT '商品名称',
-    description LONGTEXT NULL COMMENT '商品详情描述',
     main_image VARCHAR(1024) NULL COMMENT '商品主图公共访问URL',
-    images JSON NULL COMMENT '商品轮播图URL数组JSON',
-    tags JSON NULL COMMENT '商品标签数组JSON',
-    sales BIGINT NOT NULL DEFAULT 0 COMMENT '商品展示销量',
+    carousel_images JSON NOT NULL COMMENT '商品轮播图URL数组JSON',
+    detail_images JSON NOT NULL COMMENT '商品详情长图URL数组JSON',
+    tags JSON NOT NULL COMMENT '商品标签数组JSON',
     status TINYINT NOT NULL DEFAULT 0 COMMENT '商品状态：0草稿、1已发布、2已下架',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
@@ -20,13 +19,15 @@ CREATE TABLE IF NOT EXISTS sku (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'SKU主键',
     spu_id BIGINT NOT NULL COMMENT '所属SPU ID',
     spec_json JSON NOT NULL COMMENT 'SKU规格组合快照JSON',
+    spec_signature VARCHAR(512) CHARACTER SET ascii NOT NULL COMMENT '规范化规格组合签名',
     price BIGINT NOT NULL COMMENT 'SKU价格（分）',
     image VARCHAR(1024) NULL COMMENT 'SKU图片公共访问URL',
     status TINYINT NOT NULL DEFAULT 1 COMMENT 'SKU状态：0禁用、1启用',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
-    KEY idx_sku_spu_id (spu_id)
+    KEY idx_sku_spu_id (spu_id),
+    UNIQUE KEY uk_sku_spu_spec (spu_id, spec_signature)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SKU商品规格表';
 
 CREATE TABLE IF NOT EXISTS spu_spec_key (
@@ -38,7 +39,8 @@ CREATE TABLE IF NOT EXISTS spu_spec_key (
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
-    KEY idx_spec_key_spu_sort (spu_id, sort_order, id)
+    KEY idx_spec_key_spu_sort (spu_id, sort_order, id),
+    UNIQUE KEY uk_spec_key_spu_name (spu_id, spec_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SPU规格维度表';
 
 CREATE TABLE IF NOT EXISTS spu_spec_value (
@@ -52,7 +54,8 @@ CREATE TABLE IF NOT EXISTS spu_spec_value (
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
     KEY idx_spec_value_spu_sort (spu_id, sort_order, id),
-    KEY idx_spec_value_key_sort (spec_key_id, sort_order, id)
+    KEY idx_spec_value_key_sort (spec_key_id, sort_order, id),
+    UNIQUE KEY uk_spec_value_key_name (spec_key_id, spec_value)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SPU规格值表';
 
 CREATE TABLE IF NOT EXISTS activity (
@@ -96,6 +99,7 @@ CREATE TABLE IF NOT EXISTS product_sales_event_log (
     spu_id BIGINT NOT NULL COMMENT '关联SPU ID',
     create_time BIGINT NOT NULL COMMENT '事件处理时间（Unix秒）',
     PRIMARY KEY (event_id),
+    UNIQUE KEY uk_sales_order_type (order_id, message_type),
     KEY idx_sales_event_order (order_id),
     KEY idx_sales_event_spu (spu_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品销量事件消费去重表';

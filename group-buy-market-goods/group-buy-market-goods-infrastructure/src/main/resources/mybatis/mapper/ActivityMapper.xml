@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityMapper">
+
+    <resultMap id="ActivityResultMap" type="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
+        <id column="id" property="id"/>
+        <result column="spu_id" property="spuId"/>
+        <result column="name" property="name"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="group_size" property="groupSize"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <select id="selectCurrentBySpuId" resultMap="ActivityResultMap">
+        SELECT id, spu_id, name, start_time, end_time, group_size, status, create_time
+        FROM activity
+        WHERE spu_id = #{spuId}
+          AND status = 1
+          AND start_time &lt;= UNIX_TIMESTAMP()
+          AND end_time &gt;= UNIX_TIMESTAMP()
+        LIMIT 1
+    </select>
+
+    <select id="selectById" resultMap="ActivityResultMap">
+        SELECT id, spu_id, name, start_time, end_time, group_size, status, create_time
+        FROM activity
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO activity (id, spu_id, name, start_time, end_time, group_size, status, create_time)
+        VALUES (#{id}, #{spuId}, #{name}, #{startTime}, #{endTime}, #{groupSize}, #{status}, #{createTime})
+    </insert>
+
+    <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
+        UPDATE activity
+        SET name       = #{name},
+            start_time = #{startTime},
+            end_time   = #{endTime},
+            group_size = #{groupSize},
+            status     = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM activity WHERE id = #{id}
+    </delete>
+
+</mapper>

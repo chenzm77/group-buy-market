@@ -2,7 +2,7 @@ package com.github.chenzm77.user.infrastructure.adapter.repository;
 
 import com.github.chenzm77.user.domain.user.repository.IAddressRepository;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
-import com.github.chenzm77.user.infrastructure.dao.IAddressDao;
+import com.github.chenzm77.user.infrastructure.dao.mapper.AddressMapper;
 import com.github.chenzm77.user.infrastructure.dao.po.Address;
 import com.github.chenzm77.user.infrastructure.util.SnowflakeIdGenerator;
 import org.springframework.beans.BeanUtils;
@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 public class AddressRepository implements IAddressRepository {
 
     @Resource
-    private IAddressDao addressDao;
+    private AddressMapper addressDao;
 
     @Resource
     private SnowflakeIdGenerator snowflakeIdGenerator;

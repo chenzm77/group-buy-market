@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 @Mapper
-public interface IUserDao {
+public interface UserMapper {
 
     User selectById(Long id);
 

@@ -1,8 +1,8 @@
 package com.github.chenzm77.goods.app.service;
 
-import com.github.chenzm77.goods.app.message.OrderReadyToShipMessage;
-import com.github.chenzm77.goods.app.message.OrderRefundedMessage;
-import com.github.chenzm77.goods.app.integration.event.ProductSalesChangedEvent;
+import com.github.chenzm77.goods.app.integration.inbound.event.OrderReadyToShipEventMessage;
+import com.github.chenzm77.goods.app.integration.inbound.event.OrderRefundedEventMessage;
+import com.github.chenzm77.goods.app.integration.outbound.event.ProductSalesChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.service.SalesDomainService;
@@ -26,7 +26,7 @@ public class SalesProjectionService {
     private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Transactional
-    public void handleOrderReadyToShip(OrderReadyToShipMessage msg) {
+    public void handleOrderReadyToShip(OrderReadyToShipEventMessage msg) {
         if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getTotalQuantity() == null) {
             throw new IllegalArgumentException("OrderReadyToShip 缺少必填 orderId/spuId/totalQuantity");
         }
@@ -35,7 +35,7 @@ public class SalesProjectionService {
     }
 
     @Transactional
-    public void handleOrderRefunded(OrderRefundedMessage msg) {
+    public void handleOrderRefunded(OrderRefundedEventMessage msg) {
         if (msg == null || msg.getOrderId() == null || msg.getSpuId() == null || msg.getTotalQuantity() == null) {
             throw new IllegalArgumentException("OrderRefunded 缺少必填 orderId/spuId/totalQuantity");
         }

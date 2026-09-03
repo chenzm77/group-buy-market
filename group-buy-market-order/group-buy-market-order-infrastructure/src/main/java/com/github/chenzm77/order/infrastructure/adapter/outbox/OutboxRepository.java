@@ -1,6 +1,6 @@
 package com.github.chenzm77.order.infrastructure.adapter.outbox;
 
-import com.github.chenzm77.order.infrastructure.dao.MqOutboxMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.MqOutboxMapper;
 import com.github.chenzm77.order.infrastructure.dao.po.MqOutboxPO;
 import org.springframework.stereotype.Repository;
 

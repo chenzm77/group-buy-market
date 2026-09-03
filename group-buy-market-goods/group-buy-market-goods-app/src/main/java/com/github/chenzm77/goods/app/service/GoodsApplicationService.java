@@ -6,15 +6,21 @@ import com.github.chenzm77.goods.api.dto.ActivityItemCommandDTO;
 import com.github.chenzm77.goods.api.dto.ActivityItemDTO;
 import com.github.chenzm77.goods.api.dto.ActivityStatsDTO;
 import com.github.chenzm77.goods.api.dto.CouponInfoDTO;
+import com.github.chenzm77.goods.api.dto.CreateSkuCommandDTO;
+import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
-import com.github.chenzm77.goods.api.dto.SkuCommandDTO;
+import com.github.chenzm77.goods.api.dto.ReplaceSpuSpecsCommandDTO;
 import com.github.chenzm77.goods.api.dto.SkuDTO;
+import com.github.chenzm77.goods.api.dto.SkuSpecDTO;
+import com.github.chenzm77.goods.api.dto.SpecKeyDefinitionDTO;
 import com.github.chenzm77.goods.api.dto.SpecKeyDTO;
+import com.github.chenzm77.goods.api.dto.SpecValueDefinitionDTO;
 import com.github.chenzm77.goods.api.dto.SpecValueDTO;
-import com.github.chenzm77.goods.api.dto.SpuCommandDTO;
+import com.github.chenzm77.goods.api.dto.UpdateSkuCommandDTO;
+import com.github.chenzm77.goods.api.dto.UpdateSpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.WaitingTeamDTO;
-import com.github.chenzm77.goods.app.integration.event.ProductChangedEvent;
+import com.github.chenzm77.goods.app.integration.outbound.event.ProductChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
@@ -93,15 +99,22 @@ public class GoodsApplicationService {
     }
 
     @Transactional
-    public void createSpu(SpuCommandDTO request) {
-        productDomainService.createSpu(toSpu(request));
-        publishProductChanged(request.getSpuId(), "SPU_CREATED");
+    public Long createSpu(CreateSpuCommandDTO request) {
+        Long spuId = productDomainService.createSpu(toCreateSpu(request));
+        publishProductChanged(spuId, "SPU_CREATED");
+        return spuId;
     }
 
     @Transactional
-    public void updateSpu(SpuCommandDTO request) {
-        productDomainService.updateSpu(toSpu(request));
+    public void updateSpu(UpdateSpuCommandDTO request) {
+        productDomainService.updateSpu(toUpdateSpu(request));
         publishProductChanged(request.getSpuId(), "SPU_UPDATED");
+    }
+
+    @Transactional
+    public void replaceSpuSpecs(ReplaceSpuSpecsCommandDTO request) {
+        productDomainService.replaceSpuSpecs(request.getSpuId(), toSpecKeys(request.getSpecKeys()));
+        publishProductChanged(request.getSpuId(), "SPU_SPECS_REPLACED");
     }
 
     @Transactional
@@ -111,14 +124,15 @@ public class GoodsApplicationService {
     }
 
     @Transactional
-    public void createSku(SkuCommandDTO request) {
-        productDomainService.createSku(toSku(request));
+    public Long createSku(CreateSkuCommandDTO request) {
+        Long skuId = productDomainService.createSku(toCreateSku(request), request.getSpecValueIds());
         publishProductChanged(request.getSpuId(), "SKU_CREATED");
+        return skuId;
     }
 
     @Transactional
-    public void updateSku(SkuCommandDTO request) {
-        productDomainService.updateSku(toSku(request));
+    public void updateSku(UpdateSkuCommandDTO request) {
+        productDomainService.updateSku(toUpdateSku(request));
         publishProductChanged(request.getSpuId(), "SKU_UPDATED");
     }
 
@@ -174,42 +188,49 @@ public class GoodsApplicationService {
                 event, String.valueOf(spuId), null, String.valueOf(spuId));
     }
 
-    private Spu toSpu(SpuCommandDTO request) {
+    private Spu toCreateSpu(CreateSpuCommandDTO request) {
         return Spu.builder()
-                .id(request.getSpuId())
                 .name(request.getSpuName())
-                .description(request.getDescription())
                 .mainImage(request.getMainImage())
-                .images(request.getImages())
+                .carouselImages(request.getCarouselImages())
+                .detailImages(request.getDetailImages())
                 .tags(request.getTags())
-                .status(request.getStatus())
-                .specKeys(toSpecKeys(request.getSpecKeys(), request.getSpuId()))
+                .specKeys(toSpecKeys(request.getSpecKeys()))
                 .build();
     }
 
-    private List<SpecKey> toSpecKeys(List<SpecKeyDTO> specKeyDTOs, Long spuId) {
+    private Spu toUpdateSpu(UpdateSpuCommandDTO request) {
+        return Spu.builder()
+                .id(request.getSpuId())
+                .name(request.getSpuName())
+                .mainImage(request.getMainImage())
+                .carouselImages(request.getCarouselImages())
+                .detailImages(request.getDetailImages())
+                .tags(request.getTags())
+                .status(request.getStatus())
+                .build();
+    }
+
+    private List<SpecKey> toSpecKeys(List<SpecKeyDefinitionDTO> specKeyDTOs) {
         if (specKeyDTOs == null) {
             return Collections.emptyList();
         }
         return specKeyDTOs.stream()
                 .map(dto -> SpecKey.builder()
-                        .spuId(spuId)
                         .specName(dto.getSpecName())
                         .imageEnabled(dto.getImageEnabled())
                         .sortOrder(dto.getSortOrder())
-                        .values(toSpecValues(dto.getValues(), spuId, dto.getSpecKeyId()))
+                        .values(toSpecValues(dto.getValues()))
                         .build())
                 .collect(Collectors.toList());
     }
 
-    private List<SpecValue> toSpecValues(List<SpecValueDTO> specValueDTOs, Long spuId, Long specKeyId) {
+    private List<SpecValue> toSpecValues(List<SpecValueDefinitionDTO> specValueDTOs) {
         if (specValueDTOs == null) {
             return Collections.emptyList();
         }
         return specValueDTOs.stream()
                 .map(dto -> SpecValue.builder()
-                        .spuId(spuId)
-                        .specKeyId(specKeyId)
                         .specValue(dto.getSpecValue())
                         .image(dto.getImage())
                         .sortOrder(dto.getSortOrder())
@@ -217,11 +238,19 @@ public class GoodsApplicationService {
                 .collect(Collectors.toList());
     }
 
-    private Sku toSku(SkuCommandDTO request) {
+    private Sku toCreateSku(CreateSkuCommandDTO request) {
+        return Sku.builder()
+                .spuId(request.getSpuId())
+                .price(request.getPrice())
+                .image(request.getImage())
+                .status(request.getStatus())
+                .build();
+    }
+
+    private Sku toUpdateSku(UpdateSkuCommandDTO request) {
         return Sku.builder()
                 .id(request.getSkuId())
                 .spuId(request.getSpuId())
-                .specJson(request.getSpecJson())
                 .price(request.getPrice())
                 .image(request.getImage())
                 .status(request.getStatus())
@@ -266,9 +295,9 @@ public class GoodsApplicationService {
         return ProductDetailDTO.builder()
                 .spuId(spu.getId())
                 .spuName(spu.getName())
-                .description(spu.getDescription())
                 .mainImage(spu.getMainImage())
-                .images(spu.getImages())
+                .carouselImages(spu.getCarouselImages())
+                .detailImages(spu.getDetailImages())
                 .tags(spu.getTags())
                 .sales(result.getSales())
                 .status(spu.getStatus())
@@ -373,7 +402,15 @@ public class GoodsApplicationService {
                     Integer available = st == null ? null : st.getAvailableStock();
                     return SkuDTO.builder()
                             .skuId(sku.getId())
-                            .specJson(sku.getSpecJson())
+                            .specs(sku.getSpecs() == null ? Collections.emptyList()
+                                : sku.getSpecs().stream()
+                                    .map(spec -> SkuSpecDTO.builder()
+                                        .specKeyId(spec.getSpecKeyId())
+                                        .specName(spec.getSpecName())
+                                        .specValueId(spec.getSpecValueId())
+                                        .specValue(spec.getSpecValue())
+                                        .build())
+                                    .collect(Collectors.toList()))
                             .price(sku.getPrice())
                             .image(sku.getImage())
                             .status(sku.getStatus())

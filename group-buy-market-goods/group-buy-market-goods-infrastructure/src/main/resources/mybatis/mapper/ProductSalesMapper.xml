@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.goods.infrastructure.dao.mapper.ProductSalesMapper">
+
+    <select id="selectBySpuId" resultType="com.github.chenzm77.goods.infrastructure.dao.po.ProductSalesStatsPO">
+        SELECT spu_id AS spuId, effective_sale_quantity AS effectiveSaleQuantity,
+               refunded_quantity AS refundedQuantity, version, update_time AS updateTime
+        FROM product_sales_stats WHERE spu_id = #{spuId}
+    </select>
+
+    <insert id="applyDelta">
+        INSERT INTO product_sales_stats
+            (spu_id, effective_sale_quantity, refunded_quantity, version, update_time)
+        VALUES
+            (#{spuId}, #{effectiveDelta}, #{refundedDelta}, 1, #{updateTime})
+        ON DUPLICATE KEY UPDATE
+            effective_sale_quantity = effective_sale_quantity + VALUES(effective_sale_quantity),
+            refunded_quantity = refunded_quantity + VALUES(refunded_quantity),
+            version = version + 1,
+            update_time = VALUES(update_time)
+    </insert>
+
+    <insert id="insertEventLog">
+        INSERT IGNORE INTO product_sales_event_log (event_id, message_type, order_id, spu_id, create_time)
+        VALUES (#{eventId}, #{messageType}, #{orderId}, #{spuId}, #{createTime})
+    </insert>
+
+</mapper>

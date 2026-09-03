@@ -2,8 +2,8 @@ package com.github.chenzm77.groupbuy.infrastructure.adapter.repository;
 
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
-import com.github.chenzm77.groupbuy.infrastructure.dao.TeamMapper;
-import com.github.chenzm77.groupbuy.infrastructure.dao.TeamMemberMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMemberMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupTeamPO;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO;
 import org.junit.jupiter.api.Test;

@@ -2,7 +2,7 @@ package com.github.chenzm77.groupbuy.infrastructure.adapter.repository;
 
 import com.github.chenzm77.groupbuy.domain.reservation.model.aggregate.GroupOrderReservation;
 import com.github.chenzm77.groupbuy.domain.reservation.repository.GroupOrderReservationRepository;
-import com.github.chenzm77.groupbuy.infrastructure.dao.TeamMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO;
 import org.springframework.stereotype.Repository;
 

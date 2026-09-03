@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.infrastructure.adapter.repository;
 
 import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCoupon;
 import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRepository;
-import com.github.chenzm77.marketing.infrastructure.dao.MarketingMapper;
+import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO;
 import org.springframework.stereotype.Repository;
 import org.springframework.dao.DuplicateKeyException;

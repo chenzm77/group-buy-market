@@ -2,7 +2,7 @@ package com.github.chenzm77.inventory.infrastructure.adapter.repository;
 
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
-import com.github.chenzm77.inventory.infrastructure.dao.ActivityQuotaMapper;
+import com.github.chenzm77.inventory.infrastructure.dao.mapper.ActivityQuotaMapper;
 import com.github.chenzm77.inventory.infrastructure.dao.po.ActivityQuotaPO;
 import org.springframework.stereotype.Repository;
 

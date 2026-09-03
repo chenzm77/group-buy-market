@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.infrastructure.adapter.repository;
 
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.CouponTemplate;
 import com.github.chenzm77.marketing.domain.coupon.repository.CouponTemplateRepository;
-import com.github.chenzm77.marketing.infrastructure.dao.MarketingMapper;
+import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.CouponTemplatePO;
 import org.springframework.stereotype.Repository;
 

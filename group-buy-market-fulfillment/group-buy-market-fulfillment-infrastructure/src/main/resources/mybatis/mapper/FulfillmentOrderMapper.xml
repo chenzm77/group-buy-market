@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.fulfillment.infrastructure.dao.mapper.FulfillmentOrderMapper">
+    <resultMap id="FulfillmentOrderMap" type="com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="user_id" property="userId"/>
+        <result column="address_snapshot" property="addressSnapshot"/>
+        <result column="status" property="status"/>
+        <result column="logistics_company" property="logisticsCompany"/>
+        <result column="logistics_no" property="logisticsNo"/>
+        <result column="ship_time" property="shipTime"/>
+        <result column="receive_time" property="receiveTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    <select id="selectByOrderId" resultMap="FulfillmentOrderMap">select * from t_fulfillment_order where order_id = #{orderId} limit 1</select>
+    <insert id="insert" parameterType="com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO" useGeneratedKeys="true" keyProperty="id">
+        insert into t_fulfillment_order(order_id,user_id,address_snapshot,status,logistics_company,logistics_no,ship_time,receive_time,create_time,update_time)
+        values(#{orderId},#{userId},#{addressSnapshot},#{status},#{logisticsCompany},#{logisticsNo},#{shipTime},#{receiveTime},#{createTime},#{updateTime})
+    </insert>
+    <update id="update" parameterType="com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO">
+        update t_fulfillment_order set status=#{status},logistics_company=#{logisticsCompany},logistics_no=#{logisticsNo},ship_time=#{shipTime},receive_time=#{receiveTime},update_time=#{updateTime} where id=#{id}
+    </update>
+</mapper>

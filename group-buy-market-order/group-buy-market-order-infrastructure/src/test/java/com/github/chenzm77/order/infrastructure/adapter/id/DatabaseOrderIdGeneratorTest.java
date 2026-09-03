@@ -1,6 +1,6 @@
 package com.github.chenzm77.order.infrastructure.adapter.id;
 
-import com.github.chenzm77.order.infrastructure.dao.OrderIdAllocMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.OrderIdAllocMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

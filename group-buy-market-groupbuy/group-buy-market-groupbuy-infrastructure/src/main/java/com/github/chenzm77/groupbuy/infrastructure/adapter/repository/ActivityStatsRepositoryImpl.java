@@ -2,7 +2,7 @@ package com.github.chenzm77.groupbuy.infrastructure.adapter.repository;
 
 import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
 import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
-import com.github.chenzm77.groupbuy.infrastructure.dao.ActivityStatsMapper;
+import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.ActivityStatsMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.ActivityStatsPO;
 import org.springframework.stereotype.Repository;
 

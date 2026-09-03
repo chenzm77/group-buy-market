@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.trigger.mq;
 
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.trigger.mq.message.TeamClosedMessage;
+import com.github.chenzm77.order.trigger.mq.message.TeamClosedEventMessage;
 import com.github.chenzm77.order.types.common.Constants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -26,13 +26,13 @@ import java.util.stream.Collectors;
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_CLOSED,
         consumerGroup = "order-team-closed-v2")
-public class TeamTimeoutConsumer implements RocketMQListener<TeamClosedMessage> {
+public class TeamClosedEventConsumer implements RocketMQListener<TeamClosedEventMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
     @Override
-    public void onMessage(TeamClosedMessage m) {
+    public void onMessage(TeamClosedEventMessage m) {
         List<Long> cancelIds = distinctNonNull(m.getCancelOrderIds());
         List<Long> refundIds = distinctNonNull(m.getRefundOrderIds());
 

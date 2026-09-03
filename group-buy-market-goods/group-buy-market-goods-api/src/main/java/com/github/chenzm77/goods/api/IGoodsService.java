@@ -10,15 +10,17 @@ public interface IGoodsService {
     /** v2.1：搜索索引专用快照（不调用 groupbuy/marketing/inventory） */
     ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request);
 
-    void createSpu(SpuCommandDTO request);
+    Long createSpu(CreateSpuCommandDTO request);
 
-    void updateSpu(SpuCommandDTO request);
+    void updateSpu(UpdateSpuCommandDTO request);
+
+    void replaceSpuSpecs(ReplaceSpuSpecsCommandDTO request);
 
     void deleteSpu(IdCommandDTO request);
 
-    void createSku(SkuCommandDTO request);
+    Long createSku(CreateSkuCommandDTO request);
 
-    void updateSku(SkuCommandDTO request);
+    void updateSku(UpdateSkuCommandDTO request);
 
     void deleteSku(IdCommandDTO request);
 

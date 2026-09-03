@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.infrastructure.adapter.id;
 
 import com.github.chenzm77.order.app.port.OrderIdGenerator;
-import com.github.chenzm77.order.infrastructure.dao.OrderIdAllocMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.OrderIdAllocMapper;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;

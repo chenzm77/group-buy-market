@@ -2,7 +2,7 @@ package com.github.chenzm77.user.infrastructure.adapter.repository;
 
 import com.github.chenzm77.user.domain.user.repository.IUserRepository;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
-import com.github.chenzm77.user.infrastructure.dao.IUserDao;
+import com.github.chenzm77.user.infrastructure.dao.mapper.UserMapper;
 import com.github.chenzm77.user.infrastructure.dao.po.User;
 import com.github.chenzm77.user.infrastructure.util.SnowflakeIdGenerator;
 import org.springframework.beans.BeanUtils;
@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 public class UserRepository implements IUserRepository {
 
     @Resource
-    private IUserDao userDao;
+    private UserMapper userDao;
 
     @Resource
     private SnowflakeIdGenerator snowflakeIdGenerator;

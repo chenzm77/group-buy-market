@@ -3,7 +3,7 @@ package com.github.chenzm77.goods.infrastructure.adapter.repository;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.model.entity.SalesEventLog;
 import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
-import com.github.chenzm77.goods.infrastructure.dao.ProductSalesMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.ProductSalesMapper;
 import com.github.chenzm77.goods.infrastructure.dao.po.ProductSalesStatsPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SalesEventLogPO;
 import org.springframework.stereotype.Repository;

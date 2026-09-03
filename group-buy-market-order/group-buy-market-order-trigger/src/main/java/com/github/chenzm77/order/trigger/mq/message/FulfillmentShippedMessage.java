@@ -15,7 +15,7 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class FulfillmentShippedMessage implements Serializable {
+public class FulfillmentShippedEventMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;

@@ -2,7 +2,7 @@ package com.github.chenzm77.payment.infrastructure.adapter.repository;
 
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderRepository;
-import com.github.chenzm77.payment.infrastructure.dao.PaymentOrderMapper;
+import com.github.chenzm77.payment.infrastructure.dao.mapper.PaymentOrderMapper;
 import com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO;
 import org.springframework.stereotype.Repository;
 

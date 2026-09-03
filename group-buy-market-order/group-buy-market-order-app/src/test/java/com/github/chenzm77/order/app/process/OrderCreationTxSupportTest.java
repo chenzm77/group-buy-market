@@ -1,6 +1,6 @@
 package com.github.chenzm77.order.app.process;
 
-import com.github.chenzm77.order.app.message.OrderCreationAbortedMessage;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderCreationAbortedEvent;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
@@ -52,7 +52,7 @@ class OrderCreationTxSupportTest {
         verify(messagePublisher).publish(eq(Constants.MqTopic.ORDER_EVENT),
                 eq(Constants.MqTag.ORDER_CREATION_ABORTED), payload.capture(),
                 eq("10001"), eq("OrderCreationAborted:10001"), isNull());
-        OrderCreationAbortedMessage message = (OrderCreationAbortedMessage) payload.getValue();
+        OrderCreationAbortedEvent message = (OrderCreationAbortedEvent) payload.getValue();
         assertEquals(Long.valueOf(10001L), message.getOrderId());
         assertEquals(Long.valueOf(300L), message.getActivityId());
     }

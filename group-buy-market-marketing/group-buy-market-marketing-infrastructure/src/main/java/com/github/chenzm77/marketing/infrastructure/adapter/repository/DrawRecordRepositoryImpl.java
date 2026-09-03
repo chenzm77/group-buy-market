@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.infrastructure.adapter.repository;
 
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
 import com.github.chenzm77.marketing.domain.lottery.repository.DrawRecordRepository;
-import com.github.chenzm77.marketing.infrastructure.dao.MarketingMapper;
+import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.DrawRecordPO;
 import org.springframework.stereotype.Repository;
 

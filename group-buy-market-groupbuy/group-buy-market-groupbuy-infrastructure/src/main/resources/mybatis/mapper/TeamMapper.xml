@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMapper">
+
+    <resultMap id="TeamResult" type="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupTeamPO">
+        <id column="id" property="id"/>
+        <result column="activity_id" property="activityId"/>
+        <result column="spu_id" property="spuId"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="leader_user_id" property="leaderUserId"/>
+        <result column="target_count" property="targetCount"/>
+        <result column="locked_count" property="lockedCount"/>
+        <result column="paid_count" property="paidCount"/>
+        <result column="refund_count" property="refundCount"/>
+        <result column="has_refund_after_success" property="hasRefundAfterSuccess"/>
+        <result column="status" property="status"/>
+        <result column="expire_time" property="expireTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="TeamResult">
+        SELECT * FROM t_group_team WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="TeamResult">
+        SELECT * FROM t_group_team WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_group_team (activity_id, spu_id, sku_id, leader_user_id, target_count, locked_count, paid_count,
+          refund_count, has_refund_after_success, status, expire_time, version, create_time, update_time)
+        VALUES (#{activityId}, #{spuId}, #{skuId}, #{leaderUserId}, #{targetCount}, #{lockedCount}, #{paidCount},
+          #{refundCount}, #{hasRefundAfterSuccess}, #{status}, #{expireTime}, #{version}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="casOccupySeat">
+        UPDATE t_group_team SET locked_count = locked_count + 1
+        WHERE id = #{teamId} AND locked_count &lt; #{targetCount}
+    </update>
+
+    <update id="casOccupySeatForOrder">
+        UPDATE t_group_team
+        SET locked_count = locked_count + 1, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'FORMING'
+          AND locked_count &lt; #{targetCount} AND version = #{expectedVersion}
+    </update>
+
+    <update id="releaseSeat">
+        UPDATE t_group_team SET locked_count = locked_count - 1
+        WHERE id = #{teamId} AND locked_count &gt; 0
+    </update>
+
+    <update id="releaseSeatForOrder">
+        UPDATE t_group_team
+        SET locked_count = locked_count - 1, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'FORMING'
+          AND locked_count &gt; 0 AND version = #{expectedVersion}
+    </update>
+
+    <update id="confirmLeaderTeam">
+        UPDATE t_group_team
+        SET status = 'FORMING', expire_time = #{expireTime}, version = version + 1,
+            update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'WAIT_LEADER_ORDER' AND version = #{expectedVersion}
+    </update>
+
+    <update id="cancelLeaderTeam">
+        UPDATE t_group_team
+        SET status = 'CANCELED', version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'WAIT_LEADER_ORDER' AND version = #{expectedVersion}
+    </update>
+
+    <update id="casUpdateStatus">
+        UPDATE t_group_team SET status = #{toStatus} WHERE id = #{teamId} AND status = #{fromStatus}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE t_group_team SET status = #{status} WHERE id = #{teamId}
+    </update>
+
+    <update id="casMemberPaid">
+        UPDATE t_group_team SET paid_count = paid_count + 1,
+          status = CASE WHEN paid_count + 1 >= target_count THEN 'SUCCESS' ELSE status END,
+          version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'FORMING' AND paid_count &lt; #{targetCount}
+    </update>
+
+    <update id="releasePaidSeat">
+        UPDATE t_group_team
+        SET paid_count = paid_count - 1, locked_count = locked_count - 1,
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'FORMING' AND paid_count &gt; 0 AND locked_count &gt; 0
+    </update>
+
+    <update id="recordRefundAfterSuccess">
+        UPDATE t_group_team
+        SET refund_count = refund_count + 1, has_refund_after_success = 1,
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{teamId} AND status = 'SUCCESS'
+    </update>
+
+    <select id="selectActivityGroupStats" resultType="map">
+        SELECT COUNT(*) AS successTeamCount,
+               COALESCE(SUM(paid_count), 0) AS successPeopleCount
+        FROM t_group_team
+        WHERE activity_id = #{activityId} AND status = 'SUCCESS'
+    </select>
+
+    <select id="selectByIds" resultMap="TeamResult">
+        SELECT * FROM t_group_team WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectTimeoutTeams" resultMap="TeamResult">
+        SELECT * FROM t_group_team WHERE status IN ('WAIT_LEADER_ORDER','FORMING')
+          AND expire_time &lt; #{nowSeconds}
+    </select>
+
+    <update id="batchUpdateMemberStatus">
+        UPDATE t_group_team_member SET status = #{toStatus}, version = version + 1,
+          update_time = UNIX_TIMESTAMP()
+        WHERE team_id = #{teamId} AND status = #{fromStatus}
+    </update>
+
+    <!-- GroupOrderReservation (TCC) -->
+    <select id="selectGroupOrderReservationByOrderId" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO">
+        SELECT * FROM t_group_order_reservation WHERE order_id = #{orderId}
+    </select>
+    <select id="selectGroupOrderReservationByOrderIdForUpdate" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO">
+        SELECT * FROM t_group_order_reservation WHERE order_id = #{orderId} FOR UPDATE
+    </select>
+    <insert id="insertGroupOrderReservation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_group_order_reservation
+            (order_id, spu_id, activity_id, user_id, group_action, target_team_id, target_count, expire_seconds,
+             team_id, team_member_id, resource_fingerprint, status, cancel_reason, version, create_time, update_time)
+        VALUES
+            (#{orderId}, #{spuId}, #{activityId}, #{userId}, #{groupAction}, #{targetTeamId}, #{targetCount}, #{expireSeconds},
+             #{teamId}, #{teamMemberId}, #{resourceFingerprint}, #{status}, #{cancelReason}, #{version}, #{createTime}, #{updateTime})
+    </insert>
+    <update id="bindGroupOrderReservationResources">
+        UPDATE t_group_order_reservation
+        SET team_id = #{teamId}, team_member_id = #{teamMemberId},
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND status = 'TRIED' AND team_id IS NULL AND team_member_id IS NULL
+          AND version = #{expectedVersion}
+    </update>
+    <update id="updateGroupOrderReservationStatusCas">
+        UPDATE t_group_order_reservation
+        SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+    </update>
+    <select id="selectGroupOrderReservationTriedBefore" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO">
+        SELECT * FROM t_group_order_reservation
+        WHERE status = 'TRIED' AND create_time &lt; #{beforeSeconds}
+        ORDER BY create_time ASC LIMIT #{limit}
+    </select>
+</mapper>

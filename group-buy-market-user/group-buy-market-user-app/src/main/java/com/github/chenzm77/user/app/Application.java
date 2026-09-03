@@ -1,12 +1,10 @@
 package com.github.chenzm77.user.app;
 
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
-import org.springframework.beans.factory.annotation.Configurable;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
-@Configurable
+@SpringBootApplication(scanBasePackages = "com.github.chenzm77.user")
 @EnableDubbo
 public class Application {
 

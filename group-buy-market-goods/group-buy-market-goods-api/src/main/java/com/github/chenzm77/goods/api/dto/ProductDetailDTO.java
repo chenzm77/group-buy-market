@@ -17,9 +17,9 @@ public class ProductDetailDTO implements Serializable {
 
     private Long spuId;
     private String spuName;
-    private String description;
     private String mainImage;
-    private List<String> images;
+    private List<String> carouselImages;
+    private List<String> detailImages;
     private List<String> tags;
     private Long sales;
     private Integer status;

@@ -1,19 +1,25 @@
 package com.github.chenzm77.goods.infrastructure.adapter.repository;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
+import com.github.chenzm77.goods.domain.product.model.valueobject.SkuSpec;
 import com.github.chenzm77.goods.domain.product.repository.ProductRepository;
-import com.github.chenzm77.goods.infrastructure.dao.SkuMapper;
-import com.github.chenzm77.goods.infrastructure.dao.SpecKeyMapper;
-import com.github.chenzm77.goods.infrastructure.dao.SpecValueMapper;
-import com.github.chenzm77.goods.infrastructure.dao.SpuMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.SkuMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.SpecKeyMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.SpecValueMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.SpuMapper;
 import com.github.chenzm77.goods.infrastructure.dao.po.SkuPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpecKeyPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpuPO;
+import com.github.chenzm77.goods.types.enums.ResponseCode;
+import com.github.chenzm77.goods.types.exception.AppException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -49,17 +55,21 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
+    public Sku findSkuById(Long skuId) {
+        SkuPO po = skuMapper.selectById(skuId);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
     public void save(Spu spu) {
-        spuMapper.insert(toPO(spu));
+        SpuPO spuPO = toPO(spu);
+        spuMapper.insert(spuPO);
+        spu.setId(spuPO.getId());
+        saveSpecKeys(spu.getId(), spu.getSpecKeys());
         if (spu.getSkus() != null) {
-            spu.getSkus().forEach(sku -> skuMapper.insert(toPO(sku)));
-        }
-        if (spu.getSpecKeys() != null) {
-            spu.getSpecKeys().forEach(specKey -> {
-                specKeyMapper.insert(toPO(specKey));
-                if (specKey.getValues() != null) {
-                    specKey.getValues().forEach(specValue -> specValueMapper.insert(toPO(specValue)));
-                }
+            spu.getSkus().forEach(sku -> {
+                sku.setSpuId(spu.getId());
+                saveSku(sku);
             });
         }
     }
@@ -76,7 +86,14 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public void saveSku(Sku sku) {
-        skuMapper.insert(toPO(sku));
+        SkuPO po = toPO(sku);
+        try {
+            skuMapper.insert(po);
+        } catch (DuplicateKeyException duplicate) {
+            throw new AppException(ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
+                    ResponseCode.SKU_SPEC_DUPLICATED.getInfo());
+        }
+        sku.setId(po.getId());
     }
 
     @Override
@@ -93,11 +110,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         return Spu.builder()
                 .id(po.getId())
                 .name(po.getName())
-                .description(po.getDescription())
                 .mainImage(po.getMainImage())
-                .images(parseList(po.getImages()))
+            .carouselImages(parseList(po.getCarouselImages()))
+            .detailImages(parseList(po.getDetailImages()))
                 .tags(parseList(po.getTags()))
-                .sales(po.getSales())
                 .status(po.getStatus())
                 .createTime(po.getCreateTime())
                 .updateTime(po.getUpdateTime())
@@ -109,11 +125,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         return Spu.builder()
                 .id(po.getId())
                 .name(po.getName())
-                .description(po.getDescription())
                 .mainImage(po.getMainImage())
-                .images(parseList(po.getImages()))
+            .carouselImages(parseList(po.getCarouselImages()))
+            .detailImages(parseList(po.getDetailImages()))
                 .tags(parseList(po.getTags()))
-                .sales(po.getSales())
                 .status(po.getStatus())
                 .createTime(po.getCreateTime())
                 .updateTime(po.getUpdateTime())
@@ -126,10 +141,13 @@ public class ProductRepositoryImpl implements ProductRepository {
         return Sku.builder()
                 .id(po.getId())
                 .spuId(po.getSpuId())
-                .specJson(po.getSpecJson())
+                .specs(parseSkuSpecs(po.getSpecJson()))
+                .specSignature(po.getSpecSignature())
                 .price(po.getPrice())
                 .image(po.getImage())
                 .status(po.getStatus())
+                .createTime(po.getCreateTime())
+                .updateTime(po.getUpdateTime())
                 .build();
     }
 
@@ -137,11 +155,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         SpuPO po = new SpuPO();
         po.setId(spu.getId());
         po.setName(spu.getName());
-        po.setDescription(spu.getDescription());
         po.setMainImage(spu.getMainImage());
-        po.setImages(JSON.toJSONString(spu.getImages()));
-        po.setTags(JSON.toJSONString(spu.getTags()));
-        po.setSales(spu.getSales());
+        po.setCarouselImages(toJsonArray(spu.getCarouselImages()));
+        po.setDetailImages(toJsonArray(spu.getDetailImages()));
+        po.setTags(toJsonArray(spu.getTags()));
         po.setStatus(spu.getStatus());
         po.setCreateTime(spu.getCreateTime());
         po.setUpdateTime(spu.getUpdateTime());
@@ -152,10 +169,13 @@ public class ProductRepositoryImpl implements ProductRepository {
         SkuPO po = new SkuPO();
         po.setId(sku.getId());
         po.setSpuId(sku.getSpuId());
-        po.setSpecJson(sku.getSpecJson());
+        po.setSpecJson(JSON.toJSONString(sku.getSpecs() == null ? Collections.emptyList() : sku.getSpecs()));
+        po.setSpecSignature(sku.getSpecSignature());
         po.setPrice(sku.getPrice());
         po.setImage(sku.getImage());
         po.setStatus(sku.getStatus());
+        po.setCreateTime(sku.getCreateTime());
+        po.setUpdateTime(sku.getUpdateTime());
         return po;
     }
 
@@ -172,12 +192,21 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
-    public void saveSpecKeys(List<SpecKey> specKeys) {
+    public void saveSpecKeys(Long spuId, List<SpecKey> specKeys) {
         if (specKeys != null) {
             specKeys.forEach(specKey -> {
-                specKeyMapper.insert(toPO(specKey));
+                specKey.setSpuId(spuId);
+                SpecKeyPO keyPO = toPO(specKey);
+                specKeyMapper.insert(keyPO);
+                specKey.setId(keyPO.getId());
                 if (specKey.getValues() != null) {
-                    specKey.getValues().forEach(specValue -> specValueMapper.insert(toPO(specValue)));
+                    specKey.getValues().forEach(specValue -> {
+                        specValue.setSpuId(spuId);
+                        specValue.setSpecKeyId(specKey.getId());
+                        SpecValuePO valuePO = toPO(specValue);
+                        specValueMapper.insert(valuePO);
+                        specValue.setId(valuePO.getId());
+                    });
                 }
             });
         }
@@ -250,5 +279,29 @@ public class ProductRepositoryImpl implements ProductRepository {
             return Collections.emptyList();
         }
         return JSON.parseArray(json, String.class);
+    }
+
+    private List<SkuSpec> parseSkuSpecs(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        JSONArray array = JSON.parseArray(json);
+        return array.stream().map(value -> {
+            JSONObject item = (JSONObject) value;
+            return SkuSpec.builder()
+                    .specKeyId(firstNonNull(item.getLong("specKeyId"), item.getLong("keyId")))
+                    .specName(firstNonNull(item.getString("specName"), item.getString("keyName")))
+                    .specValueId(firstNonNull(item.getLong("specValueId"), item.getLong("valueId")))
+                    .specValue(firstNonNull(item.getString("specValue"), item.getString("valueName")))
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    private <T> T firstNonNull(T preferred, T legacy) {
+        return preferred != null ? preferred : legacy;
+    }
+
+    private String toJsonArray(List<String> values) {
+        return JSON.toJSONString(values == null ? Collections.emptyList() : values);
     }
 }

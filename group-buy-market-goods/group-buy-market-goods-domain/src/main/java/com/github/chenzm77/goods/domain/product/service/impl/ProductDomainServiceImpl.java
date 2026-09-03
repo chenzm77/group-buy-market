@@ -4,16 +4,17 @@ import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
+import com.github.chenzm77.goods.domain.product.model.valueobject.SkuSpec;
 import com.github.chenzm77.goods.domain.product.repository.ProductRepository;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
 import com.github.chenzm77.goods.types.exception.AppException;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,15 +36,42 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     }
 
     @Override
-    public void createSpu(Spu spu) {
+    public Long createSpu(Spu spu) {
+        validateSpecDefinitions(spu.getSpecKeys());
         spu.create();
         productRepository.save(spu);
+        return spu.getId();
     }
 
     @Override
     public void updateSpu(Spu spu) {
-        spu.touch();
+        if (spu == null || spu.getId() == null) {
+            throw new IllegalArgumentException("更新 SPU 缺少 spuId");
+        }
+        Spu existing = requireSpu(spu.getId());
+        spu.update();
+        if (spu.getStatus() == 1) {
+            if (spu.getMainImage() == null) {
+                throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(), "SPU 配置主图后才能发布");
+            }
+            if (existing.getSkus() == null || existing.getSkus().stream().noneMatch(Sku::isEnabled)) {
+                throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
+                        "SPU 至少有一个启用 SKU 才能发布");
+            }
+        }
         productRepository.update(spu);
+    }
+
+    @Override
+    public void replaceSpuSpecs(Long spuId, List<SpecKey> specKeys) {
+        Spu spu = requireSpu(spuId);
+        if (spu.getSkus() != null && !spu.getSkus().isEmpty()) {
+            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "SPU 已创建 SKU，不能再替换规格结构");
+        }
+        validateSpecDefinitions(specKeys);
+        productRepository.deleteSpecKeysBySpuId(spuId);
+        productRepository.saveSpecKeys(spuId, specKeys);
     }
 
     @Override
@@ -52,144 +80,174 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     }
 
     @Override
-    public void createSku(Sku sku) {
+    public Long createSku(Sku sku, List<Long> specValueIds) {
+        validateSkuPriceAndStatus(sku, false);
+        Spu spu = requireSpu(sku.getSpuId());
         List<SpecKey> specKeys = productRepository.querySpecKeysBySpuId(sku.getSpuId());
-        validateSkuSpec(sku.getSpuId(), sku, specKeys);
+        configureSkuSpecs(sku, specValueIds, specKeys);
+        assertSpecCombinationUnique(spu, sku);
         if (sku.getImage() == null || sku.getImage().isEmpty()) {
-            sku.setImage(findDefaultImage(sku.getSpuId(), sku.getSpecJson(), specKeys));
+            sku.setImage(findDefaultImage(sku.getSpuId(), sku.getSpecs(), specKeys));
         }
+        sku.create();
         productRepository.saveSku(sku);
+        return sku.getId();
     }
 
     @Override
     public void updateSku(Sku sku) {
-        List<SpecKey> specKeys = productRepository.querySpecKeysBySpuId(sku.getSpuId());
-        validateSkuSpec(sku.getSpuId(), sku, specKeys);
-        if (sku.getImage() == null || sku.getImage().isEmpty()) {
-            sku.setImage(findDefaultImage(sku.getSpuId(), sku.getSpecJson(), specKeys));
+        if (sku == null || sku.getId() == null || sku.getSpuId() == null) {
+            throw new IllegalArgumentException("更新 SKU 缺少 skuId/spuId");
         }
+        Sku existing = productRepository.findSkuById(sku.getId());
+        if (existing == null || !sku.getSpuId().equals(existing.getSpuId())) {
+            throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), ResponseCode.SKU_NOT_FOUND.getInfo());
+        }
+        sku.setSpecs(existing.getSpecs());
+        sku.setSpecSignature(existing.getSpecSignature());
+        sku.setCreateTime(existing.getCreateTime());
+        sku.setPrice(sku.getPrice() == null ? existing.getPrice() : sku.getPrice());
+        sku.setImage(sku.getImage() == null ? existing.getImage() : sku.getImage());
+        sku.setStatus(sku.getStatus() == null ? existing.getStatus() : sku.getStatus());
+        validateSkuPriceAndStatus(sku, true);
+        sku.touch();
         productRepository.updateSku(sku);
     }
 
-    @Override
-    public void validateSkuSpec(Long spuId, Sku sku, List<SpecKey> specKeys) {
+    private void configureSkuSpecs(Sku sku, List<Long> specValueIds, List<SpecKey> specKeys) {
+        List<Long> selectedValueIds = specValueIds == null ? Collections.emptyList() : specValueIds;
         if (specKeys == null || specKeys.isEmpty()) {
+            if (!selectedValueIds.isEmpty()) {
+                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "无规格 SPU 不能选择规格值");
+            }
+            sku.setSpecs(Collections.emptyList());
+            sku.setSpecSignature("DEFAULT");
             return;
         }
 
-        String specJson = sku.getSpecJson();
-        if (specJson == null || specJson.trim().isEmpty()) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), ResponseCode.SKU_SPEC_INVALID.getInfo());
+        Set<Long> selectedValueIdSet = new HashSet<>(selectedValueIds);
+        if (selectedValueIdSet.size() != selectedValueIds.size()) {
+            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "规格值不能重复选择");
         }
 
-        JSONArray specArray;
-        try {
-            specArray = JSON.parseArray(specJson);
-        } catch (Exception e) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "specJson格式非法");
-        }
-
-        if (specArray == null || specArray.isEmpty()) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "specJson不能为空");
-        }
-
-        Set<Long> keyIdSet = specKeys.stream().map(SpecKey::getId).collect(Collectors.toSet());
-        for (int i = 0; i < specArray.size(); i++) {
-            JSONObject specObj = specArray.getJSONObject(i);
-            Long keyId = specObj.getLong("keyId");
-            Long valueId = specObj.getLong("valueId");
-
-            if (keyId == null || !keyIdSet.contains(keyId)) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "specJson中keyId=" + keyId + "不属于当前SPU");
-            }
-
-            SpecKey specKey = specKeys.stream().filter(k -> k.getId().equals(keyId)).findFirst().orElse(null);
-            if (specKey == null || specKey.getValues() == null) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "specJson中keyId=" + keyId + "对应的规格不存在");
-            }
-
-            boolean valueValid = specKey.getValues().stream().anyMatch(v -> v.getId().equals(valueId));
-            if (!valueValid) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "specJson中valueId=" + valueId + "不属于对应的规格维度keyId=" + keyId);
-            }
-        }
-
-        Set<Long> coveredKeyIds = specArray.stream()
-                .map(obj -> ((JSONObject) obj).getLong("keyId"))
-                .collect(Collectors.toSet());
+        List<SkuSpec> specs = new ArrayList<>();
+        Set<Long> matchedValueIds = new HashSet<>();
         for (SpecKey specKey : specKeys) {
-            if (!coveredKeyIds.contains(specKey.getId())) {
+            List<SpecValue> selectedValues = specKey.getValues() == null
+                    ? Collections.emptyList()
+                    : specKey.getValues().stream()
+                            .filter(value -> selectedValueIdSet.contains(value.getId()))
+                            .collect(Collectors.toList());
+            if (selectedValues.size() != 1) {
                 throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "SKU规格组合缺少规格维度: " + specKey.getSpecName());
+                        "每个规格维度必须且只能选择一个值: " + specKey.getSpecName());
             }
+            SpecValue selectedValue = selectedValues.get(0);
+            matchedValueIds.add(selectedValue.getId());
+            specs.add(SkuSpec.builder()
+                    .specKeyId(specKey.getId())
+                    .specName(specKey.getSpecName())
+                    .specValueId(selectedValue.getId())
+                    .specValue(selectedValue.getSpecValue())
+                    .build());
         }
+        if (!matchedValueIds.equals(selectedValueIdSet)) {
+            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "存在不属于当前 SPU 的规格值");
+        }
+        specs.sort(Comparator.comparing(SkuSpec::getSpecKeyId));
+        sku.setSpecs(specs);
+        sku.setSpecSignature(specs.stream()
+                .map(spec -> spec.getSpecKeyId() + ":" + spec.getSpecValueId())
+                .collect(Collectors.joining("|")));
+    }
 
-        Spu spu = productRepository.findById(spuId);
-        if (spu != null && spu.getSkus() != null) {
-            for (Sku existingSku : spu.getSkus()) {
-                if (existingSku.getId() != null && existingSku.getId().equals(sku.getId())) {
-                    continue;
-                }
-                if (isSameSpecCombination(specJson, existingSku.getSpecJson())) {
-                    throw new AppException(ResponseCode.SKU_SPEC_DUPLICATED.getCode(), ResponseCode.SKU_SPEC_DUPLICATED.getInfo());
-                }
+    private void assertSpecCombinationUnique(Spu spu, Sku sku) {
+        if (spu.getSkus() == null) {
+            return;
+        }
+        for (Sku existingSku : spu.getSkus()) {
+            if (sku.getSpecSignature().equals(existingSku.getSpecSignature())) {
+                throw new AppException(ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
+                        ResponseCode.SKU_SPEC_DUPLICATED.getInfo());
             }
         }
     }
 
-    private boolean isSameSpecCombination(String specJson1, String specJson2) {
-        if (specJson1 == null || specJson2 == null) {
-            return false;
-        }
-        try {
-            JSONArray arr1 = JSON.parseArray(specJson1);
-            JSONArray arr2 = JSON.parseArray(specJson2);
-            if (arr1.size() != arr2.size()) {
-                return false;
-            }
-            Set<String> set1 = new HashSet<>();
-            for (int i = 0; i < arr1.size(); i++) {
-                JSONObject obj = arr1.getJSONObject(i);
-                set1.add(obj.getLong("keyId") + ":" + obj.getLong("valueId"));
-            }
-            for (int i = 0; i < arr2.size(); i++) {
-                JSONObject obj = arr2.getJSONObject(i);
-                if (!set1.contains(obj.getLong("keyId") + ":" + obj.getLong("valueId"))) {
-                    return false;
-                }
-            }
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private String findDefaultImage(Long spuId, String specJson, List<SpecKey> specKeys) {
-        if (specJson == null || specJson.isEmpty() || specKeys == null || specKeys.isEmpty()) {
+    private String findDefaultImage(Long spuId, List<SkuSpec> specs, List<SpecKey> specKeys) {
+        if (specs == null || specs.isEmpty() || specKeys == null || specKeys.isEmpty()) {
             return resolveSpuMainImage(spuId);
         }
-        try {
-            JSONArray specArray = JSON.parseArray(specJson);
-            for (int i = 0; i < specArray.size(); i++) {
-                JSONObject specObj = specArray.getJSONObject(i);
-                Long valueId = specObj.getLong("valueId");
-                for (SpecKey specKey : specKeys) {
-                    if (specKey.getValues() != null) {
-                        for (SpecValue value : specKey.getValues()) {
-                            if (value.getId().equals(valueId) && value.getImage() != null && !value.getImage().isEmpty()) {
-                                return value.getImage();
-                            }
-                        }
+        Set<Long> selectedValueIds = specs.stream().map(SkuSpec::getSpecValueId).collect(Collectors.toSet());
+        for (SpecKey specKey : specKeys) {
+            if (Boolean.TRUE.equals(specKey.getImageEnabled()) && specKey.getValues() != null) {
+                for (SpecValue value : specKey.getValues()) {
+                    if (selectedValueIds.contains(value.getId())
+                            && value.getImage() != null && !value.getImage().isEmpty()) {
+                        return value.getImage();
                     }
                 }
             }
-        } catch (Exception e) {
-            // ignore
         }
         return resolveSpuMainImage(spuId);
+    }
+
+    private void validateSpecDefinitions(List<SpecKey> specKeys) {
+        if (specKeys == null || specKeys.isEmpty()) {
+            return;
+        }
+        Set<String> keyNames = new HashSet<>();
+        int imageKeyCount = 0;
+        for (SpecKey specKey : specKeys) {
+            String keyName = normalizeName(specKey.getSpecName());
+            if (keyName == null || !keyNames.add(keyName)) {
+                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "规格维度名称不能为空或重复");
+            }
+            specKey.setSpecName(specKey.getSpecName().trim());
+            specKey.setImageEnabled(Boolean.TRUE.equals(specKey.getImageEnabled()));
+            specKey.setSortOrder(specKey.getSortOrder() == null ? 0 : specKey.getSortOrder());
+            if (Boolean.TRUE.equals(specKey.getImageEnabled())) {
+                imageKeyCount++;
+            }
+            if (specKey.getValues() == null || specKey.getValues().isEmpty()) {
+                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "规格维度必须包含至少一个规格值: " + specKey.getSpecName());
+            }
+            Set<String> valueNames = new HashSet<>();
+            for (SpecValue specValue : specKey.getValues()) {
+                String valueName = normalizeName(specValue.getSpecValue());
+                if (valueName == null || !valueNames.add(valueName)) {
+                    throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
+                            "规格值不能为空或重复: " + specKey.getSpecName());
+                }
+                specValue.setSpecValue(specValue.getSpecValue().trim());
+                specValue.setSortOrder(specValue.getSortOrder() == null ? 0 : specValue.getSortOrder());
+            }
+        }
+        if (imageKeyCount > 1) {
+            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "一个 SPU 最多只能有一个图片规格维度");
+        }
+    }
+
+    private String normalizeName(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private void validateSkuPriceAndStatus(Sku sku, boolean statusRequired) {
+        if (sku == null || sku.getSpuId() == null) {
+            throw new IllegalArgumentException("SKU 缺少 spuId");
+        }
+        if (sku.getPrice() == null || sku.getPrice() <= 0) {
+            throw new AppException(ResponseCode.PRICE_INVALID.getCode(), ResponseCode.PRICE_INVALID.getInfo());
+        }
+        Integer status = sku.getStatus();
+        if ((statusRequired && status == null) || (status != null && status != 0 && status != 1)) {
+            throw new IllegalArgumentException("SKU 状态只能是 0、1");
+        }
     }
 
     private String resolveSpuMainImage(Long spuId) {

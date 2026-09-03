@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @EnableDubbo
-@SpringBootApplication(scanBasePackages = "com.github.chenzm77")
+@SpringBootApplication(scanBasePackages = "com.github.chenzm77.media")
 public class Application {
     public static void main(String[] args) {
         SpringApplication.run(Application.class, args);

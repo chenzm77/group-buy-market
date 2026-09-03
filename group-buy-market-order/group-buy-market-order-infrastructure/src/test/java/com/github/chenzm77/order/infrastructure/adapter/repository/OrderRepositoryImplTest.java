@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.infrastructure.adapter.repository;
 
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
-import com.github.chenzm77.order.infrastructure.dao.OrderItemMapper;
-import com.github.chenzm77.order.infrastructure.dao.OrderMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.OrderItemMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.OrderMapper;
 import com.github.chenzm77.order.infrastructure.dao.po.OrderItemPO;
 import com.github.chenzm77.order.infrastructure.dao.po.OrderPO;
 import org.junit.jupiter.api.BeforeEach;

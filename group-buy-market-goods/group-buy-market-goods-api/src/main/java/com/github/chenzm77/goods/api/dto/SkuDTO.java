@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.util.List;
 
 @Data
 @Builder
@@ -15,7 +16,7 @@ public class SkuDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long skuId;
-    private String specJson;
+    private List<SkuSpecDTO> specs;
     private Long price;
     private String image;
     private Integer status;

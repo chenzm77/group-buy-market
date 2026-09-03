@@ -12,7 +12,7 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RefundRejectedMessage implements Serializable {
+public class RefundRejectedEventMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String refundId;

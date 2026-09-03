@@ -1,7 +1,7 @@
 package com.github.chenzm77.goods.app.service;
 
-import com.github.chenzm77.goods.app.integration.event.ProductSalesChangedEvent;
-import com.github.chenzm77.goods.app.message.OrderReadyToShipMessage;
+import com.github.chenzm77.goods.app.integration.inbound.event.OrderReadyToShipEventMessage;
+import com.github.chenzm77.goods.app.integration.outbound.event.ProductSalesChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.service.SalesDomainService;
@@ -36,7 +36,7 @@ class SalesProjectionServiceTest {
                 ProductSalesStats.builder().spuId(100L).effectiveSaleQuantity(5L)
                         .refundedQuantity(2L).version(7L).build());
 
-        service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
+        service.handleOrderReadyToShip(OrderReadyToShipEventMessage.builder()
                 .orderId(1L).spuId(100L).totalQuantity(3).build());
 
         ArgumentCaptor<ProductSalesChangedEvent> event =
@@ -50,7 +50,7 @@ class SalesProjectionServiceTest {
     void duplicateProjectionDoesNotPublish() {
         when(salesDomainService.applyReadyToShip(1L, 100L, 3)).thenReturn(null);
 
-        service.handleOrderReadyToShip(OrderReadyToShipMessage.builder()
+        service.handleOrderReadyToShip(OrderReadyToShipEventMessage.builder()
                 .orderId(1L).spuId(100L).totalQuantity(3).build());
 
         verifyNoInteractions(publisher);

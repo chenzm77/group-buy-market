@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.infrastructure.adapter.repository;
 
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryPrize;
 import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
-import com.github.chenzm77.marketing.infrastructure.dao.MarketingMapper;
+import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.LotteryPrizePO;
 import org.springframework.stereotype.Repository;
 

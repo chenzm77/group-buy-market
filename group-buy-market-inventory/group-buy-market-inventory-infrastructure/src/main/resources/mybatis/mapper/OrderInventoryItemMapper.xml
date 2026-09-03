@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.inventory.infrastructure.dao.mapper.OrderInventoryItemMapper">
+
+    <resultMap id="ItemResult" type="com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryItemPO">
+        <id column="id" property="id"/>
+        <result column="order_inventory_id" property="orderInventoryId"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="quantity" property="quantity"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_order_inventory_item (order_inventory_id, sku_id, quantity, create_time, update_time)
+        VALUES (#{orderInventoryId}, #{skuId}, #{quantity}, #{createTime}, #{updateTime})
+    </insert>
+
+    <select id="selectByOrderInventoryId" resultMap="ItemResult">
+        SELECT * FROM t_order_inventory_item WHERE order_inventory_id = #{orderInventoryId}
+    </select>
+
+    <select id="selectByOrderId" resultMap="ItemResult">
+        SELECT i.* FROM t_order_inventory_item i
+        JOIN t_order_inventory o ON o.id = i.order_inventory_id
+        WHERE o.order_id = #{orderId}
+    </select>
+
+</mapper>

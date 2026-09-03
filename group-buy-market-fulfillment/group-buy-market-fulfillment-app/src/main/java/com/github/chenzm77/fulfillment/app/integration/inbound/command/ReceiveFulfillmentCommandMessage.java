@@ -1,0 +1,23 @@
+package com.github.chenzm77.fulfillment.app.integration.inbound.command;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+
+/**
+ * v2.1 MQ 契约：fulfillment.command.topic:ReceiveFulfillment（本地 consumer 模型）。
+ * 与 contracts/mq/schema/fulfillment/ReceiveFulfillment-v1.json 一致，不共享 RPC Command/DTO。
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ReceiveFulfillmentCommandMessage implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Long orderId;
+    private Long receivedAt;
+}

@@ -5,7 +5,6 @@ public class Constants {
     public static class RedisKey {
         public static final String SPU_PREFIX = "goods:spu:";
         public static final String SKU_PREFIX = "goods:sku:";
-        public static final String SPU_SALES_PREFIX = "goods:spu:sales:";
     }
 
     public static class MqTopic {

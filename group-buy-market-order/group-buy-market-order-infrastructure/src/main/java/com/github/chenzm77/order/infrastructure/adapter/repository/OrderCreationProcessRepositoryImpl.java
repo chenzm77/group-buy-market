@@ -2,7 +2,7 @@ package com.github.chenzm77.order.infrastructure.adapter.repository;
 
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
-import com.github.chenzm77.order.infrastructure.dao.OrderCreationProcessMapper;
+import com.github.chenzm77.order.infrastructure.dao.mapper.OrderCreationProcessMapper;
 import com.github.chenzm77.order.infrastructure.dao.po.OrderCreationProcessPO;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;

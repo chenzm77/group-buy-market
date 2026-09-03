@@ -2,7 +2,7 @@ package com.github.chenzm77.inventory.infrastructure.adapter.repository;
 
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryItemRepository;
-import com.github.chenzm77.inventory.infrastructure.dao.OrderInventoryItemMapper;
+import com.github.chenzm77.inventory.infrastructure.dao.mapper.OrderInventoryItemMapper;
 import com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryItemPO;
 import org.springframework.stereotype.Repository;
 

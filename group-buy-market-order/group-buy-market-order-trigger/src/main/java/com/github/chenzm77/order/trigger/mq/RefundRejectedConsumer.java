@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.trigger.mq;
 
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.trigger.mq.message.RefundRejectedMessage;
+import com.github.chenzm77.order.trigger.mq.message.RefundRejectedEventMessage;
 import com.github.chenzm77.order.types.common.Constants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -16,13 +16,13 @@ import javax.annotation.Resource;
 @RocketMQMessageListener(topic = Constants.MqTopic.REFUND_EVENT,
         selectorExpression = Constants.MqTag.REFUND_REJECTED,
         consumerGroup = "order-refund-rejected-v1")
-public class RefundRejectedConsumer implements RocketMQListener<RefundRejectedMessage> {
+public class RefundRejectedEventConsumer implements RocketMQListener<RefundRejectedEventMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
     @Override
-    public void onMessage(RefundRejectedMessage m) {
+    public void onMessage(RefundRejectedEventMessage m) {
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("RefundRejected 缺少必填 orderId");
         }

@@ -2,7 +2,7 @@ package com.github.chenzm77.refund.infrastructure.adapter.repository;
 
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.refund.repository.RefundOrderRepository;
-import com.github.chenzm77.refund.infrastructure.dao.RefundOrderMapper;
+import com.github.chenzm77.refund.infrastructure.dao.mapper.RefundOrderMapper;
 import com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO;
 import org.springframework.stereotype.Repository;
 

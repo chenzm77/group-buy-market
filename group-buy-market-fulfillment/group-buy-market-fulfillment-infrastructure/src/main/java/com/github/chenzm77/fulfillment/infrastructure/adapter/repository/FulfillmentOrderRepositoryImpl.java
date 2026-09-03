@@ -2,7 +2,7 @@ package com.github.chenzm77.fulfillment.infrastructure.adapter.repository;
 
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
 import com.github.chenzm77.fulfillment.domain.fulfillment.repository.FulfillmentOrderRepository;
-import com.github.chenzm77.fulfillment.infrastructure.dao.FulfillmentOrderMapper;
+import com.github.chenzm77.fulfillment.infrastructure.dao.mapper.FulfillmentOrderMapper;
 import com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO;
 import org.springframework.stereotype.Repository;
 

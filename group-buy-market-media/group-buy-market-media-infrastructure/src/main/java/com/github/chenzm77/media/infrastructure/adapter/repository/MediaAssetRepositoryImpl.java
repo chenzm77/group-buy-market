@@ -5,7 +5,7 @@ import com.github.chenzm77.media.domain.asset.model.vo.MediaAssetStatus;
 import com.github.chenzm77.media.domain.asset.model.vo.MediaUsage;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
 import com.github.chenzm77.media.domain.asset.repository.MediaAssetRepository;
-import com.github.chenzm77.media.infrastructure.dao.MediaAssetMapper;
+import com.github.chenzm77.media.infrastructure.dao.mapper.MediaAssetMapper;
 import com.github.chenzm77.media.infrastructure.dao.po.MediaAssetPO;
 import com.github.chenzm77.media.types.enums.ResponseCode;
 import com.github.chenzm77.media.types.exception.AppException;

@@ -1,10 +1,10 @@
 package com.github.chenzm77.fulfillment.app.service;
 
-import com.github.chenzm77.fulfillment.api.command.CreateFulfillmentCommand;
-import com.github.chenzm77.fulfillment.api.command.ReceiveFulfillmentCommand;
 import com.github.chenzm77.fulfillment.api.dto.*;
-import com.github.chenzm77.fulfillment.api.event.FulfillmentArrivedEvent;
-import com.github.chenzm77.fulfillment.api.event.FulfillmentShippedEvent;
+import com.github.chenzm77.fulfillment.app.integration.inbound.command.CreateFulfillmentCommandMessage;
+import com.github.chenzm77.fulfillment.app.integration.inbound.command.ReceiveFulfillmentCommandMessage;
+import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentArrivedEvent;
+import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
 import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
 import com.github.chenzm77.fulfillment.domain.event.DomainEventPublisher;
@@ -24,7 +24,7 @@ public class FulfillmentApplicationService {
 
     /** v2.0：通过 MQ Command 创建履约单 */
     @Transactional
-    public void createFulfillment(CreateFulfillmentCommand command) {
+    public void createFulfillment(CreateFulfillmentCommandMessage command) {
         fulfillmentDomainService.createByOrder(command.getOrderId());
     }
 
@@ -48,7 +48,7 @@ public class FulfillmentApplicationService {
 
     /** v2.0：通过 MQ Command 确认收货（ARRIVED → RECEIVED） */
     @Transactional
-    public void receiveFulfillment(ReceiveFulfillmentCommand command) {
+    public void receiveFulfillment(ReceiveFulfillmentCommandMessage command) {
         fulfillmentDomainService.receive(command.getOrderId());
     }
 

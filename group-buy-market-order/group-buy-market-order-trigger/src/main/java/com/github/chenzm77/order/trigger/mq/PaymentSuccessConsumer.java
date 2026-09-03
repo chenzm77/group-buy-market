@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.trigger.mq;
 
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.trigger.mq.message.PaymentSucceededMessage;
+import com.github.chenzm77.order.trigger.mq.message.PaymentSucceededEventMessage;
 import com.github.chenzm77.order.types.common.Constants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -20,13 +20,13 @@ import javax.annotation.Resource;
 @RocketMQMessageListener(topic = Constants.MqTopic.PAYMENT_EVENT,
         selectorExpression = Constants.MqTag.PAYMENT_SUCCEEDED,
         consumerGroup = "order-payment-succeeded-v1")
-public class PaymentSuccessConsumer implements RocketMQListener<PaymentSucceededMessage> {
+public class PaymentSucceededEventConsumer implements RocketMQListener<PaymentSucceededEventMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
     @Override
-    public void onMessage(PaymentSucceededMessage m) {
+    public void onMessage(PaymentSucceededEventMessage m) {
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("PaymentSucceeded 缺少必填 orderId");
         }

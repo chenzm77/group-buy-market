@@ -9,21 +9,21 @@ import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
-import com.github.chenzm77.order.app.message.CancelGroupMemberMessage;
-import com.github.chenzm77.order.app.message.ConfirmInventoryMessage;
-import com.github.chenzm77.order.app.message.CreateFulfillmentMessage;
-import com.github.chenzm77.order.app.message.CreateSystemRefundCommand;
-import com.github.chenzm77.order.app.message.MarkGroupMemberPaidMessage;
-import com.github.chenzm77.order.app.message.OrderReadyToShipMessage;
-import com.github.chenzm77.order.app.message.OrderRefundedMessage;
-import com.github.chenzm77.order.app.message.ReceiveFulfillmentMessage;
-import com.github.chenzm77.order.app.message.RefundFulfillmentMessage;
-import com.github.chenzm77.order.app.message.RefundGroupMemberMessage;
-import com.github.chenzm77.order.app.message.RefundInventoryMessage;
-import com.github.chenzm77.order.app.message.ReleaseCouponCommand;
-import com.github.chenzm77.order.app.message.ReleaseInventoryMessage;
-import com.github.chenzm77.order.app.message.RestoreCouponCommand;
-import com.github.chenzm77.order.app.message.UseCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMemberCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.CreateSystemRefundCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.MarkGroupMemberPaidCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReceiveFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundFulfillmentCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundGroupMemberCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReleaseCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.ReleaseInventoryCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
+import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.order.types.exception.AppException;
@@ -189,7 +189,7 @@ public class OrderApplicationService {
         }
         // v2.1：通知履约确认收货（fulfillment.command.topic:ReceiveFulfillment）
         messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.RECEIVE_FULFILLMENT,
-                ReceiveFulfillmentMessage.builder()
+                ReceiveFulfillmentCommand.builder()
                         .orderId(orderId)
                         .receivedAt(System.currentTimeMillis())
                         .build(),
@@ -222,7 +222,7 @@ public class OrderApplicationService {
         }
         Order order = r.getOrder();
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_REFUNDED,
-                OrderRefundedMessage.builder()
+                OrderRefundedEvent.builder()
                         .refundId(refundId).orderId(order.getId()).spuId(order.getSpuId())
                         .activityId(order.getActivityId()).orderType(order.getOrderType())
                         .totalQuantity(totalQuantity(order)).occurredAt(System.currentTimeMillis())
@@ -231,13 +231,13 @@ public class OrderApplicationService {
                 "OrderRefunded:" + refundId + ":" + order.getId(),
                 null);
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.REFUND_INVENTORY,
-                RefundInventoryMessage.builder().refundId(refundId).orderId(order.getId()).build(),
+                RefundInventoryCommand.builder().refundId(refundId).orderId(order.getId()).build(),
                 String.valueOf(order.getId()),
                 "RefundInventory:" + refundId + ":" + order.getId(),
                 null);
         if (order.isGroupBuy() && order.getTeamMemberId() != null) {
             messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.REFUND_GROUP_MEMBER,
-                    RefundGroupMemberMessage.builder()
+                    RefundGroupMemberCommand.builder()
                             .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
                             .build(),
                     String.valueOf(order.getId()),
@@ -245,7 +245,7 @@ public class OrderApplicationService {
                     null);
         }
         messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.REFUND_FULFILLMENT,
-                RefundFulfillmentMessage.builder()
+                RefundFulfillmentCommand.builder()
                         .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
                         .build(),
                 String.valueOf(order.getId()),
@@ -258,7 +258,7 @@ public class OrderApplicationService {
 
     private void publishConfirmInventory(Order order) {
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.CONFIRM_INVENTORY,
-                ConfirmInventoryMessage.builder().orderId(order.getId()).build(),
+                ConfirmInventoryCommand.builder().orderId(order.getId()).build(),
                 String.valueOf(order.getId()),
                 "ConfirmInventory:" + order.getId(),
                 null);
@@ -266,7 +266,7 @@ public class OrderApplicationService {
 
     private void publishReleaseInventory(Order order, String reason) {
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.RELEASE_INVENTORY,
-                ReleaseInventoryMessage.builder().orderId(order.getId()).reason(reason).build(),
+                ReleaseInventoryCommand.builder().orderId(order.getId()).reason(reason).build(),
                 String.valueOf(order.getId()),
                 "ReleaseInventory:" + order.getId(),
                 null);
@@ -274,7 +274,7 @@ public class OrderApplicationService {
 
     private void publishCreateFulfillment(Order order) {
         messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.CREATE_FULFILLMENT,
-                CreateFulfillmentMessage.builder().orderId(order.getId()).build(),
+                CreateFulfillmentCommand.builder().orderId(order.getId()).build(),
                 String.valueOf(order.getId()),
                 "CreateFulfillment:" + order.getId(),
                 null);
@@ -282,7 +282,7 @@ public class OrderApplicationService {
 
     private void publishMarkGroupMemberPaid(Order order, Long paidAt) {
         messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.MARK_GROUP_MEMBER_PAID,
-                MarkGroupMemberPaidMessage.builder().orderId(order.getId()).paidAt(paidAt).build(),
+                MarkGroupMemberPaidCommand.builder().orderId(order.getId()).paidAt(paidAt).build(),
                 String.valueOf(order.getId()),
                 "MarkGroupMemberPaid:" + order.getId(),
                 null);
@@ -293,7 +293,7 @@ public class OrderApplicationService {
             return;
         }
         messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.CANCEL_GROUP_MEMBER,
-                CancelGroupMemberMessage.builder().orderId(order.getId()).reason(reason).build(),
+                CancelGroupMemberCommand.builder().orderId(order.getId()).reason(reason).build(),
                 String.valueOf(order.getId()),
                 "CancelGroupMember:" + order.getId(),
                 null);
@@ -350,7 +350,7 @@ public class OrderApplicationService {
             return;
         }
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_READY_TO_SHIP,
-                OrderReadyToShipMessage.builder()
+                OrderReadyToShipEvent.builder()
                         .orderId(order.getId()).spuId(order.getSpuId())
                         .activityId(order.getActivityId()).orderType(order.getOrderType())
                         .totalQuantity(totalQuantity(order)).occurredAt(System.currentTimeMillis())

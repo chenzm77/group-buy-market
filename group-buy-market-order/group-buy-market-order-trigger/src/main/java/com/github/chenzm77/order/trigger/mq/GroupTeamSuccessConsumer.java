@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.trigger.mq;
 
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.trigger.mq.message.TeamSucceededMessage;
+import com.github.chenzm77.order.trigger.mq.message.TeamSucceededEventMessage;
 import com.github.chenzm77.order.types.common.Constants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -24,13 +24,13 @@ import java.util.stream.Collectors;
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_SUCCEEDED,
         consumerGroup = "order-team-succeeded-v2")
-public class GroupTeamSuccessConsumer implements RocketMQListener<TeamSucceededMessage> {
+public class TeamSucceededEventConsumer implements RocketMQListener<TeamSucceededEventMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
     @Override
-    public void onMessage(TeamSucceededMessage m) {
+    public void onMessage(TeamSucceededEventMessage m) {
         if (m.getOrderIds() == null) {
             throw new IllegalArgumentException("TeamSucceeded 缺少 orderIds");
         }

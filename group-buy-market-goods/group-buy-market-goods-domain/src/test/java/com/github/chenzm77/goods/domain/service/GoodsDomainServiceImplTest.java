@@ -39,7 +39,7 @@ class GoodsDomainServiceImplTest {
         ReflectionTestUtils.setField(service, "inventoryStockProvider", inventory);
         ReflectionTestUtils.setField(service, "marketingCouponProvider", marketing);
         ReflectionTestUtils.setField(service, "productSalesRepository", sales);
-        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).sales(999L)
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(Collections.emptyList()).build());
     }
 

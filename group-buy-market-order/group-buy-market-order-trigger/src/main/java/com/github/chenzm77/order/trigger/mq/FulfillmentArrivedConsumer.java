@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.trigger.mq;
 
 import com.github.chenzm77.order.app.service.OrderApplicationService;
-import com.github.chenzm77.order.trigger.mq.message.FulfillmentArrivedMessage;
+import com.github.chenzm77.order.trigger.mq.message.FulfillmentArrivedEventMessage;
 import com.github.chenzm77.order.types.common.Constants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -19,13 +19,13 @@ import javax.annotation.Resource;
 @RocketMQMessageListener(topic = Constants.MqTopic.FULFILLMENT_EVENT,
         selectorExpression = Constants.MqTag.FULFILLMENT_ARRIVED,
         consumerGroup = "order-fulfillment-arrived-v1")
-public class FulfillmentArrivedConsumer implements RocketMQListener<FulfillmentArrivedMessage> {
+public class FulfillmentArrivedEventConsumer implements RocketMQListener<FulfillmentArrivedEventMessage> {
 
     @Resource
     private OrderApplicationService orderApplicationService;
 
     @Override
-    public void onMessage(FulfillmentArrivedMessage m) {
+    public void onMessage(FulfillmentArrivedEventMessage m) {
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("FulfillmentArrived 缺少必填 orderId");
         }
