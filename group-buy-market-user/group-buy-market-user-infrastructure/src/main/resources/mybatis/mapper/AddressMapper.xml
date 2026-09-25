@@ -24,7 +24,7 @@
         SELECT * FROM t_address WHERE id = #{id}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.user.infrastructure.dao.po.Address" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert" parameterType="com.github.chenzm77.user.infrastructure.dao.po.Address">
         INSERT INTO t_address (id, user_id, receiver_name, receiver_phone, province, city, district, detail_address, is_default, create_time, update_time)
         VALUES (#{id}, #{userId}, #{receiverName}, #{receiverPhone}, #{province}, #{city}, #{district}, #{detailAddress}, #{isDefault}, NOW(), NOW())
     </insert>

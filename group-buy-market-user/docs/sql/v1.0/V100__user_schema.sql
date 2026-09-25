@@ -29,3 +29,17 @@ CREATE TABLE IF NOT EXISTS t_address (
     PRIMARY KEY (id),
     KEY idx_address_user_order (user_id, is_default, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收货地址表';
+
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) NOT NULL COMMENT 'ID业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配的最大号段边界',
+    step INT NOT NULL DEFAULT 1000 COMMENT '每次申请的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='User服务ID号段表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step)
+SELECT 'user', COALESCE(MAX(id), 0), 1000 FROM t_user;
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step)
+SELECT 'address', COALESCE(MAX(id), 0), 1000 FROM t_address;

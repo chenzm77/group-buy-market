@@ -4,7 +4,8 @@ import com.github.chenzm77.user.domain.user.repository.IUserRepository;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.infrastructure.dao.mapper.UserMapper;
 import com.github.chenzm77.user.infrastructure.dao.po.User;
-import com.github.chenzm77.user.infrastructure.util.SnowflakeIdGenerator;
+import com.github.chenzm77.user.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.user.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Repository;
 
@@ -19,7 +20,7 @@ public class UserRepository implements IUserRepository {
     private UserMapper userDao;
 
     @Resource
-    private SnowflakeIdGenerator snowflakeIdGenerator;
+    private SegmentIdGenerator segmentIdGenerator;
 
     @Override
     public UserEntity queryUserById(Long userId) {
@@ -36,7 +37,7 @@ public class UserRepository implements IUserRepository {
     @Override
     public boolean saveUser(UserEntity userEntity) {
         if (userEntity.getId() == null) {
-            userEntity.setId(snowflakeIdGenerator.nextId());
+            userEntity.setId(segmentIdGenerator.nextId(SegmentBizTag.USER));
         }
         User user = new User();
         BeanUtils.copyProperties(userEntity, user);

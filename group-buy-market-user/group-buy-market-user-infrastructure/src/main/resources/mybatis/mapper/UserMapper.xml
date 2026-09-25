@@ -31,7 +31,7 @@
         </foreach>
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.user.infrastructure.dao.po.User" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert" parameterType="com.github.chenzm77.user.infrastructure.dao.po.User">
         INSERT INTO t_user (id, phone, nickname, avatar, role, status, create_time, update_time)
         VALUES (#{id}, #{phone}, #{nickname}, #{avatar}, #{role}, #{status}, NOW(), NOW())
     </insert>

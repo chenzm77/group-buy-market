@@ -9,6 +9,7 @@
     </parent>
 
     <artifactId>group-buy-market-user-trigger</artifactId>
+
     <packaging>jar</packaging>
 
     <dependencies>

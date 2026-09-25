@@ -4,7 +4,8 @@ import com.github.chenzm77.user.domain.user.repository.IAddressRepository;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.infrastructure.dao.mapper.AddressMapper;
 import com.github.chenzm77.user.infrastructure.dao.po.Address;
-import com.github.chenzm77.user.infrastructure.util.SnowflakeIdGenerator;
+import com.github.chenzm77.user.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.user.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Repository;
 
@@ -19,7 +20,7 @@ public class AddressRepository implements IAddressRepository {
     private AddressMapper addressDao;
 
     @Resource
-    private SnowflakeIdGenerator snowflakeIdGenerator;
+    private SegmentIdGenerator segmentIdGenerator;
 
     @Override
     public List<AddressEntity> queryByUserId(Long userId) {
@@ -36,7 +37,7 @@ public class AddressRepository implements IAddressRepository {
     @Override
     public boolean save(AddressEntity addressEntity) {
         if (addressEntity.getId() == null) {
-            addressEntity.setId(snowflakeIdGenerator.nextId());
+            addressEntity.setId(segmentIdGenerator.nextId(SegmentBizTag.ADDRESS));
         }
         Address address = new Address();
         BeanUtils.copyProperties(addressEntity, address);
