@@ -53,7 +53,6 @@ public class ProductDetailVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ActivityItemBrief implements Serializable {
-        private Long activityItemId;
         private Long skuId;
         private Long seckillPrice;
     }

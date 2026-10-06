@@ -3,8 +3,7 @@
 <mapper namespace="com.github.chenzm77.order.infrastructure.dao.mapper.OrderItemMapper">
 
     <resultMap id="itemMap" type="com.github.chenzm77.order.infrastructure.dao.po.OrderItemPO">
-        <id property="id" column="id"/>
-        <result property="orderId" column="order_id"/>
+        <id property="orderId" column="order_id"/>
         <result property="skuId" column="sku_id"/>
         <result property="quantity" column="quantity"/>
         <result property="originalUnitPrice" column="original_unit_price"/>
@@ -16,7 +15,7 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert">
         INSERT INTO t_order_item
             (order_id, sku_id, quantity, original_unit_price, deal_unit_price,
              original_subtotal, activity_discount_subtotal, deal_subtotal, create_time, update_time)

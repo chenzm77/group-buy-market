@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class ActivityStatsPO {
-    private Long id;
     private Long activityId;
     private Long spuId;
     private Integer successTeamCount;

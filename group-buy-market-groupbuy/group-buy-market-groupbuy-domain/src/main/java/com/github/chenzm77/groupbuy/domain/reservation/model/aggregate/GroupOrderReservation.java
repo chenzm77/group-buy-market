@@ -22,7 +22,6 @@ import java.time.Instant;
 public class GroupOrderReservation implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long id;
     private Long orderId;
     private Long spuId;
     private Long activityId;

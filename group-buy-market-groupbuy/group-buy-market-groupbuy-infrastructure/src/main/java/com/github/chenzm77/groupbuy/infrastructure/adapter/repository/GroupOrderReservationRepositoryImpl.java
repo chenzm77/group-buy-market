@@ -31,7 +31,6 @@ public class GroupOrderReservationRepositoryImpl implements GroupOrderReservatio
     public void save(GroupOrderReservation reservation) {
         GroupOrderReservationPO po = toPO(reservation);
         teamMapper.insertGroupOrderReservation(po);
-        reservation.setId(po.getId());
     }
 
     @Override
@@ -54,7 +53,7 @@ public class GroupOrderReservationRepositoryImpl implements GroupOrderReservatio
     private GroupOrderReservation toEntity(GroupOrderReservationPO p) {
         if (p == null) return null;
         return GroupOrderReservation.builder()
-                .id(p.getId()).orderId(p.getOrderId()).spuId(p.getSpuId()).activityId(p.getActivityId())
+                .orderId(p.getOrderId()).spuId(p.getSpuId()).activityId(p.getActivityId())
                 .userId(p.getUserId()).groupAction(p.getGroupAction()).targetTeamId(p.getTargetTeamId())
                 .targetCount(p.getTargetCount()).expireSeconds(p.getExpireSeconds()).teamId(p.getTeamId())
                 .teamMemberId(p.getTeamMemberId()).resourceFingerprint(p.getResourceFingerprint())
@@ -65,7 +64,7 @@ public class GroupOrderReservationRepositoryImpl implements GroupOrderReservatio
 
     private GroupOrderReservationPO toPO(GroupOrderReservation r) {
         GroupOrderReservationPO p = new GroupOrderReservationPO();
-        p.setId(r.getId()); p.setOrderId(r.getOrderId()); p.setSpuId(r.getSpuId());
+        p.setOrderId(r.getOrderId()); p.setSpuId(r.getSpuId());
         p.setActivityId(r.getActivityId()); p.setUserId(r.getUserId()); p.setGroupAction(r.getGroupAction());
         p.setTargetTeamId(r.getTargetTeamId()); p.setTargetCount(r.getTargetCount());
         p.setExpireSeconds(r.getExpireSeconds()); p.setTeamId(r.getTeamId()); p.setTeamMemberId(r.getTeamMemberId());

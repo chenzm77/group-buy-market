@@ -28,10 +28,9 @@
         ORDER BY sort_order ASC, id ASC
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO"
-            useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO spu_spec_value (spu_id, spec_key_id, spec_value, image, sort_order, create_time, update_time)
-        VALUES (#{spuId}, #{specKeyId}, #{specValue}, #{image}, #{sortOrder}, #{createTime}, #{updateTime})
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO">
+        INSERT INTO spu_spec_value (id, spu_id, spec_key_id, spec_value, image, sort_order, create_time, update_time)
+        VALUES (#{id}, #{spuId}, #{specKeyId}, #{specValue}, #{image}, #{sortOrder}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO">

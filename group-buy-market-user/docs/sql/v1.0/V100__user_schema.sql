@@ -3,6 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS t_user (
     id BIGINT NOT NULL COMMENT '用户主键，由应用侧ID生成器赋值',
+    public_user_id CHAR(32) CHARACTER SET ascii NOT NULL COMMENT '对外公开的不可预测用户标识（UUID无连字符）',
     phone VARCHAR(32) NOT NULL COMMENT '用户手机号，登录与查询唯一标识',
     nickname VARCHAR(128) NOT NULL COMMENT '用户昵称',
     avatar VARCHAR(1024) NULL COMMENT '用户头像公共访问URL',
@@ -11,6 +12,7 @@ CREATE TABLE IF NOT EXISTS t_user (
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最后更新时间',
     PRIMARY KEY (id),
+    UNIQUE KEY uk_user_public_id (public_user_id),
     UNIQUE KEY uk_user_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户基础资料表';
 

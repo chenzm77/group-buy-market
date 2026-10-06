@@ -3,7 +3,7 @@
 <mapper namespace="com.github.chenzm77.inventory.infrastructure.dao.mapper.ActivityQuotaMapper">
 
     <resultMap id="QuotaResult" type="com.github.chenzm77.inventory.infrastructure.dao.po.ActivityQuotaPO">
-        <id column="id" property="id"/>
+        <id column="activity_id" property="activityId"/>
         <result column="activity_id" property="activityId"/>
         <result column="sku_id" property="skuId"/>
         <result column="total_quota" property="totalQuota"/>
@@ -24,8 +24,8 @@
     </select>
 
     <insert id="insert">
-        INSERT INTO t_activity_quota (id, activity_id, sku_id, total_quota, available_quota, locked_quota, used_quota, create_time, update_time)
-        VALUES (#{id}, #{activityId}, #{skuId}, #{totalQuota}, #{availableQuota}, #{lockedQuota}, #{usedQuota}, #{createTime}, #{updateTime})
+        INSERT INTO t_activity_quota (activity_id, sku_id, total_quota, available_quota, locked_quota, used_quota, create_time, update_time)
+        VALUES (#{activityId}, #{skuId}, #{totalQuota}, #{availableQuota}, #{lockedQuota}, #{usedQuota}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateLockQuota">

@@ -35,13 +35,13 @@ class MarketingOrderCouponDomainServiceTest {
         when(orderCoupons.findByOrderIdForUpdate(11L)).thenReturn(branch);
         when(userCoupons.findByIdForUpdate(21L)).thenReturn(coupon);
         when(userCoupons.confirmReservationCas(21L, 11L, 7L)).thenReturn(1);
-        when(orderCoupons.updateStatusCasVersion(31L, Constants.OrderCouponStatus.RESERVED,
+        when(orderCoupons.updateStatusCasVersion(11L, Constants.OrderCouponStatus.RESERVED,
                 Constants.OrderCouponStatus.ORDER_CONFIRMED, 3L)).thenReturn(1);
 
         service.confirmOrderCreation(11L);
 
         verify(userCoupons).confirmReservationCas(21L, 11L, 7L);
-        verify(orderCoupons).updateStatusCasVersion(31L, Constants.OrderCouponStatus.RESERVED,
+        verify(orderCoupons).updateStatusCasVersion(11L, Constants.OrderCouponStatus.RESERVED,
                 Constants.OrderCouponStatus.ORDER_CONFIRMED, 3L);
     }
 
@@ -74,7 +74,7 @@ class MarketingOrderCouponDomainServiceTest {
     }
 
     private OrderCoupon branch(String status) {
-        return OrderCoupon.builder().id(31L).orderId(11L).userCouponId(21L)
+        return OrderCoupon.builder().orderId(11L).userCouponId(21L)
                 .userId(41L).spuId(51L).discountAmountSnapshot(100L)
                 .resourceFingerprint("fp").status(status).version(3L).build();
     }

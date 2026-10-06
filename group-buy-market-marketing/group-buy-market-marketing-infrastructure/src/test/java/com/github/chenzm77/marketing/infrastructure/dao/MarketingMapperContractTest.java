@@ -1,4 +1,4 @@
-package com.github.chenzm77.marketing.app.service;
+package com.github.chenzm77.marketing.infrastructure.dao;
 
 import org.junit.jupiter.api.Test;
 

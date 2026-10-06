@@ -32,7 +32,6 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
     public void save(OrderCoupon orderCoupon) {
         OrderCouponPO po = toPO(orderCoupon);
         mapper.insertOrderCoupon(po);
-        orderCoupon.setId(po.getId());
     }
 
     @Override
@@ -60,7 +59,7 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
     private OrderCoupon toEntity(OrderCouponPO p) {
         if (p == null) return null;
         return OrderCoupon.builder()
-                .id(p.getId()).orderId(p.getOrderId()).userCouponId(p.getUserCouponId())
+                .orderId(p.getOrderId()).userCouponId(p.getUserCouponId())
                 .userId(p.getUserId()).spuId(p.getSpuId()).discountAmountSnapshot(p.getDiscountAmountSnapshot())
                 .resourceFingerprint(p.getResourceFingerprint()).status(p.getStatus())
                 .cancelReason(p.getCancelReason()).restoreRefundId(p.getRestoreRefundId())
@@ -70,7 +69,7 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
 
     private OrderCouponPO toPO(OrderCoupon c) {
         return OrderCouponPO.builder()
-                .id(c.getId()).orderId(c.getOrderId()).userCouponId(c.getUserCouponId())
+                .orderId(c.getOrderId()).userCouponId(c.getUserCouponId())
                 .userId(c.getUserId()).spuId(c.getSpuId()).discountAmountSnapshot(c.getDiscountAmountSnapshot())
                 .resourceFingerprint(c.getResourceFingerprint()).status(c.getStatus())
                 .cancelReason(c.getCancelReason()).restoreRefundId(c.getRestoreRefundId())

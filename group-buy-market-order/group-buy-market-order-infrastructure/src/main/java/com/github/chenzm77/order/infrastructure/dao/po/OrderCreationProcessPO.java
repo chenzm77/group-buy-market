@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class OrderCreationProcessPO {
-    private Long id;
     private String requestId;
     private Long orderId;
     private Long userId;

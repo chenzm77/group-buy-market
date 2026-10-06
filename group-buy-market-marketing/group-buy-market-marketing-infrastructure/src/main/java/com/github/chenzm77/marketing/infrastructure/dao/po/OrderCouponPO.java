@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrderCouponPO {
-    private Long id;
     private Long orderId;
     private Long userCouponId;
     private Long userId;

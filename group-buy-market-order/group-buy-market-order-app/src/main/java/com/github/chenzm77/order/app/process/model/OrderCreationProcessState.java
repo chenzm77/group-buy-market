@@ -24,7 +24,6 @@ public class OrderCreationProcessState implements Serializable {
     public static final String COMMITTED = "COMMITTED";
     public static final String ABORTED = "ABORTED";
 
-    private Long id;
     private String requestId;
     private Long orderId;
     private Long userId;

@@ -8,6 +8,7 @@ import java.util.Date;
 public class User {
 
     private Long id;
+    private String publicUserId;
     private String phone;
     private String nickname;
     private String avatar;

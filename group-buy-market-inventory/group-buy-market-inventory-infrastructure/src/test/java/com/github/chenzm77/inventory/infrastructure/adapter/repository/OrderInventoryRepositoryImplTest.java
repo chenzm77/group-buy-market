@@ -28,17 +28,11 @@ class OrderInventoryRepositoryImplTest {
     }
 
     @Test
-    void savePropagatesGeneratedIdToAggregate() {
-        doAnswer(invocation -> {
-            OrderInventoryPO po = invocation.getArgument(0);
-            po.setId(77L);
-            return null;
-        }).when(mapper).insert(any(OrderInventoryPO.class));
+    void saveUsesOrderIdAsResourceBranchIdentity() {
         OrderInventory inventory = OrderInventory.builder().orderId(10001L).build();
 
         repository.save(inventory);
 
-        assertEquals(Long.valueOf(77L), inventory.getId());
         ArgumentCaptor<OrderInventoryPO> captor = ArgumentCaptor.forClass(OrderInventoryPO.class);
         verify(mapper).insert(captor.capture());
         assertEquals(Long.valueOf(10001L), captor.getValue().getOrderId());

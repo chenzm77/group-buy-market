@@ -6,6 +6,8 @@ public interface IUserRepository {
 
     UserEntity queryUserById(Long userId);
 
+    UserEntity queryUserByPublicId(String publicUserId);
+
     UserEntity queryUserByPhone(String phone);
 
     boolean saveUser(UserEntity userEntity);

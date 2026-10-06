@@ -19,6 +19,8 @@ public class Order implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long id;
+    /** 对外展示与查询的不可枚举订单号；内部关联仍使用 id */
+    private String orderNo;
     private String requestId;
     private Long userId;
     private String orderType;
@@ -55,6 +57,7 @@ public class Order implements Serializable {
                                 Integer quantity, Long amount, Long addressId) {
         long now = Instant.now().getEpochSecond();
         return Order.builder()
+                .orderNo(java.util.UUID.randomUUID().toString().replace("-", ""))
                 .requestId(requestId).userId(userId).orderType(orderType)
                 .spuId(spuId).skuId(skuId).activityId(activityId)
                 .teamId(teamId).teamMemberId(teamMemberId)
@@ -73,7 +76,8 @@ public class Order implements Serializable {
                                      Long userCouponId, PriceQuote quote, List<OrderItem> items) {
         long now = Instant.now().getEpochSecond();
         Order o = Order.builder()
-                .id(orderId).requestId(requestId).userId(userId).orderType(orderType)
+                .id(orderId).orderNo(java.util.UUID.randomUUID().toString().replace("-", ""))
+                .requestId(requestId).userId(userId).orderType(orderType)
                 .spuId(spuId).activityId(activityId).teamId(teamId).teamMemberId(teamMemberId)
                 .addressId(addressId).userCouponId(userCouponId)
                 .originalAmount(quote.getGoodsOriginalAmount())

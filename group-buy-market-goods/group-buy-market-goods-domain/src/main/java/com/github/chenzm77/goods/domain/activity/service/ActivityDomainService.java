@@ -17,5 +17,5 @@ public interface ActivityDomainService {
 
     void updateActivityItem(ActivityItem item);
 
-    void deleteActivityItem(Long activityItemId);
+    void deleteActivityItem(Long activityId, Long skuId);
 }

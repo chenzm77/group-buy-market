@@ -55,8 +55,8 @@ class OrderRepositoryImplTest {
         OrderPO order = new OrderPO();
         order.setId(10001L);
         order.setRequestId("r1");
-        OrderItemPO first = item(1L, 10001L, 201L, 2);
-        OrderItemPO second = item(2L, 10001L, 202L, 3);
+        OrderItemPO first = item(10001L, 201L, 2);
+        OrderItemPO second = item(10001L, 202L, 3);
         when(orderMapper.selectById(10001L)).thenReturn(order);
         when(orderItemMapper.selectByOrderId(10001L)).thenReturn(Arrays.asList(first, second));
 
@@ -69,9 +69,8 @@ class OrderRepositoryImplTest {
                 .mapToInt(i -> i.getQuantity()).sum()));
     }
 
-    private OrderItemPO item(Long id, Long orderId, Long skuId, Integer quantity) {
+    private OrderItemPO item(Long orderId, Long skuId, Integer quantity) {
         OrderItemPO po = new OrderItemPO();
-        po.setId(id);
         po.setOrderId(orderId);
         po.setSkuId(skuId);
         po.setQuantity(quantity);

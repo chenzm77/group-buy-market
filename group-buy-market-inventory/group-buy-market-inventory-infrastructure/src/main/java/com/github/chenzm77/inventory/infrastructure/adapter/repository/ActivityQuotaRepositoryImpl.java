@@ -53,7 +53,7 @@ public class ActivityQuotaRepositoryImpl implements ActivityQuotaRepository {
 
     private ActivityQuota toEntity(ActivityQuotaPO po) {
         return ActivityQuota.builder()
-                .id(po.getId()).activityId(po.getActivityId()).skuId(po.getSkuId())
+                .activityId(po.getActivityId()).skuId(po.getSkuId())
                 .totalQuota(po.getTotalQuota()).availableQuota(po.getAvailableQuota())
                 .lockedQuota(po.getLockedQuota()).usedQuota(po.getUsedQuota())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
@@ -62,7 +62,6 @@ public class ActivityQuotaRepositoryImpl implements ActivityQuotaRepository {
 
     private ActivityQuotaPO toPO(ActivityQuota quota) {
         ActivityQuotaPO po = new ActivityQuotaPO();
-        po.setId(quota.getId());
         po.setActivityId(quota.getActivityId());
         po.setSkuId(quota.getSkuId());
         po.setTotalQuota(quota.getTotalQuota());

@@ -3,9 +3,8 @@
 <mapper namespace="com.github.chenzm77.order.infrastructure.dao.mapper.OrderCreationProcessMapper">
 
     <resultMap id="processMap" type="com.github.chenzm77.order.infrastructure.dao.po.OrderCreationProcessPO">
-        <id property="id" column="id"/>
+        <id property="orderId" column="order_id"/>
         <result property="requestId" column="request_id"/>
-        <result property="orderId" column="order_id"/>
         <result property="userId" column="user_id"/>
         <result property="orderType" column="order_type"/>
         <result property="userCouponId" column="user_coupon_id"/>
@@ -42,7 +41,7 @@
         SELECT * FROM t_order_create_process WHERE order_id = #{orderId}
     </select>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert">
         INSERT INTO t_order_create_process
             (request_id, order_id, user_id, order_type, user_coupon_id, group_action, target_team_id,
              request_fingerprint, request_snapshot_json, price_snapshot_json, payable_amount, quote_expire_at,
@@ -63,7 +62,7 @@
             failure_code = #{failureCode}, failure_reason = #{failureReason},
             last_technical_error = #{lastTechnicalError}, retry_count = #{retryCount},
             update_time = #{updateTime}, version = version + 1
-        WHERE id = #{id} AND version = #{version}
+        WHERE order_id = #{orderId} AND version = #{version}
     </update>
 
     <update id="tryAcquireExpiredLease">

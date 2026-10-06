@@ -374,7 +374,7 @@ public class OrderApplicationService {
 
     private OrderDTO toOrderDTO(Order o) {
         return OrderDTO.builder()
-                .orderId(o.getId()).requestId(o.getRequestId()).userId(o.getUserId())
+                .orderId(o.getId()).orderNo(o.getOrderNo()).requestId(o.getRequestId()).userId(o.getUserId())
                 .orderType(o.getOrderType()).spuId(o.getSpuId()).skuId(o.getSkuId())
                 .activityId(o.getActivityId()).teamId(o.getTeamId()).teamMemberId(o.getTeamMemberId())
                 .quantity(o.getQuantity()).amount(o.getAmount())

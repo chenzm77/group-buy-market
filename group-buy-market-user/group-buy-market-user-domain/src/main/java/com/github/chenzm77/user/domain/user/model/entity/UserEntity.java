@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 public class UserEntity {
 
     private Long id;
+    private String publicUserId;
     private String phone;
     private String nickname;
     private String avatar;

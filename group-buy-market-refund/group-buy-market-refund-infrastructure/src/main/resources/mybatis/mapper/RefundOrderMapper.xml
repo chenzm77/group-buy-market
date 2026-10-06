@@ -18,9 +18,9 @@
     <select id="selectById" resultMap="RefundOrderMap">select * from t_refund_order where id = #{id} limit 1</select>
     <select id="selectByRefundNo" resultMap="RefundOrderMap">select * from t_refund_order where refund_no = #{refundNo} limit 1</select>
     <select id="selectByOrderId" resultMap="RefundOrderMap">select * from t_refund_order where order_id = #{orderId} limit 1</select>
-    <insert id="insert" parameterType="com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO" useGeneratedKeys="true" keyProperty="id">
-        insert into t_refund_order(refund_no,order_id,user_id,reason,status,approve_user_id,approve_time,reject_reason,fail_reason,create_time,update_time)
-        values(#{refundNo},#{orderId},#{userId},#{reason},#{status},#{approveUserId},#{approveTime},#{rejectReason},#{failReason},#{createTime},#{updateTime})
+    <insert id="insert" parameterType="com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO">
+        insert into t_refund_order(id,refund_no,order_id,user_id,reason,status,approve_user_id,approve_time,reject_reason,fail_reason,create_time,update_time)
+        values(#{id},#{refundNo},#{orderId},#{userId},#{reason},#{status},#{approveUserId},#{approveTime},#{rejectReason},#{failReason},#{createTime},#{updateTime})
     </insert>
     <update id="update" parameterType="com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO">
         update t_refund_order set status=#{status},approve_user_id=#{approveUserId},approve_time=#{approveTime},reject_reason=#{rejectReason},fail_reason=#{failReason},update_time=#{updateTime} where id=#{id}

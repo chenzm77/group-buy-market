@@ -41,6 +41,15 @@ public class UserServiceImpl implements IUserService {
     }
 
     @Override
+    public UserEntity queryUserByPublicId(String publicUserId) {
+        UserEntity user = userRepository.queryUserByPublicId(publicUserId);
+        if (user == null) {
+            throw new AppException(ResponseCode.USER_NOT_FOUND);
+        }
+        return user;
+    }
+
+    @Override
     public UserEntity queryUserByPhone(String phone) {
         return userRepository.queryUserByPhone(phone);
     }

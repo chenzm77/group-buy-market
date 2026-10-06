@@ -10,6 +10,8 @@ public interface OrderRepository {
 
     Order findById(Long orderId);
 
+    Order findByOrderNo(String orderNo);
+
     void save(Order order);
 
     /** CAS 状态转移，返回 affected rows */

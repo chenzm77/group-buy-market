@@ -56,7 +56,7 @@ class InventoryDomainServiceImplTest {
 
         service.markOrderInventorySold(10001L);
 
-        verify(orderInventoryRepository).updateStatusCasVersion(77L,
+        verify(orderInventoryRepository).updateStatusCasVersion(10001L,
                 Constants.OrderInventoryStatus.ORDER_CONFIRMED,
                 Constants.OrderInventoryStatus.SOLD, 0L);
     }
@@ -72,7 +72,7 @@ class InventoryDomainServiceImplTest {
 
         service.releaseOrderInventory(10001L, "CANCEL");
 
-        verify(orderInventoryRepository).updateStatusCasVersion(77L,
+        verify(orderInventoryRepository).updateStatusCasVersion(10001L,
                 Constants.OrderInventoryStatus.RESERVED,
                 Constants.OrderInventoryStatus.RELEASED, 0L);
     }
@@ -129,9 +129,9 @@ class InventoryDomainServiceImplTest {
 
     private OrderInventory inventory(String status) {
         return OrderInventory.builder()
-                .id(77L).orderId(10001L).activityId(300L).status(status).version(0L)
+                .orderId(10001L).activityId(300L).status(status).version(0L)
                 .items(Collections.singletonList(OrderInventoryItem.builder()
-                        .orderInventoryId(77L).skuId(201L).quantity(2).build()))
+                        .orderInventoryId(10001L).skuId(201L).quantity(2).build()))
                 .build();
     }
 

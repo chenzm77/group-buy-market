@@ -30,8 +30,7 @@
         WHERE id = #{id}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO"
-            useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
         INSERT INTO activity (id, spu_id, name, start_time, end_time, group_size, status, create_time)
         VALUES (#{id}, #{spuId}, #{name}, #{startTime}, #{endTime}, #{groupSize}, #{status}, #{createTime})
     </insert>

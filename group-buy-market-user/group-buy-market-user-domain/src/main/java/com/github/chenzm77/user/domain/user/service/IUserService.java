@@ -10,6 +10,8 @@ public interface IUserService {
 
     UserEntity queryUserById(Long userId);
 
+    UserEntity queryUserByPublicId(String publicUserId);
+
     UserEntity queryUserByPhone(String phone);
 
     UserEntity createUserByPhone(String phone, String defaultAvatarUrl);

@@ -21,10 +21,9 @@
         WHERE id = #{id}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpuPO"
-            useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO spu (name, main_image, carousel_images, detail_images, tags, status, create_time, update_time)
-        VALUES (#{name}, #{mainImage}, #{carouselImages}, #{detailImages}, #{tags}, #{status}, #{createTime}, #{updateTime})
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpuPO">
+        INSERT INTO spu (id, name, main_image, carousel_images, detail_images, tags, status, create_time, update_time)
+        VALUES (#{id}, #{name}, #{mainImage}, #{carouselImages}, #{detailImages}, #{tags}, #{status}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpuPO">

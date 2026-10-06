@@ -4,8 +4,7 @@
 <mapper namespace="com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityItemMapper">
 
     <resultMap id="ActivityItemResultMap" type="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO">
-        <id column="id" property="id"/>
-        <result column="activity_id" property="activityId"/>
+        <id column="activity_id" property="activityId"/>
         <result column="sku_id" property="skuId"/>
         <result column="seckill_price" property="seckillPrice"/>
         <result column="per_user_limit" property="perUserLimit"/>
@@ -13,26 +12,25 @@
     </resultMap>
 
     <select id="selectByActivityId" resultMap="ActivityItemResultMap">
-        SELECT id, activity_id, sku_id, seckill_price, per_user_limit, create_time
+        SELECT activity_id, sku_id, seckill_price, per_user_limit, create_time
         FROM activity_item
         WHERE activity_id = #{activityId}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO"
-            useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO activity_item (id, activity_id, sku_id, seckill_price, per_user_limit, create_time)
-        VALUES (#{id}, #{activityId}, #{skuId}, #{seckillPrice}, #{perUserLimit}, #{createTime})
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO">
+        INSERT INTO activity_item (activity_id, sku_id, seckill_price, per_user_limit, create_time)
+        VALUES (#{activityId}, #{skuId}, #{seckillPrice}, #{perUserLimit}, #{createTime})
     </insert>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO">
         UPDATE activity_item
         SET seckill_price  = #{seckillPrice},
             per_user_limit = #{perUserLimit}
-        WHERE id = #{id}
+        WHERE activity_id = #{activityId} AND sku_id = #{skuId}
     </update>
 
-    <delete id="deleteById">
-        DELETE FROM activity_item WHERE id = #{id}
+    <delete id="deleteByKey">
+        DELETE FROM activity_item WHERE activity_id = #{activityId} AND sku_id = #{skuId}
     </delete>
 
 </mapper>

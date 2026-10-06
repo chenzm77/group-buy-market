@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class OrderPO {
     private Long id;
+    private String orderNo;
     private String requestId;
     private Long userId;
     private String orderType;

@@ -4,6 +4,8 @@ import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryPrize
 import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
 import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.LotteryPrizePO;
+import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -15,6 +17,9 @@ public class LotteryPrizeRepositoryImpl implements LotteryPrizeRepository {
 
     @Resource
     private MarketingMapper mapper;
+
+    @Resource
+    private SegmentIdGenerator idGenerator;
 
     @Override
     public List<LotteryPrize> findByActivityId(Long activityId) {
@@ -35,6 +40,7 @@ public class LotteryPrizeRepositoryImpl implements LotteryPrizeRepository {
     @Override
     public void save(LotteryPrize prize) {
         if (prize.getPrizeId() == null) {
+            prize.setPrizeId(idGenerator.nextId(SegmentBizTag.LOTTERY_PRIZE));
             mapper.insertLotteryPrize(toPO(prize));
         } else {
             mapper.updateLotteryPrize(toPO(prize));

@@ -1,16 +1,20 @@
 -- 本文件严格根据 Order 服务 src/main 下的 Java 与 MyBatis Mapper 生成。
 -- 不引入源码未表达的跨服务外键。
 
-CREATE TABLE IF NOT EXISTS t_order_id_alloc (
-    order_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '数据库分配的订单ID',
-    allocation_key VARCHAR(128) NOT NULL COMMENT '订单ID分配幂等键，当前使用requestId',
-    create_time BIGINT NOT NULL COMMENT '分配时间（Unix秒）',
-    PRIMARY KEY (order_id),
-    UNIQUE KEY uk_order_alloc_key (allocation_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单ID幂等分配表';
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT '号段业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配出去的最大ID',
+    step INT NOT NULL COMMENT '每次分配的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分布式ID号段分配表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step)
+VALUES ('order', 0, 1000);
 
 CREATE TABLE IF NOT EXISTS t_order (
-    id BIGINT NOT NULL COMMENT '订单主键，由订单ID分配表预先生成',
+    id BIGINT NOT NULL COMMENT '订单主键（号段模式）',
+    order_no CHAR(32) CHARACTER SET ascii NOT NULL COMMENT '对外订单号（UUID v4，无连字符）',
     request_id VARCHAR(128) NOT NULL COMMENT '下单请求幂等ID',
     user_id BIGINT NOT NULL COMMENT '下单用户ID',
     order_type VARCHAR(32) NOT NULL COMMENT '订单类型：NORMAL、GROUP_BUY',
@@ -34,6 +38,7 @@ CREATE TABLE IF NOT EXISTS t_order (
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
+    UNIQUE KEY uk_order_no (order_no),
     UNIQUE KEY uk_order_request_id (request_id),
     KEY idx_order_user_time (user_id, create_time),
     KEY idx_order_activity (activity_id),
@@ -42,7 +47,6 @@ CREATE TABLE IF NOT EXISTS t_order (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单主表';
 
 CREATE TABLE IF NOT EXISTS t_order_item (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '订单商品项主键',
     order_id BIGINT NOT NULL COMMENT '所属订单ID',
     sku_id BIGINT NOT NULL COMMENT '商品SKU ID',
     quantity INT NOT NULL COMMENT '购买数量',
@@ -53,13 +57,11 @@ CREATE TABLE IF NOT EXISTS t_order_item (
     deal_subtotal BIGINT NOT NULL COMMENT '实际成交小计（分）',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_order_item_order_sku (order_id, sku_id),
+    PRIMARY KEY (order_id, sku_id),
     KEY idx_order_item_sku (sku_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单商品项表';
 
 CREATE TABLE IF NOT EXISTS t_order_create_process (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '订单创建流程主键',
     request_id VARCHAR(128) NOT NULL COMMENT '下单请求幂等ID',
     order_id BIGINT NOT NULL COMMENT 'Try前预分配的稳定订单ID',
     user_id BIGINT NOT NULL COMMENT '下单用户ID',
@@ -84,9 +86,8 @@ CREATE TABLE IF NOT EXISTS t_order_create_process (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
-    PRIMARY KEY (id),
+    PRIMARY KEY (order_id),
     UNIQUE KEY uk_order_process_request (request_id),
-    UNIQUE KEY uk_order_process_order (order_id),
     KEY idx_order_process_recovery (status, lease_until, decision_deadline, last_progress_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单创建可靠性流程表';
 

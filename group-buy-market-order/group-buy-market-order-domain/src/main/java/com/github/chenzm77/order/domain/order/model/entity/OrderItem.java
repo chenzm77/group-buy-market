@@ -15,7 +15,6 @@ import java.io.Serializable;
 public class OrderItem implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long id;
     private Long orderId;
     private Long skuId;
     private Integer quantity;

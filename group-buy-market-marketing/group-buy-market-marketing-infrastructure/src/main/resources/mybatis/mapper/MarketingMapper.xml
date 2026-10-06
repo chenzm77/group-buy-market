@@ -20,13 +20,13 @@
         SELECT COUNT(*) FROM user_coupon WHERE user_id = #{userId} AND template_id = #{templateId}
     </select>
 
-    <insert id="insertUserCoupon" useGeneratedKeys="true" keyProperty="userCouponId">
+    <insert id="insertUserCoupon">
         INSERT INTO user_coupon
-            (template_id, user_id, spu_id, discount_amount_snapshot, status, received_at,
+            (user_coupon_id, template_id, user_id, spu_id, discount_amount_snapshot, status, received_at,
              valid_from, valid_until, reservation_request_id, reservation_expire_time,
              lock_order_id, used_order_id, restore_refund_id, version, create_time, update_time)
         VALUES
-            (#{templateId}, #{userId}, #{spuId}, #{discountAmountSnapshot}, #{status}, #{receivedAt},
+            (#{userCouponId}, #{templateId}, #{userId}, #{spuId}, #{discountAmountSnapshot}, #{status}, #{receivedAt},
              #{validFrom}, #{validUntil}, #{reservationRequestId}, #{reservationExpireTime},
              #{lockOrderId}, #{usedOrderId}, #{restoreRefundId}, #{version}, #{createTime}, #{updateTime})
     </insert>
@@ -107,7 +107,7 @@
         SELECT * FROM t_order_coupon WHERE order_id = #{orderId} FOR UPDATE
     </select>
 
-    <insert id="insertOrderCoupon" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insertOrderCoupon">
         INSERT INTO t_order_coupon
             (order_id, user_coupon_id, user_id, spu_id, discount_amount_snapshot, resource_fingerprint,
              status, cancel_reason, restore_refund_id, version, create_time, update_time)
@@ -119,7 +119,7 @@
     <update id="updateOrderCouponStatusCas">
         UPDATE t_order_coupon
         SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+        WHERE order_id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
     </update>
 
     <select id="selectOrderCouponReservedBefore" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
@@ -137,12 +137,12 @@
         SELECT * FROM coupon_template WHERE spu_id = #{spuId} AND status = 'ACTIVE'
     </select>
 
-    <insert id="insertCouponTemplate" useGeneratedKeys="true" keyProperty="templateId">
+    <insert id="insertCouponTemplate">
         INSERT INTO coupon_template
-            (spu_id, discount_amount, effective_type, valid_from, valid_until, valid_duration_seconds,
+            (template_id, spu_id, discount_amount, effective_type, valid_from, valid_until, valid_duration_seconds,
              issue_total, issued_count, per_user_limit, status, version, create_time, update_time)
         VALUES
-            (#{spuId}, #{discountAmount}, #{effectiveType}, #{validFrom}, #{validUntil}, #{validDurationSeconds},
+            (#{templateId}, #{spuId}, #{discountAmount}, #{effectiveType}, #{validFrom}, #{validUntil}, #{validDurationSeconds},
              #{issueTotal}, #{issuedCount}, #{perUserLimit}, #{status}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
@@ -161,12 +161,12 @@
         SELECT * FROM lottery_activity WHERE activity_id = #{activityId}
     </select>
 
-    <insert id="insertLotteryActivity" useGeneratedKeys="true" keyProperty="activityId">
+    <insert id="insertLotteryActivity">
         INSERT INTO lottery_activity
-            (name, start_time, end_time, status, daily_draw_limit, total_draw_limit,
+            (activity_id, name, start_time, end_time, status, daily_draw_limit, total_draw_limit,
              eligibility_rule_json, version, create_time, update_time)
         VALUES
-            (#{name}, #{startTime}, #{endTime}, #{status}, #{dailyDrawLimit}, #{totalDrawLimit},
+            (#{activityId}, #{name}, #{startTime}, #{endTime}, #{status}, #{dailyDrawLimit}, #{totalDrawLimit},
              #{eligibilityRuleJson}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
@@ -189,11 +189,11 @@
         WHERE prize_id = #{prizeId} AND available_stock &gt; 0
     </update>
 
-    <insert id="insertLotteryPrize" useGeneratedKeys="true" keyProperty="prizeId">
+    <insert id="insertLotteryPrize">
         INSERT INTO lottery_prize
-            (activity_id, prize_type, prize_ref_id, weight, total_stock, available_stock, status, version)
+            (prize_id, activity_id, prize_type, prize_ref_id, weight, total_stock, available_stock, status, version)
         VALUES
-            (#{activityId}, #{prizeType}, #{prizeRefId}, #{weight}, #{totalStock}, #{availableStock}, #{status}, #{version})
+            (#{prizeId}, #{activityId}, #{prizeType}, #{prizeRefId}, #{weight}, #{totalStock}, #{availableStock}, #{status}, #{version})
     </insert>
 
     <update id="updateLotteryPrize">
@@ -206,11 +206,11 @@
         SELECT * FROM draw_record WHERE request_id = #{requestId}
     </select>
 
-    <insert id="insertDrawRecord" useGeneratedKeys="true" keyProperty="drawId">
+    <insert id="insertDrawRecord">
         INSERT INTO draw_record
-            (request_id, activity_id, user_id, prize_id, result, random_value, user_coupon_id, create_time)
+            (draw_id, request_id, activity_id, user_id, prize_id, result, random_value, user_coupon_id, create_time)
         VALUES
-            (#{requestId}, #{activityId}, #{userId}, #{prizeId}, #{result}, #{randomValue}, #{userCouponId}, #{createTime})
+            (#{drawId}, #{requestId}, #{activityId}, #{userId}, #{prizeId}, #{result}, #{randomValue}, #{userCouponId}, #{createTime})
     </insert>
 
 </mapper>

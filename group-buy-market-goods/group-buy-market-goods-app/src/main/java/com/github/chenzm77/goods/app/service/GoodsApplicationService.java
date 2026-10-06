@@ -173,9 +173,9 @@ public class GoodsApplicationService {
     }
 
     @Transactional
-    public void deleteActivityItem(Long activityItemId, Long spuId) {
-        activityDomainService.deleteActivityItem(activityItemId);
-        publishProductChanged(spuId, "ACTIVITY_ITEM_DELETED");
+    public void deleteActivityItem(ActivityItemCommandDTO request) {
+        activityDomainService.deleteActivityItem(request.getActivityId(), request.getSkuId());
+        publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_DELETED");
     }
 
     private void publishProductChanged(Long spuId, String changeType) {
@@ -279,7 +279,6 @@ public class GoodsApplicationService {
 
     private ActivityItem toActivityItem(ActivityItemCommandDTO request) {
         return ActivityItem.builder()
-                .id(request.getActivityItemId())
                 .activityId(request.getActivityId())
                 .skuId(request.getSkuId())
                 .seckillPrice(request.getSeckillPrice())
@@ -445,7 +444,6 @@ public class GoodsApplicationService {
                     SaleableInventoryVO st = stockMap == null ? null : stockMap.get(item.getSkuId());
                     Integer quota = st == null ? null : st.getAvailableQuota();
                     return ActivityItemDTO.builder()
-                            .activityItemId(item.getId())
                             .skuId(item.getSkuId())
                             .seckillPrice(item.getSeckillPrice())
                             .perUserLimit(item.getPerUserLimit())

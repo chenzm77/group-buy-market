@@ -44,9 +44,9 @@
         SELECT * FROM t_group_team_member WHERE team_id = #{teamId} AND status = #{status}
     </select>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_group_team_member (team_id, activity_id, user_id, order_id, request_id, role, status, version, create_time, update_time)
-        VALUES (#{teamId}, #{activityId}, #{userId}, #{orderId}, #{requestId}, #{role}, #{status}, #{version}, #{createTime}, #{updateTime})
+    <insert id="insert">
+        INSERT INTO t_group_team_member (id, team_id, activity_id, user_id, order_id, request_id, role, status, version, create_time, update_time)
+        VALUES (#{id}, #{teamId}, #{activityId}, #{userId}, #{orderId}, #{requestId}, #{role}, #{status}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateStatus">

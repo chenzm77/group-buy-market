@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Repository
@@ -29,6 +30,11 @@ public class UserRepository implements IUserRepository {
     }
 
     @Override
+    public UserEntity queryUserByPublicId(String publicUserId) {
+        return toEntity(userDao.selectByPublicUserId(publicUserId));
+    }
+
+    @Override
     public UserEntity queryUserByPhone(String phone) {
         User user = userDao.selectByPhone(phone);
         return toEntity(user);
@@ -38,6 +44,9 @@ public class UserRepository implements IUserRepository {
     public boolean saveUser(UserEntity userEntity) {
         if (userEntity.getId() == null) {
             userEntity.setId(segmentIdGenerator.nextId(SegmentBizTag.USER));
+        }
+        if (userEntity.getPublicUserId() == null) {
+            userEntity.setPublicUserId(UUID.randomUUID().toString().replace("-", ""));
         }
         User user = new User();
         BeanUtils.copyProperties(userEntity, user);

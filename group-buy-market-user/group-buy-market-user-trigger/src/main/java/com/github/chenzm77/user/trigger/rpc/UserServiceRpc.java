@@ -88,6 +88,11 @@ public class UserServiceRpc implements IUserService {
     }
 
     @Override
+    public UserResponseDTO queryUserByPublicId(String publicUserId) {
+        return toUserDTO(userApplicationService.queryUserByPublicId(publicUserId));
+    }
+
+    @Override
     public UserResponseDTO queryUserByPhone(String phone) {
         UserEntity user = userApplicationService.queryUserByPhone(phone);
         return user == null ? null : toUserDTO(user);
@@ -106,14 +111,14 @@ public class UserServiceRpc implements IUserService {
 
     private UserResponseDTO toUserDTO(UserEntity user) {
         return UserResponseDTO.builder()
-                .id(user.getId()).phone(user.getPhone())
+                .id(user.getId()).publicUserId(user.getPublicUserId()).phone(user.getPhone())
                 .nickname(user.getNickname()).avatar(user.getAvatar())
                 .role(user.getRole()).status(user.getStatus()).build();
     }
 
     private AddressResponseDTO toAddressDTO(AddressEntity a) {
         return AddressResponseDTO.builder()
-                .id(a.getId()).userId(a.getUserId())
+                .id(a.getId())
                 .receiverName(a.getReceiverName()).receiverPhone(a.getReceiverPhone())
                 .province(a.getProvince()).city(a.getCity())
                 .district(a.getDistrict()).detailAddress(a.getDetailAddress())

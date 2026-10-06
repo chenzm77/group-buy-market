@@ -2,7 +2,7 @@
 -- 字符串长度为与当前源码用途匹配的保守容量；不引入源码未表达的外键约束。
 
 CREATE TABLE IF NOT EXISTS spu (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'SPU主键',
+    id BIGINT NOT NULL COMMENT 'SPU主键，由号段生成器分配',
     name VARCHAR(255) NOT NULL COMMENT '商品名称',
     main_image VARCHAR(1024) NULL COMMENT '商品主图公共访问URL',
     carousel_images JSON NOT NULL COMMENT '商品轮播图URL数组JSON',
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS spu (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SPU商品主表';
 
 CREATE TABLE IF NOT EXISTS sku (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'SKU主键',
+    id BIGINT NOT NULL COMMENT 'SKU主键，由号段生成器分配',
     spu_id BIGINT NOT NULL COMMENT '所属SPU ID',
     spec_json JSON NOT NULL COMMENT 'SKU规格组合快照JSON',
     spec_signature VARCHAR(512) CHARACTER SET ascii NOT NULL COMMENT '规范化规格组合签名',
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS sku (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SKU商品规格表';
 
 CREATE TABLE IF NOT EXISTS spu_spec_key (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '规格维度主键',
+    id BIGINT NOT NULL COMMENT '规格维度主键，由号段生成器分配',
     spu_id BIGINT NOT NULL COMMENT '所属SPU ID',
     spec_name VARCHAR(128) NOT NULL COMMENT '规格维度名称，如颜色、尺码',
     image_enabled TINYINT NOT NULL DEFAULT 0 COMMENT '该规格维度是否支持图片：0否、1是',
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS spu_spec_key (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SPU规格维度表';
 
 CREATE TABLE IF NOT EXISTS spu_spec_value (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '规格值主键',
+    id BIGINT NOT NULL COMMENT '规格值主键，由号段生成器分配',
     spu_id BIGINT NOT NULL COMMENT '所属SPU ID',
     spec_key_id BIGINT NOT NULL COMMENT '所属规格维度ID',
     spec_value VARCHAR(128) NOT NULL COMMENT '规格值，如红色、M码',
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS spu_spec_value (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SPU规格值表';
 
 CREATE TABLE IF NOT EXISTS activity (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '活动主键',
+    id BIGINT NOT NULL COMMENT '活动主键，由号段生成器分配',
     spu_id BIGINT NOT NULL COMMENT '活动关联SPU ID',
     name VARCHAR(255) NOT NULL COMMENT '活动名称',
     start_time BIGINT NOT NULL COMMENT '活动开始时间（Unix秒）',
@@ -72,14 +72,12 @@ CREATE TABLE IF NOT EXISTS activity (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品拼团活动配置表';
 
 CREATE TABLE IF NOT EXISTS activity_item (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '活动商品项主键',
     activity_id BIGINT NOT NULL COMMENT '所属活动ID',
     sku_id BIGINT NOT NULL COMMENT '活动关联SKU ID',
     seckill_price BIGINT NOT NULL COMMENT '活动成交单价（分）',
     per_user_limit INT NOT NULL COMMENT '每个用户限购数量',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
-    PRIMARY KEY (id),
-    KEY idx_activity_item_activity (activity_id),
+    PRIMARY KEY (activity_id, sku_id),
     KEY idx_activity_item_sku (sku_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动SKU配置表';
 
@@ -126,3 +124,18 @@ CREATE TABLE IF NOT EXISTS mq_outbox (
     UNIQUE KEY uk_goods_outbox_dedup (message_type, dedup_key),
     KEY idx_goods_outbox_pending (status, next_retry_time, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Goods可靠消息出站表';
+
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) NOT NULL COMMENT 'ID业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配的最大号段边界',
+    step INT NOT NULL DEFAULT 1000 COMMENT '每次申请的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Goods服务ID号段表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step) VALUES
+('spu', 0, 1000),
+('sku', 0, 1000),
+('spu_spec_key', 0, 1000),
+('spu_spec_value', 0, 1000),
+('activity', 0, 1000);

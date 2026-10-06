@@ -33,19 +33,19 @@ public class AuthApplicationService {
         authDomainService.logout(sessionId, refreshTokenId);
     }
 
-        private AuthTokenIssueResultDTO toResponse(IssuedCredentials issuedCredentials) {
+    private AuthTokenIssueResultDTO toResponse(IssuedCredentials issuedCredentials) {
         AuthSession authSession = issuedCredentials.getAuthSession();
         RefreshToken refreshToken = issuedCredentials.getRefreshToken();
         return AuthTokenIssueResultDTO.builder()
                 .user(AuthUserDTO.builder()
-                .userId(authSession.getUserId()).phone(authSession.getPhone())
-                .nickname(authSession.getNickname()).avatar(authSession.getAvatar())
-                .role(authSession.getRole()).build())
+                        .publicUserId(authSession.getPublicUserId()).phone(authSession.getPhone())
+                        .nickname(authSession.getNickname()).avatar(authSession.getAvatar())
+                        .role(authSession.getRole()).build())
                 .credential(AuthCredentialDTO.builder()
-                .sessionId(authSession.getSessionId())
-                .refreshTokenId(refreshToken.getRefreshTokenId())
-                .sessionTtlSeconds(issuedCredentials.getSessionTtlSeconds())
-                .refreshTokenTtlSeconds(issuedCredentials.getRefreshTokenTtlSeconds())
+                        .sessionId(authSession.getSessionId())
+                        .refreshTokenId(refreshToken.getRefreshTokenId())
+                        .sessionTtlSeconds(issuedCredentials.getSessionTtlSeconds())
+                        .refreshTokenTtlSeconds(issuedCredentials.getRefreshTokenTtlSeconds())
                         .build())
                 .build();
     }

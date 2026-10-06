@@ -69,7 +69,7 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         }
 
         int bound = reservationRepository.bindResourcesCas(
-                reservation.getId(), team.getId(), member.getId(), reservation.getVersion());
+                reservation.getOrderId(), team.getId(), member.getId(), reservation.getVersion());
         if (bound != 1) throw protocolConflict(request.getOrderId(), "回填 team/member 标识失败");
         reservation.attachResources(team.getId(), member.getId());
         return toTryResult(reservation);
@@ -105,7 +105,7 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
         long fromVersion = reservation.getVersion();
         reservation.markConfirmed();
-        if (reservationRepository.updateStatusCasVersion(reservation.getId(),
+        if (reservationRepository.updateStatusCasVersion(reservation.getOrderId(),
                 Constants.ReservationStatus.TRIED, Constants.ReservationStatus.CONFIRMED,
                 fromVersion) != 1) {
             throw protocolConflict(orderId, "Reservation TRIED→CONFIRMED 失败");
@@ -144,7 +144,7 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
         long fromVersion = reservation.getVersion();
         reservation.markCancelled("ORDER_CREATION_ABORTED");
-        if (reservationRepository.updateStatusCasVersion(reservation.getId(),
+        if (reservationRepository.updateStatusCasVersion(reservation.getOrderId(),
                 Constants.ReservationStatus.TRIED, Constants.ReservationStatus.CANCELLED,
                 fromVersion) != 1) {
             throw protocolConflict(orderId, "Reservation TRIED→CANCELLED 失败");

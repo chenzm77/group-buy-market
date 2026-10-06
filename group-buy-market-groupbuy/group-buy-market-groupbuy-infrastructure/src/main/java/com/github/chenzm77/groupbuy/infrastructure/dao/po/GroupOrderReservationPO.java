@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class GroupOrderReservationPO {
-    private Long id;
     private Long orderId;
     private Long spuId;
     private Long activityId;

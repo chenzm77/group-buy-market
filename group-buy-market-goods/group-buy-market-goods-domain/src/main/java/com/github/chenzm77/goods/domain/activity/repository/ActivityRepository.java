@@ -19,5 +19,5 @@ public interface ActivityRepository {
 
     void updateItem(ActivityItem item);
 
-    void deleteItem(Long activityItemId);
+    void deleteItem(Long activityId, Long skuId);
 }

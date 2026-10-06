@@ -34,5 +34,5 @@ public interface IGoodsService {
 
     void updateActivityItem(ActivityItemCommandDTO request);
 
-    void deleteActivityItem(IdCommandDTO request);
+    void deleteActivityItem(ActivityItemCommandDTO request);
 }

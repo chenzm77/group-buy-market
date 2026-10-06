@@ -8,6 +8,8 @@ import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMemberMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupTeamPO;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.TeamMemberPO;
 import org.springframework.stereotype.Repository;
+import com.github.chenzm77.groupbuy.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.groupbuy.infrastructure.util.segment.SegmentIdGenerator;
 
 import javax.annotation.Resource;
 import java.util.Collections;
@@ -22,6 +24,7 @@ public class TeamRepositoryImpl implements TeamRepository {
     private TeamMapper teamMapper;
     @Resource
     private TeamMemberMapper memberMapper;
+    @Resource private SegmentIdGenerator segmentIdGenerator;
 
     @Override
     public GroupTeam findById(Long teamId) {
@@ -52,6 +55,7 @@ public class TeamRepositoryImpl implements TeamRepository {
 
     @Override
     public void save(GroupTeam team) {
+        if (team.getId() == null) team.setId(segmentIdGenerator.nextId(SegmentBizTag.TEAM));
         GroupTeamPO po = toPO(team);
         teamMapper.insert(po);
         team.setId(po.getId());
@@ -125,6 +129,7 @@ public class TeamRepositoryImpl implements TeamRepository {
     }
     @Override
     public void saveMember(TeamMember member) {
+        if (member.getId() == null) member.setId(segmentIdGenerator.nextId(SegmentBizTag.TEAM_MEMBER));
         TeamMemberPO po = toMemberPO(member);
         memberMapper.insert(po);
         member.setId(po.getId());

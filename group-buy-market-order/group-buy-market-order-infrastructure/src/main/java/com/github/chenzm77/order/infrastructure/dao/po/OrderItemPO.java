@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class OrderItemPO {
-    private Long id;
     private Long orderId;
     private Long skuId;
     private Integer quantity;

@@ -31,6 +31,8 @@ public interface IUserService {
 
     UserResponseDTO queryUserById(Long userId);
 
+    UserResponseDTO queryUserByPublicId(String publicUserId);
+
     UserResponseDTO queryUserByPhone(String phone);
 
     UserResponseDTO createUserByPhone(String phone);

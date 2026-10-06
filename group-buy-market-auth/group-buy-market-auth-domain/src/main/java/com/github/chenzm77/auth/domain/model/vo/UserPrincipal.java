@@ -15,6 +15,7 @@ public class UserPrincipal implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long userId;
+    private String publicUserId;
     private String phone;
     private String nickname;
     private String avatar;

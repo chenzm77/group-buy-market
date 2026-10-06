@@ -15,6 +15,7 @@ public class UserResponseDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long id;
+    private String publicUserId;
     private String phone;
     private String nickname;
     private String avatar;

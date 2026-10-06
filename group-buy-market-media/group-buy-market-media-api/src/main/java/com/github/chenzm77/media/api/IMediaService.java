@@ -20,7 +20,7 @@ public interface IMediaService {
      * 确认文件已上传。前端 PUT OSS 成功后调用，Media 从对应 Bucket 读取并核对
         * 实际元数据并激活资产；成功返回即代表确认完成，仅公共资源返回稳定 publicUrl。
      */
-        UploadConfirmationDTO confirmUpload(ConfirmUploadCommandDTO request);
+    UploadConfirmationDTO confirmUpload(ConfirmUploadCommandDTO request);
 
     /**
      * 为当前用户拥有的 ACTIVE 私有资产签发短期 GET 预签名 URL。

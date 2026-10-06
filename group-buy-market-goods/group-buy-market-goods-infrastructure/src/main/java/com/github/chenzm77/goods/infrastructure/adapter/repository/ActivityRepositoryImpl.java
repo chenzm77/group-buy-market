@@ -8,6 +8,8 @@ import com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityMapper;
 import com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO;
 import org.springframework.stereotype.Repository;
+import com.github.chenzm77.goods.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
 
 import javax.annotation.Resource;
 import java.util.Collections;
@@ -23,6 +25,9 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     @Resource
     private ActivityItemMapper activityItemMapper;
 
+    @Resource
+    private SegmentIdGenerator segmentIdGenerator;
+
     @Override
     public Activity findCurrentBySpuId(Long spuId) {
         ActivityPO po = activityMapper.selectCurrentBySpuId(spuId);
@@ -37,9 +42,13 @@ public class ActivityRepositoryImpl implements ActivityRepository {
 
     @Override
     public void save(Activity activity) {
+        if (activity.getId() == null) activity.setId(segmentIdGenerator.nextId(SegmentBizTag.ACTIVITY));
         activityMapper.insert(toPO(activity));
         if (activity.getItems() != null) {
-            activity.getItems().forEach(item -> activityItemMapper.insert(toPO(item)));
+            activity.getItems().forEach(item -> {
+                item.setActivityId(activity.getId());
+                activityItemMapper.insert(toPO(item));
+            });
         }
     }
 
@@ -64,8 +73,8 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     }
 
     @Override
-    public void deleteItem(Long activityItemId) {
-        activityItemMapper.deleteById(activityItemId);
+    public void deleteItem(Long activityId, Long skuId) {
+        activityItemMapper.deleteByKey(activityId, skuId);
     }
 
     private Activity toEntity(ActivityPO po) {
@@ -88,7 +97,6 @@ public class ActivityRepositoryImpl implements ActivityRepository {
 
     private ActivityItem toEntity(ActivityItemPO po) {
         return ActivityItem.builder()
-                .id(po.getId())
                 .activityId(po.getActivityId())
                 .skuId(po.getSkuId())
                 .seckillPrice(po.getSeckillPrice())
@@ -112,7 +120,6 @@ public class ActivityRepositoryImpl implements ActivityRepository {
 
     private ActivityItemPO toPO(ActivityItem item) {
         ActivityItemPO po = new ActivityItemPO();
-        po.setId(item.getId());
         po.setActivityId(item.getActivityId());
         po.setSkuId(item.getSkuId());
         po.setSeckillPrice(item.getSeckillPrice());

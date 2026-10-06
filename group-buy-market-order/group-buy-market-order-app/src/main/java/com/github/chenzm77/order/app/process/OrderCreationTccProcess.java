@@ -192,7 +192,7 @@ public class OrderCreationTccProcess {
                     Instant.now().getEpochSecond());
 
             return CreateOrderResponseDTO.builder()
-                    .orderId(orderId).requestId(normalized.getRequestId())
+                    .orderId(orderId).orderNo(order.getOrderNo()).requestId(normalized.getRequestId())
                     .orderType(normalized.getOrderType()).status(Constants.OrderStatus.CREATED)
                     .build();
         } catch (OrderCreationBusinessException e) {
@@ -251,7 +251,7 @@ public class OrderCreationTccProcess {
                     "订单创建数据不一致，请联系系统处理");
         }
         return CreateOrderResponseDTO.builder()
-                .orderId(process.getOrderId()).requestId(process.getRequestId())
+                .orderId(process.getOrderId()).orderNo(order.getOrderNo()).requestId(process.getRequestId())
                 .orderType(process.getOrderType()).status(order.getStatus())
                 .build();
     }

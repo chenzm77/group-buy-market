@@ -134,7 +134,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 coupon.getUserCouponId(), orderId, coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "创建 Confirm 的 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getId(),
+        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
                 Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.ORDER_CONFIRMED,
                 branch.getVersion()) != 1) {
             throw new AppException(ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
@@ -175,7 +175,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 throw couponStateConflict(orderId, "创建 Cancel 的 UserCoupon CAS 失败");
             }
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getId(),
+        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
                 Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.CREATION_CANCELLED,
                 branch.getVersion()) != 1) {
             throw new AppException(ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
@@ -198,7 +198,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 coupon.getUserCouponId(), orderId, coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "核销 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getId(), fromStatus,
+        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
                 Constants.OrderCouponStatus.USED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "核销 OrderCoupon CAS 失败");
         }
@@ -219,7 +219,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 availableOrExpired(coupon), coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "释放 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getId(), fromStatus,
+        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
                 Constants.OrderCouponStatus.RELEASED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "释放 OrderCoupon CAS 失败");
         }
@@ -240,7 +240,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 availableOrExpired(coupon), coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "退款恢复 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getId(), fromStatus,
+        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
                 Constants.OrderCouponStatus.RESTORED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "退款恢复 OrderCoupon CAS 失败");
         }

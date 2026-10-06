@@ -28,7 +28,6 @@ public class OrderInventoryItemRepositoryImpl implements OrderInventoryItemRepos
         po.setCreateTime(now);
         po.setUpdateTime(now);
         mapper.insert(po);
-        item.setId(po.getId());
     }
 
     @Override
@@ -47,7 +46,7 @@ public class OrderInventoryItemRepositoryImpl implements OrderInventoryItemRepos
 
     private OrderInventoryItem toEntity(OrderInventoryItemPO po) {
         return OrderInventoryItem.builder()
-                .id(po.getId()).orderInventoryId(po.getOrderInventoryId())
+                .orderInventoryId(po.getOrderInventoryId())
                 .skuId(po.getSkuId()).quantity(po.getQuantity())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();

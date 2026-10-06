@@ -14,7 +14,6 @@ import java.io.Serializable;
 public class ActivityQuota implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long id;
     private Long activityId;
     private Long skuId;
     private Integer totalQuota;

@@ -16,6 +16,7 @@ public class OrderDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long orderId;
+    private String orderNo;
     private String requestId;
     private Long userId;
     private String orderType;

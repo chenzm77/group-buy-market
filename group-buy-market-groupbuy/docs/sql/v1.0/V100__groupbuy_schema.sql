@@ -1,7 +1,7 @@
 -- 本文件严格根据 GroupBuy 服务 src/main 下的 Java 与 MyBatis Mapper 生成。
 
 CREATE TABLE IF NOT EXISTS t_group_team (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '拼团队伍主键',
+    id BIGINT NOT NULL COMMENT '拼团队伍主键，由号段生成器分配',
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     spu_id BIGINT NOT NULL COMMENT '商品SPU ID',
     sku_id BIGINT NULL COMMENT '旧版单SKU镜像；订单创建Try阶段可为空',
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS t_group_team (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拼团队伍表';
 
 CREATE TABLE IF NOT EXISTS t_group_team_member (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '拼团成员主键',
+    id BIGINT NOT NULL COMMENT '拼团成员主键，由号段生成器分配',
     team_id BIGINT NOT NULL COMMENT '所属队伍ID',
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     user_id BIGINT NOT NULL COMMENT '参团用户ID',
@@ -44,7 +44,6 @@ CREATE TABLE IF NOT EXISTS t_group_team_member (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拼团队伍成员表';
 
 CREATE TABLE IF NOT EXISTS t_group_order_reservation (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '订单拼团资源预留主键',
     order_id BIGINT NOT NULL COMMENT '订单ID，一笔订单对应一条拼团预留',
     spu_id BIGINT NULL COMMENT '商品SPU ID；取消墓碑可为空',
     activity_id BIGINT NULL COMMENT '拼团活动ID；取消墓碑可为空',
@@ -61,13 +60,11 @@ CREATE TABLE IF NOT EXISTS t_group_order_reservation (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_group_reservation_order (order_id),
+    PRIMARY KEY (order_id),
     KEY idx_group_reservation_reconcile (status, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单拼团资源预留表';
 
 CREATE TABLE IF NOT EXISTS group_buy_activity_stats (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '活动统计记录主键',
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     spu_id BIGINT NOT NULL COMMENT '商品SPU ID',
     success_team_count INT NOT NULL DEFAULT 0 COMMENT '成功成团队伍数量',
@@ -77,8 +74,7 @@ CREATE TABLE IF NOT EXISTS group_buy_activity_stats (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '统计投影版本号',
     create_time BIGINT NOT NULL DEFAULT (UNIX_TIMESTAMP()) COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL DEFAULT (UNIX_TIMESTAMP()) COMMENT '最后更新时间（Unix秒）',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_activity_stats_activity (activity_id),
+    PRIMARY KEY (activity_id),
     KEY idx_activity_stats_spu (spu_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拼团活动统计投影表';
 
@@ -106,3 +102,15 @@ CREATE TABLE IF NOT EXISTS mq_outbox (
     KEY idx_groupbuy_outbox_pending (status, next_retry_time, create_time),
     KEY idx_groupbuy_outbox_deliver (deliver_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GroupBuy可靠消息出站表';
+
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT 'ID业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配的最大号段边界',
+    step INT NOT NULL DEFAULT 1000 COMMENT '每次申请的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GroupBuy服务ID号段表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step) VALUES
+('group_team', 0, 1000),
+('group_team_member', 0, 1000);

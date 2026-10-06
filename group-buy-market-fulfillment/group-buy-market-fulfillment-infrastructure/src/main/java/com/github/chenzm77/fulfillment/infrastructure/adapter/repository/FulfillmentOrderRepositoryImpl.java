@@ -4,6 +4,7 @@ import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.Fulfil
 import com.github.chenzm77.fulfillment.domain.fulfillment.repository.FulfillmentOrderRepository;
 import com.github.chenzm77.fulfillment.infrastructure.dao.mapper.FulfillmentOrderMapper;
 import com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO;
+import com.github.chenzm77.fulfillment.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -14,6 +15,9 @@ public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepositor
     @Resource
     private FulfillmentOrderMapper fulfillmentOrderMapper;
 
+    @Resource
+    private SegmentIdGenerator idGenerator;
+
     @Override
     public FulfillmentOrder findByOrderId(Long orderId) {
         FulfillmentOrderPO po = fulfillmentOrderMapper.selectByOrderId(orderId);
@@ -22,9 +26,11 @@ public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepositor
 
     @Override
     public void save(FulfillmentOrder order) {
+        if (order.getId() == null) {
+            order.setId(idGenerator.nextId());
+        }
         FulfillmentOrderPO po = toPO(order);
         fulfillmentOrderMapper.insert(po);
-        order.setId(po.getId());
     }
 
     @Override

@@ -28,10 +28,10 @@
         SELECT * FROM t_group_team WHERE id = #{id} FOR UPDATE
     </select>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_group_team (activity_id, spu_id, sku_id, leader_user_id, target_count, locked_count, paid_count,
+    <insert id="insert">
+        INSERT INTO t_group_team (id, activity_id, spu_id, sku_id, leader_user_id, target_count, locked_count, paid_count,
           refund_count, has_refund_after_success, status, expire_time, version, create_time, update_time)
-        VALUES (#{activityId}, #{spuId}, #{skuId}, #{leaderUserId}, #{targetCount}, #{lockedCount}, #{paidCount},
+        VALUES (#{id}, #{activityId}, #{spuId}, #{skuId}, #{leaderUserId}, #{targetCount}, #{lockedCount}, #{paidCount},
           #{refundCount}, #{hasRefundAfterSuccess}, #{status}, #{expireTime}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
@@ -131,7 +131,7 @@
     <select id="selectGroupOrderReservationByOrderIdForUpdate" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO">
         SELECT * FROM t_group_order_reservation WHERE order_id = #{orderId} FOR UPDATE
     </select>
-    <insert id="insertGroupOrderReservation" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insertGroupOrderReservation">
         INSERT INTO t_group_order_reservation
             (order_id, spu_id, activity_id, user_id, group_action, target_team_id, target_count, expire_seconds,
              team_id, team_member_id, resource_fingerprint, status, cancel_reason, version, create_time, update_time)
@@ -143,13 +143,13 @@
         UPDATE t_group_order_reservation
         SET team_id = #{teamId}, team_member_id = #{teamMemberId},
             version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = 'TRIED' AND team_id IS NULL AND team_member_id IS NULL
+        WHERE order_id = #{id} AND status = 'TRIED' AND team_id IS NULL AND team_member_id IS NULL
           AND version = #{expectedVersion}
     </update>
     <update id="updateGroupOrderReservationStatusCas">
         UPDATE t_group_order_reservation
         SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+        WHERE order_id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
     </update>
     <select id="selectGroupOrderReservationTriedBefore" resultType="com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO">
         SELECT * FROM t_group_order_reservation

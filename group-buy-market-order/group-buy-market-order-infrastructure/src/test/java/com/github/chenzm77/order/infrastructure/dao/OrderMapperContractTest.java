@@ -12,15 +12,15 @@ class OrderMapperContractTest {
 
     @Test
     void orderInsertPersistsPreallocatedPrimaryKey() throws Exception {
-        String xml = resource("mapper/OrderMapper.xml");
-        assertTrue(xml.contains("INSERT INTO t_order (id, request_id"));
-        assertTrue(xml.contains("VALUES (#{id}, #{requestId}"));
+        String xml = resource("mybatis/mapper/OrderMapper.xml");
+        assertTrue(xml.contains("INSERT INTO t_order (id, order_no, request_id"));
+        assertTrue(xml.contains("VALUES (#{id}, #{orderNo}, #{requestId}"));
         assertFalse(xml.contains("<insert id=\"insert\" useGeneratedKeys=\"true\""));
     }
 
     @Test
     void leaseAcquireRenewAndCommitRespectDecisionDeadline() throws Exception {
-        String xml = resource("mapper/OrderCreationProcessMapper.xml");
+        String xml = resource("mybatis/mapper/OrderCreationProcessMapper.xml");
         assertTrue(xml.contains("decision_deadline &gt; #{nowSeconds}"));
         assertTrue(xml.contains("#{newLeaseUntil} &lt;= decision_deadline"));
         assertTrue(xml.contains("lease_until &gt;= #{nowSeconds} AND decision_deadline &gt; #{nowSeconds}"));

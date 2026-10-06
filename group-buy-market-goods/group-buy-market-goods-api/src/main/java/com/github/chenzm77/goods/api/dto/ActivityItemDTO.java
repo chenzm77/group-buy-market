@@ -14,7 +14,6 @@ import java.io.Serializable;
 public class ActivityItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long activityItemId;
     private Long skuId;
     private Long seckillPrice;
     private Integer perUserLimit;

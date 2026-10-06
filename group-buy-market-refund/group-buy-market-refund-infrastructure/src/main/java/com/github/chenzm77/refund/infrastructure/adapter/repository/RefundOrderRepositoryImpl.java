@@ -4,6 +4,7 @@ import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.refund.repository.RefundOrderRepository;
 import com.github.chenzm77.refund.infrastructure.dao.mapper.RefundOrderMapper;
 import com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO;
+import com.github.chenzm77.refund.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -13,6 +14,9 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
 
     @Resource
     private RefundOrderMapper refundOrderMapper;
+
+    @Resource
+    private SegmentIdGenerator idGenerator;
 
     @Override
     public RefundOrder findById(Long id) {
@@ -34,9 +38,11 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
 
     @Override
     public void save(RefundOrder refundOrder) {
+        if (refundOrder.getId() == null) {
+            refundOrder.setId(idGenerator.nextId());
+        }
         RefundOrderPO po = toPO(refundOrder);
         refundOrderMapper.insert(po);
-        refundOrder.setId(po.getId());
     }
 
     @Override

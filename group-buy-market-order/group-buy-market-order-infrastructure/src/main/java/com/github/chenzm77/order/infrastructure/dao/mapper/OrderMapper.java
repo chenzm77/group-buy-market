@@ -11,6 +11,8 @@ public interface OrderMapper {
 
     OrderPO selectByRequestId(String requestId);
 
+    OrderPO selectByOrderNo(String orderNo);
+
     void insert(OrderPO po);
 
     int casUpdateStatus(@Param("id") Long id,

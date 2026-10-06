@@ -48,7 +48,7 @@ public class UserServiceProfileProvider implements UserProfileProvider {
     private UserPrincipal toPrincipal(UserResponseDTO dto) {
         if (dto == null) return null;
         return UserPrincipal.builder()
-                .userId(dto.getId()).phone(dto.getPhone())
+                .userId(dto.getId()).publicUserId(dto.getPublicUserId()).phone(dto.getPhone())
                 .nickname(dto.getNickname()).avatar(dto.getAvatar())
                 .role(dto.getRole()).status(dto.getStatus())
                 .build();

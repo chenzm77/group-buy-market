@@ -34,6 +34,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public Order findByOrderNo(String orderNo) {
+        return toEntity(orderMapper.selectByOrderNo(orderNo));
+    }
+
+    @Override
     public void save(Order order) {
         if (order.getId() == null) {
             throw new IllegalArgumentException("新订单必须使用创建流程预分配的 orderId");
@@ -57,7 +62,7 @@ public class OrderRepositoryImpl implements OrderRepository {
             return null;
         }
         Order order = Order.builder()
-                .id(po.getId()).requestId(po.getRequestId()).userId(po.getUserId())
+                .id(po.getId()).orderNo(po.getOrderNo()).requestId(po.getRequestId()).userId(po.getUserId())
                 .orderType(po.getOrderType()).spuId(po.getSpuId()).skuId(po.getSkuId())
                 .activityId(po.getActivityId()).teamId(po.getTeamId()).teamMemberId(po.getTeamMemberId())
                 .quantity(po.getQuantity()).amount(po.getAmount())
@@ -77,7 +82,7 @@ public class OrderRepositoryImpl implements OrderRepository {
             return Collections.emptyList();
         }
         return items.stream().map(po -> OrderItem.builder()
-                .id(po.getId()).orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
+                .orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
                 .originalUnitPrice(po.getOriginalUnitPrice()).dealUnitPrice(po.getDealUnitPrice())
                 .originalSubtotal(po.getOriginalSubtotal())
                 .activityDiscountSubtotal(po.getActivityDiscountSubtotal())
@@ -88,6 +93,7 @@ public class OrderRepositoryImpl implements OrderRepository {
     private OrderPO toPO(Order order) {
         OrderPO po = new OrderPO();
         po.setId(order.getId());
+        po.setOrderNo(order.getOrderNo());
         po.setRequestId(order.getRequestId());
         po.setUserId(order.getUserId());
         po.setOrderType(order.getOrderType());

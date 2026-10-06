@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.github.chenzm77.fulfillment.infrastructure.dao.mapper.IdSegmentMapper">
+    <select id="selectByBizTagForUpdate"
+            resultType="com.github.chenzm77.fulfillment.infrastructure.dao.po.IdSegmentPO">
+        SELECT biz_tag, max_id, step FROM t_id_segment WHERE biz_tag = #{bizTag} FOR UPDATE
+    </select>
+    <update id="updateMaxId">
+        UPDATE t_id_segment
+        SET max_id = #{newMaxId}, update_time = NOW()
+        WHERE biz_tag = #{bizTag} AND max_id = #{oldMaxId}
+    </update>
+</mapper>

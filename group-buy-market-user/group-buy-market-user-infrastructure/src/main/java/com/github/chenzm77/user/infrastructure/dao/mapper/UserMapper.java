@@ -9,6 +9,8 @@ public interface UserMapper {
 
     User selectById(Long id);
 
+    User selectByPublicUserId(String publicUserId);
+
     User selectByPhone(String phone);
 
     int insert(User user);

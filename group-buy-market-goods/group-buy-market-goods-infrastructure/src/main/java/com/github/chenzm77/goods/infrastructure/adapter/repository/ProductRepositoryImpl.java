@@ -19,6 +19,8 @@ import com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpuPO;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
 import com.github.chenzm77.goods.types.exception.AppException;
+import com.github.chenzm77.goods.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
@@ -43,6 +45,9 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Resource
     private SpecValueMapper specValueMapper;
 
+    @Resource
+    private SegmentIdGenerator segmentIdGenerator;
+
     @Override
     public Spu findById(Long spuId) {
         SpuPO spuPO = spuMapper.selectById(spuId);
@@ -62,6 +67,7 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public void save(Spu spu) {
+        if (spu.getId() == null) spu.setId(segmentIdGenerator.nextId(SegmentBizTag.SPU));
         SpuPO spuPO = toPO(spu);
         spuMapper.insert(spuPO);
         spu.setId(spuPO.getId());
@@ -86,6 +92,7 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public void saveSku(Sku sku) {
+        if (sku.getId() == null) sku.setId(segmentIdGenerator.nextId(SegmentBizTag.SKU));
         SkuPO po = toPO(sku);
         try {
             skuMapper.insert(po);
@@ -195,12 +202,14 @@ public class ProductRepositoryImpl implements ProductRepository {
     public void saveSpecKeys(Long spuId, List<SpecKey> specKeys) {
         if (specKeys != null) {
             specKeys.forEach(specKey -> {
+                if (specKey.getId() == null) specKey.setId(segmentIdGenerator.nextId(SegmentBizTag.SPEC_KEY));
                 specKey.setSpuId(spuId);
                 SpecKeyPO keyPO = toPO(specKey);
                 specKeyMapper.insert(keyPO);
                 specKey.setId(keyPO.getId());
                 if (specKey.getValues() != null) {
                     specKey.getValues().forEach(specValue -> {
+                        if (specValue.getId() == null) specValue.setId(segmentIdGenerator.nextId(SegmentBizTag.SPEC_VALUE));
                         specValue.setSpuId(spuId);
                         specValue.setSpecKeyId(specKey.getId());
                         SpecValuePO valuePO = toPO(specValue);

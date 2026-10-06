@@ -192,7 +192,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         // 批量插明细
         for (TryReserveItem item : items) {
             OrderInventoryItem oiItem = OrderInventoryItem.builder()
-                    .orderInventoryId(oi.getId()).skuId(item.getSkuId()).quantity(item.getQuantity()).build();
+                    .orderInventoryId(oi.getOrderId()).skuId(item.getSkuId()).quantity(item.getQuantity()).build();
             orderInventoryItemRepository.save(oiItem);
         }
 
@@ -208,7 +208,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         if (!oi.markCreationConfirmed()) {
             return; // 幂等或后继 no-op
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getId(),
+        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 Constants.OrderInventoryStatus.RESERVED, Constants.OrderInventoryStatus.ORDER_CONFIRMED,
                 oi.getVersion());
         if (updated != 1) {
@@ -256,7 +256,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
         // 释放全部明细：locked -> available（SKU + 活动额度）
         releaseReservedResources(oi);
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getId(),
+        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 Constants.OrderInventoryStatus.RESERVED, Constants.OrderInventoryStatus.CREATION_CANCELLED,
                 oi.getVersion());
         if (updated != 1) {
@@ -288,7 +288,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 }
             }
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getId(),
+        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.SOLD, oi.getVersion());
         if (updated != 1) {
             throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -316,7 +316,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             return;
         }
         releaseReservedResources(oi);
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getId(),
+        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.RELEASED, oi.getVersion());
         if (updated != 1) {
             throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -369,7 +369,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 }
             }
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getId(),
+        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.REFUNDED, oi.getVersion());
         if (updated != 1) {
             throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -404,7 +404,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         if (oi.getItems() != null && !oi.getItems().isEmpty()) {
             return oi.getItems();
         }
-        List<OrderInventoryItem> items = orderInventoryItemRepository.findByOrderInventoryId(oi.getId());
+        List<OrderInventoryItem> items = orderInventoryItemRepository.findByOrderInventoryId(oi.getOrderId());
         oi.setItems(items);
         return items;
     }

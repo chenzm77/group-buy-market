@@ -44,13 +44,11 @@ class GroupBuyDomainServiceImplTest {
     @Test
     void openTryCreatesHiddenTeamMemberAndBindsIds() {
         when(reservations.findByOrderIdForUpdate(11L)).thenReturn(null);
-        doAnswer(call -> { call.<GroupOrderReservation>getArgument(0).setId(31L); return null; })
-                .when(reservations).save(any(GroupOrderReservation.class));
         doAnswer(call -> { call.<GroupTeam>getArgument(0).setId(41L); return null; })
                 .when(teams).save(any(GroupTeam.class));
         doAnswer(call -> { call.<TeamMember>getArgument(0).setId(51L); return null; })
                 .when(teams).saveMember(any(TeamMember.class));
-        when(reservations.bindResourcesCas(31L, 41L, 51L, 0L)).thenReturn(1);
+        when(reservations.bindResourcesCas(11L, 41L, 51L, 0L)).thenReturn(1);
 
         TryReserveResult result = service.tryReserveGroupSeat(openCommand());
 
@@ -61,7 +59,7 @@ class GroupBuyDomainServiceImplTest {
         verify(teams).save(team.capture());
         assertEquals(Constants.TeamStatus.WAIT_LEADER_ORDER, team.getValue().getStatus());
         assertNull(team.getValue().getExpireTime()); // 隐藏团不设到期时间
-        verify(reservations).bindResourcesCas(31L, 41L, 51L, 0L);
+        verify(reservations).bindResourcesCas(11L, 41L, 51L, 0L);
     }
 
     @Test
@@ -75,7 +73,7 @@ class GroupBuyDomainServiceImplTest {
         when(teams.casUpdateMemberStatus(51L, 11L, Constants.MemberStatus.PENDING_ORDER,
                 Constants.MemberStatus.WAIT_PAY, 0L)).thenReturn(1);
         when(teams.confirmLeaderTeam(eq(41L), anyLong(), eq(0L))).thenReturn(1);
-        when(reservations.updateStatusCasVersion(31L, Constants.ReservationStatus.TRIED,
+        when(reservations.updateStatusCasVersion(11L, Constants.ReservationStatus.TRIED,
                 Constants.ReservationStatus.CONFIRMED, 1L)).thenReturn(1);
 
         ConfirmResult result = service.confirmOrderCreation(11L);
@@ -84,7 +82,7 @@ class GroupBuyDomainServiceImplTest {
         assertEquals(Constants.GroupAction.OPEN_TEAM, result.getGroupAction());
         assertNotNull(result.getExpireAtEpochSecond());
         verify(teams).confirmLeaderTeam(eq(41L), anyLong(), eq(0L));
-        verify(reservations).updateStatusCasVersion(31L, Constants.ReservationStatus.TRIED,
+        verify(reservations).updateStatusCasVersion(11L, Constants.ReservationStatus.TRIED,
                 Constants.ReservationStatus.CONFIRMED, 1L);
     }
 
@@ -111,13 +109,13 @@ class GroupBuyDomainServiceImplTest {
         when(teams.casUpdateMemberStatus(51L, 11L, Constants.MemberStatus.PENDING_ORDER,
                 Constants.MemberStatus.CANCELED, 0L)).thenReturn(1);
         when(teams.releaseSeatForOrder(41L, 4L)).thenReturn(1);
-        when(reservations.updateStatusCasVersion(31L, Constants.ReservationStatus.TRIED,
+        when(reservations.updateStatusCasVersion(11L, Constants.ReservationStatus.TRIED,
                 Constants.ReservationStatus.CANCELLED, 1L)).thenReturn(1);
 
         service.cancelOrderCreation(11L);
 
         verify(teams).releaseSeatForOrder(41L, 4L); // 只释放本订单占的一个团位
-        verify(reservations).updateStatusCasVersion(31L, Constants.ReservationStatus.TRIED,
+        verify(reservations).updateStatusCasVersion(11L, Constants.ReservationStatus.TRIED,
                 Constants.ReservationStatus.CANCELLED, 1L);
     }
 
@@ -160,7 +158,7 @@ class GroupBuyDomainServiceImplTest {
     }
 
     private GroupOrderReservation reservation(String action) {
-        return GroupOrderReservation.builder().id(31L).orderId(11L).spuId(61L).activityId(71L)
+        return GroupOrderReservation.builder().orderId(11L).spuId(61L).activityId(71L)
                 .userId(21L).groupAction(action).teamId(41L).teamMemberId(51L)
                 .resourceFingerprint("fp").status(Constants.ReservationStatus.TRIED)
                 .expireSeconds(900L).version(1L).build();

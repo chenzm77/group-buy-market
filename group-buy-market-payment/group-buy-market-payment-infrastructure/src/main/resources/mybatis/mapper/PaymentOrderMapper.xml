@@ -29,12 +29,12 @@
         select * from t_payment_order where payment_no = #{paymentNo} limit 1
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert" parameterType="com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO">
         insert into t_payment_order(
-            order_id, payment_no, pay_form, pay_url, channel, amount, subject,
+            id, order_id, payment_no, pay_form, pay_url, channel, amount, subject,
             status, channel_order_no, channel_response, callback_time, create_time, update_time
         ) values (
-            #{orderId}, #{paymentNo}, #{payForm}, #{payUrl}, #{channel}, #{amount}, #{subject},
+            #{id}, #{orderId}, #{paymentNo}, #{payForm}, #{payUrl}, #{channel}, #{amount}, #{subject},
             #{status}, #{channelOrderNo}, #{channelResponse}, #{callbackTime}, #{createTime}, #{updateTime}
         )
     </insert>

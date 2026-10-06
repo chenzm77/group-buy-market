@@ -33,10 +33,9 @@
         WHERE spu_id = #{spuId}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SkuPO"
-            useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO sku (spu_id, spec_json, spec_signature, price, image, status, create_time, update_time)
-        VALUES (#{spuId}, #{specJson}, #{specSignature}, #{price}, #{image}, #{status}, #{createTime}, #{updateTime})
+    <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SkuPO">
+        INSERT INTO sku (id, spu_id, spec_json, spec_signature, price, image, status, create_time, update_time)
+        VALUES (#{id}, #{spuId}, #{specJson}, #{specSignature}, #{price}, #{image}, #{status}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SkuPO">

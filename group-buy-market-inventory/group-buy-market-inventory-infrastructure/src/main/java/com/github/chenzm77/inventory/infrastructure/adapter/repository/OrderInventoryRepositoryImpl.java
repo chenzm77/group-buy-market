@@ -35,7 +35,6 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
     public void save(OrderInventory orderInventory) {
         OrderInventoryPO po = toPO(orderInventory);
         orderInventoryMapper.insert(po);
-        orderInventory.setId(po.getId());
     }
 
     @Override
@@ -52,7 +51,7 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
 
     private OrderInventory toEntity(OrderInventoryPO po) {
         return OrderInventory.builder()
-                .id(po.getId()).requestId(po.getRequestId()).orderId(po.getOrderId())
+                .requestId(po.getRequestId()).orderId(po.getOrderId())
                 .spuId(po.getSpuId()).skuId(po.getSkuId()).activityId(po.getActivityId())
                 .quantity(po.getQuantity()).resourceFingerprint(po.getResourceFingerprint())
                 .status(po.getStatus()).cancelReason(po.getCancelReason()).refundId(po.getRefundId())
@@ -63,7 +62,6 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
 
     private OrderInventoryPO toPO(OrderInventory entity) {
         OrderInventoryPO po = new OrderInventoryPO();
-        po.setId(entity.getId());
         po.setRequestId(entity.getRequestId());
         po.setOrderId(entity.getOrderId());
         po.setSpuId(entity.getSpuId());

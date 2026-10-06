@@ -3,8 +3,7 @@
 <mapper namespace="com.github.chenzm77.groupbuy.infrastructure.dao.mapper.ActivityStatsMapper">
 
     <resultMap id="ActivityStatsResult" type="com.github.chenzm77.groupbuy.infrastructure.dao.po.ActivityStatsPO">
-        <id column="id" property="id"/>
-        <result column="activity_id" property="activityId"/>
+        <id column="activity_id" property="activityId"/>
         <result column="spu_id" property="spuId"/>
         <result column="success_team_count" property="successTeamCount"/>
         <result column="active_team_count" property="activeTeamCount"/>
@@ -16,7 +15,7 @@
     </resultMap>
 
     <select id="selectByActivityId" resultMap="ActivityStatsResult">
-        SELECT id, activity_id, spu_id, success_team_count, active_team_count,
+        SELECT activity_id, spu_id, success_team_count, active_team_count,
                success_member_count, joined_member_count, version, create_time, update_time
         FROM group_buy_activity_stats
         WHERE activity_id = #{activityId}

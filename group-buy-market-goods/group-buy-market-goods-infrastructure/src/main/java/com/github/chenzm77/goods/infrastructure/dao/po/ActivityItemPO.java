@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class ActivityItemPO {
-    private Long id;
     private Long activityId;
     private Long skuId;
     private Long seckillPrice;

@@ -53,7 +53,7 @@ public class StockRepositoryImpl implements StockRepository {
 
     private Stock toEntity(StockPO po) {
         return Stock.builder()
-                .id(po.getId()).skuId(po.getSkuId())
+                .skuId(po.getSkuId())
                 .totalStock(po.getTotalStock()).availableStock(po.getAvailableStock())
                 .lockedStock(po.getLockedStock()).soldStock(po.getSoldStock())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
@@ -62,7 +62,6 @@ public class StockRepositoryImpl implements StockRepository {
 
     private StockPO toPO(Stock stock) {
         StockPO po = new StockPO();
-        po.setId(stock.getId());
         po.setSkuId(stock.getSkuId());
         po.setTotalStock(stock.getTotalStock());
         po.setAvailableStock(stock.getAvailableStock());

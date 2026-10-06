@@ -91,7 +91,7 @@ public class OrderCreationProcessRepositoryImpl implements OrderCreationProcessR
             return null;
         }
         return OrderCreationProcessState.builder()
-                .id(p.getId()).requestId(p.getRequestId()).orderId(p.getOrderId()).userId(p.getUserId())
+                .requestId(p.getRequestId()).orderId(p.getOrderId()).userId(p.getUserId())
                 .orderType(p.getOrderType()).userCouponId(p.getUserCouponId()).groupAction(p.getGroupAction())
                 .targetTeamId(p.getTargetTeamId()).requestFingerprint(p.getRequestFingerprint())
                 .requestSnapshotJson(p.getRequestSnapshotJson()).priceSnapshotJson(p.getPriceSnapshotJson())
@@ -105,7 +105,7 @@ public class OrderCreationProcessRepositoryImpl implements OrderCreationProcessR
 
     private OrderCreationProcessPO toPO(OrderCreationProcessState e) {
         OrderCreationProcessPO p = new OrderCreationProcessPO();
-        p.setId(e.getId()); p.setRequestId(e.getRequestId()); p.setOrderId(e.getOrderId());
+        p.setRequestId(e.getRequestId()); p.setOrderId(e.getOrderId());
         p.setUserId(e.getUserId()); p.setOrderType(e.getOrderType()); p.setUserCouponId(e.getUserCouponId());
         p.setGroupAction(e.getGroupAction()); p.setTargetTeamId(e.getTargetTeamId());
         p.setRequestFingerprint(e.getRequestFingerprint()); p.setRequestSnapshotJson(e.getRequestSnapshotJson());

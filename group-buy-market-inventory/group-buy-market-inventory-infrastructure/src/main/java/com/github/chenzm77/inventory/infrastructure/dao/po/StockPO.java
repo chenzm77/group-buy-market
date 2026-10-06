@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class StockPO {
-    private Long id;
     private Long skuId;
     private Integer totalStock;
     private Integer availableStock;

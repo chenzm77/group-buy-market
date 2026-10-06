@@ -46,7 +46,7 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     }
 
     @Override
-    public void deleteActivityItem(Long activityItemId) {
-        activityRepository.deleteItem(activityItemId);
+    public void deleteActivityItem(Long activityId, Long skuId) {
+        activityRepository.deleteItem(activityId, skuId);
     }
 }

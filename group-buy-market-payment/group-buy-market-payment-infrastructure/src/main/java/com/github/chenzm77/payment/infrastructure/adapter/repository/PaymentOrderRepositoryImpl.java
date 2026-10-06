@@ -4,6 +4,7 @@ import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderRepository;
 import com.github.chenzm77.payment.infrastructure.dao.mapper.PaymentOrderMapper;
 import com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO;
+import com.github.chenzm77.payment.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -13,6 +14,9 @@ public class PaymentOrderRepositoryImpl implements PaymentOrderRepository {
 
     @Resource
     private PaymentOrderMapper paymentOrderMapper;
+
+    @Resource
+    private SegmentIdGenerator idGenerator;
 
     @Override
     public PaymentOrder findByOrderId(Long orderId) {
@@ -28,9 +32,11 @@ public class PaymentOrderRepositoryImpl implements PaymentOrderRepository {
 
     @Override
     public void save(PaymentOrder paymentOrder) {
+        if (paymentOrder.getId() == null) {
+            paymentOrder.setId(idGenerator.nextId());
+        }
         PaymentOrderPO po = toPO(paymentOrder);
         paymentOrderMapper.insert(po);
-        paymentOrder.setId(po.getId());
     }
 
     @Override

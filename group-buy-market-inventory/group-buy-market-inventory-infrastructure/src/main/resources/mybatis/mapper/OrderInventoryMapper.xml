@@ -3,9 +3,8 @@
 <mapper namespace="com.github.chenzm77.inventory.infrastructure.dao.mapper.OrderInventoryMapper">
 
     <resultMap id="OrderInventoryResult" type="com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryPO">
-        <id column="id" property="id"/>
+        <id column="order_id" property="orderId"/>
         <result column="request_id" property="requestId"/>
-        <result column="order_id" property="orderId"/>
         <result column="spu_id" property="spuId"/>
         <result column="sku_id" property="skuId"/>
         <result column="activity_id" property="activityId"/>
@@ -27,7 +26,7 @@
         SELECT * FROM t_order_inventory WHERE order_id = #{orderId} FOR UPDATE
     </select>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    <insert id="insert">
         INSERT INTO t_order_inventory
             (request_id, order_id, spu_id, sku_id, activity_id, quantity, resource_fingerprint,
              status, cancel_reason, refund_id, version, create_time, update_time)
@@ -39,7 +38,7 @@
     <update id="updateStatusCasVersion">
         UPDATE t_order_inventory
         SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+        WHERE order_id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
     </update>
 
     <select id="selectReservedForReconcile" resultMap="OrderInventoryResult">

@@ -15,9 +15,9 @@ public interface AddressMapper {
 
     int updateById(Address address);
 
-//    int deleteById(@Param("id") Long id, @Param("userId") Long userId);
-//
-//    int clearDefaultByUserId(Long userId);
+    int deleteById(@Param("id") Long id, @Param("userId") Long userId);
+
+    int clearDefaultByUserId(Long userId);
 
     int setDefaultById(@Param("id") Long id, @Param("userId") Long userId);
 }

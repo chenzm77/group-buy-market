@@ -21,6 +21,7 @@ public class AuthSession implements Serializable {
 
     private String sessionId;
     private Long userId;
+    private String publicUserId;
     private String phone;
     private String nickname;
     private String avatar;
@@ -37,6 +38,7 @@ public class AuthSession implements Serializable {
         return AuthSession.builder()
                 .sessionId(UUID.randomUUID().toString())
                 .userId(userPrincipal.getUserId())
+                .publicUserId(userPrincipal.getPublicUserId())
                 .phone(userPrincipal.getPhone())
                 .nickname(userPrincipal.getNickname())
                 .avatar(userPrincipal.getAvatar())

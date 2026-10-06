@@ -3,7 +3,7 @@
 -- 为避免 DDL 掩盖源码缺口，本表仍预留这些列，并明确当前 Mapper 尚不能持久化它们。
 
 CREATE TABLE IF NOT EXISTS t_refund_order (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '退款单主键',
+    id BIGINT NOT NULL COMMENT '退款单主键（号段模式）',
     refund_no VARCHAR(64) NOT NULL COMMENT '退款业务流水号',
     order_id BIGINT NOT NULL COMMENT '关联订单ID',
     user_id BIGINT NOT NULL COMMENT '退款申请用户ID',
@@ -24,3 +24,14 @@ CREATE TABLE IF NOT EXISTS t_refund_order (
     KEY idx_refund_order_id (order_id),
     KEY idx_refund_user_status (user_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='退款单表';
+
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT '号段业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配出去的最大ID',
+    step INT NOT NULL COMMENT '每次分配的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分布式ID号段分配表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step)
+VALUES ('refund_order', 0, 1000);

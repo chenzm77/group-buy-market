@@ -2,7 +2,7 @@
 -- 不引入跨服务外键，金额单位均为分，时间字段按源码保存为Unix时间戳。
 
 CREATE TABLE IF NOT EXISTS coupon_template (
-    template_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '优惠券模板主键',
+    template_id BIGINT NOT NULL COMMENT '优惠券模板主键（号段模式）',
     spu_id BIGINT NOT NULL COMMENT '适用商品SPU ID',
     discount_amount BIGINT NOT NULL COMMENT '优惠金额（分）',
     effective_type VARCHAR(32) NOT NULL COMMENT '有效期类型：FIXED_RANGE、AFTER_RECEIVE',
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS coupon_template (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券模板表';
 
 CREATE TABLE IF NOT EXISTS user_coupon (
-    user_coupon_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '用户优惠券主键',
+    user_coupon_id BIGINT NOT NULL COMMENT '用户优惠券主键（号段模式）',
     template_id BIGINT NOT NULL COMMENT '优惠券模板ID',
     user_id BIGINT NOT NULL COMMENT '持券用户ID',
     spu_id BIGINT NOT NULL COMMENT '适用商品SPU ID',
@@ -47,7 +47,6 @@ CREATE TABLE IF NOT EXISTS user_coupon (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券实例表';
 
 CREATE TABLE IF NOT EXISTS t_order_coupon (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '订单优惠券分支主键',
     order_id BIGINT NOT NULL COMMENT '订单ID，一笔订单对应一条券分支',
     user_coupon_id BIGINT NULL COMMENT '使用的用户券ID；取消墓碑可为空',
     user_id BIGINT NULL COMMENT '下单用户ID；取消墓碑可为空',
@@ -60,14 +59,13 @@ CREATE TABLE IF NOT EXISTS t_order_coupon (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_order_coupon_order (order_id),
+    PRIMARY KEY (order_id),
     KEY idx_order_coupon_reconcile (status, create_time),
     KEY idx_order_coupon_user_coupon (user_coupon_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单优惠券资源分支表';
 
 CREATE TABLE IF NOT EXISTS lottery_activity (
-    activity_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '抽奖活动主键',
+    activity_id BIGINT NOT NULL COMMENT '抽奖活动主键（号段模式）',
     name VARCHAR(255) NOT NULL COMMENT '抽奖活动名称',
     start_time BIGINT NOT NULL COMMENT '活动开始时间（Unix秒）',
     end_time BIGINT NOT NULL COMMENT '活动结束时间（Unix秒）',
@@ -83,7 +81,7 @@ CREATE TABLE IF NOT EXISTS lottery_activity (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='抽奖活动表';
 
 CREATE TABLE IF NOT EXISTS lottery_prize (
-    prize_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '抽奖奖品主键',
+    prize_id BIGINT NOT NULL COMMENT '抽奖奖品主键（号段模式）',
     activity_id BIGINT NOT NULL COMMENT '所属抽奖活动ID',
     prize_type VARCHAR(32) NOT NULL COMMENT '奖品类型：COUPON、NONE',
     prize_ref_id BIGINT NULL COMMENT '奖品关联资源ID，如优惠券模板ID',
@@ -97,7 +95,7 @@ CREATE TABLE IF NOT EXISTS lottery_prize (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='抽奖奖品配置表';
 
 CREATE TABLE IF NOT EXISTS draw_record (
-    draw_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '抽奖记录主键',
+    draw_id BIGINT NOT NULL COMMENT '抽奖记录主键（号段模式）',
     request_id VARCHAR(128) NOT NULL COMMENT '抽奖请求幂等ID',
     activity_id BIGINT NOT NULL COMMENT '抽奖活动ID',
     user_id BIGINT NOT NULL COMMENT '抽奖用户ID',
@@ -110,3 +108,18 @@ CREATE TABLE IF NOT EXISTS draw_record (
     UNIQUE KEY uk_draw_request (request_id),
     KEY idx_draw_activity_user (activity_id, user_id, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户抽奖记录表';
+
+CREATE TABLE IF NOT EXISTS t_id_segment (
+    biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT '号段业务标识',
+    max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配出去的最大ID',
+    step INT NOT NULL COMMENT '每次分配的号段长度',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后分配时间',
+    PRIMARY KEY (biz_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分布式ID号段分配表';
+
+INSERT IGNORE INTO t_id_segment (biz_tag, max_id, step) VALUES
+    ('coupon_template', 0, 1000),
+    ('user_coupon', 0, 1000),
+    ('lottery_activity', 0, 1000),
+    ('lottery_prize', 0, 1000),
+    ('draw_record', 0, 1000);

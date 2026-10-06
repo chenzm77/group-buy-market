@@ -4,6 +4,8 @@ import com.github.chenzm77.marketing.domain.coupon.model.aggregate.CouponTemplat
 import com.github.chenzm77.marketing.domain.coupon.repository.CouponTemplateRepository;
 import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.CouponTemplatePO;
+import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentBizTag;
+import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
@@ -15,6 +17,9 @@ public class CouponTemplateRepositoryImpl implements CouponTemplateRepository {
 
     @Resource
     private MarketingMapper mapper;
+
+    @Resource
+    private SegmentIdGenerator idGenerator;
 
     @Override
     public CouponTemplate findById(Long templateId) {
@@ -30,6 +35,7 @@ public class CouponTemplateRepositoryImpl implements CouponTemplateRepository {
     @Override
     public void save(CouponTemplate template) {
         if (template.getTemplateId() == null) {
+            template.setTemplateId(idGenerator.nextId(SegmentBizTag.COUPON_TEMPLATE));
             mapper.insertCouponTemplate(toPO(template));
         } else {
             mapper.updateCouponTemplate(toPO(template));

@@ -33,7 +33,6 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
         po.setCreateTime(now);
         po.setUpdateTime(now);
         orderItemMapper.insert(po);
-        item.setId(po.getId());
     }
 
     @Override
@@ -43,7 +42,7 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
             return Collections.emptyList();
         }
         return pos.stream().map(po -> OrderItem.builder()
-                .id(po.getId()).orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
+                .orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
                 .originalUnitPrice(po.getOriginalUnitPrice()).dealUnitPrice(po.getDealUnitPrice())
                 .originalSubtotal(po.getOriginalSubtotal()).activityDiscountSubtotal(po.getActivityDiscountSubtotal())
                 .dealSubtotal(po.getDealSubtotal()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())

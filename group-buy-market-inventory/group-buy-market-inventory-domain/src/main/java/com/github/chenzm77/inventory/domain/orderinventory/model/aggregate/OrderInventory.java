@@ -28,7 +28,6 @@ import java.util.List;
 public class OrderInventory implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private Long id;
     private String requestId;
     private Long orderId;
     private Long spuId;

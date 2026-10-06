@@ -30,6 +30,10 @@ public class UserApplicationService {
         return userService.queryUserById(userId);
     }
 
+    public UserEntity queryUserByPublicId(String publicUserId) {
+        return userService.queryUserByPublicId(publicUserId);
+    }
+
     public UserEntity queryUserByPhone(String phone) {
         return userService.queryUserByPhone(phone);
     }

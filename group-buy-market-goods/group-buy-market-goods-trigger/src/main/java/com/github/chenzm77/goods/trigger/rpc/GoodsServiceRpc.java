@@ -89,7 +89,7 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
-    public void deleteActivityItem(IdCommandDTO request) {
-        goodsApplicationService.deleteActivityItem(request.getId(), request.getSpuId());
+    public void deleteActivityItem(ActivityItemCommandDTO request) {
+        goodsApplicationService.deleteActivityItem(request);
     }
 }
