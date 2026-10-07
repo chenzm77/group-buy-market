@@ -22,7 +22,7 @@ import com.github.chenzm77.marketing.types.enums.ResponseCode;
 import com.github.chenzm77.marketing.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;

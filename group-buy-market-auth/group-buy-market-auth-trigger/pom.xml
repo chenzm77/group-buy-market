@@ -28,8 +28,8 @@
         </dependency>
         <dependency>
             <groupId>org.apache.dubbo</groupId>
-            <artifactId>dubbo-dependencies-zookeeper</artifactId>
-            <type>pom</type>
+            <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
+
         </dependency>
         <dependency>
             <groupId>com.github.chenzm77</groupId>
@@ -55,7 +55,6 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>${spring-boot.version}</version>
                 <configuration>
                     <mainClass>com.github.chenzm77.auth.app.Application</mainClass>
                     <layout>JAR</layout>

@@ -6,7 +6,7 @@ import com.github.chenzm77.inventory.infrastructure.dao.mapper.OrderInventoryMap
 import com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

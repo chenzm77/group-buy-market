@@ -6,7 +6,7 @@ import com.github.chenzm77.inventory.infrastructure.dao.mapper.StockMapper;
 import com.github.chenzm77.inventory.infrastructure.dao.po.StockPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class StockRepositoryImpl implements StockRepository {

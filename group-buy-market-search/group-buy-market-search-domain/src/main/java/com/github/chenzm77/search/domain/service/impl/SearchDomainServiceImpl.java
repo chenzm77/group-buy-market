@@ -7,7 +7,7 @@ import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;

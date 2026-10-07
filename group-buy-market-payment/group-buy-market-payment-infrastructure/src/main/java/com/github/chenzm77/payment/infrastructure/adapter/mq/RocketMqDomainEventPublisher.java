@@ -8,7 +8,7 @@ import com.github.chenzm77.payment.types.exception.AppException;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Component
 public class RocketMqDomainEventPublisher implements DomainEventPublisher {

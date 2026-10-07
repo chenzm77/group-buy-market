@@ -1,6 +1,24 @@
 spring:
   application:
     name: group-buy-market-order
+    metadata-type: remote
+
+dubbo:
+  application:
+    name: group-buy-market-order
+  registry:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+    register-mode: instance
+  config-center:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+  metadata-report:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+  protocol:
+    name: dubbo
+    port: 20896
+  consumer:
+    check: false
+
 server:
   port: 8082
 mybatis:

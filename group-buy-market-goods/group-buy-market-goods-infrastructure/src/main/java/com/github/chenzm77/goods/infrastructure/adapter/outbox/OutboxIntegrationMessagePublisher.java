@@ -3,7 +3,7 @@ package com.github.chenzm77.goods.infrastructure.adapter.outbox;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Component
 public class OutboxIntegrationMessagePublisher implements IntegrationMessagePublisher {

@@ -17,7 +17,7 @@ import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;

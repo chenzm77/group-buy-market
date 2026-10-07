@@ -11,7 +11,7 @@ import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.payment.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;

@@ -6,7 +6,7 @@ import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class ActivityDomainServiceImpl implements ActivityDomainService {

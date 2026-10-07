@@ -3,7 +3,7 @@ package com.github.chenzm77.groupbuy.infrastructure.adapter.outbox;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * Outbox 支撑的集成消息端口实现：每条消息先写本地 Outbox，与业务同事务，提交后派发。

@@ -29,8 +29,6 @@ public class RpcUserContext {
     }
 
     private String getAttachment(String key) {
-        String value = RpcContext.getServerContext().getAttachment(key);
-        if (value == null || value.isEmpty()) value = RpcContext.getContext().getAttachment(key);
-        return value;
+        return RpcContext.getServerAttachment().getAttachment(key);
     }
 }

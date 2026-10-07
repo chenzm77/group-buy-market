@@ -7,7 +7,7 @@ import com.github.chenzm77.user.domain.user.service.IAddressService;
 import com.github.chenzm77.user.domain.user.service.IUserService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 @Service

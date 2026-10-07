@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentBizTag;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

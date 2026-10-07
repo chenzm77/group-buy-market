@@ -5,7 +5,7 @@ import com.github.chenzm77.fulfillment.api.dto.*;
 import com.github.chenzm77.fulfillment.app.service.FulfillmentApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @DubboService(version = "1.0.0")
 public class FulfillmentServiceRpc implements IFulfillmentService {

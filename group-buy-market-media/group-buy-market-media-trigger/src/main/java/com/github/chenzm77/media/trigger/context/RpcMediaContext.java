@@ -10,7 +10,7 @@ public class RpcMediaContext {
     public static final String USER_ID = "x-gbm-user-id";
 
     public Long getUserIdRequired() {
-        String value = RpcContext.getContext().getAttachment(USER_ID);
+        String value = RpcContext.getServerAttachment().getAttachment(USER_ID);
         if (value == null || value.isEmpty()) {
             throw new AppException(ResponseCode.UNAUTHORIZED);
         }

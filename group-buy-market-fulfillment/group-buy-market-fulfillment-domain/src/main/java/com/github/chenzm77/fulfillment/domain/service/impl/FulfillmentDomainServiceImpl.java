@@ -8,7 +8,7 @@ import com.github.chenzm77.fulfillment.types.enums.ResponseCode;
 import com.github.chenzm77.fulfillment.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class FulfillmentDomainServiceImpl implements FulfillmentDomainService {

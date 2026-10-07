@@ -10,7 +10,7 @@ import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

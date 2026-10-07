@@ -12,12 +12,12 @@
     <dependencies>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
         <dependency><groupId>org.mybatis.spring.boot</groupId><artifactId>mybatis-spring-boot-starter</artifactId></dependency>
-        <dependency><groupId>mysql</groupId><artifactId>mysql-connector-java</artifactId></dependency>
+        <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId></dependency>
         <dependency><groupId>org.apache.dubbo</groupId><artifactId>dubbo-spring-boot-starter</artifactId></dependency>
-        <dependency><groupId>org.apache.dubbo</groupId><artifactId>dubbo-dependencies-zookeeper</artifactId><type>pom</type></dependency>
+        <dependency><groupId>org.apache.dubbo</groupId><artifactId>dubbo-nacos-spring-boot-starter</artifactId></dependency>
         <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></dependency>
         <dependency><groupId>org.apache.rocketmq</groupId><artifactId>rocketmq-spring-boot-starter</artifactId></dependency>
-        <dependency><groupId>javax.annotation</groupId><artifactId>javax.annotation-api</artifactId></dependency>
+        <dependency><groupId>jakarta.annotation</groupId><artifactId>jakarta.annotation-api</artifactId></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-api</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-app</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-infrastructure</artifactId><version>${project.version}</version></dependency>

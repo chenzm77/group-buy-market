@@ -8,7 +8,7 @@ import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 

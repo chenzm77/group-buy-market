@@ -8,7 +8,7 @@ import com.github.chenzm77.goods.infrastructure.dao.po.ProductSalesStatsPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SalesEventLogPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class ProductSalesRepositoryImpl implements ProductSalesRepository {

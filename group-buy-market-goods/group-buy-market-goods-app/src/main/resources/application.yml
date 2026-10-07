@@ -1,6 +1,7 @@
 spring:
   application:
     name: group-buy-market-goods
+    metadata-type: remote
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/group_buy_market?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8
     username: root
@@ -19,7 +20,12 @@ dubbo:
   application:
     name: group-buy-market-goods
   registry:
-    address: zookeeper://127.0.0.1:2181
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+    register-mode: instance
+  config-center:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+  metadata-report:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
   protocol:
     name: dubbo
     port: 20893

@@ -8,7 +8,7 @@ import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /** v2.1：refund.event.topic:RefundApproved → RECEIVED/REFUND_APPLYING→REFUNDING（单调退款投影） */
 @Slf4j

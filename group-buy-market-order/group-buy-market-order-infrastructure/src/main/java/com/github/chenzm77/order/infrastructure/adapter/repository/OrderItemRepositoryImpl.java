@@ -6,7 +6,7 @@ import com.github.chenzm77.order.infrastructure.dao.mapper.OrderItemMapper;
 import com.github.chenzm77.order.infrastructure.dao.po.OrderItemPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;

@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * 团超时 DB 扫描兜底：配合 CloseExpiredTeam 延时命令，防止延时消息丢失/延迟导致团未关闭。

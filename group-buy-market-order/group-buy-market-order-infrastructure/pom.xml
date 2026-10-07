@@ -15,7 +15,7 @@
         <dependency><groupId>org.apache.dubbo</groupId><artifactId>dubbo-spring-boot-starter</artifactId></dependency>
         <dependency><groupId>org.redisson</groupId><artifactId>redisson-spring-boot-starter</artifactId></dependency>
         <dependency><groupId>org.apache.rocketmq</groupId><artifactId>rocketmq-spring-boot-starter</artifactId></dependency>
-        <dependency><groupId>javax.annotation</groupId><artifactId>javax.annotation-api</artifactId></dependency>
+        <dependency><groupId>jakarta.annotation</groupId><artifactId>jakarta.annotation-api</artifactId></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-order-domain</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-order-app</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-api</artifactId></dependency>

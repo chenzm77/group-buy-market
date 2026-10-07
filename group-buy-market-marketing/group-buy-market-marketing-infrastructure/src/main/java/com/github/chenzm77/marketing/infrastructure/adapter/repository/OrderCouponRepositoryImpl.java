@@ -7,7 +7,7 @@ import com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO;
 import org.springframework.stereotype.Repository;
 import org.springframework.dao.DuplicateKeyException;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

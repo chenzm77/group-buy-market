@@ -7,7 +7,7 @@ import com.github.chenzm77.order.infrastructure.dao.po.OrderCreationProcessPO;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

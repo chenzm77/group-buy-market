@@ -10,7 +10,7 @@ import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.order.types.exception.AppException;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /** 拼团订单只表达普通单与拼团单在创建 TCC 中的真实差异。 */
 @Component

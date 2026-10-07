@@ -15,7 +15,7 @@ import com.github.chenzm77.media.types.enums.ResponseCode;
 import com.github.chenzm77.media.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class MediaDomainServiceImpl implements MediaDomainService {

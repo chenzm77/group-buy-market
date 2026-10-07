@@ -11,7 +11,7 @@ import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @DubboService(version = "1.0.0")
 public class OrderServiceRpc implements IOrderService {

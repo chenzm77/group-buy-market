@@ -6,7 +6,7 @@ import com.github.chenzm77.payment.app.service.PaymentApplicationService;
 import com.github.chenzm77.payment.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @DubboService(version = "1.0.0")
 public class PaymentServiceRpc implements IPaymentService {

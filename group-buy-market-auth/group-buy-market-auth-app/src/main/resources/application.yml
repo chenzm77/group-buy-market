@@ -1,6 +1,7 @@
 spring:
   application:
     name: group-buy-market-auth
+    metadata-type: remote
 
 server:
   port: 8082
@@ -24,6 +25,13 @@ auth:
 dubbo:
   application:
     name: group-buy-market-auth
+  registry:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+    register-mode: instance
+  config-center:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+  metadata-report:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
   protocol:
     name: dubbo
     port: 20882

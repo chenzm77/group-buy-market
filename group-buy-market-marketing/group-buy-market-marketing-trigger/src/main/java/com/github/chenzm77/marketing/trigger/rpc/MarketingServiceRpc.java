@@ -5,7 +5,7 @@ import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 @DubboService(version = "1.0.0")

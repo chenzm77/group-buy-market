@@ -10,7 +10,7 @@ import com.github.chenzm77.user.types.enums.ResponseCode;
 import com.github.chenzm77.user.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 @Service

@@ -1,6 +1,7 @@
 spring:
   application:
     name: group-buy-market-fulfillment
+    metadata-type: remote
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/group_buy_market_fulfillment?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
@@ -17,7 +18,12 @@ dubbo:
   application:
     name: group-buy-market-fulfillment
   registry:
-    address: zookeeper://127.0.0.1:2181
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+    register-mode: instance
+  config-center:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
+  metadata-report:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
   protocol:
     name: dubbo
     port: -1

@@ -7,7 +7,7 @@ import com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO;
 import com.github.chenzm77.fulfillment.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepository {

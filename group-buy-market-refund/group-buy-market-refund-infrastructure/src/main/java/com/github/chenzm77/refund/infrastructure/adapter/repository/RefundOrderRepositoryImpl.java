@@ -7,7 +7,7 @@ import com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO;
 import com.github.chenzm77.refund.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class RefundOrderRepositoryImpl implements RefundOrderRepository {

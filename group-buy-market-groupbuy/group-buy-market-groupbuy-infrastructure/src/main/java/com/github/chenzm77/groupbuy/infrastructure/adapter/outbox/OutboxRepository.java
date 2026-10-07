@@ -4,7 +4,7 @@ import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.MqOutboxMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.MqOutboxPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.List;
 

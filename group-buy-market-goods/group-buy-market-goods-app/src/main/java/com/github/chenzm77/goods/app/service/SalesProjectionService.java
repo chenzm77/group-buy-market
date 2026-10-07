@@ -10,7 +10,7 @@ import com.github.chenzm77.goods.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * v2.1：销量投影（消费 order 销售事实，event log + stats + version 同事务更新，发布绝对值）。

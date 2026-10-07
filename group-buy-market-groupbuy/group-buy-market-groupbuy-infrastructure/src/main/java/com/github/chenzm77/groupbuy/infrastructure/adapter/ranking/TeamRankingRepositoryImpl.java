@@ -5,7 +5,7 @@ import com.github.chenzm77.groupbuy.infrastructure.redis.RedisService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;

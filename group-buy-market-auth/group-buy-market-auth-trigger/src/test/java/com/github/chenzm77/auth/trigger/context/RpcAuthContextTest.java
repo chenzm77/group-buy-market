@@ -15,21 +15,21 @@ class RpcAuthContextTest {
 
     @AfterEach
     void clearRpcContext() {
-        RpcContext.removeContext();
-        RpcContext.removeServerContext();
+        RpcContext.removeServerAttachment();
+        RpcContext.removeClientAttachment();
     }
 
     @Test
     void readsGatewayAttachmentFromRequestContext() {
-        RpcContext.getContext().setAttachment(RpcAuthContext.USER_ID, "42");
-        RpcContext.getServerContext().setAttachment(RpcAuthContext.USER_ID, "99");
+        RpcContext.getServerAttachment().setAttachment(RpcAuthContext.USER_ID, "42");
+        RpcContext.getClientAttachment().setAttachment(RpcAuthContext.USER_ID, "99");
 
         assertEquals(Long.valueOf(42L), rpcAuthContext.getUserIdRequired());
     }
 
     @Test
     void rejectsMalformedUserIdAsContextError() {
-        RpcContext.getContext().setAttachment(RpcAuthContext.USER_ID, "invalid");
+        RpcContext.getServerAttachment().setAttachment(RpcAuthContext.USER_ID, "invalid");
 
         AppException exception = assertThrows(AppException.class, rpcAuthContext::getUserId);
 

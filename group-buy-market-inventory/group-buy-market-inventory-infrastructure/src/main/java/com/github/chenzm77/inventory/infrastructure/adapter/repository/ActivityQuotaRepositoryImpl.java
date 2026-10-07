@@ -6,7 +6,7 @@ import com.github.chenzm77.inventory.infrastructure.dao.mapper.ActivityQuotaMapp
 import com.github.chenzm77.inventory.infrastructure.dao.po.ActivityQuotaPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class ActivityQuotaRepositoryImpl implements ActivityQuotaRepository {

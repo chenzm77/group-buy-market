@@ -8,7 +8,7 @@ import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentBizTag;
 import com.github.chenzm77.marketing.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class DrawRecordRepositoryImpl implements DrawRecordRepository {

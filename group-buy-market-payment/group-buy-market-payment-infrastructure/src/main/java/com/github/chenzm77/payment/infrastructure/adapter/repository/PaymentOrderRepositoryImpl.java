@@ -7,7 +7,7 @@ import com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO;
 import com.github.chenzm77.payment.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class PaymentOrderRepositoryImpl implements PaymentOrderRepository {

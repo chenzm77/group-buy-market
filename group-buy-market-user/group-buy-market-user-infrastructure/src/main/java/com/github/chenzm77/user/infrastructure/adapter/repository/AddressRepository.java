@@ -9,7 +9,7 @@ import com.github.chenzm77.user.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 

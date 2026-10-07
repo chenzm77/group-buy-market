@@ -6,7 +6,7 @@ import com.github.chenzm77.goods.app.service.GoodsApplicationService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @DubboService(version = "1.0.0")
 public class GoodsServiceRpc implements IGoodsService {

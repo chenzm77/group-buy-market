@@ -86,6 +86,6 @@ public class RpcAuthContext {
     }
 
     private String getAttachment(String key) {
-        return RpcContext.getContext().getAttachment(key);
+        return RpcContext.getServerAttachment().getAttachment(key);
     }
 }

@@ -11,7 +11,7 @@ import com.github.chenzm77.refund.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class RefundApplicationService {

@@ -6,7 +6,7 @@ import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.TeamMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.GroupOrderReservationPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;

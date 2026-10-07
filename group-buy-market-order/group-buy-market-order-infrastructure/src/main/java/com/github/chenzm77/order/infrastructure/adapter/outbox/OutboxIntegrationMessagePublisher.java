@@ -3,7 +3,7 @@ package com.github.chenzm77.order.infrastructure.adapter.outbox;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /** Outbox-backed implementation of the application's integration-message port. */
 @Component

@@ -5,7 +5,7 @@ import com.github.chenzm77.inventory.api.dto.*;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 @DubboService(version = "1.0.0")

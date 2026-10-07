@@ -26,7 +26,7 @@ class AuthServiceExceptionFilterTest {
         AppException actual = invokeWith(original);
 
         assertSame(original, actual);
-        assertEquals("AUTH_VERIFY_CODE_ERROR", actual.getCode());
+        assertEquals(ResponseCode.VERIFY_CODE_ERROR.getCode(), actual.getCode());
         assertEquals(ErrorCategory.INVALID_ARGUMENT, actual.getCategory());
     }
 

@@ -5,7 +5,7 @@ import com.aliyun.teaopenapi.models.Config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Configuration
 public class AliyunPnvsConfig {

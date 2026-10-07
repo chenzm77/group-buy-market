@@ -8,7 +8,7 @@ import com.github.chenzm77.auth.app.session.AuthApplicationService;
 import com.github.chenzm77.auth.trigger.context.RpcAuthContext;
 import org.apache.dubbo.config.annotation.DubboService;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * Auth v2.0 RPC 实现。

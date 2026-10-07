@@ -6,7 +6,7 @@ import com.github.chenzm77.auth.infrastructure.redis.RedisService;
 import com.github.chenzm77.auth.types.common.Constants;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class AuthSessionRepositoryImpl implements AuthSessionRepository {

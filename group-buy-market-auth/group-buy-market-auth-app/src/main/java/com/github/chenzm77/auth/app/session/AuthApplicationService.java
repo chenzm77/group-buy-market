@@ -9,7 +9,7 @@ import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
 import com.github.chenzm77.auth.domain.service.AuthDomainService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class AuthApplicationService {

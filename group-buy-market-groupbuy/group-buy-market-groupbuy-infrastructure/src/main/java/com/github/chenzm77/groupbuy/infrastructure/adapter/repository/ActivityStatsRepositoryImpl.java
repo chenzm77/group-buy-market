@@ -6,7 +6,7 @@ import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.ActivityStatsMappe
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.ActivityStatsPO;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 @Repository
 public class ActivityStatsRepositoryImpl implements ActivityStatsRepository {
 

@@ -24,7 +24,7 @@ import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;

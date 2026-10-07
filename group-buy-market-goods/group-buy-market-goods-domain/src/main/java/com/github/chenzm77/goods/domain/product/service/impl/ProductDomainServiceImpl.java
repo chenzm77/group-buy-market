@@ -11,7 +11,7 @@ import com.github.chenzm77.goods.types.enums.ResponseCode;
 import com.github.chenzm77.goods.types.exception.AppException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;

@@ -11,7 +11,7 @@ import com.github.chenzm77.media.types.enums.ResponseCode;
 import com.github.chenzm77.media.types.exception.AppException;
 import org.springframework.stereotype.Repository;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Repository
 public class MediaAssetRepositoryImpl implements MediaAssetRepository {
