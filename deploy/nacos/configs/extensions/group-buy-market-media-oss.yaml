@@ -1,0 +1,12 @@
+aliyun:
+  oss:
+    endpoint: ${ALIYUN_OSS_ENDPOINT:https://oss-cn-beijing.aliyuncs.com}
+    region: ${ALIYUN_OSS_REGION:cn-beijing}
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    public-bucket-name: ${ALIYUN_OSS_PUBLIC_BUCKET_NAME:gbm-media-public}
+    private-bucket-name: ${ALIYUN_OSS_PRIVATE_BUCKET_NAME:gbm-media-private}
+    public-base-url: ${ALIYUN_OSS_PUBLIC_BASE_URL:https://gbm-media-public.oss-cn-beijing.aliyuncs.com}
+    upload-url-ttl-seconds: ${ALIYUN_OSS_UPLOAD_URL_TTL_SECONDS:600}
+    download-url-ttl-seconds: ${ALIYUN_OSS_DOWNLOAD_URL_TTL_SECONDS:300}
+

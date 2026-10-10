@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: group-buy-market-refund
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${REFUND_DB_NAME:group_buy_market_refund}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+
+mybatis:
+  type-aliases-package: com.github.chenzm77.refund.infrastructure.dao.po
+
+dubbo:
+  application:
+    name: group-buy-market-refund
+  protocol:
+    name: dubbo
+    port: -1
+  consumer:
+    check: false
+
+rocketmq:
+  producer:
+    group: refund-producer
+

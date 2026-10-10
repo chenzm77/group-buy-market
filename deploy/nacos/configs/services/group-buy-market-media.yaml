@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: group-buy-market-media
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MEDIA_DB_NAME:group_buy_media}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+
+server:
+  port: 8100
+
+dubbo:
+  application:
+    name: group-buy-market-media
+  protocol:
+    name: dubbo
+    port: 20890
+

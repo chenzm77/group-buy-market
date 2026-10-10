@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: group-buy-market-marketing
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MARKETING_DB_NAME:group_buy_market}"
+
+server:
+  port: 8099
+
+dubbo:
+  application:
+    name: group-buy-market-marketing
+  protocol:
+    name: dubbo
+    port: 20899
+
+rocketmq:
+  producer:
+    group: marketing-producer
+

@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: group-buy-market-auth
+
+server:
+  port: 8082
+
+dubbo:
+  application:
+    name: group-buy-market-auth
+  protocol:
+    name: dubbo
+    port: 20882
+  consumer:
+    check: false
+
+auth:
+  cookie:
+    secure: ${AUTH_COOKIE_SECURE:true}
+    same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    domain: ${AUTH_COOKIE_DOMAIN:}
+

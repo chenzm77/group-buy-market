@@ -1,0 +1,14 @@
+dubbo:
+  application:
+    metadata-type: remote
+  registry:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848?namespace=group-buy-market-dev}
+    group: ${NACOS_DUBBO_GROUP:GROUP_BUY_MARKET}
+    register-mode: instance
+  config-center:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848?namespace=group-buy-market-dev}
+    namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
+    group: ${NACOS_DUBBO_CONFIG_GROUP:GROUP_BUY_MARKET}
+  metadata-report:
+    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848?namespace=group-buy-market-dev}
+

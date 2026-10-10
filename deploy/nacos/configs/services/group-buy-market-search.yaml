@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: group-buy-market-search
+
+server:
+  port: 8098
+
+dubbo:
+  application:
+    name: group-buy-market-search
+  protocol:
+    name: dubbo
+    port: 20898
+
+rocketmq:
+  producer:
+    group: search-producer
+

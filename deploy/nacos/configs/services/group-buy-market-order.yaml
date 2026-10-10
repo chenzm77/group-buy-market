@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: group-buy-market-order
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${ORDER_DB_NAME:group_buy_market_order}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
+
+server:
+  port: 8082
+
+dubbo:
+  application:
+    name: group-buy-market-order
+  protocol:
+    name: dubbo
+    port: 20896
+  consumer:
+    check: false
+
+rocketmq:
+  producer:
+    group: order-producer
+

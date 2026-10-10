@@ -1,0 +1,13 @@
+alipay:
+  sandbox:
+    app-id: ${ALIPAY_SANDBOX_APP_ID:9021000135687158}
+    app-private-key: ${ALIPAY_SANDBOX_APP_PRIVATE_KEY:}
+    alipay-public-key: ${ALIPAY_SANDBOX_ALIPAY_PUBLIC_KEY:}
+    gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+    charset: UTF-8
+    sign-type: RSA2
+    format: json
+    notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8095/payment/notify/alipay}
+    return-url: ${ALIPAY_RETURN_URL:http://localhost:3000/payment/result}
+    seller-id: ${ALIPAY_SANDBOX_SELLER_ID:2088721033003935}
+

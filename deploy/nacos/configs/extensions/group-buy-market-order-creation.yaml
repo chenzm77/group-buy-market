@@ -1,0 +1,5 @@
+order:
+  creation:
+    lease-seconds: 30
+    decision-timeout-seconds: 300
+

@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: group-buy-market-inventory
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${INVENTORY_DB_NAME:group_buy_market}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
+
+server:
+  port: 8083
+
+dubbo:
+  application:
+    name: group-buy-market-inventory
+  protocol:
+    name: dubbo
+    port: 20895
+  scan:
+    base-packages: com.github.chenzm77.inventory.trigger.rpc
+
+rocketmq:
+  producer:
+    group: inventory-producer
+

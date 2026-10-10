@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: group-buy-market-goods
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${GOODS_DB_NAME:group_buy_market}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
+
+server:
+  port: 8093
+
+dubbo:
+  application:
+    name: group-buy-market-goods
+  protocol:
+    name: dubbo
+    port: 20893
+  scan:
+    base-packages: com.github.chenzm77.goods.trigger.rpc
+
+goods:
+  search:
+    page-size: 20
+
+rocketmq:
+  producer:
+    group: goods-producer
+

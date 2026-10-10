@@ -1,0 +1,7 @@
+search:
+  elasticsearch:
+    host: ${ELASTICSEARCH_HOST:127.0.0.1}
+    port: ${ELASTICSEARCH_PORT:9200}
+    scheme: ${ELASTICSEARCH_SCHEME:http}
+  page-size: ${SEARCH_PAGE_SIZE:20}
+
