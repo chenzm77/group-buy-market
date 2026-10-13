@@ -19,7 +19,7 @@ import com.github.chenzm77.groupbuy.domain.service.model.command.TryReserveResul
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.types.common.Constants;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -244,8 +244,10 @@ public class GroupBuyApplicationService {
     private TeamMember resolveMember(Long orderId) {
         TeamMember member = groupBuyDomainService.findMemberByOrderId(orderId);
         if (member == null) {
-            throw new AppException(com.github.chenzm77.groupbuy.types.enums.ResponseCode.MEMBER_NOT_FOUND.getCode(),
-                    orderId == null ? "orderId 必填" : "orderId 未绑定团成员 orderId=" + orderId);
+            throw new AppException(
+                    com.github.chenzm77.groupbuy.types.enums.ResponseCode.MEMBER_NOT_FOUND.getCode(),
+                    orderId == null ? "orderId 必填" : "orderId 未绑定团成员 orderId=" + orderId,
+                    com.github.chenzm77.groupbuy.types.enums.ResponseCode.MEMBER_NOT_FOUND.getCategory());
         }
         return member;
     }

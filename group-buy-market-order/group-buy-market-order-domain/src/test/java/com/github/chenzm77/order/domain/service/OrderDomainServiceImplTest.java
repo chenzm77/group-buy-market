@@ -6,7 +6,7 @@ import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.repository.OrderRepository;
 import com.github.chenzm77.order.domain.service.impl.OrderDomainServiceImpl;
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

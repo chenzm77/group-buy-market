@@ -1,5 +1,7 @@
 package com.github.chenzm77.user.types.enums;
 
+import com.github.chenzm77.common.enums.ErrorCategory;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -25,6 +27,7 @@ public enum ResponseCode {
     SYSTEM_ERROR("500", "系统异常", ErrorCategory.INTERNAL),
     DB_QUERY_TIMEOUT("501", "数据库查询超时", ErrorCategory.UNAVAILABLE),
     RPC_TIMEOUT("502", "依赖服务响应超时", ErrorCategory.UNAVAILABLE),
+    RPC_UNAVAILABLE("504", "依赖服务暂时不可用", ErrorCategory.UNAVAILABLE),
     DB_CONNECTION_BUSY("503", "数据库连接繁忙，请稍后重试", ErrorCategory.UNAVAILABLE),
     DUPLICATE_KEY("409", "数据已存在", ErrorCategory.CONFLICT),
 

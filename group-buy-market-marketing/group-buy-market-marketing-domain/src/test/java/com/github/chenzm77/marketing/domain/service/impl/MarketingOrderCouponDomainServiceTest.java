@@ -6,7 +6,7 @@ import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCou
 import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRepository;
 import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservationCommand;
 import com.github.chenzm77.marketing.types.common.Constants;
-import com.github.chenzm77.marketing.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

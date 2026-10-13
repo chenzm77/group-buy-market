@@ -9,7 +9,7 @@ import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInven
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
-import com.github.chenzm77.inventory.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

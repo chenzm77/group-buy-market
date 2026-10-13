@@ -13,7 +13,7 @@ import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.domain.team.repository.TeamRepository;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import com.github.chenzm77.groupbuy.types.enums.ResponseCode;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -163,26 +163,40 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     @Override
     public GroupTeam memberPaid(Long teamMemberId) {
         TeamMember member = teamRepository.findMemberByIdForUpdate(teamMemberId);
-        if (member == null) throw new AppException(ResponseCode.MEMBER_NOT_FOUND.getCode(), ResponseCode.MEMBER_NOT_FOUND.getInfo());
+        if (member == null) throw new AppException(
+                ResponseCode.MEMBER_NOT_FOUND.getCode(),
+                ResponseCode.MEMBER_NOT_FOUND.getInfo(),
+                ResponseCode.MEMBER_NOT_FOUND.getCategory());
         if (Constants.MemberStatus.GROUPING.equals(member.getStatus())
                 || Constants.MemberStatus.GROUP_SUCCESS.equals(member.getStatus())) {
             return null;
         }
         if (!Constants.MemberStatus.WAIT_PAY.equals(member.getStatus())) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
-                    "只有 WAIT_PAY 成员可以支付，当前=" + member.getStatus());
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "只有 WAIT_PAY 成员可以支付，当前=" + member.getStatus(),
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         if (teamRepository.casUpdateMemberStatus(member.getId(), member.getOrderId(),
                 Constants.MemberStatus.WAIT_PAY, Constants.MemberStatus.GROUPING,
                 member.getVersion()) != 1) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "成员支付 CAS 失败");
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "成员支付 CAS 失败",
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
 
         GroupTeam team = teamRepository.findByIdWithMembers(member.getTeamId());
-        if (team == null) throw new AppException(ResponseCode.TEAM_NOT_FOUND.getCode(), ResponseCode.TEAM_NOT_FOUND.getInfo());
+        if (team == null) throw new AppException(
+                ResponseCode.TEAM_NOT_FOUND.getCode(),
+                ResponseCode.TEAM_NOT_FOUND.getInfo(),
+                ResponseCode.TEAM_NOT_FOUND.getCategory());
 
         if (teamRepository.casMemberPaid(team.getId(), team.getTargetCount()) != 1) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "团支付计数 CAS 失败");
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "团支付计数 CAS 失败",
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         team = teamRepository.findByIdWithMembers(member.getTeamId()); // 刷新
 
@@ -197,16 +211,24 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         TeamMember member = teamRepository.findMemberByIdForUpdate(teamMemberId);
         if (member == null || Constants.MemberStatus.CANCELED.equals(member.getStatus())) return null;
         if (!Constants.MemberStatus.WAIT_PAY.equals(member.getStatus())) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
-                    "只有 WAIT_PAY 成员可以取消，当前=" + member.getStatus());
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "只有 WAIT_PAY 成员可以取消，当前=" + member.getStatus(),
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         if (teamRepository.casUpdateMemberStatus(member.getId(), member.getOrderId(),
                 Constants.MemberStatus.WAIT_PAY, Constants.MemberStatus.CANCELED,
                 member.getVersion()) != 1) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "成员取消 CAS 失败");
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "成员取消 CAS 失败",
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         if (teamRepository.releaseSeat(member.getTeamId()) != 1) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "取消成员归还团位失败");
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "取消成员归还团位失败",
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         GroupTeam team = teamRepository.findById(member.getTeamId());
         return team == null ? null : new MemberReleaseResult(team, member,
@@ -220,12 +242,17 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         String fromStatus = member.getStatus();
         if (!Constants.MemberStatus.GROUPING.equals(fromStatus)
                 && !Constants.MemberStatus.GROUP_SUCCESS.equals(fromStatus)) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
-                    "只有已支付成员可以退款，当前=" + fromStatus);
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "只有已支付成员可以退款，当前=" + fromStatus,
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
         if (teamRepository.casUpdateMemberStatus(member.getId(), member.getOrderId(), fromStatus,
                 Constants.MemberStatus.REFUNDED, member.getVersion()) != 1) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "成员退款 CAS 失败");
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                    "成员退款 CAS 失败",
+                    ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
         }
 
         GroupTeam team = teamRepository.findById(member.getTeamId());
@@ -233,11 +260,17 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
         if (team.isSuccess()) {
             if (teamRepository.recordRefundAfterSuccess(team.getId()) != 1) {
-                throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "成团后退款计数失败");
+                throw new AppException(
+                        ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                        "成团后退款计数失败",
+                        ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
             }
         } else {
             if (teamRepository.releasePaidSeat(team.getId()) != 1) {
-                throw new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(), "成团前退款归还团位失败");
+                throw new AppException(
+                        ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                        "成团前退款归还团位失败",
+                        ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
             }
             GroupTeam refreshed = teamRepository.findById(team.getId());
             return new MemberReleaseResult(refreshed == null ? team : refreshed, member,
@@ -256,7 +289,10 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
 
         GroupTeam team = teamRepository.findByIdWithMembers(teamId);
         if (team == null) {
-            throw new AppException(ResponseCode.TEAM_NOT_FOUND.getCode(), "关团后无法加载团");
+            throw new AppException(
+                    ResponseCode.TEAM_NOT_FOUND.getCode(),
+                    "关团后无法加载团",
+                    ResponseCode.TEAM_NOT_FOUND.getCategory());
         }
 
         List<TeamMember> members = team.getMembers();
@@ -341,10 +377,13 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         if (team == null || !team.isJoinable() || team.getExpireTime() == null || team.getExpireTime() <= now
                 || !Objects.equals(team.getSpuId(), request.getSpuId())
                 || !Objects.equals(team.getActivityId(), request.getActivityId())) {
-            throw new AppException(ResponseCode.ACTIVITY_NOT_VALID.getCode(), "目标团不可加入");
+            throw new AppException(
+                    ResponseCode.ACTIVITY_NOT_VALID.getCode(),
+                    "目标团不可加入",
+                    ResponseCode.ACTIVITY_NOT_VALID.getCategory());
         }
         if (teamRepository.casOccupySeatForOrder(team.getId(), team.getTargetCount(), team.getVersion()) != 1) {
-            throw new AppException(ResponseCode.TEAM_FULL.getCode(), "团位占用失败或团已满");
+            throw new AppException(ResponseCode.TEAM_FULL.getCode(), "团位占用失败或团已满", ResponseCode.TEAM_FULL.getCategory());
         }
         team.setLockedCount(team.getLockedCount() + 1);
         team.setVersion(team.getVersion() + 1);
@@ -365,8 +404,10 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
             throw protocolConflict(reservation.getOrderId(), "已存在 Cancel 墓碑，拒绝迟到 Try");
         }
         if (!Objects.equals(reservation.getResourceFingerprint(), fingerprint)) {
-            throw new AppException(ResponseCode.GROUP_RESERVATION_CONFLICT.getCode(),
-                    "同一 orderId 的拼团参数发生变化 orderId=" + reservation.getOrderId());
+            throw new AppException(
+                    ResponseCode.GROUP_RESERVATION_CONFLICT.getCode(),
+                    "同一 orderId 的拼团参数发生变化 orderId=" + reservation.getOrderId(),
+                    ResponseCode.GROUP_RESERVATION_CONFLICT.getCategory());
         }
         if (reservation.getTeamId() == null || reservation.getTeamMemberId() == null) {
             throw protocolConflict(reservation.getOrderId(), "Reservation 缺少 team/member 标识");
@@ -426,20 +467,31 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
         if (request == null || request.getOrderId() == null || request.getUserId() == null
                 || request.getSpuId() == null || request.getActivityId() == null
                 || request.getGroupAction() == null) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(),
-                    "orderId/userId/spuId/activityId/groupAction 必填");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "orderId/userId/spuId/activityId/groupAction 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (Constants.GroupAction.OPEN_TEAM.equals(request.getGroupAction())) {
             if (request.getTargetTeamId() != null || request.getTargetCount() == null
                     || request.getTargetCount() < 2) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "开团参数不合法");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "开团参数不合法",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
         } else if (Constants.GroupAction.JOIN_TEAM.equals(request.getGroupAction())) {
             if (request.getTargetTeamId() == null) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "参团必须指定 targetTeamId");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "参团必须指定 targetTeamId",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
         } else {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "未知 groupAction");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "未知 groupAction",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
     }
 
@@ -464,7 +516,9 @@ public class GroupBuyDomainServiceImpl implements GroupBuyDomainService {
     }
 
     private AppException protocolConflict(Long orderId, String detail) {
-        return new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                detail + " orderId=" + orderId);
+        return new AppException(
+                ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                detail + " orderId=" + orderId,
+                ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
     }
 }

@@ -1,5 +1,7 @@
 package com.github.chenzm77.user.api;
 
+import com.github.chenzm77.common.exception.AppException;
+
 import com.github.chenzm77.user.api.dto.*;
 
 import java.util.List;
@@ -13,29 +15,29 @@ public interface IUserService {
 
     // ===== 当前用户接口（userId 来自 RpcContext）=====
 
-    UserResponseDTO getProfile();
+    UserResponseDTO getProfile() throws AppException;
 
-    void updateProfile(UpdateProfileRequestDTO request);
+    void updateProfile(UpdateProfileRequestDTO request) throws AppException;
 
-    List<AddressResponseDTO> listAddresses();
+    List<AddressResponseDTO> listAddresses() throws AppException;
 
-    AddressResponseDTO addAddress(AddAddressRequestDTO request);
+    AddressResponseDTO addAddress(AddAddressRequestDTO request) throws AppException;
 
-    void updateAddress(Long addressId, UpdateAddressRequestDTO request);
+    void updateAddress(Long addressId, UpdateAddressRequestDTO request) throws AppException;
 
-    void deleteAddress(Long addressId);
+    void deleteAddress(Long addressId) throws AppException;
 
-    void setDefaultAddress(Long addressId);
+    void setDefaultAddress(Long addressId) throws AppException;
 
     // ===== 内部查询接口（显式传 userId）=====
 
-    UserResponseDTO queryUserById(Long userId);
+    UserResponseDTO queryUserById(Long userId) throws AppException;
 
-    UserResponseDTO queryUserByPublicId(String publicUserId);
+    UserResponseDTO queryUserByPublicId(String publicUserId) throws AppException;
 
-    UserResponseDTO queryUserByPhone(String phone);
+    UserResponseDTO queryUserByPhone(String phone) throws AppException;
 
-    UserResponseDTO createUserByPhone(String phone);
+    UserResponseDTO createUserByPhone(String phone) throws AppException;
 
-    List<UserResponseDTO> batchQueryUsers(List<Long> userIds);
+    List<UserResponseDTO> batchQueryUsers(List<Long> userIds) throws AppException;
 }

@@ -1,5 +1,7 @@
 package com.github.chenzm77.media.types.enums;
 
+import com.github.chenzm77.common.enums.ErrorCategory;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -26,6 +28,10 @@ public enum ResponseCode {
     OSS_SERVICE_ERROR("5001", "对象存储服务暂时不可用", ErrorCategory.UNAVAILABLE),
     DUPLICATE_ASSET("409", "媒体资产已存在", ErrorCategory.CONFLICT),
     RPC_CONTEXT_ERROR("5002", "RPC 上下文异常", ErrorCategory.INTERNAL),
+    DB_QUERY_TIMEOUT("501", "数据库查询超时", ErrorCategory.UNAVAILABLE),
+    RPC_TIMEOUT("502", "依赖服务响应超时", ErrorCategory.UNAVAILABLE),
+    RPC_UNAVAILABLE("504", "依赖服务暂时不可用", ErrorCategory.UNAVAILABLE),
+    DB_CONNECTION_BUSY("503", "数据库连接繁忙", ErrorCategory.UNAVAILABLE),
     SYSTEM_ERROR("500", "系统异常", ErrorCategory.INTERNAL);
 
     private final String code;

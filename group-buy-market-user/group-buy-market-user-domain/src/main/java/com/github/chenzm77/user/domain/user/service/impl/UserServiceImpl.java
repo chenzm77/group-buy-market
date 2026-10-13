@@ -4,7 +4,7 @@ import com.github.chenzm77.user.domain.user.repository.IUserRepository;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IUserService;
 import com.github.chenzm77.user.types.enums.ResponseCode;
-import com.github.chenzm77.user.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -23,10 +23,16 @@ public class UserServiceImpl implements IUserService {
     public UserEntity getProfile(Long userId) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         if (user.isBanned()) {
-            throw new AppException(ResponseCode.USER_BANNED);
+            throw new AppException(
+                    ResponseCode.USER_BANNED.getCode(),
+                    ResponseCode.USER_BANNED.getInfo(),
+                    ResponseCode.USER_BANNED.getCategory());
         }
         return user;
     }
@@ -35,7 +41,10 @@ public class UserServiceImpl implements IUserService {
     public UserEntity queryUserById(Long userId) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         return user;
     }
@@ -44,7 +53,10 @@ public class UserServiceImpl implements IUserService {
     public UserEntity queryUserByPublicId(String publicUserId) {
         UserEntity user = userRepository.queryUserByPublicId(publicUserId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         return user;
     }
@@ -74,7 +86,10 @@ public class UserServiceImpl implements IUserService {
             if (retry != null) {
                 return retry;
             }
-            throw new AppException(ResponseCode.USER_ALREADY_EXISTS);
+            throw new AppException(
+                    ResponseCode.USER_ALREADY_EXISTS.getCode(),
+                    ResponseCode.USER_ALREADY_EXISTS.getInfo(),
+                    ResponseCode.USER_ALREADY_EXISTS.getCategory());
         }
     }
 
@@ -82,7 +97,10 @@ public class UserServiceImpl implements IUserService {
     public void updateProfile(Long userId, String nickname, String avatar) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         user.updateProfile(nickname, avatar);
         userRepository.updateUser(user);

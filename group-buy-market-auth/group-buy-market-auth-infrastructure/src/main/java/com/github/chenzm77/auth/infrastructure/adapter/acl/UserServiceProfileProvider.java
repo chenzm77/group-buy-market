@@ -4,7 +4,7 @@ import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.user.api.IUserService;
 import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +27,10 @@ public class UserServiceProfileProvider implements UserProfileProvider {
     public UserPrincipal findById(Long userId) {
         UserResponseDTO dto = userService.queryUserById(userId);
         if (dto == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         return toPrincipal(dto);
     }
@@ -41,7 +44,10 @@ public class UserServiceProfileProvider implements UserProfileProvider {
                     phoneNumber.getValue(), e.getMessage());
             UserPrincipal retry = findByPhone(phoneNumber);
             if (retry != null) return retry;
-            throw new AppException(ResponseCode.SYSTEM_ERROR);
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(),
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 

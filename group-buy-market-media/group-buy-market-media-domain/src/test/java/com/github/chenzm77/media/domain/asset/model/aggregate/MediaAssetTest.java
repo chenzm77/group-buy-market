@@ -6,7 +6,7 @@ import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageObjectMetadata;
 import com.github.chenzm77.media.domain.asset.model.vo.UploadRequest;
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

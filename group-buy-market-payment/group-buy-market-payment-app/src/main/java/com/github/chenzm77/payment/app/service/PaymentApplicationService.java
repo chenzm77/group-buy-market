@@ -9,7 +9,7 @@ import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.service.PaymentDomainService;
 import com.github.chenzm77.payment.types.common.Constants;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
-import com.github.chenzm77.payment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,7 +69,10 @@ public class PaymentApplicationService {
                 ? paymentDomainService.getByPaymentNo(request.getPaymentNo())
                 : paymentDomainService.getByOrderId(request.getOrderId());
         if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         return toPaymentDTO(paymentOrder);
     }

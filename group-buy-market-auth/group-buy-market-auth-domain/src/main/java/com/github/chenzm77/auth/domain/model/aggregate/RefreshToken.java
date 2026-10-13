@@ -1,7 +1,7 @@
 package com.github.chenzm77.auth.domain.model.aggregate;
 
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,7 +24,10 @@ public class RefreshToken implements Serializable {
 
     public static RefreshToken issue(Long userId) {
         if (userId == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         return RefreshToken.builder()
                 .refreshTokenId(UUID.randomUUID().toString())

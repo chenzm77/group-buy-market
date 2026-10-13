@@ -14,7 +14,7 @@ import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.config.annotation.DubboService;
 
 import jakarta.annotation.Resource;
@@ -39,7 +39,10 @@ public class OrderServiceRpc implements IOrderService {
             entry = SphU.entry(CREATE_ORDER_RESOURCE, EntryType.IN);
             return orderApplicationService.createOrder(request, userId);
         } catch (BlockException e) {
-            throw new AppException(ResponseCode.ORDER_CREATION_RATE_LIMITED);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_RATE_LIMITED.getCode(),
+                    ResponseCode.ORDER_CREATION_RATE_LIMITED.getInfo(),
+                    ResponseCode.ORDER_CREATION_RATE_LIMITED.getCategory());
         } finally {
             if (entry != null) entry.exit();
         }

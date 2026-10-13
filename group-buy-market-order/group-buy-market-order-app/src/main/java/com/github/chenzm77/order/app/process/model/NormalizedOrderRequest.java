@@ -4,7 +4,7 @@ import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,23 +49,38 @@ public class NormalizedOrderRequest {
 
     public static NormalizedOrderRequest normalize(CreateOrderCommandDTO request, Long userId) {
         if (request == null || request.getRequestId() == null || request.getRequestId().trim().isEmpty()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "requestId 必填");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "requestId 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         String requestId = request.getRequestId().trim();
         if (requestId.length() > 64) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "requestId 过长");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "requestId 过长",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (request.getSpuId() == null || request.getAddressId() == null || userId == null) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "spuId/addressId/userId 必填");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "spuId/addressId/userId 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (request.getItems() == null || request.getItems().isEmpty()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "items 不能为空");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "items 不能为空",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         // 按 skuId 分组合并，Math.addExact 防溢出
         Map<Long, Integer> merged = new LinkedHashMap<>();
         for (CreateOrderItemDTO item : request.getItems()) {
             if (item == null || item.getSkuId() == null || item.getQuantity() == null || item.getQuantity() <= 0) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "skuId/数量非法");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "skuId/数量非法",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
             int qty = item.getQuantity();
             if (merged.containsKey(item.getSkuId())) {
@@ -79,7 +94,10 @@ public class NormalizedOrderRequest {
 
         String orderType = request.getOrderType();
         if (!Constants.OrderType.NORMAL.equals(orderType) && !Constants.OrderType.GROUP_BUY.equals(orderType)) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "未知订单类型");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "未知订单类型",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         Long activityId = request.getActivityId();
         Long teamId = request.getTeamId();
@@ -87,22 +105,37 @@ public class NormalizedOrderRequest {
         if (Constants.OrderType.NORMAL.equals(orderType)) {
             // NORMAL 拒绝矛盾的拼团参数
             if (activityId != null || teamId != null || groupAction != null) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "普通订单携带拼团参数");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "普通订单携带拼团参数",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
         } else {
             if (activityId == null) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "拼团订单 activityId 必填");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "拼团订单 activityId 必填",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
             if (Constants.GroupAction.OPEN_TEAM.equals(groupAction)) {
                 if (teamId != null) {
-                    throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "开团 teamId 必须为空");
+                    throw new AppException(
+                            ResponseCode.INVALID_PARAMETER.getCode(),
+                            "开团 teamId 必须为空",
+                            ResponseCode.INVALID_PARAMETER.getCategory());
                 }
             } else if (Constants.GroupAction.JOIN_TEAM.equals(groupAction)) {
                 if (teamId == null) {
-                    throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "参团 teamId 必填");
+                    throw new AppException(
+                            ResponseCode.INVALID_PARAMETER.getCode(),
+                            "参团 teamId 必填",
+                            ResponseCode.INVALID_PARAMETER.getCategory());
                 }
             } else {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "未知 groupAction");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "未知 groupAction",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
         }
         return new NormalizedOrderRequest(requestId, userId, request.getSpuId(),

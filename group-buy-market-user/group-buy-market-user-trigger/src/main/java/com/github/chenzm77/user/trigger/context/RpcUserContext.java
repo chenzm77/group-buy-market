@@ -1,7 +1,7 @@
 package com.github.chenzm77.user.trigger.context;
 
 import com.github.chenzm77.user.types.enums.ResponseCode;
-import com.github.chenzm77.user.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.rpc.RpcContext;
 import org.springframework.stereotype.Component;
 
@@ -31,7 +31,10 @@ public class RpcUserContext {
     public Long getUserIdRequired() {
         Long userId = getUserId();
         if (userId == null) {
-            throw new AppException(ResponseCode.SESSION_EXPIRED);
+            throw new AppException(
+                    ResponseCode.SESSION_EXPIRED.getCode(),
+                    ResponseCode.SESSION_EXPIRED.getInfo(),
+                    ResponseCode.SESSION_EXPIRED.getCategory());
         }
         return userId;
     }

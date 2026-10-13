@@ -18,7 +18,7 @@ import com.github.chenzm77.goods.infrastructure.dao.po.SpecKeyPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpuPO;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
-import com.github.chenzm77.goods.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentBizTag;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.dao.DuplicateKeyException;
@@ -97,8 +97,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         try {
             skuMapper.insert(po);
         } catch (DuplicateKeyException duplicate) {
-            throw new AppException(ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
-                    ResponseCode.SKU_SPEC_DUPLICATED.getInfo());
+            throw new AppException(
+                    ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
+                    ResponseCode.SKU_SPEC_DUPLICATED.getInfo(),
+                    ResponseCode.SKU_SPEC_DUPLICATED.getCategory());
         }
         sku.setId(po.getId());
     }

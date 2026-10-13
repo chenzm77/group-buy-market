@@ -6,7 +6,7 @@ import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -78,7 +78,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     public Order getOrder(Long orderId) {
         Order order = orderRepository.findById(orderId);
         if (order == null)
-            throw new AppException(ResponseCode.ORDER_NOT_FOUND.getCode(), ResponseCode.ORDER_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.ORDER_NOT_FOUND.getCode(),
+                    ResponseCode.ORDER_NOT_FOUND.getInfo(),
+                    ResponseCode.ORDER_NOT_FOUND.getCategory());
         return order;
     }
 
@@ -90,7 +93,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             return OrderStateTransition.noChange(order);
         }
         if (!Constants.OrderStatus.CREATED.equals(order.getStatus())) {
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可取消");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可取消",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         int updated = orderRepository.casUpdateStatus(orderId,
                 Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
@@ -101,7 +107,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
             return OrderStateTransition.noChange(latest);
         }
-        throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "取消失败，状态已变更");
+        throw new AppException(
+                ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                "取消失败，状态已变更",
+                ResponseCode.ORDER_STATUS_INVALID.getCategory());
     }
 
     @Override
@@ -115,12 +124,16 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         if (Constants.OrderStatus.CANCELLED.equals(status)
                 || Constants.OrderStatus.CREATE_FAILED.equals(status)) {
             // 不得恢复已取消/创建失败的订单，抛出明确异常交给支付退款/人工排查边界
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "订单已取消/创建失败，支付成功不可恢复订单");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "订单已取消/创建失败，支付成功不可恢复订单",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         if (!Constants.OrderStatus.CREATED.equals(status)) {
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "当前状态不可支付成功: " + status);
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可支付成功: " + status,
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         String target = order.isGroupBuy() ? Constants.OrderStatus.WAIT_GROUP : Constants.OrderStatus.WAIT_SHIP;
         int updated = orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, target);
@@ -131,8 +144,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         if (PAID_OR_AFTER.contains(latest.getStatus())) {
             return OrderStateTransition.noChange(latest);
         }
-        throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "支付成功状态推进失败，请重试: " + latest.getStatus());
+        throw new AppException(
+                ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                "支付成功状态推进失败，请重试: " + latest.getStatus(),
+                ResponseCode.ORDER_STATUS_INVALID.getCategory());
     }
 
     @Override
@@ -152,12 +167,16 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             if (WAIT_SHIP_OR_AFTER.contains(latest.getStatus())) {
                 return OrderStateTransition.noChange(latest);
             }
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "成团推进失败，请重试: " + latest.getStatus());
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "成团推进失败，请重试: " + latest.getStatus(),
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         // 仍为 CREATED：PaymentSucceeded 的推进尚未完成，抛异常让 TeamSucceeded 重试，不能直接 ACK 丢失
-        throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "订单尚未支付成功，成团事件稍后重试: " + status);
+        throw new AppException(
+                ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                "订单尚未支付成功，成团事件稍后重试: " + status,
+                ResponseCode.ORDER_STATUS_INVALID.getCategory());
     }
 
     @Override
@@ -174,7 +193,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
                 return OrderStateTransition.noChange(latest);
             }
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "未支付超时取消失败，请重试");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "未支付超时取消失败，请重试",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         if (Constants.OrderStatus.WAIT_GROUP.equals(status)) {
             int updated = orderRepository.casUpdateStatus(orderId,
@@ -186,8 +208,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             if (PAID_OR_AFTER.contains(latest.getStatus())) {
                 return OrderStateTransition.noChange(latest);
             }
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "团超时退款状态推进失败，请重试: " + latest.getStatus());
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "团超时退款状态推进失败，请重试: " + latest.getStatus(),
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         // 其他状态（已取消/已发货等）：无副作用，no-op
         return OrderStateTransition.noChange(order);
@@ -252,8 +276,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             return OrderStateTransition.noChange(order);
         }
         if (!fromStatuses.contains(order.getStatus())) {
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "状态不可推进: " + order.getStatus());
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "状态不可推进: " + order.getStatus(),
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         int updated = orderRepository.casUpdateStatusIn(orderId, fromStatuses, toStatus);
         if (updated == 1) {
@@ -263,8 +289,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         if (noOpStatuses.contains(latest.getStatus()) || toStatus.equals(latest.getStatus())) {
             return OrderStateTransition.noChange(latest);
         }
-        throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "状态迁移 CAS 竞争失败，请重试: " + latest.getStatus());
+        throw new AppException(
+                ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                "状态迁移 CAS 竞争失败，请重试: " + latest.getStatus(),
+                ResponseCode.ORDER_STATUS_INVALID.getCategory());
     }
 
     private static Set<String> statusSet(String... statuses) {

@@ -5,7 +5,7 @@ import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 
@@ -30,13 +30,19 @@ public class GoodsProviderImpl implements GoodsProvider {
                     .filter(s -> s.getSkuId().equals(skuId))
                     .findFirst().map(s -> s.getPrice()).orElse(null);
         }
-        if (skuPrice == null) throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在");
+        if (skuPrice == null) throw new AppException(
+                ResponseCode.SKU_NOT_FOUND.getCode(),
+                "SKU不存在",
+                ResponseCode.SKU_NOT_FOUND.getCategory());
 
         Boolean activityValid = null;
         Long activityItemPrice = null;
         if (activityId != null) {
             if (detail.getActivity() == null)
-                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动不存在");
+                throw new AppException(
+                        ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "活动不存在",
+                        ResponseCode.ACTIVITY_INVALID.getCategory());
 
             long now = Instant.now().getEpochSecond();
             activityValid = detail.getActivity().getStatus() != null && detail.getActivity().getStatus() == 1

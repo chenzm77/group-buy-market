@@ -12,7 +12,7 @@ import com.github.chenzm77.goods.infrastructure.dao.mapper.SpuMapper;
 import com.github.chenzm77.goods.infrastructure.dao.po.SpecValuePO;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentBizTag;
 import com.github.chenzm77.goods.infrastructure.util.segment.SegmentIdGenerator;
-import com.github.chenzm77.goods.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;

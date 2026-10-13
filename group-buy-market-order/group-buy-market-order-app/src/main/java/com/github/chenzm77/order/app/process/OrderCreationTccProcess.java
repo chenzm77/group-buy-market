@@ -5,7 +5,6 @@ import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
-import com.github.chenzm77.order.app.process.exception.OrderCreationBusinessException;
 import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
@@ -20,7 +19,8 @@ import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.enums.ErrorCategory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -80,31 +80,41 @@ public class OrderCreationTccProcess {
         OrderCreationProcessState process = processRepository.findByRequestId(normalized.getRequestId());
         if (process != null) {
             if (!process.assertSameUserAndFingerprint(userId, fingerprint)) {
-                throw new AppException(ResponseCode.IDEMPOTENCY_CONFLICT.getCode(),
-                        "同一 requestId 携带不同业务参数");
+                throw new AppException(
+                        ResponseCode.IDEMPOTENCY_CONFLICT.getCode(),
+                        "同一 requestId 携带不同业务参数",
+                        ResponseCode.IDEMPOTENCY_CONFLICT.getCategory());
             }
             if (process.isCommitted()) {
                 return finishCommitted(process);
             }
             if (process.isAborted()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_ABORTED.getCode(),
-                        "订单创建已终止（可换 requestId 重试）");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_ABORTED.getCode(),
+                        "订单创建已终止（可换 requestId 重试）",
+                        ResponseCode.ORDER_CREATION_ABORTED.getCategory());
             }
             if (process.isDecisionExpired(now)) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                        "订单创建已超过决定期限，等待系统收敛");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
+                        "订单创建已超过决定期限，等待系统收敛",
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
             if (process.hasValidLease(now)) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                        "订单创建处理中，请稍后重试");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
+                        "订单创建处理中，请稍后重试",
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
             // 租约过期：CAS 接管
             long newLeaseUntil = Math.min(now + leaseSeconds, process.getDecisionDeadline());
             int acquired = processRepository.tryAcquireExpiredLease(process.getOrderId(), ownerToken,
                     newLeaseUntil, now);
             if (acquired != 1) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                        "订单创建处理中（并发接管），请稍后重试");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
+                        "订单创建处理中（并发接管），请稍后重试",
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
             process = processRepository.findByOrderId(process.getOrderId());
         } else {
@@ -118,16 +128,21 @@ public class OrderCreationTccProcess {
                 return finishCommitted(process);
             }
             if (process.isAborted()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_ABORTED.getCode(),
-                        "订单创建已终止（可换 requestId 重试）");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_ABORTED.getCode(),
+                        "订单创建已终止（可换 requestId 重试）",
+                        ResponseCode.ORDER_CREATION_ABORTED.getCategory());
             }
             if (!process.isOwnedBy(ownerToken)) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                        "并发请求已建立创建流程，请稍后重试");
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
+                        "并发请求已建立创建流程，请稍后重试",
+                        ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
         }
 
         Long orderId = process.getOrderId();
+        String stage = "VALIDATE";
         try {
             // ===== 顺序 Try =====
             OrderCreationStrategy strategy = strategyFor(normalized.getOrderType());
@@ -140,8 +155,10 @@ public class OrderCreationTccProcess {
                         .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
             }
             renewLeaseOrThrow(process, ownerToken);
+            stage = "INVENTORY";
             InventoryProvider.InventoryTryResult inventoryResult = inventoryProvider.tryReserveOrderInventory(
                     orderId, normalized.getSpuId(), normalized.getActivityId(), invItems);
+            stage = "LOCAL";
             assertInventoryTryResult(orderId, inventoryResult);
             markProgressOrThrow(orderId, ownerToken);
 
@@ -149,21 +166,27 @@ public class OrderCreationTccProcess {
             Long teamMemberId = null;
             if (normalized.getUserCouponId() != null) {
                 renewLeaseOrThrow(process, ownerToken);
+                stage = "COUPON";
                 MarketingProvider.CouponTryResult couponResult = marketingProvider.tryReserveOrderCoupon(
                         orderId, userId, normalized.getUserCouponId(), normalized.getSpuId(),
                         frozen.goodsDealAmount(), frozen.getCouponDiscountAmount());
+                stage = "LOCAL";
                 assertCouponTryResult(orderId, normalized.getUserCouponId(),
                         frozen.getCouponDiscountAmount(), couponResult);
                 markProgressOrThrow(orderId, ownerToken);
             }
             if (Constants.OrderType.GROUP_BUY.equals(normalized.getOrderType())) {
                 renewLeaseOrThrow(process, ownerToken);
+                stage = "GROUP";
                 GroupBuyProvider.GroupTryResult gr = strategy.tryReserveGroup(orderId, normalized, frozen);
+                stage = "LOCAL";
                 if (gr == null || !Objects.equals(orderId, gr.getOrderId())
                         || !"TRIED".equals(gr.getStatus())
                         || gr.getTeamId() == null || gr.getTeamMemberId() == null) {
-                    throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
-                            "拼团 Try 返回与当前订单不一致");
+                    throw new AppException(
+                            ResponseCode.SYSTEM_ERROR.getCode(),
+                            "拼团 Try 返回与当前订单不一致",
+                            ResponseCode.SYSTEM_ERROR.getCategory());
                 }
                 teamId = gr.getTeamId();
                 teamMemberId = gr.getTeamMemberId();
@@ -188,6 +211,7 @@ public class OrderCreationTccProcess {
                     normalized.getOrderType(), normalized.getSpuId(), normalized.getActivityId(),
                     teamId, teamMemberId, normalized.getAddressId(), normalized.getUserCouponId(),
                     frozen, orderItems);
+            stage = "COMMIT";
             txSupport.commitOrder(orderId, ownerToken, order, orderItems, teamId, teamMemberId,
                     Instant.now().getEpochSecond());
 
@@ -195,37 +219,73 @@ public class OrderCreationTccProcess {
                     .orderId(orderId).orderNo(order.getOrderNo()).requestId(normalized.getRequestId())
                     .orderType(normalized.getOrderType()).status(Constants.OrderStatus.CREATED)
                     .build();
-        } catch (OrderCreationBusinessException e) {
-            txSupport.abortByOwner(orderId, ownerToken, e.getCode(), e.getMessage(),
-                    process.getOrderType(), process.getUserCouponId(), normalized.getActivityId(),
-                    Instant.now().getEpochSecond());
-            throw e;
         } catch (AppException e) {
-            // 技术失败：保留 TRYING，可重试；记录技术错误
-            try {
-                processRepository.markProgress(orderId, ownerToken, Instant.now().getEpochSecond(), e.getMessage());
-            } catch (Exception ignore) {
-                // 忽略标记失败
+            if (isDefiniteTryRejection(stage, e)) {
+                txSupport.abortByOwner(orderId, ownerToken, e.getCode(), e.getInfo(),
+                        process.getOrderType(), process.getUserCouponId(), normalized.getActivityId(),
+                        Instant.now().getEpochSecond());
+            } else {
+                recordTechnicalFailure(orderId, ownerToken, e);
             }
-            throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                    "订单创建处理中，请稍后重试");
+            // 不重新包装、不改写参与者错误；异常类型与字段原样向上传播。
+            throw e;
         } catch (RuntimeException e) {
-            try {
-                processRepository.markProgress(orderId, ownerToken, Instant.now().getEpochSecond(), e.getMessage());
-            } catch (Exception ignore) {
-                // 原始技术异常优先；进度记录由恢复任务兜底
-            }
-            log.warn("order creation technical failure, keep TRYING. orderId={}", orderId, e);
-            throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                    "订单创建处理中，请稍后重试");
+            recordTechnicalFailure(orderId, ownerToken, e);
+            throw e;
         }
+    }
+
+    /**
+     * Try 的业务拒绝只按当前调用阶段和已约定错误码判定，不使用异常子类。
+     * code 属于各参与者的 RPC 契约；不同服务可能使用相同数字，不能脱离阶段判断。
+     * 未知码、技术故障、租约失败及本地提交错误保留 TRYING，不能误发 Cancel。
+     */
+    private boolean isDefiniteTryRejection(String stage, AppException error) {
+        if (error.getCategory() == ErrorCategory.INTERNAL
+                || error.getCategory() == ErrorCategory.UNAVAILABLE) {
+            return false;
+        }
+        String code = error.getCode();
+        if (code == null)
+            return false;
+        return switch (stage) {
+            case "VALIDATE" -> ResponseCode.INVALID_PARAMETER.getCode().equals(code)
+                    || ResponseCode.ACTIVITY_INVALID.getCode().equals(code);
+            // 参数错误、库存不足、活动限额不足、库存预留指纹冲突。
+            case "INVENTORY" -> switch (code) {
+                case "0002", "1002", "2002", "1106" -> true;
+                default -> false;
+            };
+            // 参数错误、券不存在/状态非法/不匹配/过期、券预留指纹冲突。
+            case "COUPON" -> switch (code) {
+                case "0002", "7003", "7004", "7005", "7006", "4102" -> true;
+                default -> false;
+            };
+            // 参数错误、团不存在/满/过期/不可加入、活动无效、团位预留冲突。
+            case "GROUP" -> switch (code) {
+                case "0002", "1001", "1002", "1003", "1004", "3001", "4002" -> true;
+                default -> false;
+            };
+            default -> false;
+        };
+    }
+
+    private void recordTechnicalFailure(Long orderId, String ownerToken, RuntimeException error) {
+        try {
+            processRepository.markProgress(orderId, ownerToken, Instant.now().getEpochSecond(), error.getMessage());
+        } catch (Exception ignored) {
+            // 保留原始错误，恢复任务仍可根据流程表收敛。
+        }
+        log.warn("order creation failure, keep TRYING. orderId={}", orderId, error);
     }
 
     private void assertInventoryTryResult(Long orderId, InventoryProvider.InventoryTryResult result) {
         if (result == null || !Objects.equals(orderId, result.getOrderId())
                 || !"RESERVED".equals(result.getStatus())) {
-            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
-                    "库存 Try 返回与当前订单不一致");
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    "库存 Try 返回与当前订单不一致",
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 
@@ -235,8 +295,10 @@ public class OrderCreationTccProcess {
                 || !Objects.equals(userCouponId, result.getUserCouponId())
                 || !Objects.equals(expectedDiscount, result.getDiscountAmount())
                 || !"RESERVED".equals(result.getStatus())) {
-            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
-                    "营销 Try 返回与冻结报价不一致");
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    "营销 Try 返回与冻结报价不一致",
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 
@@ -247,8 +309,10 @@ public class OrderCreationTccProcess {
         } catch (AppException e) {
             log.error("creation process is COMMITTED but order is missing. orderId={} requestId={}",
                     process.getOrderId(), process.getRequestId(), e);
-            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
-                    "订单创建数据不一致，请联系系统处理");
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    "订单创建数据不一致，请联系系统处理",
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
         return CreateOrderResponseDTO.builder()
                 .orderId(process.getOrderId()).orderNo(order.getOrderNo()).requestId(process.getRequestId())
@@ -259,14 +323,18 @@ public class OrderCreationTccProcess {
     private void renewLeaseOrThrow(OrderCreationProcessState process, String ownerToken) {
         long now = Instant.now().getEpochSecond();
         if (process.isDecisionExpired(now)) {
-            throw new AppException(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
-                    "创建流程已超过决定期限 orderId=" + process.getOrderId());
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
+                    "创建流程已超过决定期限 orderId=" + process.getOrderId(),
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
         long newLeaseUntil = Math.min(now + leaseSeconds, process.getDecisionDeadline());
         int renewed = processRepository.renewLease(process.getOrderId(), ownerToken, newLeaseUntil, now);
         if (renewed != 1) {
-            throw new AppException(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
-                    "创建流程租约已失效 orderId=" + process.getOrderId());
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
+                    "创建流程租约已失效 orderId=" + process.getOrderId(),
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
     }
 
@@ -274,8 +342,10 @@ public class OrderCreationTccProcess {
         long now = Instant.now().getEpochSecond();
         int updated = processRepository.markProgress(orderId, ownerToken, now, null);
         if (updated != 1) {
-            throw new AppException(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
-                    "创建流程执行权已丢失 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
+                    "创建流程执行权已丢失 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
     }
 
@@ -310,6 +380,9 @@ public class OrderCreationTccProcess {
                 }
             }
         }
-        throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "不支持的订单类型: " + orderType);
+        throw new AppException(
+                ResponseCode.INVALID_PARAMETER.getCode(),
+                "不支持的订单类型: " + orderType,
+                ResponseCode.INVALID_PARAMETER.getCategory());
     }
 }

@@ -1,7 +1,7 @@
 package com.github.chenzm77.auth.domain.model.vo;
 
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.Value;
 import org.apache.commons.lang3.StringUtils;
 
@@ -17,7 +17,10 @@ public class PhoneNumber implements Serializable {
 
     public PhoneNumber(String value) {
         if (StringUtils.isBlank(value) || !CN_MOBILE.matcher(value).matches()) {
-            throw new AppException(ResponseCode.PARAM_ERROR, "手机号格式不正确");
+            throw new AppException(
+                    ResponseCode.PARAM_ERROR.getCode(),
+                    "手机号格式不正确",
+                    ResponseCode.PARAM_ERROR.getCategory());
         }
         this.value = value;
     }

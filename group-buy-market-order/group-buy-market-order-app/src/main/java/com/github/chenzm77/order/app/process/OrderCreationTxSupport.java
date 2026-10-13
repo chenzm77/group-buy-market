@@ -15,7 +15,7 @@ import com.github.chenzm77.order.domain.order.repository.OrderRepository;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import com.alibaba.fastjson.JSON;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -69,7 +69,10 @@ public class OrderCreationTxSupport {
         processRepository.saveIfAbsent(candidate);
         OrderCreationProcessState loaded = processRepository.findByRequestId(req.getRequestId());
         if (loaded == null) {
-            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(), "创建流程建立失败");
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    "创建流程建立失败",
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
         return loaded;
     }
@@ -88,8 +91,10 @@ public class OrderCreationTxSupport {
         int cas = processRepository.casToCommitted(orderId, ownerToken, now);
         if (cas != 1) {
             // 租约已失效/owner 变更：订单与 items 必须回滚
-            throw new AppException(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
-                    "创建流程租约失效，提交失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
+                    "创建流程租约失效，提交失败 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
         // 同事务 Outbox：Committed + 延时关单
         long deliverAtSec = now + 15 * 60;
@@ -119,8 +124,10 @@ public class OrderCreationTxSupport {
             if (p != null && p.isCommitted()) {
                 return; // 已提交，不再 abort
             }
-            throw new AppException(ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
-                    "创建流程已被他人推进，无法终止 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
+                    "创建流程已被他人推进，无法终止 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
         }
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_CREATION_ABORTED,
                 OrderCreationAbortedEvent.builder()

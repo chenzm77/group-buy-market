@@ -12,7 +12,7 @@ import com.alipay.api.internal.util.AlipaySignature;
 import com.github.chenzm77.payment.domain.acl.PayChannelProvider;
 import com.github.chenzm77.payment.app.config.AlipaySandboxProperties;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
-import com.github.chenzm77.payment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
@@ -47,11 +47,17 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
 
             AlipayTradePagePayResponse response = alipayClient.pageExecute(request);
             if (!response.isSuccess()) {
-                throw new AppException(ResponseCode.CHANNEL_CALL_FAILED.getCode(), response.getSubMsg());
+                throw new AppException(
+                        ResponseCode.CHANNEL_CALL_FAILED.getCode(),
+                        response.getSubMsg(),
+                        ResponseCode.CHANNEL_CALL_FAILED.getCategory());
             }
             return new PagePayResult(response.getBody(), null, JSON.toJSONString(response));
         } catch (AlipayApiException e) {
-            throw new AppException(ResponseCode.CHANNEL_CALL_FAILED.getCode(), e.getMessage());
+            throw new AppException(
+                    ResponseCode.CHANNEL_CALL_FAILED.getCode(),
+                    e.getMessage(),
+                    ResponseCode.CHANNEL_CALL_FAILED.getCategory());
         }
     }
 
@@ -81,7 +87,10 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
                     JSON.toJSONString(new HashMap<>(params))
             );
         } catch (AlipayApiException e) {
-            throw new AppException(ResponseCode.ALIPAY_VERIFY_FAILED.getCode(), e.getMessage());
+            throw new AppException(
+                    ResponseCode.ALIPAY_VERIFY_FAILED.getCode(),
+                    e.getMessage(),
+                    ResponseCode.ALIPAY_VERIFY_FAILED.getCategory());
         }
     }
 
@@ -102,7 +111,10 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
             boolean success = response.isSuccess() && "10000".equals(response.getCode());
             return new RefundResult(success, JSON.toJSONString(response));
         } catch (AlipayApiException e) {
-            throw new AppException(ResponseCode.CHANNEL_CALL_FAILED.getCode(), e.getMessage());
+            throw new AppException(
+                    ResponseCode.CHANNEL_CALL_FAILED.getCode(),
+                    e.getMessage(),
+                    ResponseCode.CHANNEL_CALL_FAILED.getCategory());
         }
     }
 

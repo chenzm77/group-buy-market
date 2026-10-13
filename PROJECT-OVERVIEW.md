@@ -3,6 +3,7 @@
 > 本文档是给新接手的大模型（如 Codex + GPT）快速建立项目全局认知的 onboarding 文档。
 > 基于全项目代码扫描 + 路径下所有 md 文档（coding 文档、评审意见、架构规范）提炼而成。
 > 撰写时间：2026-08-06。**代码优先**：文档与代码冲突时以代码为准，文档中标出的"待决项"需你后续处理。
+> 异常契约于 2026-10-13 同步为公共 AppException；其余历史内容未在本次全量同步，仍须以当前代码核对。异常机制的最新说明见 `group-buy-market-common/README.md`。
 
 ---
 
@@ -59,7 +60,7 @@
 | **infrastructure** | Repository/ACL 实现、DAO/Mapper、PO 转换、MQ Publisher、Redis/ES/MyBatis/支付宝 SDK 适配 | 写业务规则 |
 | **trigger** | Dubbo provider、MQ consumer、HTTP、定时任务；参数接收、上下文读取、异常透出 | 写业务规则；越过 app 直调 domain/infrastructure |
 | **api** | RPC 接口 + DTO + Event/Command 契约 | 依赖 domain/application/infrastructure |
-| **types** | Constants、ResponseCode、AppException、枚举 | 仅依赖 lombok/commons-lang3 |
+| **types** | Constants、服务自己的 ResponseCode、业务枚举；依赖 common 获取公共 AppException / ErrorCategory | 不依赖其他服务的实现层 |
 
 ### Domain Service 职责规则（关键规范，用户明确要求）
 
@@ -256,7 +257,7 @@ REFUNDING → FAILED（可重试回 REFUNDING）
 | IRefundService | RefundServiceRpc | applyForRefundOrder/approveRefund/rejectRefund/shipRefundGoods/executeRefund/queryRefund |
 | ISearchService | SearchServiceRpc | searchProducts |
 
-**关键规范**：所有 RPC 方法**直接返回 DTO，不返回 `Response<T>`**；业务异常 `throw new AppException(code, msg)`；用户信息（userId 等）由网关解析后经 **RpcContext attachment** 透传（key：`x-gbm-user-id` 等），RPC 方法从 `RpcUserContext` 获取，DTO 中不放 userId。
+**关键规范**：所有 RPC 方法**直接返回 DTO，不返回 `Response<T>` / `Result<T>`**；失败统一抛公共 `com.github.chenzm77.common.exception.AppException(code, info, category)`，公开 RPC 接口显式声明 `throws AppException`；各服务保留自己的 ResponseCode，不再定义私有异常或异常子类。用户信息（userId 等）由网关解析后经 **RpcContext attachment** 透传（key：`x-gbm-user-id` 等），RPC 方法从 `RpcUserContext` 获取，DTO 中不放 userId。
 
 ### 7.4 跨服务完整链路
 
@@ -277,7 +278,7 @@ REFUNDING → FAILED（可重试回 REFUNDING）
 1. **RPC vs MQ 选择**：查询/需立即知道结果 → RPC（Dubbo）；状态通知 → MQ；超时任务 → 延时 MQ；读模型投影 → 领域事件。
 2. **分布式一致性**：关键推进统一用 **CAS 状态机**（谁 CAS 成功谁继续）；每服务必须幂等；不采用 Seata，下单主链路手写 Saga（业务接口 + 延时消息 + 幽灵扫描补偿）。
 3. **跨服务可靠通信**：意向采用 RocketMQ 事务消息（半消息→本地事务→回查）；不采用 Outbox 作主方案。
-4. **异常机制**：AppException 业务异常直接抛出，Dubbo 通过 SPI Filter（`*ServiceExceptionFilter`，`META-INF/dubbo/org.apache.dubbo.rpc.Filter`）把非 AppException 包装为 5xx 错误码（501 数据库超时 / 502 RPC 超时 / 503 连接池耗尽 / 500 兜底 / 409 唯一键冲突）。
+4. **异常机制**：所有服务依赖普通 JAR `group-buy-market-common`，共用 AppException 与 ErrorCategory；中间服务默认原样传播异常，不做 ACL 异常翻译。Provider SPI Filter 在响应完成后保留 AppException，将未知故障记录日志后归一化；HTTP 状态由网关按 category 决定，不从业务 code 推测。所有服务在 Dubbo 初始化前关闭 `dubbo.compact.enable`，避免旧版泛化异常包装丢失字段；未来网关也遵守此项。Order TCC 依照当前步骤和明确错误码做取消决策，不依赖异常子类；通信超时和未知结果保留恢复路径。完整说明见 `group-buy-market-common/README.md`。
 5. **库存一致性**：恒等式 `total = available + locked + sold`；`LOCK_PROCESSING` 超 5 分钟视为幽灵扣减由定时任务补偿。
 6. **拼团退款规则**：团成功后成员退款不影响其他成员、不回滚 SUCCESS，通过 `refund_count+1`、`has_refund_after_success=true` 记录派生状态；**禁止 `(activity_id, user_id)` 唯一键**（同一活动可多次参加）。
 7. **拼团 Top N**：Redis ZSet 只按"还差支付人数"排序，不引入剩余时间因子；统计允许最终一致。

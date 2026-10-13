@@ -3,7 +3,7 @@ package com.github.chenzm77.groupbuy.domain.team.model.aggregate;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import com.github.chenzm77.groupbuy.types.enums.ResponseCode;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
@@ -48,7 +48,10 @@ public class GroupTeam implements Serializable {
     /** CAS 占位：lockedCount + 1 */
     public void occupySeat() {
         if (this.lockedCount >= this.targetCount) {
-            throw new AppException(ResponseCode.TEAM_FULL.getCode(), ResponseCode.TEAM_FULL.getInfo());
+            throw new AppException(
+                    ResponseCode.TEAM_FULL.getCode(),
+                    ResponseCode.TEAM_FULL.getInfo(),
+                    ResponseCode.TEAM_FULL.getCategory());
         }
         this.lockedCount += 1;
     }

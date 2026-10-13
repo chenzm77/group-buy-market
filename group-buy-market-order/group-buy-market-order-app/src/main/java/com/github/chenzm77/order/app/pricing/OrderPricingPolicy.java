@@ -4,12 +4,11 @@ import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
-import com.github.chenzm77.order.domain.pricing.PriceChangedException;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
@@ -26,7 +25,7 @@ import java.util.Objects;
  *  - 可选券经 marketing 校验；payableAmount = max(0, goodsAmount - couponDiscountAmount)。
  *
  * 服务端始终重算，不信任客户端金额；expectedPayableAmount 仅用于发现价格变化，
- * 不一致抛出 {@link PriceChangedException}（携带最新 quote，不创建任何预留）。
+ * 不一致抛出公共 AppException（PRICE_CHANGED，不创建任何预留）。
  */
 @Component
 public class OrderPricingPolicy {
@@ -37,10 +36,11 @@ public class OrderPricingPolicy {
     @Resource
     private MarketingProvider marketingProvider;
 
-    /** 期望金额校验：不一致抛 PRICE_CHANGED（携带最新 quote），不创建任何预留 */
+    /** 期望金额校验：不一致抛 PRICE_CHANGED；客户端重新查价，不创建任何预留 */
     public void assertPriceUnchanged(PriceQuote quote, Long expectedPayableAmount) {
         if (expectedPayableAmount != null && !expectedPayableAmount.equals(quote.getPayableAmount())) {
-            throw new PriceChangedException(quote);
+            throw new AppException(ResponseCode.PRICE_CHANGED.getCode(),
+                    ResponseCode.PRICE_CHANGED.getInfo(), ResponseCode.PRICE_CHANGED.getCategory());
         }
     }
 
@@ -58,18 +58,29 @@ public class OrderPricingPolicy {
         for (CreateOrderItemDTO item : req.getItems()) {
             GoodsProvider.ProductInfo info = goodsProvider.validateProduct(req.getSpuId(), item.getSkuId(), req.getActivityId());
             if (!Boolean.TRUE.equals(info.getSpuOnShelf())) {
-                throw new AppException(ResponseCode.PRODUCT_NOT_FOUND.getCode(), "商品已下架 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.PRODUCT_NOT_FOUND.getCode(),
+                        "商品已下架 skuId=" + item.getSkuId(),
+                        ResponseCode.PRODUCT_NOT_FOUND.getCategory());
             }
             if (isGroupBuy && !Boolean.TRUE.equals(info.getActivityValid())) {
-                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动无效或已过期");
+                throw new AppException(
+                        ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "活动无效或已过期",
+                        ResponseCode.ACTIVITY_INVALID.getCategory());
             }
             if (isGroupBuy && info.getActivityItemPrice() == null) {
-                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(),
-                        "SKU 未配置到当前拼团活动 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "SKU 未配置到当前拼团活动 skuId=" + item.getSkuId(),
+                        ResponseCode.ACTIVITY_INVALID.getCategory());
             }
             Long originalUnitPrice = info.getSkuPrice();
             if (originalUnitPrice == null) {
-                throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.SKU_NOT_FOUND.getCode(),
+                        "SKU不存在 skuId=" + item.getSkuId(),
+                        ResponseCode.SKU_NOT_FOUND.getCategory());
             }
             Long dealUnitPrice = isGroupBuy ? info.getActivityItemPrice() : originalUnitPrice;
             long originalSubtotal = Math.multiplyExact(originalUnitPrice, item.getQuantity());
@@ -86,8 +97,10 @@ public class OrderPricingPolicy {
             if (groupSize == null) {
                 groupSize = info.getGroupSize();
             } else if (isGroupBuy && !Objects.equals(groupSize, info.getGroupSize())) {
-                throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(),
-                        "同一活动下 SKU 成团人数配置不一致 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.ACTIVITY_INVALID.getCode(),
+                        "同一活动下 SKU 成团人数配置不一致 skuId=" + item.getSkuId(),
+                        ResponseCode.ACTIVITY_INVALID.getCategory());
             }
         }
         long couponDiscount = 0L;
@@ -96,7 +109,10 @@ public class OrderPricingPolicy {
         }
         long payableAmount = Math.max(0L, dealAmount - couponDiscount);
         if (payableAmount == 0L) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "订单应付金额必须大于 0");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "订单应付金额必须大于 0",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         return PriceQuote.builder()
                 .spuId(req.getSpuId()).activityId(req.getActivityId()).orderType(req.getOrderType())

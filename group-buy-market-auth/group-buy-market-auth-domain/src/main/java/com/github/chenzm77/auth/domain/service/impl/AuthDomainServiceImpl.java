@@ -11,7 +11,7 @@ import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.domain.repository.RefreshTokenRepository;
 import com.github.chenzm77.auth.domain.service.AuthDomainService;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -49,7 +49,10 @@ public class AuthDomainServiceImpl implements AuthDomainService {
             userPrincipal = userProfileProvider.createByPhone(phoneNumber);
         }
         if (userPrincipal == null) {
-            throw new AppException(ResponseCode.SYSTEM_ERROR);
+            throw new AppException(
+                    ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(),
+                    ResponseCode.SYSTEM_ERROR.getCategory());
         }
         return issueCredentials(userPrincipal);
     }
@@ -57,15 +60,24 @@ public class AuthDomainServiceImpl implements AuthDomainService {
     @Override
     public IssuedCredentials refresh(String refreshTokenId) {
         if (StringUtils.isBlank(refreshTokenId)) {
-            throw new AppException(ResponseCode.REFRESH_TOKEN_INVALID);
+            throw new AppException(
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCode(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getInfo(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCategory());
         }
         RefreshToken refreshToken = refreshTokenRepository.findById(refreshTokenId);
         if (refreshToken == null) {
-            throw new AppException(ResponseCode.REFRESH_TOKEN_INVALID);
+            throw new AppException(
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCode(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getInfo(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCategory());
         }
         UserPrincipal userPrincipal = userProfileProvider.findById(refreshToken.getUserId());
         if (userPrincipal == null) {
-            throw new AppException(ResponseCode.USER_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(),
+                    ResponseCode.USER_NOT_FOUND.getCategory());
         }
         refreshTokenRepository.deleteById(refreshTokenId);
         return issueCredentials(userPrincipal);
@@ -83,7 +95,10 @@ public class AuthDomainServiceImpl implements AuthDomainService {
 
     private void checkCode(PhoneNumber phoneNumber, String code) {
         if (StringUtils.isBlank(code) || !smsVerifyProvider.checkVerifyCode(phoneNumber, code)) {
-            throw new AppException(ResponseCode.VERIFY_CODE_ERROR);
+            throw new AppException(
+                    ResponseCode.VERIFY_CODE_ERROR.getCode(),
+                    ResponseCode.VERIFY_CODE_ERROR.getInfo(),
+                    ResponseCode.VERIFY_CODE_ERROR.getCategory());
         }
     }
 

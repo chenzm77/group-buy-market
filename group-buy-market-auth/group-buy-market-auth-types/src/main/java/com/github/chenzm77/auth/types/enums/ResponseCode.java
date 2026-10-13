@@ -1,5 +1,7 @@
 package com.github.chenzm77.auth.types.enums;
 
+import com.github.chenzm77.common.enums.ErrorCategory;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

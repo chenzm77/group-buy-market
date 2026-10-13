@@ -4,7 +4,7 @@ import com.github.chenzm77.payment.domain.event.DomainEventPublisher;
 import com.github.chenzm77.payment.types.common.Constants;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.payment.types.event.BaseEvent;
-import com.github.chenzm77.payment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.stereotype.Component;
 
@@ -23,8 +23,10 @@ public class RocketMqDomainEventPublisher implements DomainEventPublisher {
                     Constants.MqTopic.PAYMENT_EVENT + ":" + Constants.MqTag.PAYMENT_SUCCEEDED, event);
             return;
         }
-        throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
-                "未配置Topic/Tag映射: " + event.getClass().getName());
+        throw new AppException(
+                ResponseCode.SYSTEM_ERROR.getCode(),
+                "未配置Topic/Tag映射: " + event.getClass().getName(),
+                ResponseCode.SYSTEM_ERROR.getCategory());
     }
 
     @Override

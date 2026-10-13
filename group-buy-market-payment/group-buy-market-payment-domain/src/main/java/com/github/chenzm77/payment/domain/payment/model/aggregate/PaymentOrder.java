@@ -2,7 +2,7 @@ package com.github.chenzm77.payment.domain.payment.model.aggregate;
 
 import com.github.chenzm77.payment.types.common.Constants;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
-import com.github.chenzm77.payment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -57,7 +57,10 @@ public class PaymentOrder implements Serializable {
 
     public void success(String channelOrderNo, String channelResponse) {
         if (!Constants.PaymentStatus.PAYING.equals(this.status) && !Constants.PaymentStatus.SUCCESS.equals(this.status)) {
-            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可支付成功");
+            throw new AppException(
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
+                    "当前状态不可支付成功",
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
         }
         this.channelOrderNo = channelOrderNo;
         this.channelResponse = channelResponse;
@@ -68,7 +71,10 @@ public class PaymentOrder implements Serializable {
 
     public void close() {
         if (!Constants.PaymentStatus.INIT.equals(this.status) && !Constants.PaymentStatus.PAYING.equals(this.status)) {
-            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可关闭");
+            throw new AppException(
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
+                    "当前状态不可关闭",
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
         }
         this.status = Constants.PaymentStatus.CLOSED;
         touch();
@@ -82,7 +88,10 @@ public class PaymentOrder implements Serializable {
 
     public void refunded(String channelResponse) {
         if (!Constants.PaymentStatus.REFUNDING.equals(this.status) && !Constants.PaymentStatus.REFUNDED.equals(this.status)) {
-            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "当前状态不可退款成功");
+            throw new AppException(
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
+                    "当前状态不可退款成功",
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
         }
         this.channelResponse = channelResponse;
         this.status = Constants.PaymentStatus.REFUNDED;
@@ -103,7 +112,10 @@ public class PaymentOrder implements Serializable {
 
     private void mustBe(String expected) {
         if (!expected.equals(this.status)) {
-            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "支付状态不允许");
+            throw new AppException(
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
+                    "支付状态不允许",
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
         }
     }
 

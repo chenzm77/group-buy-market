@@ -1,7 +1,7 @@
 package com.github.chenzm77.auth.trigger.context;
 
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.rpc.RpcContext;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +28,10 @@ public class RpcAuthContext {
     public String getSessionIdRequired() {
         String value = getSessionId();
         if (value == null || value.isEmpty()) {
-            throw new AppException(ResponseCode.SESSION_EXPIRED);
+            throw new AppException(
+                    ResponseCode.SESSION_EXPIRED.getCode(),
+                    ResponseCode.SESSION_EXPIRED.getInfo(),
+                    ResponseCode.SESSION_EXPIRED.getCategory());
         }
         return value;
     }
@@ -40,7 +43,10 @@ public class RpcAuthContext {
     public String getRefreshTokenRequired() {
         String value = getRefreshToken();
         if (value == null || value.isEmpty()) {
-            throw new AppException(ResponseCode.REFRESH_TOKEN_INVALID);
+            throw new AppException(
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCode(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getInfo(),
+                    ResponseCode.REFRESH_TOKEN_INVALID.getCategory());
         }
         return value;
     }
@@ -53,14 +59,20 @@ public class RpcAuthContext {
         try {
             return Long.valueOf(value);
         } catch (NumberFormatException e) {
-            throw new AppException(ResponseCode.RPC_CONTEXT_ERROR);
+            throw new AppException(
+                    ResponseCode.RPC_CONTEXT_ERROR.getCode(),
+                    ResponseCode.RPC_CONTEXT_ERROR.getInfo(),
+                    ResponseCode.RPC_CONTEXT_ERROR.getCategory());
         }
     }
 
     public Long getUserIdRequired() {
         Long userId = getUserId();
         if (userId == null) {
-            throw new AppException(ResponseCode.UNAUTHORIZED);
+            throw new AppException(
+                    ResponseCode.UNAUTHORIZED.getCode(),
+                    ResponseCode.UNAUTHORIZED.getInfo(),
+                    ResponseCode.UNAUTHORIZED.getCategory());
         }
         return userId;
     }

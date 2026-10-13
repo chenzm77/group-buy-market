@@ -2,7 +2,7 @@ package com.github.chenzm77.groupbuy.domain.reservation.model.aggregate;
 
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import com.github.chenzm77.groupbuy.types.enums.ResponseCode;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -109,8 +109,10 @@ public class GroupOrderReservation implements Serializable {
     }
 
     private AppException invalidStatus(String message) {
-        return new AppException(ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
-                message + "，当前状态=" + this.status);
+        return new AppException(
+                ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCode(),
+                message + "，当前状态=" + this.status,
+                ResponseCode.GROUP_RESERVATION_STATUS_INVALID.getCategory());
     }
 
     private long now() {

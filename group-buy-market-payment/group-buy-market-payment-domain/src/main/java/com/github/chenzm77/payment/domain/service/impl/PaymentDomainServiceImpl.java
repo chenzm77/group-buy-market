@@ -8,7 +8,7 @@ import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderReposit
 import com.github.chenzm77.payment.domain.service.PaymentDomainService;
 import com.github.chenzm77.payment.types.common.Constants;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
-import com.github.chenzm77.payment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -36,7 +36,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     public PaymentOrder getByPaymentNo(String paymentNo) {
         PaymentOrder paymentOrder = paymentOrderRepository.findByPaymentNo(paymentNo);
         if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         return paymentOrder;
     }
@@ -46,10 +49,16 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 1. 校验订单
         OrderProvider.OrderInfo orderInfo = orderProvider.getOrderInfo(orderId);
         if (!orderInfo.getUserId().equals(userId)) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "无权为该订单发起支付");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "无权为该订单发起支付",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (!"CREATED".equals(orderInfo.getStatus())) {
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "订单当前状态不可支付");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "订单当前状态不可支付",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
 
         // 2. 幂等
@@ -61,7 +70,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 2.1 v2.1：支付金额读取订单权威 payableAmount，金额必须为正数
         Long payableAmount = orderInfo.getPayableAmount();
         if (payableAmount == null || payableAmount <= 0) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "订单应付金额必须大于 0");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "订单应付金额必须大于 0",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
 
         // 3. 创建支付单
@@ -88,7 +100,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 1. 验签
         PayChannelProvider.NotifyVerifyResult verifyResult = payChannelProvider.verifyNotify(params);
         if (!verifyResult.isSuccess()) {
-            throw new AppException(ResponseCode.ALIPAY_VERIFY_FAILED.getCode(), ResponseCode.ALIPAY_VERIFY_FAILED.getInfo());
+            throw new AppException(
+                    ResponseCode.ALIPAY_VERIFY_FAILED.getCode(),
+                    ResponseCode.ALIPAY_VERIFY_FAILED.getInfo(),
+                    ResponseCode.ALIPAY_VERIFY_FAILED.getCategory());
         }
         if (!Constants.TradeStatus.TRADE_SUCCESS.equals(verifyResult.getTradeStatus())
                 && !Constants.TradeStatus.TRADE_FINISHED.equals(verifyResult.getTradeStatus())) {
@@ -98,7 +113,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 2. 查支付单 + 金额校验
         PaymentOrder paymentOrder = getByPaymentNo(verifyResult.getPaymentNo());
         if (!toYuan(paymentOrder.getAmount()).equals(verifyResult.getTotalAmountYuan())) {
-            throw new AppException(ResponseCode.AMOUNT_NOT_MATCH.getCode(), ResponseCode.AMOUNT_NOT_MATCH.getInfo());
+            throw new AppException(
+                    ResponseCode.AMOUNT_NOT_MATCH.getCode(),
+                    ResponseCode.AMOUNT_NOT_MATCH.getInfo(),
+                    ResponseCode.AMOUNT_NOT_MATCH.getCategory());
         }
 
         // 3. 幂等：已成功不再重复处理
@@ -125,7 +143,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 1. 标记 REFUNDING
         PaymentOrder paymentOrder = getByOrderId(orderId);
         if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         if (paymentOrder.isRefunded()) {
             return paymentOrder;
@@ -144,7 +165,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
                 paymentOrder.getPaymentNo(), paymentOrder.getChannelOrderNo(), paymentOrder.getAmount(),
                 refundNo, refundReason);
         if (!refundResult.isSuccess()) {
-            throw new AppException(ResponseCode.CHANNEL_CALL_FAILED.getCode(), "支付宝退款失败");
+            throw new AppException(
+                    ResponseCode.CHANNEL_CALL_FAILED.getCode(),
+                    "支付宝退款失败",
+                    ResponseCode.CHANNEL_CALL_FAILED.getCategory());
         }
 
         // 3. 标记 REFUNDED
@@ -157,7 +181,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     public PaymentOrder markPaying(Long orderId, String payForm, String payUrl, String rawResponse) {
         PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(orderId);
         if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         paymentOrder.paying(payForm, payUrl);
         paymentOrder.setChannelResponse(rawResponse);
@@ -169,7 +196,10 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     public PaymentOrder markRefunded(Long orderId, String rawResponse) {
         PaymentOrder paymentOrder = paymentOrderRepository.findByOrderId(orderId);
         if (paymentOrder == null) {
-            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(), ResponseCode.PAYMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         paymentOrder.refunded(rawResponse);
         paymentOrderRepository.update(paymentOrder);

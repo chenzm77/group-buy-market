@@ -5,7 +5,7 @@ import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
 import com.github.chenzm77.goods.domain.product.repository.ProductRepository;
 import com.github.chenzm77.goods.domain.product.service.impl.ProductDomainServiceImpl;
-import com.github.chenzm77.goods.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

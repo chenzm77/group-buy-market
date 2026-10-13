@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate;
 
 import com.github.chenzm77.marketing.types.common.Constants;
 import com.github.chenzm77.marketing.types.enums.ResponseCode;
-import com.github.chenzm77.marketing.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -112,7 +112,10 @@ public class OrderCoupon implements Serializable {
     /** 退款恢复：USED/RESERVED/ORDER_CONFIRMED -> RESTORED（退款是后继事实） */
     public boolean restore(String refundId) {
         if (refundId == null || refundId.trim().isEmpty()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "refundId不能为空");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "refundId不能为空",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (isRestored()) {
             if (refundId.equals(this.restoreRefundId)) {
@@ -139,8 +142,10 @@ public class OrderCoupon implements Serializable {
     public boolean isCreationCancelled() { return Constants.OrderCouponStatus.CREATION_CANCELLED.equals(status); }
 
     private AppException invalidStatus(String message) {
-        return new AppException(ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
-                message + "，当前状态=" + this.status);
+        return new AppException(
+                ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
+                message + "，当前状态=" + this.status,
+                ResponseCode.ORDER_COUPON_STATUS_INVALID.getCategory());
     }
 
     private long now() {

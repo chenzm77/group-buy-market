@@ -2,7 +2,7 @@ package com.github.chenzm77.refund.domain.refund.model.aggregate;
 
 import com.github.chenzm77.refund.types.common.Constants;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
-import com.github.chenzm77.refund.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.*;
 
 import java.io.Serializable;
@@ -88,7 +88,10 @@ public class RefundOrder implements Serializable {
 
     private void mustBe(String expected) {
         if (!expected.equals(this.status))
-            throw new AppException(ResponseCode.REFUND_STATUS_INVALID.getCode(), "退单状态不允许");
+            throw new AppException(
+                    ResponseCode.REFUND_STATUS_INVALID.getCode(),
+                    "退单状态不允许",
+                    ResponseCode.REFUND_STATUS_INVALID.getCategory());
     }
     private void touch() { this.updateTime = Instant.now().getEpochSecond(); }
 }

@@ -5,10 +5,9 @@ import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
-import com.github.chenzm77.order.domain.pricing.PriceChangedException;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -174,17 +173,17 @@ class OrderPricingPolicyTest {
 
     /** PRICE_CHANGED：expectedPayableAmount 与服务端权威报价不一致 */
     @Test
-    void priceChanged_throwsWithLatestQuote() {
+    void priceChanged_throwsSharedErrorAndRequiresRequote() {
         when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
                 GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
                         .spuOnShelf(true).activityValid(true).build());
 
         PriceQuote q = pricingService.quote(request(Constants.OrderType.NORMAL, null, null, 1), 1L);
-        PriceChangedException ex = assertThrows(PriceChangedException.class,
+        AppException ex = assertThrows(AppException.class,
                 () -> pricingService.assertPriceUnchanged(q, 999L));
 
         assertEquals("PRICE_CHANGED", ex.getCode());
-        assertEquals(Long.valueOf(1000L), ex.getLatestQuote().getPayableAmount());
+        assertEquals(com.github.chenzm77.common.enums.ErrorCategory.CONFLICT, ex.getCategory());
     }
 
     /** expectedPayableAmount 为空：不校验，视为允许 */

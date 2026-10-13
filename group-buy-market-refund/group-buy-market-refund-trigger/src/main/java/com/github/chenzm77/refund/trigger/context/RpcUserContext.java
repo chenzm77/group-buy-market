@@ -1,7 +1,7 @@
 package com.github.chenzm77.refund.trigger.context;
 
 import com.github.chenzm77.refund.types.enums.ResponseCode;
-import com.github.chenzm77.refund.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.rpc.RpcContext;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +17,10 @@ public class RpcUserContext {
 
     public Long getUserIdRequired() {
         Long userId = getUserId();
-        if (userId == null) throw new AppException(ResponseCode.INVALID_PARAMETER);
+        if (userId == null) throw new AppException(
+                ResponseCode.INVALID_PARAMETER.getCode(),
+                ResponseCode.INVALID_PARAMETER.getInfo(),
+                ResponseCode.INVALID_PARAMETER.getCategory());
         return userId;
     }
 

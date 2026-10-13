@@ -5,7 +5,6 @@ import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
-import com.github.chenzm77.order.app.process.exception.OrderCreationBusinessException;
 import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
@@ -19,7 +18,8 @@ import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.enums.ErrorCategory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -90,15 +90,17 @@ class OrderCreationTccProcessTest {
     @Test
     void inventoryBusinessRejection_abortsAndPublishesCancelDecision() {
         when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenThrow(new OrderCreationBusinessException(
-                        ResponseCode.STOCK_INSUFFICIENT.getCode(), "sold out"));
+                .thenThrow(new AppException(
+                        "1002",
+                        "sold out",
+                        ErrorCategory.CONFLICT));
 
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
 
-        assertEquals(ResponseCode.STOCK_INSUFFICIENT.getCode(), error.getCode());
+        assertEquals("1002", error.getCode());
         verify(txSupport).abortByOwner(eq(9001L), anyString(),
-                eq(ResponseCode.STOCK_INSUFFICIENT.getCode()), eq("sold out"),
+                eq("1002"), eq("sold out"),
                 eq(Constants.OrderType.NORMAL), isNull(), isNull(), anyLong());
         verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
     }
@@ -108,10 +110,10 @@ class OrderCreationTccProcessTest {
         when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
                 .thenThrow(new RuntimeException("timeout after remote commit"));
 
-        AppException error = assertThrows(AppException.class,
+        RuntimeException error = assertThrows(RuntimeException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
 
-        assertEquals(ResponseCode.ORDER_CREATION_PROCESSING.getCode(), error.getCode());
+        assertEquals("timeout after remote commit", error.getMessage());
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), any(), any(), anyLong());
         verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
@@ -128,7 +130,7 @@ class OrderCreationTccProcessTest {
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
 
-        assertEquals(ResponseCode.ORDER_CREATION_PROCESSING.getCode(), error.getCode());
+        assertEquals(ResponseCode.SYSTEM_ERROR.getCode(), error.getCode());
         verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), any(), any(), anyLong());
@@ -145,7 +147,7 @@ class OrderCreationTccProcessTest {
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(55L), 7L));
 
-        assertEquals(ResponseCode.ORDER_CREATION_PROCESSING.getCode(), error.getCode());
+        assertEquals(ResponseCode.SYSTEM_ERROR.getCode(), error.getCode());
         verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
     }
 
@@ -156,9 +158,42 @@ class OrderCreationTccProcessTest {
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
 
-        assertEquals(ResponseCode.ORDER_CREATION_PROCESSING.getCode(), error.getCode());
+        assertEquals(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(), error.getCode());
         verifyNoInteractions(inventoryProvider);
         verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
+    }
+
+    @Test
+    void unavailableSharedError_isPropagatedWithoutCancelling() {
+        AppException original = new AppException("504", "dependency unavailable", ErrorCategory.UNAVAILABLE);
+        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
+                .thenThrow(original);
+        org.junit.jupiter.api.Assertions.assertSame(original, assertThrows(AppException.class,
+                () -> process.createOrder(normalRequest(null), 7L)));
+        verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), any(), any(), anyLong());
+    }
+
+    @Test
+    void unknownBusinessCode_isNotGuessedToBeTerminal() {
+        AppException original = new AppException("NEW_CODE", "unknown", ErrorCategory.CONFLICT);
+        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
+                .thenThrow(original);
+        org.junit.jupiter.api.Assertions.assertSame(original, assertThrows(AppException.class,
+                () -> process.createOrder(normalRequest(null), 7L)));
+        verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), any(), any(), anyLong());
+    }
+
+    @Test
+    void commitFailure_doesNotBecomeParticipantRejectionBecauseCodeLooksTheSame() {
+        AppException original = new AppException("1002", "local commit failed", ErrorCategory.CONFLICT);
+        doThrow(original).when(txSupport).commitOrder(eq(9001L), anyString(), any(Order.class),
+                anyList(), isNull(), isNull(), anyLong());
+        org.junit.jupiter.api.Assertions.assertSame(original, assertThrows(AppException.class,
+                () -> process.createOrder(normalRequest(null), 7L)));
+        verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), any(), any(), anyLong());
     }
 
     private CreateOrderCommandDTO normalRequest(Long couponId) {

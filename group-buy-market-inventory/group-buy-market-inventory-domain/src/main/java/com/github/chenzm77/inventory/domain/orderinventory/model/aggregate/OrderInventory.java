@@ -3,7 +3,7 @@ package com.github.chenzm77.inventory.domain.orderinventory.model.aggregate;
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.types.common.Constants;
 import com.github.chenzm77.inventory.types.enums.ResponseCode;
-import com.github.chenzm77.inventory.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -132,7 +132,10 @@ public class OrderInventory implements Serializable {
     /** 退款：SOLD -> REFUNDED（sold->available）；RESERVED/ORDER_CONFIRMED -> REFUNDED（locked->available，拼团未成团） */
     public boolean refund(String refundId) {
         if (refundId == null || refundId.trim().isEmpty()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "refundId不能为空");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "refundId不能为空",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (isRefunded()) {
             if (refundId.equals(this.refundId)) {
@@ -178,8 +181,10 @@ public class OrderInventory implements Serializable {
     // ===== 内部工具 =====
 
     private AppException invalidStatus(String message) {
-        return new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                message + "，当前状态=" + this.status);
+        return new AppException(
+                ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                message + "，当前状态=" + this.status,
+                ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
     }
 
     private long now() {

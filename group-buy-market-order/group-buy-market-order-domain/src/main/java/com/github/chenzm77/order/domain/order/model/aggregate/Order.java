@@ -5,7 +5,7 @@ import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.domain.pricing.PriceSnapshot;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; import lombok.NoArgsConstructor;
 
 import java.io.Serializable; import java.time.Instant;
@@ -117,7 +117,10 @@ public class Order implements Serializable {
     /** 支付成功：CREATED → WAIT_GROUP（拼团）或 WAIT_SHIP（普通） */
     public void paySuccess() {
         if (!Constants.OrderStatus.CREATED.equals(this.status))
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可支付");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可支付",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         if (Constants.OrderType.GROUP_BUY.equals(this.orderType))
             this.status = Constants.OrderStatus.WAIT_GROUP;
         else
@@ -128,7 +131,10 @@ public class Order implements Serializable {
     /** 成团成功：WAIT_GROUP → WAIT_SHIP */
     public void groupSuccess() {
         if (!Constants.OrderStatus.WAIT_GROUP.equals(this.status))
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可成团");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可成团",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         this.status = Constants.OrderStatus.WAIT_SHIP;
         touch();
     }
@@ -136,7 +142,10 @@ public class Order implements Serializable {
     /** 用户取消：CREATED → CANCELLED */
     public void cancelByUser() {
         if (!Constants.OrderStatus.CREATED.equals(this.status))
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可取消");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可取消",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         this.status = Constants.OrderStatus.CANCELLED;
         touch();
     }
@@ -164,7 +173,10 @@ public class Order implements Serializable {
     /** 校验订单所属用户 */
     public void assertOwner(Long userId) {
         if (!this.userId.equals(userId))
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "无权操作该订单");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "无权操作该订单",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
     }
 
     // ===== 兼容旧方法名 =====
@@ -173,7 +185,10 @@ public class Order implements Serializable {
     @Deprecated public void cancel() { cancelByUser(); }
     @Deprecated public void timeoutRefund() {
         if (!Constants.OrderStatus.WAIT_GROUP.equals(this.status))
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "当前状态不可超时退款");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "当前状态不可超时退款",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         this.status = Constants.OrderStatus.REFUNDING;
         touch();
     }
@@ -212,7 +227,10 @@ public class Order implements Serializable {
 
     private void mustBe(String expected) {
         if (!expected.equals(this.status))
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(), "状态不允许");
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "状态不允许",
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
     }
     private void touch() {
         this.updateTime = Instant.now().getEpochSecond();

@@ -4,9 +4,6 @@ import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
 import com.github.chenzm77.order.domain.acl.InventoryProvider;
-import com.github.chenzm77.order.app.process.exception.OrderCreationBusinessException;
-import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 
@@ -25,14 +22,9 @@ public class InventoryProviderImpl implements InventoryProvider {
             dtoItems.add(com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO.builder()
                     .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
         }
-        com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryResponseDTO resp;
-        try {
-            resp = inventoryService.tryReserveOrderInventory(
-                        com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO.builder()
-                                .orderId(orderId).spuId(spuId).activityId(activityId).items(dtoItems).build());
-        } catch (com.github.chenzm77.inventory.types.exception.AppException e) {
-            throw translate(e);
-        }
+        var resp = inventoryService.tryReserveOrderInventory(
+                    com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO.builder()
+                            .orderId(orderId).spuId(spuId).activityId(activityId).items(dtoItems).build());
         return InventoryTryResult.builder().orderId(resp.getOrderId()).status(resp.getStatus()).build();
     }
 
@@ -46,25 +38,4 @@ public class InventoryProviderImpl implements InventoryProvider {
                 .build();
     }
 
-    /** 将下游私有错误码翻译成 Order 创建用例能够稳定分类的语义。 */
-    private AppException translate(com.github.chenzm77.inventory.types.exception.AppException e) {
-        String code = e.getCode();
-        if (com.github.chenzm77.inventory.types.enums.ResponseCode.STOCK_INSUFFICIENT.getCode().equals(code)) {
-            code = ResponseCode.STOCK_INSUFFICIENT.getCode();
-        } else if (com.github.chenzm77.inventory.types.enums.ResponseCode.QUOTA_INSUFFICIENT.getCode().equals(code)) {
-            code = ResponseCode.QUOTA_INSUFFICIENT.getCode();
-        } else if (com.github.chenzm77.inventory.types.enums.ResponseCode.INVENTORY_RESERVATION_CONFLICT
-                .getCode().equals(code)) {
-            code = "INVENTORY_RESERVATION_CONFLICT";
-        } else if (com.github.chenzm77.inventory.types.enums.ResponseCode.INVALID_PARAMETER.getCode().equals(code)) {
-            code = ResponseCode.INVALID_PARAMETER.getCode();
-        }
-        if (ResponseCode.STOCK_INSUFFICIENT.getCode().equals(code)
-                || ResponseCode.QUOTA_INSUFFICIENT.getCode().equals(code)
-                || "INVENTORY_RESERVATION_CONFLICT".equals(code)
-                || ResponseCode.INVALID_PARAMETER.getCode().equals(code)) {
-            return new OrderCreationBusinessException(code, e.getMessage());
-        }
-        return new AppException(code, e.getMessage());
-    }
 }

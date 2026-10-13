@@ -16,7 +16,7 @@ import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
 import com.github.chenzm77.inventory.types.enums.ResponseCode;
-import com.github.chenzm77.inventory.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,8 +55,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     public Stock getStock(Long skuId) {
         Stock stock = stockRepository.findBySkuId(skuId);
         if (stock == null) {
-            throw new AppException(ResponseCode.STOCK_NOT_FOUND.getCode(),
-                    ResponseCode.STOCK_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.STOCK_NOT_FOUND.getCode(),
+                    ResponseCode.STOCK_NOT_FOUND.getInfo(),
+                    ResponseCode.STOCK_NOT_FOUND.getCategory());
         }
         return stock;
     }
@@ -132,7 +134,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     @Override
     public TryReserveResult tryReserveOrderInventory(TryReserveCommand command) {
         if (command == null || command.getOrderId() == null || command.getItems() == null || command.getItems().isEmpty()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "orderId 与 items 必填");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "orderId 与 items 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         List<TryReserveItem> items = normalizeItems(command.getItems());
         String fingerprint = inventoryFingerprint(command.getSpuId(), command.getActivityId(), items);
@@ -140,17 +145,23 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         OrderInventory existing = orderInventoryRepository.findByOrderIdForUpdate(command.getOrderId());
         if (existing != null) {
             if (existing.isCreationCancelled()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "订单创建已取消（墓碑），拒绝迟到 Try orderId=" + command.getOrderId());
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                        "订单创建已取消（墓碑），拒绝迟到 Try orderId=" + command.getOrderId(),
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
             if (!Objects.equals(existing.getResourceFingerprint(), fingerprint)) {
-                throw new AppException(ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
-                        "同一 orderId 不同 fingerprint orderId=" + command.getOrderId());
+                throw new AppException(
+                        ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
+                        "同一 orderId 不同 fingerprint orderId=" + command.getOrderId(),
+                        ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCategory());
             }
             if (!existing.isReserved() && !existing.isOrderConfirmed() && !existing.isSold()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
                         "库存资源已进入不可重试状态 " + existing.getStatus()
-                                + " orderId=" + command.getOrderId());
+                                + " orderId=" + command.getOrderId(),
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
             return TryReserveResult.builder()
                     .orderId(command.getOrderId()).status(existing.getStatus()).build();
@@ -169,22 +180,28 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 return TryReserveResult.builder()
                         .orderId(command.getOrderId()).status(winner.getStatus()).build();
             }
-            throw new AppException(ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
-                    "orderId 预留并发冲突 orderId=" + command.getOrderId());
+            throw new AppException(
+                    ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
+                    "orderId 预留并发冲突 orderId=" + command.getOrderId(),
+                    ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCategory());
         }
 
         // 按 skuId 升序逐条 CAS lockStock；activityId 非空时逐项 CAS lockQuota；任一失败整体回滚
         for (TryReserveItem item : items) {
             int stockUpdated = stockRepository.lockStock(item.getSkuId(), item.getQuantity());
             if (stockUpdated != 1) {
-                throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(),
-                        ResponseCode.STOCK_INSUFFICIENT.getInfo() + " skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.STOCK_INSUFFICIENT.getCode(),
+                        ResponseCode.STOCK_INSUFFICIENT.getInfo() + " skuId=" + item.getSkuId(),
+                        ResponseCode.STOCK_INSUFFICIENT.getCategory());
             }
             if (command.getActivityId() != null) {
                 int quotaUpdated = activityQuotaRepository.lockQuota(command.getActivityId(), item.getSkuId(), item.getQuantity());
                 if (quotaUpdated != 1) {
-                    throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(),
-                            ResponseCode.QUOTA_INSUFFICIENT.getInfo() + " skuId=" + item.getSkuId());
+                    throw new AppException(
+                            ResponseCode.QUOTA_INSUFFICIENT.getCode(),
+                            ResponseCode.QUOTA_INSUFFICIENT.getInfo() + " skuId=" + item.getSkuId(),
+                            ResponseCode.QUOTA_INSUFFICIENT.getCategory());
                 }
             }
         }
@@ -217,8 +234,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                     || latest.isReleased() || latest.isRefunded())) {
                 return; // 后继状态已到达，no-op
             }
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "创建 Confirm CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "创建 Confirm CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
     }
 
@@ -237,8 +256,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 // 并发：重读分类
                 OrderInventory winner = orderInventoryRepository.findByOrderIdForUpdate(orderId);
                 if (winner != null && !winner.isCreationCancelled()) {
-                    throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                            "创建 Cancel 遇到并发非墓碑状态 orderId=" + orderId);
+                    throw new AppException(
+                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                            "创建 Cancel 遇到并发非墓碑状态 orderId=" + orderId,
+                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
                 }
             }
             return;
@@ -247,12 +268,16 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             return; // 幂等
         }
         if (oi.isOrderConfirmed() || oi.isSold() || oi.isReleased() || oi.isRefunded()) {
-            throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                    "订单已确认/售出/释放/退款，不能按创建失败释放 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "订单已确认/售出/释放/退款，不能按创建失败释放 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
         }
         if (!oi.isReserved()) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "只有 RESERVED 可创建 Cancel orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "只有 RESERVED 可创建 Cancel orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
         // 释放全部明细：locked -> available（SKU + 活动额度）
         releaseReservedResources(oi);
@@ -260,8 +285,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 Constants.OrderInventoryStatus.RESERVED, Constants.OrderInventoryStatus.CREATION_CANCELLED,
                 oi.getVersion());
         if (updated != 1) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "创建 Cancel CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "创建 Cancel CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
     }
 
@@ -277,22 +304,29 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         for (OrderInventoryItem item : loadItems(oi)) {
             int updated = stockRepository.confirmStock(item.getSkuId(), item.getQuantity());
             if (updated != 1) {
-                throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "卖出库存失败 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.STOCK_INSUFFICIENT.getCode(),
+                        "卖出库存失败 skuId=" + item.getSkuId(),
+                        ResponseCode.STOCK_INSUFFICIENT.getCategory());
             }
             if (oi.getActivityId() != null) {
                 int quotaUpdated = activityQuotaRepository.confirmQuota(
                         oi.getActivityId(), item.getSkuId(), item.getQuantity());
                 if (quotaUpdated != 1) {
-                    throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(),
-                            "确认活动额度失败 skuId=" + item.getSkuId());
+                    throw new AppException(
+                            ResponseCode.QUOTA_INSUFFICIENT.getCode(),
+                            "确认活动额度失败 skuId=" + item.getSkuId(),
+                            ResponseCode.QUOTA_INSUFFICIENT.getCategory());
                 }
             }
         }
         int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.SOLD, oi.getVersion());
         if (updated != 1) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "卖出库存 CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "卖出库存 CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
     }
 
@@ -308,8 +342,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             return; // 幂等
         }
         if (oi.isSold() || oi.isRefunded() || oi.isCreationCancelled()) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "SOLD/REFUNDED/CREATION_CANCELLED 不能按释放处理 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "SOLD/REFUNDED/CREATION_CANCELLED 不能按释放处理 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
         String fromStatus = oi.getStatus();
         if (!oi.release(reason)) {
@@ -319,8 +355,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.RELEASED, oi.getVersion());
         if (updated != 1) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "释放库存 CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "释放库存 CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
     }
 
@@ -330,15 +368,19 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     public void refundOrderInventory(String refundId, Long orderId) {
         OrderInventory oi = orderInventoryRepository.findByOrderIdForUpdate(orderId);
         if (oi == null) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCode(),
-                    "orderId=" + orderId + " 对应的订单库存记录不存在");
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCode(),
+                    "orderId=" + orderId + " 对应的订单库存记录不存在",
+                    ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCategory());
         }
         if (oi.isRefunded()) {
             if (Objects.equals(oi.getRefundId(), refundId)) {
                 return; // 幂等
             }
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "已退款，重复退款 refundId 不一致 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "已退款，重复退款 refundId 不一致 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
         boolean sold = oi.isSold();
         String fromStatus = oi.getStatus();
@@ -349,22 +391,29 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             int updated = sold ? stockRepository.refundStock(item.getSkuId(), item.getQuantity())
                     : stockRepository.releaseStock(item.getSkuId(), item.getQuantity());
             if (updated != 1) {
-                throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "退回库存失败 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.STOCK_INSUFFICIENT.getCode(),
+                        "退回库存失败 skuId=" + item.getSkuId(),
+                        ResponseCode.STOCK_INSUFFICIENT.getCategory());
             }
             if (oi.getActivityId() != null) {
                 if (sold) {
                     int quotaUpdated = activityQuotaRepository.refundQuota(
                             oi.getActivityId(), item.getSkuId(), item.getQuantity());
                     if (quotaUpdated != 1) {
-                        throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(),
-                                "退款活动额度失败 skuId=" + item.getSkuId());
+                        throw new AppException(
+                                ResponseCode.QUOTA_INSUFFICIENT.getCode(),
+                                "退款活动额度失败 skuId=" + item.getSkuId(),
+                                ResponseCode.QUOTA_INSUFFICIENT.getCategory());
                     }
                 } else {
                     int quotaUpdated = activityQuotaRepository.releaseQuota(
                             oi.getActivityId(), item.getSkuId(), item.getQuantity());
                     if (quotaUpdated != 1) {
-                        throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(),
-                                "释放活动额度失败 skuId=" + item.getSkuId());
+                        throw new AppException(
+                                ResponseCode.QUOTA_INSUFFICIENT.getCode(),
+                                "释放活动额度失败 skuId=" + item.getSkuId(),
+                                ResponseCode.QUOTA_INSUFFICIENT.getCategory());
                     }
                 }
             }
@@ -372,8 +421,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
                 fromStatus, Constants.OrderInventoryStatus.REFUNDED, oi.getVersion());
         if (updated != 1) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "退款库存 CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "退款库存 CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
     }
 
@@ -383,8 +434,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         OrderInventory oi = orderInventoryRepository.findByOrderIdForUpdate(orderId);
         if (oi == null) {
             if (throwIfMissing) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "无订单库存参与记录，创建决策协议错误 orderId=" + orderId);
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                        "无订单库存参与记录，创建决策协议错误 orderId=" + orderId,
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
             return null;
         }
@@ -394,8 +447,10 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     private OrderInventory requireByOrderId(Long orderId) {
         OrderInventory oi = orderInventoryRepository.findByOrderIdForUpdate(orderId);
         if (oi == null) {
-            throw new AppException(ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCode(),
-                    "orderId=" + orderId + " 对应的订单库存记录不存在");
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCode(),
+                    "orderId=" + orderId + " 对应的订单库存记录不存在",
+                    ResponseCode.ORDER_INVENTORY_NOT_FOUND.getCategory());
         }
         return oi;
     }
@@ -413,14 +468,19 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         for (OrderInventoryItem item : loadItems(oi)) {
             int stockUpdated = stockRepository.releaseStock(item.getSkuId(), item.getQuantity());
             if (stockUpdated != 1) {
-                throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "释放库存失败 skuId=" + item.getSkuId());
+                throw new AppException(
+                        ResponseCode.STOCK_INSUFFICIENT.getCode(),
+                        "释放库存失败 skuId=" + item.getSkuId(),
+                        ResponseCode.STOCK_INSUFFICIENT.getCategory());
             }
             if (oi.getActivityId() != null) {
                 int quotaUpdated = activityQuotaRepository.releaseQuota(
                         oi.getActivityId(), item.getSkuId(), item.getQuantity());
                 if (quotaUpdated != 1) {
-                    throw new AppException(ResponseCode.QUOTA_INSUFFICIENT.getCode(),
-                            "释放活动额度失败 skuId=" + item.getSkuId());
+                    throw new AppException(
+                            ResponseCode.QUOTA_INSUFFICIENT.getCode(),
+                            "释放活动额度失败 skuId=" + item.getSkuId(),
+                            ResponseCode.QUOTA_INSUFFICIENT.getCategory());
                 }
             }
         }
@@ -431,12 +491,18 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         for (TryReserveItem item : raw) {
             if (item == null || item.getSkuId() == null || item.getQuantity() == null
                     || item.getQuantity() <= 0) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "skuId/数量非法");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "skuId/数量非法",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
             int current = merged.getOrDefault(item.getSkuId(), 0);
             long sum = (long) current + item.getQuantity();
             if (sum > Integer.MAX_VALUE) {
-                throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "数量溢出");
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "数量溢出",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
             }
             merged.put(item.getSkuId(), (int) sum);
         }

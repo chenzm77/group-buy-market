@@ -8,7 +8,7 @@ import com.github.chenzm77.media.domain.asset.repository.MediaAssetRepository;
 import com.github.chenzm77.media.infrastructure.dao.mapper.MediaAssetMapper;
 import com.github.chenzm77.media.infrastructure.dao.po.MediaAssetPO;
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Repository;
 
 import jakarta.annotation.Resource;
@@ -33,7 +33,10 @@ public class MediaAssetRepositoryImpl implements MediaAssetRepository {
     @Override
     public void update(MediaAsset asset) {
         if (mapper.update(toPO(asset)) != 1) {
-            throw new AppException(ResponseCode.ASSET_CONCURRENT_MODIFICATION);
+            throw new AppException(
+                    ResponseCode.ASSET_CONCURRENT_MODIFICATION.getCode(),
+                    ResponseCode.ASSET_CONCURRENT_MODIFICATION.getInfo(),
+                    ResponseCode.ASSET_CONCURRENT_MODIFICATION.getCategory());
         }
         asset.setVersion(asset.getVersion() + 1);
     }

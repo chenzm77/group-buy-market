@@ -1,7 +1,7 @@
 package com.github.chenzm77.media.domain.asset.model.vo;
 
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -28,22 +28,34 @@ public enum MediaUsage {
 
     public static MediaUsage fromCode(String code) {
         if (code == null) {
-            throw new AppException(ResponseCode.PARAM_ERROR, "媒体用途不能为空");
+            throw new AppException(
+                    ResponseCode.PARAM_ERROR.getCode(),
+                    "媒体用途不能为空",
+                    ResponseCode.PARAM_ERROR.getCategory());
         }
         try {
             return valueOf(code.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new AppException(ResponseCode.PARAM_ERROR, "不支持的媒体用途");
+            throw new AppException(
+                    ResponseCode.PARAM_ERROR.getCode(),
+                    "不支持的媒体用途",
+                    ResponseCode.PARAM_ERROR.getCategory());
         }
     }
 
     public void validate(String contentType, long size) {
         String normalizedType = normalizeContentType(contentType);
         if (!allowedContentTypes.contains(normalizedType)) {
-            throw new AppException(ResponseCode.FILE_TYPE_NOT_ALLOWED);
+            throw new AppException(
+                    ResponseCode.FILE_TYPE_NOT_ALLOWED.getCode(),
+                    ResponseCode.FILE_TYPE_NOT_ALLOWED.getInfo(),
+                    ResponseCode.FILE_TYPE_NOT_ALLOWED.getCategory());
         }
         if (size <= 0 || size > maxSize) {
-            throw new AppException(ResponseCode.FILE_TOO_LARGE);
+            throw new AppException(
+                    ResponseCode.FILE_TOO_LARGE.getCode(),
+                    ResponseCode.FILE_TOO_LARGE.getInfo(),
+                    ResponseCode.FILE_TOO_LARGE.getCategory());
         }
     }
 

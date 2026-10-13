@@ -11,6 +11,8 @@
     <artifactId>group-buy-market-search-types</artifactId>
 
     <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-common</artifactId></dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

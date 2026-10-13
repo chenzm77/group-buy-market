@@ -11,7 +11,7 @@ import com.github.chenzm77.marketing.domain.lottery.repository.LotteryActivityRe
 import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
 import com.github.chenzm77.marketing.domain.service.MarketingDomainService;
 import com.github.chenzm77.marketing.types.common.Constants;
-import com.github.chenzm77.marketing.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

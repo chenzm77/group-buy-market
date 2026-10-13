@@ -12,7 +12,7 @@ import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageObjectMetadata;
 import com.github.chenzm77.media.domain.asset.model.vo.UploadAuthorization;
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -53,7 +53,10 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
             return new UploadAuthorization(url.toString(), expiresAt);
         } catch (OSSException | ClientException e) {
             log.error("OSS authorize upload failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
-            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+            throw new AppException(
+                    ResponseCode.OSS_SERVICE_ERROR.getCode(),
+                    ResponseCode.OSS_SERVICE_ERROR.getInfo(),
+                    ResponseCode.OSS_SERVICE_ERROR.getCategory());
         }
     }
 
@@ -62,7 +65,10 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
         try {
             String bucketName = bucketName(storageScope);
             if (!ossClient.doesObjectExist(bucketName, objectKey)) {
-                throw new AppException(ResponseCode.OBJECT_NOT_FOUND);
+                throw new AppException(
+                        ResponseCode.OBJECT_NOT_FOUND.getCode(),
+                        ResponseCode.OBJECT_NOT_FOUND.getInfo(),
+                        ResponseCode.OBJECT_NOT_FOUND.getCategory());
             }
             ObjectMetadata metadata = ossClient.getObjectMetadata(bucketName, objectKey);
             return new StorageObjectMetadata(metadata.getContentLength(), metadata.getContentType(), metadata.getETag());
@@ -70,14 +76,20 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
             throw e;
         } catch (OSSException | ClientException e) {
             log.error("OSS inspect object failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
-            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+            throw new AppException(
+                    ResponseCode.OSS_SERVICE_ERROR.getCode(),
+                    ResponseCode.OSS_SERVICE_ERROR.getInfo(),
+                    ResponseCode.OSS_SERVICE_ERROR.getCategory());
         }
     }
 
     @Override
     public String publicUrl(StorageScope storageScope, String objectKey) {
         if (storageScope != StorageScope.PUBLIC) {
-            throw new AppException(ResponseCode.ASSET_NOT_PUBLIC);
+            throw new AppException(
+                    ResponseCode.ASSET_NOT_PUBLIC.getCode(),
+                    ResponseCode.ASSET_NOT_PUBLIC.getInfo(),
+                    ResponseCode.ASSET_NOT_PUBLIC.getCategory());
         }
         String baseUrl = publicBaseUrl;
         if (baseUrl == null || baseUrl.trim().isEmpty()) {
@@ -90,7 +102,10 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public DownloadAuthorization authorizeDownload(StorageScope storageScope, String objectKey) {
         if (storageScope != StorageScope.PRIVATE) {
-            throw new AppException(ResponseCode.ASSET_NOT_PRIVATE);
+            throw new AppException(
+                    ResponseCode.ASSET_NOT_PRIVATE.getCode(),
+                    ResponseCode.ASSET_NOT_PRIVATE.getInfo(),
+                    ResponseCode.ASSET_NOT_PRIVATE.getCategory());
         }
         try {
             long expiresAt = Instant.now().getEpochSecond() + downloadUrlTtlSeconds;
@@ -101,7 +116,10 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
             return new DownloadAuthorization(url.toString(), expiresAt);
         } catch (OSSException | ClientException e) {
             log.error("OSS authorize download failed, objectKey={}", objectKey, e);
-            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+            throw new AppException(
+                    ResponseCode.OSS_SERVICE_ERROR.getCode(),
+                    ResponseCode.OSS_SERVICE_ERROR.getInfo(),
+                    ResponseCode.OSS_SERVICE_ERROR.getCategory());
         }
     }
 
@@ -111,7 +129,10 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
             ossClient.deleteObject(bucketName(storageScope), objectKey);
         } catch (OSSException | ClientException e) {
             log.error("OSS delete object failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
-            throw new AppException(ResponseCode.OSS_SERVICE_ERROR);
+            throw new AppException(
+                    ResponseCode.OSS_SERVICE_ERROR.getCode(),
+                    ResponseCode.OSS_SERVICE_ERROR.getInfo(),
+                    ResponseCode.OSS_SERVICE_ERROR.getCategory());
         }
     }
 

@@ -8,7 +8,7 @@ import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,10 @@ class OrderServiceRpcSentinelTest {
         rule.setGrade(RuleConstant.FLOW_GRADE_THREAD);
         rule.setCount(1);
         FlowRuleManager.loadRules(List.of(rule));
-        AppException original = new AppException(ResponseCode.STOCK_INSUFFICIENT);
+        AppException original = new AppException(
+                ResponseCode.STOCK_INSUFFICIENT.getCode(),
+                ResponseCode.STOCK_INSUFFICIENT.getInfo(),
+                ResponseCode.STOCK_INSUFFICIENT.getCategory());
         CreateOrderResponseDTO response = mock(CreateOrderResponseDTO.class);
         when(application.createOrder(request, 7L)).thenThrow(original).thenReturn(response);
 

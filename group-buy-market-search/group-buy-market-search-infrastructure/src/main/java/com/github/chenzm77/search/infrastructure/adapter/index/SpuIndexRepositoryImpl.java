@@ -12,7 +12,7 @@ import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.types.common.Constants;
 import com.github.chenzm77.search.types.enums.ProductQueryType;
 import com.github.chenzm77.search.types.enums.ResponseCode;
-import com.github.chenzm77.search.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -38,7 +38,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     .id(String.valueOf(doc.getSpuId()))
                     .document(doc));
         } catch (IOException e) {
-            throw new AppException(ResponseCode.ES_INDEX_SAVE_ERROR);
+            throw new AppException(
+                    ResponseCode.ES_INDEX_SAVE_ERROR.getCode(),
+                    ResponseCode.ES_INDEX_SAVE_ERROR.getInfo(),
+                    ResponseCode.ES_INDEX_SAVE_ERROR.getCategory());
         }
     }
 
@@ -49,7 +52,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     g -> g.index(Constants.EsIndex.SPU_INDEX).id(String.valueOf(spuId)), SpuIndexDoc.class);
             return resp.found() ? resp.source() : null;
         } catch (IOException e) {
-            throw new AppException(ResponseCode.ES_INDEX_QUERY_ERROR);
+            throw new AppException(
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getCode(),
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getInfo(),
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getCategory());
         }
     }
 
@@ -60,7 +66,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                     .index(Constants.EsIndex.SPU_INDEX)
                     .id(String.valueOf(spuId)));
         } catch (IOException e) {
-            throw new AppException(ResponseCode.ES_INDEX_DELETE_ERROR);
+            throw new AppException(
+                    ResponseCode.ES_INDEX_DELETE_ERROR.getCode(),
+                    ResponseCode.ES_INDEX_DELETE_ERROR.getInfo(),
+                    ResponseCode.ES_INDEX_DELETE_ERROR.getCategory());
         }
     }
 
@@ -76,7 +85,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
             int totalPages = (int) ((total + pageSize - 1) / pageSize);
             return new SearchResult(items, (int) total, totalPages, page != null ? page : 1);
         } catch (IOException e) {
-            throw new AppException(ResponseCode.ES_INDEX_QUERY_ERROR);
+            throw new AppException(
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getCode(),
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getInfo(),
+                    ResponseCode.ES_INDEX_QUERY_ERROR.getCategory());
         }
     }
 

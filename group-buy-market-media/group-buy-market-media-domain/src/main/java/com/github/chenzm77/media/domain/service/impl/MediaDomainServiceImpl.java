@@ -12,7 +12,7 @@ import com.github.chenzm77.media.domain.asset.model.vo.UploadTicket;
 import com.github.chenzm77.media.domain.asset.repository.MediaAssetRepository;
 import com.github.chenzm77.media.domain.service.MediaDomainService;
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -70,11 +70,17 @@ public class MediaDomainServiceImpl implements MediaDomainService {
 
     private MediaAsset getRequired(String assetId) {
         if (assetId == null || assetId.trim().isEmpty()) {
-            throw new AppException(ResponseCode.PARAM_ERROR, "assetId 不能为空");
+            throw new AppException(
+                    ResponseCode.PARAM_ERROR.getCode(),
+                    "assetId 不能为空",
+                    ResponseCode.PARAM_ERROR.getCategory());
         }
         MediaAsset asset = mediaAssetRepository.findById(assetId);
         if (asset == null) {
-            throw new AppException(ResponseCode.ASSET_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.ASSET_NOT_FOUND.getCode(),
+                    ResponseCode.ASSET_NOT_FOUND.getInfo(),
+                    ResponseCode.ASSET_NOT_FOUND.getCategory());
         }
         return asset;
     }

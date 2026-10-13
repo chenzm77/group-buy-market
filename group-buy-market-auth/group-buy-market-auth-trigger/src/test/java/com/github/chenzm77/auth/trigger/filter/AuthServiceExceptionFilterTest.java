@@ -1,8 +1,8 @@
 package com.github.chenzm77.auth.trigger.filter;
 
-import com.github.chenzm77.auth.types.enums.ErrorCategory;
+import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.rpc.AppResponse;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
@@ -21,7 +21,10 @@ class AuthServiceExceptionFilterTest {
 
     @Test
     void keepsBusinessExceptionUnchanged() {
-        AppException original = new AppException(ResponseCode.VERIFY_CODE_ERROR);
+        AppException original = new AppException(
+                ResponseCode.VERIFY_CODE_ERROR.getCode(),
+                ResponseCode.VERIFY_CODE_ERROR.getInfo(),
+                ResponseCode.VERIFY_CODE_ERROR.getCategory());
 
         AppException actual = invokeWith(original);
 
@@ -53,6 +56,7 @@ class AuthServiceExceptionFilterTest {
         when(invoker.invoke(invocation)).thenReturn(new AppResponse(throwable));
 
         Result result = filter.invoke(invoker, invocation);
+        filter.onResponse(result, invoker, invocation);
         return (AppException) result.getException();
     }
 }

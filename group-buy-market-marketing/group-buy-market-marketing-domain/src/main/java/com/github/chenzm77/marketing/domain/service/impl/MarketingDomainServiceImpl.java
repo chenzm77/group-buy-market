@@ -19,7 +19,7 @@ import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservation
 import com.github.chenzm77.marketing.domain.service.model.SpuPriceContext;
 import com.github.chenzm77.marketing.types.common.Constants;
 import com.github.chenzm77.marketing.types.enums.ResponseCode;
-import com.github.chenzm77.marketing.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -54,7 +54,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     @Override
     public OrderCouponReservationResult tryReserveOrderCoupon(OrderCouponReservationCommand command) {
         if (command == null || command.getOrderId() == null || command.getUserCouponId() == null) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "orderId/userCouponId 必填");
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "orderId/userCouponId 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
         }
         String fingerprint = couponFingerprint(command.getUserId(), command.getUserCouponId(),
                 command.getSpuId(), command.getBaseAmount(), command.getExpectedDiscountAmount());
@@ -62,16 +65,22 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         OrderCoupon existing = orderCouponRepository.findByOrderIdForUpdate(command.getOrderId());
         if (existing != null) {
             if (existing.isCreationCancelled()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "订单创建已取消（墓碑），拒绝迟到券 Try orderId=" + command.getOrderId());
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                        "订单创建已取消（墓碑），拒绝迟到券 Try orderId=" + command.getOrderId(),
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
             if (!Objects.equals(existing.getResourceFingerprint(), fingerprint)) {
-                throw new AppException(ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
-                        "同一 orderId 不同券参数 orderId=" + command.getOrderId());
+                throw new AppException(
+                        ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
+                        "同一 orderId 不同券参数 orderId=" + command.getOrderId(),
+                        ResponseCode.COUPON_RESERVATION_CONFLICT.getCategory());
             }
             if (existing.isReleased() || existing.isRestored()) {
-                throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "券分支已经释放/恢复，不能重新声明 Try 成功 orderId=" + command.getOrderId());
+                throw new AppException(
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                        "券分支已经释放/恢复，不能重新声明 Try 成功 orderId=" + command.getOrderId(),
+                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
             return toReservationResult(existing);
         }
@@ -79,16 +88,28 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         UserCoupon userCoupon = userCouponRepository.findByIdForUpdate(command.getUserCouponId());
         if (userCoupon == null || !Objects.equals(userCoupon.getUserId(), command.getUserId())
                 || !Objects.equals(userCoupon.getSpuId(), command.getSpuId())) {
-            throw new AppException(ResponseCode.COUPON_NOT_FOUND.getCode(), "券不存在/不匹配");
+            throw new AppException(
+                    ResponseCode.COUPON_NOT_FOUND.getCode(),
+                    "券不存在/不匹配",
+                    ResponseCode.COUPON_NOT_FOUND.getCategory());
         }
         if (!userCoupon.isAvailable()) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券不可用");
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    "券不可用",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         if (!userCoupon.isEffective()) {
-            throw new AppException(ResponseCode.COUPON_EXPIRED.getCode(), "券已过期");
+            throw new AppException(
+                    ResponseCode.COUPON_EXPIRED.getCode(),
+                    "券已过期",
+                    ResponseCode.COUPON_EXPIRED.getCategory());
         }
         if (!Objects.equals(userCoupon.getDiscountAmountSnapshot(), command.getExpectedDiscountAmount())) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券优惠与冻结报价不符");
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    "券优惠与冻结报价不符",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         int reserved = userCouponRepository.reserveByOrderIdCas(userCoupon.getUserCouponId(),
                 command.getOrderId(), userCoupon.getVersion());
@@ -100,8 +121,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     return toReservationResult(winningBranch);
                 }
             }
-            throw new AppException(ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
-                    "券已被其他订单预留 userCouponId=" + command.getUserCouponId());
+            throw new AppException(
+                    ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
+                    "券已被其他订单预留 userCouponId=" + command.getUserCouponId(),
+                    ResponseCode.COUPON_RESERVATION_CONFLICT.getCategory());
         }
 
         OrderCoupon branch = new OrderCoupon();
@@ -120,8 +143,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     public void confirmOrderCreation(Long orderId) {
         OrderCoupon branch = orderCouponRepository.findByOrderIdForUpdate(orderId);
         if (branch == null) {
-            throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                    "无订单券参与记录，创建决策协议错误 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "无订单券参与记录，创建决策协议错误 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
         }
         if (!branch.markCreationConfirmed()) {
             return;
@@ -137,8 +162,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
                 Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.ORDER_CONFIRMED,
                 branch.getVersion()) != 1) {
-            throw new AppException(ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
-                    "创建 Confirm CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
+                    "创建 Confirm CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_COUPON_STATUS_INVALID.getCategory());
         }
     }
 
@@ -152,8 +179,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             if (!orderCouponRepository.saveIfAbsent(tombstone)) {
                 OrderCoupon winner = orderCouponRepository.findByOrderIdForUpdate(orderId);
                 if (winner != null && !winner.isCreationCancelled()) {
-                    throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                            "创建 Cancel 遇到并发非墓碑状态 orderId=" + orderId);
+                    throw new AppException(
+                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                            "创建 Cancel 遇到并发非墓碑状态 orderId=" + orderId,
+                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
                 }
             }
             return;
@@ -162,8 +191,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             return;
         }
         if (branch.isOrderConfirmed() || branch.isUsed() || branch.isReleased() || branch.isRestored()) {
-            throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                    "券已确认/使用/释放/恢复，不能按创建失败释放 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "券已确认/使用/释放/恢复，不能按创建失败释放 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
         }
         if (!branch.markCreationCancelled("ORDER_CREATION_ABORTED")) {
             return;
@@ -178,8 +209,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
                 Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.CREATION_CANCELLED,
                 branch.getVersion()) != 1) {
-            throw new AppException(ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
-                    "创建 Cancel CAS 失败 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
+                    "创建 Cancel CAS 失败 orderId=" + orderId,
+                    ResponseCode.ORDER_COUPON_STATUS_INVALID.getCategory());
         }
     }
 
@@ -250,24 +283,42 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     public Long previewCoupon(Long userId, Long userCouponId, Long spuId, Long baseAmount) {
         UserCoupon coupon = userCouponRepository.findById(userCouponId);
         if (coupon == null) {
-            throw new AppException(ResponseCode.COUPON_NOT_FOUND);
+            throw new AppException(
+                    ResponseCode.COUPON_NOT_FOUND.getCode(),
+                    ResponseCode.COUPON_NOT_FOUND.getInfo(),
+                    ResponseCode.COUPON_NOT_FOUND.getCategory());
         }
         if (!userId.equals(coupon.getUserId())) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID);
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         if (!spuId.equals(coupon.getSpuId())) {
-            throw new AppException(ResponseCode.COUPON_NOT_MATCH_SPU);
+            throw new AppException(
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getCode(),
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getInfo(),
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getCategory());
         }
         if (!coupon.isEffective()) {
-            throw new AppException(ResponseCode.COUPON_EXPIRED);
+            throw new AppException(
+                    ResponseCode.COUPON_EXPIRED.getCode(),
+                    ResponseCode.COUPON_EXPIRED.getInfo(),
+                    ResponseCode.COUPON_EXPIRED.getCategory());
         }
         // 券已被其他订单预留/锁定：明确不可用，禁止静默按原价下单
         if (!coupon.isAvailable()) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID);
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         long discount = coupon.getDiscountAmountSnapshot() == null ? 0L : coupon.getDiscountAmountSnapshot();
         if (baseAmount != null && discount > baseAmount) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券优惠金额超过订单金额");
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    "券优惠金额超过订单金额",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         return discount;
     }
@@ -316,7 +367,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         }
         LotteryActivity activity = lotteryActivityRepository.findById(lotteryActivityId);
         if (activity == null || !activity.isActive()) {
-            throw new AppException(ResponseCode.LOTTERY_ACTIVITY_INVALID);
+            throw new AppException(
+                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getCode(),
+                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getInfo(),
+                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getCategory());
         }
         List<LotteryPrize> prizes = lotteryPrizeRepository.findByActivityId(lotteryActivityId);
         LotteryPick pick = pickByWeight(prizes);
@@ -412,8 +466,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     }
 
     private AppException couponStateConflict(Long orderId, String detail) {
-        return new AppException(ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
-                detail + " orderId=" + orderId);
+        return new AppException(
+                ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
+                detail + " orderId=" + orderId,
+                ResponseCode.COUPON_RESERVATION_CONFLICT.getCategory());
     }
 
     private static final class LotteryPick {
@@ -432,12 +488,18 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         }
         CouponTemplate tpl = couponTemplateRepository.findById(templateId);
         if (tpl == null || !tpl.isActive() || !tpl.issueable()) {
-            throw new AppException(ResponseCode.COUPON_TEMPLATE_INVALID);
+            throw new AppException(
+                    ResponseCode.COUPON_TEMPLATE_INVALID.getCode(),
+                    ResponseCode.COUPON_TEMPLATE_INVALID.getInfo(),
+                    ResponseCode.COUPON_TEMPLATE_INVALID.getCategory());
         }
         if (tpl.getPerUserLimit() != null) {
             int issued = userCouponRepository.countByUserAndTemplate(userId, templateId);
             if (issued >= tpl.getPerUserLimit()) {
-                throw new AppException(ResponseCode.COUPON_TEMPLATE_INVALID.getCode(), "领券数量已达上限");
+                throw new AppException(
+                        ResponseCode.COUPON_TEMPLATE_INVALID.getCode(),
+                        "领券数量已达上限",
+                        ResponseCode.COUPON_TEMPLATE_INVALID.getCategory());
             }
         }
         couponTemplateRepository.incrIssuedCount(templateId);

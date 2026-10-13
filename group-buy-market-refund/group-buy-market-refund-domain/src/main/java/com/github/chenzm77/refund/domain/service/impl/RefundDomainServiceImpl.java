@@ -4,7 +4,7 @@ import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.refund.repository.RefundOrderRepository;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
-import com.github.chenzm77.refund.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -80,7 +80,10 @@ public class RefundDomainServiceImpl implements RefundDomainService {
                 ? refundOrderRepository.findById(refundId)
                 : refundOrderRepository.findByRefundNo(refundNo);
         if (o == null)
-            throw new AppException(ResponseCode.REFUND_NOT_FOUND.getCode(), ResponseCode.REFUND_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.REFUND_NOT_FOUND.getCode(),
+                    ResponseCode.REFUND_NOT_FOUND.getInfo(),
+                    ResponseCode.REFUND_NOT_FOUND.getCategory());
         return o;
     }
 

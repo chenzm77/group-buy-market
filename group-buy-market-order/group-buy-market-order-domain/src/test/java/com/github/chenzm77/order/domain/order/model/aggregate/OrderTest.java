@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.domain.order.model.aggregate;
 
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

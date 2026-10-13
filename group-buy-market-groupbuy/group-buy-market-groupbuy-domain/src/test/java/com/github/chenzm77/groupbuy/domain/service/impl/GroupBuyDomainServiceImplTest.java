@@ -9,7 +9,7 @@ import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.domain.team.repository.TeamRepository;
 import com.github.chenzm77.groupbuy.types.common.Constants;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

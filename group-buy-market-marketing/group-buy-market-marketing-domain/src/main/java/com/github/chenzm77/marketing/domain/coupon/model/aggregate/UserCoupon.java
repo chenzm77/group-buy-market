@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.domain.coupon.model.aggregate;
 
 import com.github.chenzm77.marketing.types.common.Constants;
 import com.github.chenzm77.marketing.types.enums.ResponseCode;
-import com.github.chenzm77.marketing.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -80,10 +80,16 @@ public class UserCoupon implements Serializable {
             return false; // 幂等
         }
         if (!isReserving()) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID);
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         if (this.lockOrderId != null && !this.lockOrderId.equals(orderId)) {
-            throw new AppException(ResponseCode.COUPON_BIND_DIFFERENT_ORDER);
+            throw new AppException(
+                    ResponseCode.COUPON_BIND_DIFFERENT_ORDER.getCode(),
+                    ResponseCode.COUPON_BIND_DIFFERENT_ORDER.getInfo(),
+                    ResponseCode.COUPON_BIND_DIFFERENT_ORDER.getCategory());
         }
         this.status = Constants.CouponStatus.LOCKED;
         this.lockOrderId = orderId;
@@ -97,7 +103,10 @@ public class UserCoupon implements Serializable {
             return false; // 幂等
         }
         if (!isLocked()) {
-            throw new AppException(ResponseCode.COUPON_STATUS_INVALID);
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         this.status = Constants.CouponStatus.USED;
         this.usedOrderId = orderId;

@@ -5,7 +5,7 @@ import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.Fulfil
 import com.github.chenzm77.fulfillment.domain.fulfillment.repository.FulfillmentOrderRepository;
 import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
 import com.github.chenzm77.fulfillment.types.enums.ResponseCode;
-import com.github.chenzm77.fulfillment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -69,7 +69,10 @@ public class FulfillmentDomainServiceImpl implements FulfillmentDomainService {
     public FulfillmentOrder get(Long orderId) {
         FulfillmentOrder order = fulfillmentOrderRepository.findByOrderId(orderId);
         if (order == null) {
-            throw new AppException(ResponseCode.FULFILLMENT_NOT_FOUND.getCode(), ResponseCode.FULFILLMENT_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.FULFILLMENT_NOT_FOUND.getCode(),
+                    ResponseCode.FULFILLMENT_NOT_FOUND.getInfo(),
+                    ResponseCode.FULFILLMENT_NOT_FOUND.getCategory());
         }
         return order;
     }

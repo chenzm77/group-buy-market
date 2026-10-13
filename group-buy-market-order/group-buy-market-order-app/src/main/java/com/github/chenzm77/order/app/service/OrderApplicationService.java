@@ -26,7 +26,7 @@ import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShip
 import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.order.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -135,8 +135,10 @@ public class OrderApplicationService {
     public void handleCancelUnpaidOrder(Long orderId, String expectedStatus, Long deadlineAtMs) {
         if (deadlineAtMs != null && System.currentTimeMillis() < deadlineAtMs) {
             // 消息提前到达：抛异常交给 RocketMQ 重试，不能提前关单
-            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "未到截止时间，延时消息提前到达 orderId=" + orderId);
+            throw new AppException(
+                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "未到截止时间，延时消息提前到达 orderId=" + orderId,
+                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         Order order = orderDomainService.getOrder(orderId);
         if (expectedStatus != null && !expectedStatus.equals(order.getStatus())) {

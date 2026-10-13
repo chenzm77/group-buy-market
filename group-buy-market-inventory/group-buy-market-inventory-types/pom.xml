@@ -9,6 +9,8 @@
     </parent>
     <artifactId>group-buy-market-inventory-types</artifactId>
     <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-common</artifactId></dependency>
+
         <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></dependency>
         <dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId></dependency>
     </dependencies>

@@ -11,7 +11,7 @@ import com.aliyun.teautil.models.RuntimeOptions;
 import com.github.chenzm77.auth.domain.acl.SmsVerifyProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
-import com.github.chenzm77.auth.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -49,17 +49,26 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
                         body == null ? null : body.getCode(),
                         body == null ? null : body.getMessage(),
                         body == null ? null : body.getRequestId());
-                throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
+                throw new AppException(
+                        ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
+                        ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
+                        ResponseCode.VERIFY_CODE_SEND_ERROR.getCategory());
             }
             log.info("PNVS send success, requestId={}", body.getRequestId());
         } catch (AppException e) {
             throw e;
         } catch (TeaException e) {
             log.warn("PNVS send business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
-            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
+            throw new AppException(
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getCategory());
         } catch (Exception e) {
             log.error("PNVS send system failed, phone={}", phoneNumber.getValue(), e);
-            throw new AppException(ResponseCode.VERIFY_CODE_SEND_ERROR);
+            throw new AppException(
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
+                    ResponseCode.VERIFY_CODE_SEND_ERROR.getCategory());
         }
     }
 

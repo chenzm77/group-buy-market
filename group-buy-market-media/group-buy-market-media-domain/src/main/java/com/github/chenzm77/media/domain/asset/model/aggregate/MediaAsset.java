@@ -6,7 +6,7 @@ import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageObjectMetadata;
 import com.github.chenzm77.media.domain.asset.model.vo.UploadRequest;
 import com.github.chenzm77.media.types.enums.ResponseCode;
-import com.github.chenzm77.media.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -46,7 +46,10 @@ public class MediaAsset implements Serializable {
 
     public static MediaAsset create(Long ownerId, UploadRequest request) {
         if (ownerId == null) {
-            throw new AppException(ResponseCode.UNAUTHORIZED);
+            throw new AppException(
+                    ResponseCode.UNAUTHORIZED.getCode(),
+                    ResponseCode.UNAUTHORIZED.getInfo(),
+                    ResponseCode.UNAUTHORIZED.getCategory());
         }
         long now = Instant.now().getEpochSecond();
         String assetId = UUID.randomUUID().toString();
@@ -74,7 +77,10 @@ public class MediaAsset implements Serializable {
         mustBe(MediaAssetStatus.PENDING);
         String actualContentType = MediaUsage.normalizeContentType(metadata.getContentType());
         if (!declaredSize.equals(metadata.getSize()) || !contentType.equals(actualContentType)) {
-            throw new AppException(ResponseCode.OBJECT_METADATA_MISMATCH);
+            throw new AppException(
+                    ResponseCode.OBJECT_METADATA_MISMATCH.getCode(),
+                    ResponseCode.OBJECT_METADATA_MISMATCH.getInfo(),
+                    ResponseCode.OBJECT_METADATA_MISMATCH.getCategory());
         }
         long now = Instant.now().getEpochSecond();
         this.actualSize = metadata.getSize();
@@ -98,20 +104,29 @@ public class MediaAsset implements Serializable {
 
     public void assertOwner(Long currentUserId) {
         if (currentUserId == null || !currentUserId.equals(ownerId)) {
-            throw new AppException(ResponseCode.ASSET_ACCESS_DENIED);
+            throw new AppException(
+                    ResponseCode.ASSET_ACCESS_DENIED.getCode(),
+                    ResponseCode.ASSET_ACCESS_DENIED.getInfo(),
+                    ResponseCode.ASSET_ACCESS_DENIED.getCategory());
         }
     }
 
     public void assertPrivateDownloadAllowed() {
         mustBe(MediaAssetStatus.ACTIVE);
         if (storageScope != StorageScope.PRIVATE) {
-            throw new AppException(ResponseCode.ASSET_NOT_PRIVATE);
+            throw new AppException(
+                    ResponseCode.ASSET_NOT_PRIVATE.getCode(),
+                    ResponseCode.ASSET_NOT_PRIVATE.getInfo(),
+                    ResponseCode.ASSET_NOT_PRIVATE.getCategory());
         }
     }
 
     private void mustBe(MediaAssetStatus expected) {
         if (status != expected) {
-            throw new AppException(ResponseCode.ASSET_STATUS_INVALID);
+            throw new AppException(
+                    ResponseCode.ASSET_STATUS_INVALID.getCode(),
+                    ResponseCode.ASSET_STATUS_INVALID.getInfo(),
+                    ResponseCode.ASSET_STATUS_INVALID.getCategory());
         }
     }
 }

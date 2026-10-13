@@ -2,7 +2,7 @@ package com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate;
 
 import com.github.chenzm77.fulfillment.types.common.Constants;
 import com.github.chenzm77.fulfillment.types.enums.ResponseCode;
-import com.github.chenzm77.fulfillment.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import lombok.*;
 
 import java.io.Serializable;
@@ -65,7 +65,10 @@ public class FulfillmentOrder implements Serializable {
 
     private void mustBe(String expected) {
         if (!expected.equals(this.status)) {
-            throw new AppException(ResponseCode.FULFILLMENT_STATUS_INVALID.getCode(), "履约状态不允许");
+            throw new AppException(
+                    ResponseCode.FULFILLMENT_STATUS_INVALID.getCode(),
+                    "履约状态不允许",
+                    ResponseCode.FULFILLMENT_STATUS_INVALID.getCategory());
         }
     }
 

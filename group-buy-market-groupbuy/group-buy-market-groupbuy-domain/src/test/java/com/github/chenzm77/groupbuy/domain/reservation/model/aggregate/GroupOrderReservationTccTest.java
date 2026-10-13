@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.domain.reservation.model.aggregate;
 
 import com.github.chenzm77.groupbuy.types.common.Constants;
-import com.github.chenzm77.groupbuy.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

@@ -8,7 +8,7 @@ import com.github.chenzm77.goods.domain.product.model.valueobject.SkuSpec;
 import com.github.chenzm77.goods.domain.product.repository.ProductRepository;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
-import com.github.chenzm77.goods.types.exception.AppException;
+import com.github.chenzm77.common.exception.AppException;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -30,7 +30,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     public Spu requireSpu(Long spuId) {
         Spu spu = productRepository.findById(spuId);
         if (spu == null) {
-            throw new AppException(ResponseCode.SPU_NOT_FOUND.getCode(), ResponseCode.SPU_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.SPU_NOT_FOUND.getCode(),
+                    ResponseCode.SPU_NOT_FOUND.getInfo(),
+                    ResponseCode.SPU_NOT_FOUND.getCategory());
         }
         return spu;
     }
@@ -52,11 +55,16 @@ public class ProductDomainServiceImpl implements ProductDomainService {
         spu.update();
         if (spu.getStatus() == 1) {
             if (spu.getMainImage() == null) {
-                throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(), "SPU 配置主图后才能发布");
+                throw new AppException(
+                        ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
+                        "SPU 配置主图后才能发布",
+                        ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
             }
             if (existing.getSkus() == null || existing.getSkus().stream().noneMatch(Sku::isEnabled)) {
-                throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
-                        "SPU 至少有一个启用 SKU 才能发布");
+                throw new AppException(
+                        ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
+                        "SPU 至少有一个启用 SKU 才能发布",
+                        ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
             }
         }
         productRepository.update(spu);
@@ -66,8 +74,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     public void replaceSpuSpecs(Long spuId, List<SpecKey> specKeys) {
         Spu spu = requireSpu(spuId);
         if (spu.getSkus() != null && !spu.getSkus().isEmpty()) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                    "SPU 已创建 SKU，不能再替换规格结构");
+            throw new AppException(
+                    ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "SPU 已创建 SKU，不能再替换规格结构",
+                    ResponseCode.SKU_SPEC_INVALID.getCategory());
         }
         validateSpecDefinitions(specKeys);
         productRepository.deleteSpecKeysBySpuId(spuId);
@@ -101,7 +111,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
         }
         Sku existing = productRepository.findSkuById(sku.getId());
         if (existing == null || !sku.getSpuId().equals(existing.getSpuId())) {
-            throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), ResponseCode.SKU_NOT_FOUND.getInfo());
+            throw new AppException(
+                    ResponseCode.SKU_NOT_FOUND.getCode(),
+                    ResponseCode.SKU_NOT_FOUND.getInfo(),
+                    ResponseCode.SKU_NOT_FOUND.getCategory());
         }
         sku.setSpecs(existing.getSpecs());
         sku.setSpecSignature(existing.getSpecSignature());
@@ -118,8 +131,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
         List<Long> selectedValueIds = specValueIds == null ? Collections.emptyList() : specValueIds;
         if (specKeys == null || specKeys.isEmpty()) {
             if (!selectedValueIds.isEmpty()) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "无规格 SPU 不能选择规格值");
+                throw new AppException(
+                        ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "无规格 SPU 不能选择规格值",
+                        ResponseCode.SKU_SPEC_INVALID.getCategory());
             }
             sku.setSpecs(Collections.emptyList());
             sku.setSpecSignature("DEFAULT");
@@ -128,7 +143,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
 
         Set<Long> selectedValueIdSet = new HashSet<>(selectedValueIds);
         if (selectedValueIdSet.size() != selectedValueIds.size()) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "规格值不能重复选择");
+            throw new AppException(
+                    ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "规格值不能重复选择",
+                    ResponseCode.SKU_SPEC_INVALID.getCategory());
         }
 
         List<SkuSpec> specs = new ArrayList<>();
@@ -140,8 +158,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
                             .filter(value -> selectedValueIdSet.contains(value.getId()))
                             .collect(Collectors.toList());
             if (selectedValues.size() != 1) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "每个规格维度必须且只能选择一个值: " + specKey.getSpecName());
+                throw new AppException(
+                        ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "每个规格维度必须且只能选择一个值: " + specKey.getSpecName(),
+                        ResponseCode.SKU_SPEC_INVALID.getCategory());
             }
             SpecValue selectedValue = selectedValues.get(0);
             matchedValueIds.add(selectedValue.getId());
@@ -153,7 +173,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
                     .build());
         }
         if (!matchedValueIds.equals(selectedValueIdSet)) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "存在不属于当前 SPU 的规格值");
+            throw new AppException(
+                    ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "存在不属于当前 SPU 的规格值",
+                    ResponseCode.SKU_SPEC_INVALID.getCategory());
         }
         specs.sort(Comparator.comparing(SkuSpec::getSpecKeyId));
         sku.setSpecs(specs);
@@ -168,8 +191,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
         }
         for (Sku existingSku : spu.getSkus()) {
             if (sku.getSpecSignature().equals(existingSku.getSpecSignature())) {
-                throw new AppException(ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
-                        ResponseCode.SKU_SPEC_DUPLICATED.getInfo());
+                throw new AppException(
+                        ResponseCode.SKU_SPEC_DUPLICATED.getCode(),
+                        ResponseCode.SKU_SPEC_DUPLICATED.getInfo(),
+                        ResponseCode.SKU_SPEC_DUPLICATED.getCategory());
             }
         }
     }
@@ -201,7 +226,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
         for (SpecKey specKey : specKeys) {
             String keyName = normalizeName(specKey.getSpecName());
             if (keyName == null || !keyNames.add(keyName)) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(), "规格维度名称不能为空或重复");
+                throw new AppException(
+                        ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "规格维度名称不能为空或重复",
+                        ResponseCode.SKU_SPEC_INVALID.getCategory());
             }
             specKey.setSpecName(specKey.getSpecName().trim());
             specKey.setImageEnabled(Boolean.TRUE.equals(specKey.getImageEnabled()));
@@ -210,23 +238,29 @@ public class ProductDomainServiceImpl implements ProductDomainService {
                 imageKeyCount++;
             }
             if (specKey.getValues() == null || specKey.getValues().isEmpty()) {
-                throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                        "规格维度必须包含至少一个规格值: " + specKey.getSpecName());
+                throw new AppException(
+                        ResponseCode.SKU_SPEC_INVALID.getCode(),
+                        "规格维度必须包含至少一个规格值: " + specKey.getSpecName(),
+                        ResponseCode.SKU_SPEC_INVALID.getCategory());
             }
             Set<String> valueNames = new HashSet<>();
             for (SpecValue specValue : specKey.getValues()) {
                 String valueName = normalizeName(specValue.getSpecValue());
                 if (valueName == null || !valueNames.add(valueName)) {
-                    throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                            "规格值不能为空或重复: " + specKey.getSpecName());
+                    throw new AppException(
+                            ResponseCode.SKU_SPEC_INVALID.getCode(),
+                            "规格值不能为空或重复: " + specKey.getSpecName(),
+                            ResponseCode.SKU_SPEC_INVALID.getCategory());
                 }
                 specValue.setSpecValue(specValue.getSpecValue().trim());
                 specValue.setSortOrder(specValue.getSortOrder() == null ? 0 : specValue.getSortOrder());
             }
         }
         if (imageKeyCount > 1) {
-            throw new AppException(ResponseCode.SKU_SPEC_INVALID.getCode(),
-                    "一个 SPU 最多只能有一个图片规格维度");
+            throw new AppException(
+                    ResponseCode.SKU_SPEC_INVALID.getCode(),
+                    "一个 SPU 最多只能有一个图片规格维度",
+                    ResponseCode.SKU_SPEC_INVALID.getCategory());
         }
     }
 
@@ -242,7 +276,10 @@ public class ProductDomainServiceImpl implements ProductDomainService {
             throw new IllegalArgumentException("SKU 缺少 spuId");
         }
         if (sku.getPrice() == null || sku.getPrice() <= 0) {
-            throw new AppException(ResponseCode.PRICE_INVALID.getCode(), ResponseCode.PRICE_INVALID.getInfo());
+            throw new AppException(
+                    ResponseCode.PRICE_INVALID.getCode(),
+                    ResponseCode.PRICE_INVALID.getInfo(),
+                    ResponseCode.PRICE_INVALID.getCategory());
         }
         Integer status = sku.getStatus();
         if ((statusRequired && status == null) || (status != null && status != 0 && status != 1)) {

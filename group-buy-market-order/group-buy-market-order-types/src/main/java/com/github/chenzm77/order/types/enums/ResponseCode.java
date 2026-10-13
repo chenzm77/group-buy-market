@@ -1,5 +1,7 @@
 package com.github.chenzm77.order.types.enums;
 
+import com.github.chenzm77.common.enums.ErrorCategory;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -10,6 +12,8 @@ public enum ResponseCode {
     SUCCESS("0000", "成功", ErrorCategory.SUCCESS),
     SYSTEM_ERROR("0001", "系统异常", ErrorCategory.INTERNAL),
     INVALID_PARAMETER("0002", "参数非法", ErrorCategory.INVALID_ARGUMENT),
+
+    PRICE_CHANGED("PRICE_CHANGED", "商品价格已变化，请刷新后重新下单", ErrorCategory.CONFLICT),
 
     ORDER_NOT_FOUND("1001", "订单不存在", ErrorCategory.NOT_FOUND),
     ORDER_STATUS_INVALID("1002", "订单状态不允许此操作", ErrorCategory.CONFLICT),
@@ -28,6 +32,7 @@ public enum ResponseCode {
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常", ErrorCategory.INTERNAL),
     DB_QUERY_TIMEOUT("501", "数据库查询超时", ErrorCategory.UNAVAILABLE),
     RPC_TIMEOUT("502", "依赖服务响应超时", ErrorCategory.UNAVAILABLE),
+    RPC_UNAVAILABLE("504", "依赖服务暂时不可用", ErrorCategory.UNAVAILABLE),
     DB_CONNECTION_BUSY("503", "数据库连接繁忙", ErrorCategory.UNAVAILABLE),
     DUPLICATE_KEY("409", "数据已存在", ErrorCategory.CONFLICT),
     IDEMPOTENCY_CONFLICT("0006", "同一 requestId 携带不同业务参数", ErrorCategory.CONFLICT),
