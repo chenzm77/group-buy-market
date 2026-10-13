@@ -138,8 +138,13 @@ config_exists() {
 publish_config() {
     local file="$1"
     local data_id="$2"
-    local relative_path response code success
+    local relative_path response code success config_type
     relative_path="${file#${CONFIG_DIR}/}"
+    case "${file}" in
+        *.json) config_type=json ;;
+        *.yaml|*.yml) config_type=yaml ;;
+        *) fail "unsupported config format: ${file}" ;;
+    esac
 
     response="$(curl --silent --show-error --fail \
         --request POST \
@@ -147,7 +152,7 @@ publish_config() {
         --data-urlencode "namespaceId=${NACOS_NAMESPACE}" \
         --data-urlencode "group=${NACOS_GROUP}" \
         --data-urlencode "dataId=${data_id}" \
-        --data-urlencode "type=yaml" \
+        --data-urlencode "type=${config_type}" \
         --data-urlencode "appName=group-buy-market" \
         --data-urlencode "desc=Initial config from deploy/nacos/configs/${relative_path}" \
         --data-urlencode "content@${file}" \
@@ -167,11 +172,14 @@ import_configs() {
     local -A seen_data_ids=()
     local -a config_files=()
 
-    mapfile -t config_files < <(find "${CONFIG_DIR}" -type f -name '*.yaml' | sort)
-    [[ "${#config_files[@]}" -gt 0 ]] || fail "no .yaml files found under ${CONFIG_DIR}"
+    mapfile -t config_files < <(find "${CONFIG_DIR}" -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) | sort)
+    [[ "${#config_files[@]}" -gt 0 ]] || fail "no .yaml, .yml or .json files found under ${CONFIG_DIR}"
 
     for file in "${config_files[@]}"; do
         data_id="$(basename "${file}")"
+        if [[ "${file}" == *.json ]]; then
+            jq empty "${file}" || fail "invalid JSON config: ${data_id}"
+        fi
         if [[ -n "${seen_data_ids[${data_id}]:-}" ]]; then
             fail "duplicate DataId ${data_id}: ${seen_data_ids[${data_id}]} and ${file}"
         fi

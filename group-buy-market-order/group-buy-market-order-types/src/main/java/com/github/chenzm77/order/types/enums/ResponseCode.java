@@ -33,7 +33,8 @@ public enum ResponseCode {
     IDEMPOTENCY_CONFLICT("0006", "同一 requestId 携带不同业务参数", ErrorCategory.CONFLICT),
     ORDER_CREATION_PROCESSING("0007", "订单创建处理中，请稍后重试", ErrorCategory.CONFLICT),
     ORDER_CREATION_ABORTED("0008", "订单创建已终止（可换 requestId 重试）", ErrorCategory.CONFLICT),
-    ORDER_CREATION_LEASE_LOST("0009", "订单创建流程租约失效", ErrorCategory.CONFLICT);
+    ORDER_CREATION_LEASE_LOST("0009", "订单创建流程租约失效", ErrorCategory.CONFLICT),
+    ORDER_CREATION_RATE_LIMITED("0010", "下单请求繁忙，请使用原 requestId 稍后重试", ErrorCategory.UNAVAILABLE);
 
     private final String code;
     private final String info;
