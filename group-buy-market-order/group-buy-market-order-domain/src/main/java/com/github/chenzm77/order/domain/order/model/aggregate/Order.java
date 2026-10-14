@@ -172,11 +172,11 @@ public class Order implements Serializable {
 
     /** 校验订单所属用户 */
     public void assertOwner(Long userId) {
-        if (!this.userId.equals(userId))
+        if (userId == null || !userId.equals(this.userId))
             throw new AppException(
-                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    ResponseCode.ORDER_ACCESS_DENIED.getCode(),
                     "无权操作该订单",
-                    ResponseCode.INVALID_PARAMETER.getCategory());
+                    ResponseCode.ORDER_ACCESS_DENIED.getCategory());
     }
 
     // ===== 兼容旧方法名 =====

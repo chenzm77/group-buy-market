@@ -1,16 +1,24 @@
 package com.github.chenzm77.order.api;
 
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayAccess;
+import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
 import com.github.chenzm77.order.api.dto.*;
 
 /** Order RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IOrderService {
 
+    @GatewayApi(path = "/api/orders/create",
+            method = GatewayHttpMethod.POST,
+            access = GatewayAccess.LOGIN)
     CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request) throws AppException;
 
+    @GatewayApi(path = "/api/orders/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
     OrderDTO queryOrder(QueryOrderRequestDTO request) throws AppException;
 
+    @GatewayApi(path = "/api/orders/cancel", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     void cancelOrder(CancelOrderCommandDTO request) throws AppException;
 
     /** 创建决策只读查询（供三参与者对账；不改变租约，无需用户上下文） */

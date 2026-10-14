@@ -11,7 +11,7 @@
 
     <artifactId>group-buy-market-common</artifactId>
     <packaging>jar</packaging>
-    <description>公共异常契约；不启动应用，不依赖业务服务。</description>
+    <description>公共异常与网关接口契约；不启动应用，不依赖业务服务。</description>
 
     <dependencies>
         <dependency>

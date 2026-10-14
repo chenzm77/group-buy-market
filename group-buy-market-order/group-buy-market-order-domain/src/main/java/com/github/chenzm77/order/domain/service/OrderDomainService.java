@@ -8,6 +8,9 @@ public interface OrderDomainService {
     /** 查询订单 */
     Order getOrder(Long orderId);
 
+    /** 用户查询：必须校验归属；内部状态推进仍使用 getOrder。 */
+    Order getUserOrder(Long orderId, Long userId);
+
     /**
      * 取消订单（用户）：CREATED→CANCELLED 首次成功 changed=true，已取消幂等 no-op。
      * 非 CREATED 且未取消时抛异常（不可取消已支付订单）。

@@ -86,6 +86,13 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     }
 
     @Override
+    public Order getUserOrder(Long orderId, Long userId) {
+        Order order = getOrder(orderId);
+        order.assertOwner(userId);
+        return order;
+    }
+
+    @Override
     public OrderStateTransition cancelOrder(Long orderId, Long userId) {
         Order order = getOrder(orderId);
         order.assertOwner(userId);

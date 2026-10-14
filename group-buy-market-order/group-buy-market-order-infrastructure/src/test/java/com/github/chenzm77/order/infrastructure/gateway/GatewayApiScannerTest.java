@@ -1,0 +1,121 @@
+package com.github.chenzm77.order.infrastructure.gateway;
+
+import com.github.chenzm77.common.gateway.*;
+import com.github.chenzm77.order.api.IOrderService;
+import org.apache.dubbo.common.URL;
+import org.apache.dubbo.config.ServiceConfig;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class GatewayApiScannerTest {
+    private final GatewayApiScanner scanner = new GatewayApiScanner();
+
+    @Test
+    void scansOnlyAnnotatedInterfaceMethodsAndUsesResolvedExportCoordinates() {
+        ServiceConfig<?> service = exported(IOrderService.class);
+        when(service.getGroup()).thenReturn("wrong-unresolved-bean-group");
+        when(service.getVersion()).thenReturn("wrong-unresolved-bean-version");
+        GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", 1);
+        assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
+                manifest.getRoutes().stream().map(GatewayRoute::getMethodName).toList());
+        assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
+                && route.getDubboGroup().equals("resolved-group") && route.getDubboVersion().equals("1.0.0")));
+        assertEquals("com.github.chenzm77.order.api.dto.CreateOrderCommandDTO",
+                manifest.getRoutes().get(1).getParameterTypes().getFirst());
+        verify(service, never()).getRef(); // 不读取目标实例或代理类，所以不会漏掉接口注解。
+    }
+
+    @Test
+    void supportsPublicAndAdminAndParameterlessMethods() {
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(PermissionApi.class)), "sample", 1);
+        assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.PUBLIC),
+                manifest.getRoutes().stream().map(GatewayRoute::getAccess).toList());
+        assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getParameterTypes().isEmpty()));
+    }
+
+    @Test
+    void rejectsDuplicatePathsInTheSameService() {
+        assertThrows(IllegalArgumentException.class,
+                () -> scanner.scan(List.of(exported(DuplicateApi.class)), "sample", 1));
+    }
+
+    @Test
+    void annotatedInterfaceMustBeExportedOverDubbo() {
+        ServiceConfig<?> service = exported(IOrderService.class);
+        when(service.isExported()).thenReturn(false);
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+        when(service.isExported()).thenReturn(true);
+        when(service.getExportedUrls()).thenReturn(List.of(URL.valueOf("injvm://127.0.0.1/sample")));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+    }
+
+    @Test
+    void rejectsInconsistentExportVersions() {
+        ServiceConfig<?> service = exported(IOrderService.class);
+        when(service.getExportedUrls()).thenReturn(List.of(
+                URL.valueOf("dubbo://127.0.0.1:20880/sample?version=1"),
+                URL.valueOf("dubbo://127.0.0.1:20881/sample?version=2")));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+    }
+
+    @Test
+    void rejectsUnsupportedPrimitiveSignatureAndMissingServiceBeans() {
+        assertThrows(IllegalArgumentException.class,
+                () -> scanner.scan(List.of(exported(UnsupportedApi.class)), "sample", 1));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(), "sample", 1));
+    }
+
+    @Test
+    void removingAllAnnotationsCanPublishAnEmptyPositiveRevision() {
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(InternalApi.class)), "sample", 2);
+        assertTrue(manifest.getRoutes().isEmpty());
+    }
+
+    @Test
+    void dtoDoesNotNeedToImplementJavaSerializableForMetadataScanning() {
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(PlainDtoApi.class)), "sample", 1);
+        assertEquals(List.of(PlainDto.class.getName()), manifest.getRoutes().getFirst().getParameterTypes());
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ServiceConfig<?> exported(Class<?> type) {
+        ServiceConfig<?> service = mock(ServiceConfig.class);
+        doReturn(type).when(service).getInterfaceClass();
+        when(service.isExported()).thenReturn(true);
+        when(service.getExportedUrls()).thenReturn(List.of(URL.valueOf(
+                "dubbo://127.0.0.1:20880/" + type.getName() + "?group=resolved-group&version=1.0.0")));
+        return service;
+    }
+
+    interface PermissionApi {
+        @GatewayApi(path = "/api/public", method = GatewayHttpMethod.GET, access = GatewayAccess.PUBLIC)
+        String read();
+        @GatewayApi(path = "/api/admin", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+        void write();
+    }
+
+    interface DuplicateApi {
+        @GatewayApi(path = "/api/duplicate", method = GatewayHttpMethod.GET, access = GatewayAccess.PUBLIC)
+        String read();
+        @GatewayApi(path = "/api/duplicate", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+        String readAgain();
+    }
+
+    interface UnsupportedApi {
+        @GatewayApi(path = "/api/bad", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+        void write(Long id);
+    }
+
+    interface InternalApi { void internal(); }
+
+    static class PlainDto { }
+
+    interface PlainDtoApi {
+        @GatewayApi(path = "/api/plain-dto", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
+        void write(PlainDto request);
+    }
+}

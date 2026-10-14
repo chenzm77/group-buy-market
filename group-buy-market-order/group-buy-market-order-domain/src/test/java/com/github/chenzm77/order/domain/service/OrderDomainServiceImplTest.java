@@ -48,6 +48,19 @@ class OrderDomainServiceImplTest {
         return o;
     }
 
+    @Test
+    void getUserOrder_ownerCanReadAndOtherUsersAreForbidden() {
+        Order owned = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CREATED);
+        when(orderRepository.findById(1L)).thenReturn(owned);
+        assertSame(owned, service.getUserOrder(1L, 1L));
+        AppException denied = assertThrows(AppException.class, () -> service.getUserOrder(1L, 2L));
+        assertEquals(com.github.chenzm77.common.enums.ErrorCategory.FORBIDDEN, denied.getCategory());
+        assertEquals("1003", denied.getCode());
+        assertThrows(AppException.class, () -> service.getUserOrder(1L, null));
+        // 内部 TCC/状态推进查询仍可读，不受用户身份规则污染。
+        assertSame(owned, service.getOrder(1L));
+    }
+
     // ===== 支付成功 =====
 
     @Test

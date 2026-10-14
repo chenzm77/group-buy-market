@@ -21,7 +21,8 @@ deploy/nacos/
 └── configs/
     ├── shared/       # 多个服务共同使用的基础设施配置
     ├── services/     # 每个服务独有的启动配置
-    └── extensions/   # 复杂业务或外部平台配置
+    ├── extensions/   # 复杂业务或外部平台配置
+    └── gateway/      # 网关目录与服务清单的版本 0 初始化占位
 ```
 
 目录只用于仓库内分类。上传到 Nacos 后，DataId 不包含目录名，所有配置都位于同一个 Namespace 和 Group 下。
@@ -91,6 +92,8 @@ bash ./deploy/nacos/init-nacos.sh
 这些文件是新环境的初始模板。首次导入后，运行期配置以 Nacos 中的数据为准，后续可直接在 Nacos Web 控制台修改。
 
 外部平台密钥和密码不会以明文写入这些 YAML。配置中只保存 `${ENV_NAME:default}` 占位符，真实值后续由服务进程的环境变量提供。
+
+例外是 `configs/gateway/` 下的服务接口清单：初始空占位由初始化器导入，随后由服务启动扫描器生成并维护，不在 Web 控制台手改路由或权限。当前仅接入 Order，完整机制和启动步骤见 [网关接口目录说明](GATEWAY-API.md)。普通配置与 Sentinel 的运行期管理方式不变。
 
 ## Sentinel：两处本地保护
 

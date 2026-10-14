@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@EnableDubbo
+@EnableDubbo(scanBasePackages = "com.github.chenzm77.order.trigger.rpc")
 @EnableScheduling
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.order")
 public class Application {

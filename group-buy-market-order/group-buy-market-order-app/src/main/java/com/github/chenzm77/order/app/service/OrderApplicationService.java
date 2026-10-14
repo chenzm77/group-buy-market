@@ -54,8 +54,8 @@ public class OrderApplicationService {
         return orderCreationTccProcess.createOrder(request, userId);
     }
 
-    public OrderDTO queryOrder(Long orderId) {
-        Order order = orderDomainService.getOrder(orderId);
+    public OrderDTO queryOrder(Long orderId, Long userId) {
+        Order order = orderDomainService.getUserOrder(orderId, userId);
         return toOrderDTOWithItems(order);
     }
 

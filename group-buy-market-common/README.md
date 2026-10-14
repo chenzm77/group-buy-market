@@ -1,6 +1,6 @@
 # 公共异常契约
 
-`group-buy-market-common` 是一个普通 JAR，不是独立服务。生产代码只有 `AppException` 和 `ErrorCategory`，不依赖 Spring、Dubbo 或任何业务服务。
+`group-buy-market-common` 是一个普通 JAR，不是独立服务。公共异常为 `AppException` 和 `ErrorCategory`；`common.gateway` 另外提供纯 Java 的网关注解、访问枚举和接口清单模型，仍不依赖 Spring、Dubbo 或任何业务服务。扫描与发布实现不放进 common；Order 的首个接入样例见 `deploy/nacos/GATEWAY-API.md`。
 
 ## 一、统一规则
 

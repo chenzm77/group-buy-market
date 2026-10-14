@@ -17,6 +17,7 @@ public enum ResponseCode {
 
     ORDER_NOT_FOUND("1001", "订单不存在", ErrorCategory.NOT_FOUND),
     ORDER_STATUS_INVALID("1002", "订单状态不允许此操作", ErrorCategory.CONFLICT),
+    ORDER_ACCESS_DENIED("1003", "无权访问或操作该订单", ErrorCategory.FORBIDDEN),
 
     PRODUCT_NOT_FOUND("2001", "商品不存在", ErrorCategory.NOT_FOUND),
     SKU_NOT_FOUND("2002", "SKU不存在", ErrorCategory.NOT_FOUND),

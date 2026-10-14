@@ -50,7 +50,7 @@ public class OrderServiceRpc implements IOrderService {
 
     @Override
     public OrderDTO queryOrder(QueryOrderRequestDTO request) {
-        return orderApplicationService.queryOrder(request.getOrderId());
+        return orderApplicationService.queryOrder(request.getOrderId(), rpcUserContext.getUserIdRequired());
     }
 
     @Override

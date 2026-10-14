@@ -59,6 +59,16 @@ class OrderApplicationServiceTest {
         return o;
     }
 
+    @Test
+    void queryOrderDelegatesOwnershipCheckToDomainAndDoesNotPublishMessages() {
+        Order owned = normalOrder(Constants.OrderStatus.CREATED);
+        when(orderDomainService.getUserOrder(1L, 1L)).thenReturn(owned);
+        assertEquals(Long.valueOf(1L), service.queryOrder(1L, 1L).getOrderId());
+        verify(orderDomainService).getUserOrder(1L, 1L);
+        verify(orderDomainService, never()).getOrder(anyLong());
+        verifyNoInteractions(messagePublisher);
+    }
+
     // ===== 支付成功：changed 才写一组 Outbox =====
 
     @Test
