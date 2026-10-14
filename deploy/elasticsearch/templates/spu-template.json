@@ -1,0 +1,39 @@
+{
+  "index_patterns": ["spu_index"],
+  "priority": 100,
+  "version": 1,
+  "_meta": {
+    "owner": "group-buy-market-search",
+    "description": "Initial mapping for the current SpuIndexDoc; single-node development settings."
+  },
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "spuId": { "type": "long" },
+        "spuName": { "type": "text", "analyzer": "cjk" },
+        "tags": { "type": "text", "analyzer": "cjk" },
+        "mainImage": { "type": "keyword", "index": false, "doc_values": false },
+        "minPrice": { "type": "long" },
+        "activityMinPrice": { "type": "long" },
+        "publicSortPrice": { "type": "long" },
+        "sortPrice": { "type": "long" },
+        "activityId": { "type": "long" },
+        "startTime": { "type": "long" },
+        "endTime": { "type": "long" },
+        "activityStatus": { "type": "integer" },
+        "effective": { "type": "long" },
+        "refunded": { "type": "long" },
+        "net": { "type": "long" },
+        "projectionVersion": { "type": "long" },
+        "sales": { "type": "long" },
+        "status": { "type": "integer" },
+        "createTime": { "type": "long" }
+      }
+    }
+  }
+}

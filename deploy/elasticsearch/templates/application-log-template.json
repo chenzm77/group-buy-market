@@ -1,0 +1,35 @@
+{
+  "index_patterns": ["gbm-app-logs-*"],
+  "priority": 100,
+  "version": 1,
+  "_meta": {
+    "description": "Shared daily application logs, not a data stream; single-node development settings."
+  },
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "gbm-app-logs-retention"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "@version": { "type": "keyword" },
+        "serviceName": { "type": "keyword" },
+        "environment": { "type": "keyword" },
+        "level": { "type": "keyword" },
+        "level_value": { "type": "integer" },
+        "logger_name": { "type": "keyword" },
+        "thread_name": { "type": "keyword" },
+        "message": { "type": "text" },
+        "stack_trace": { "type": "text", "index": false },
+        "traceId": { "type": "keyword" },
+        "spanId": { "type": "keyword" },
+        "requestId": { "type": "keyword" },
+        "orderId": { "type": "keyword" },
+        "userId": { "type": "keyword" }
+      }
+    }
+  }
+}

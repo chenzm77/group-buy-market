@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "_meta": {
+      "description": "Delete daily application log indices seven days after index creation; no rollover."
+    },
+    "phases": {
+      "delete": {
+        "min_age": "7d",
+        "actions": {
+          "delete": {}
+        }
+      }
+    }
+  }
+}
