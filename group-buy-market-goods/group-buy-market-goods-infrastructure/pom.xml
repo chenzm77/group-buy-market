@@ -11,6 +11,7 @@
     <artifactId>group-buy-market-goods-infrastructure</artifactId>
 
     <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-gateway-support</artifactId></dependency>
         <dependency><groupId>com.alibaba.csp</groupId><artifactId>sentinel-core</artifactId></dependency>
         <dependency>
             <groupId>com.alibaba.csp</groupId>

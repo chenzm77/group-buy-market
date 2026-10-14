@@ -4,6 +4,7 @@ import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.marketing.trigger.context.RpcUserContext;
 
 import jakarta.annotation.Resource;
 import java.util.List;
@@ -13,6 +14,9 @@ public class MarketingServiceRpc implements IMarketingService {
 
     @Resource
     private MarketingApplicationService marketingApplicationService;
+
+    @Resource
+    private RpcUserContext rpcUserContext;
 
     @Override
     public List<AvailableCouponDTO> queryAvailableCoupons(Long userId, Long spuId) {
@@ -31,6 +35,8 @@ public class MarketingServiceRpc implements IMarketingService {
 
     @Override
     public DrawResponseDTO draw(DrawRequestDTO request) {
+        // 用户不能通过请求体指定领奖人，身份只取可信上下文。
+        request.setUserId(rpcUserContext.getUserIdRequired());
         return marketingApplicationService.draw(request);
     }
 

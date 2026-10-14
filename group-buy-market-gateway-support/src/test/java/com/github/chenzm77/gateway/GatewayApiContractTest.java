@@ -1,0 +1,80 @@
+package com.github.chenzm77.gateway;
+
+import com.github.chenzm77.common.gateway.GatewayApiManifest;
+import com.github.chenzm77.common.gateway.GatewayRoute;
+import org.apache.dubbo.common.URL;
+import org.apache.dubbo.config.ServiceConfig;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/** 对十二个真实 RPC 接口验证允许开放的完整清单，不启动数据库或注册中心。 */
+class GatewayApiContractTest {
+    static Stream<Arguments> contracts() {
+        return Stream.of(
+                Arguments.of("auth", "com.github.chenzm77.auth.api.IAuthService", List.of("POST /api/auth/verify-code PUBLIC sendVerifyCode", "POST /api/auth/login PUBLIC login", "POST /api/auth/refresh PUBLIC refresh", "POST /api/auth/logout PUBLIC logout")),
+                Arguments.of("user", "com.github.chenzm77.user.api.IUserService", List.of("GET /api/users/profile LOGIN getProfile", "PATCH /api/users/profile LOGIN updateProfile", "GET /api/users/addresses LOGIN listAddresses", "POST /api/users/addresses LOGIN addAddress", "PUT /api/users/addresses/update LOGIN updateAddress", "DELETE /api/users/addresses/delete LOGIN deleteAddress", "POST /api/users/addresses/default LOGIN setDefaultAddress")),
+                Arguments.of("goods", "com.github.chenzm77.goods.api.IGoodsService", List.of("GET /api/goods/detail PUBLIC queryProductDetail", "POST /api/admin/goods/spus/create ADMIN createSpu", "PUT /api/admin/goods/spus/update ADMIN updateSpu", "PUT /api/admin/goods/spus/specs ADMIN replaceSpuSpecs", "DELETE /api/admin/goods/spus/delete ADMIN deleteSpu", "POST /api/admin/goods/skus/create ADMIN createSku", "PUT /api/admin/goods/skus/update ADMIN updateSku", "DELETE /api/admin/goods/skus/delete ADMIN deleteSku", "POST /api/admin/goods/activities/create ADMIN createActivity", "PUT /api/admin/goods/activities/update ADMIN updateActivity", "DELETE /api/admin/goods/activities/delete ADMIN deleteActivity", "POST /api/admin/goods/activity-items/create ADMIN createActivityItem", "PUT /api/admin/goods/activity-items/update ADMIN updateActivityItem", "DELETE /api/admin/goods/activity-items/delete ADMIN deleteActivityItem")),
+                Arguments.of("inventory", "com.github.chenzm77.inventory.api.IInventoryService", List.of()),
+                Arguments.of("groupbuy", "com.github.chenzm77.groupbuy.api.IGroupBuyService", List.of()),
+                Arguments.of("marketing", "com.github.chenzm77.marketing.api.IMarketingService", List.of("POST /api/marketing/draw LOGIN draw")),
+                Arguments.of("order", "com.github.chenzm77.order.api.IOrderService", List.of("POST /api/orders/create LOGIN createOrder", "GET /api/orders/detail LOGIN queryOrder", "POST /api/orders/cancel LOGIN cancelOrder")),
+                Arguments.of("payment", "com.github.chenzm77.payment.api.IPaymentService", List.of("POST /api/payments/create LOGIN createPayment", "GET /api/payments/detail LOGIN queryPayment", "POST /api/payments/alipay/notify PUBLIC handleAlipayNotify")),
+                Arguments.of("fulfillment", "com.github.chenzm77.fulfillment.api.IFulfillmentService", List.of("POST /api/admin/fulfillments/ship ADMIN shipFulfillment", "POST /api/admin/fulfillments/arrive ADMIN arriveFulfillment", "GET /api/admin/fulfillments/detail ADMIN queryFulfillment")),
+                Arguments.of("refund", "com.github.chenzm77.refund.api.IRefundService", List.of("POST /api/refunds/apply LOGIN applyForRefundOrder", "POST /api/admin/refunds/approve ADMIN approveRefund", "POST /api/admin/refunds/reject ADMIN rejectRefund", "POST /api/refunds/ship LOGIN shipRefundGoods", "POST /api/admin/refunds/execute ADMIN executeRefund", "GET /api/refunds/detail LOGIN queryRefund")),
+                Arguments.of("search", "com.github.chenzm77.search.api.ISearchService", List.of("GET /api/search/products PUBLIC searchProducts")),
+                Arguments.of("media", "com.github.chenzm77.media.api.IMediaService", List.of("POST /api/media/uploads/create LOGIN createUpload", "POST /api/media/uploads/confirm LOGIN confirmUpload", "POST /api/media/download-url LOGIN createDownloadUrl", "DELETE /api/media/assets/delete LOGIN deleteAsset"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0} gateway contract")
+    @MethodSource("contracts")
+    void scansExactlyThePublicContractAndSerializesIt(String service, String interfaceName, List<String> expected) throws Exception {
+        GatewayApiManifest manifest = scan(service, interfaceName);
+        List<String> actual = manifest.getRoutes().stream().map(route ->
+                route.getHttpMethod() + " " + route.getPath() + " " + route.getAccess() + " " + route.getMethodName())
+                .sorted().toList();
+        assertEquals(expected.stream().sorted().toList(), actual);
+        assertEquals(manifest, NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest)));
+        for (GatewayRoute route : manifest.getRoutes()) {
+            assertEquals(interfaceName, route.getInterfaceName());
+            assertEquals("resolved-group", route.getDubboGroup());
+            assertEquals("resolved-version", route.getDubboVersion());
+            assertTrue(route.getParameterTypes().size() <= 1);
+            for (String parameterType : route.getParameterTypes()) {
+                Class<?> parameterClass = Class.forName(parameterType);
+                assertTrue(parameterClass.getPackageName().endsWith(".api.dto"), parameterType);
+                assertTrue(parameterClass.getSimpleName().endsWith("DTO"), parameterType);
+            }
+        }
+    }
+
+    @Test
+    void noDuplicateHttpRoutesAcrossServices() throws Exception {
+        Set<String> keys = new HashSet<>();
+        for (Arguments args : contracts().toList()) {
+            Object[] values = args.get();
+            for (GatewayRoute route : scan((String) values[0], (String) values[1]).getRoutes()) {
+                assertTrue(keys.add(route.routeKey()), "跨服务路由冲突：" + route.routeKey());
+            }
+        }
+        assertEquals(46, keys.size());
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private GatewayApiManifest scan(String service, String interfaceName) throws Exception {
+        ServiceConfig<?> config = mock(ServiceConfig.class);
+        doReturn(Class.forName(interfaceName)).when(config).getInterfaceClass();
+        when(config.isExported()).thenReturn(true);
+        when(config.getExportedUrls()).thenReturn(List.of(URL.valueOf(
+                "dubbo://127.0.0.1:20880/" + interfaceName + "?group=resolved-group&version=resolved-version")));
+        return new GatewayApiScanner().scan(List.of(config), "group-buy-market-" + service, 1);
+    }
+}

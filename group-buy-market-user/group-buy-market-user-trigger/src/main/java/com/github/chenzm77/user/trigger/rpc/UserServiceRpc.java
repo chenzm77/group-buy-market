@@ -56,7 +56,7 @@ public class UserServiceRpc implements IUserService {
     }
 
     @Override
-    public void updateAddress(Long addressId, UpdateAddressRequestDTO request) {
+    public void updateAddress(UpdateAddressRequestDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
         AddressEntity entity = new AddressEntity();
         entity.setReceiverName(request.getReceiverName());
@@ -65,19 +65,19 @@ public class UserServiceRpc implements IUserService {
         entity.setCity(request.getCity());
         entity.setDistrict(request.getDistrict());
         entity.setDetailAddress(request.getDetailAddress());
-        userApplicationService.updateAddress(userId, addressId, entity);
+        userApplicationService.updateAddress(userId, request.getAddressId(), entity);
     }
 
     @Override
-    public void deleteAddress(Long addressId) {
+    public void deleteAddress(AddressIdRequestDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
-        userApplicationService.deleteAddress(userId, addressId);
+        userApplicationService.deleteAddress(userId, request.getAddressId());
     }
 
     @Override
-    public void setDefaultAddress(Long addressId) {
+    public void setDefaultAddress(AddressIdRequestDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
-        userApplicationService.setDefaultAddress(userId, addressId);
+        userApplicationService.setDefaultAddress(userId, request.getAddressId());
     }
 
     // ===== 内部查询接口：显式传 userId =====

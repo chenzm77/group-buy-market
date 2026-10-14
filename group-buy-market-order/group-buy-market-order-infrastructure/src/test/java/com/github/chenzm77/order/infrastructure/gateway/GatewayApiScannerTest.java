@@ -1,6 +1,7 @@
 package com.github.chenzm77.order.infrastructure.gateway;
 
 import com.github.chenzm77.common.gateway.*;
+import com.github.chenzm77.gateway.GatewayApiScanner;
 import com.github.chenzm77.order.api.IOrderService;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.ServiceConfig;

@@ -16,6 +16,7 @@ public enum ResponseCode {
     ORDER_STATUS_INVALID("4003", "订单状态非法", ErrorCategory.CONFLICT),
     ALIPAY_VERIFY_FAILED("4004", "支付宝回调验签失败", ErrorCategory.FORBIDDEN),
     AMOUNT_NOT_MATCH("4005", "支付金额不匹配", ErrorCategory.CONFLICT),
+    PAYMENT_ACCESS_DENIED("4007", "无权访问该支付单", ErrorCategory.FORBIDDEN),
     CHANNEL_CALL_FAILED("4006", "支付渠道调用失败", ErrorCategory.UNAVAILABLE),
 
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常", ErrorCategory.INTERNAL),

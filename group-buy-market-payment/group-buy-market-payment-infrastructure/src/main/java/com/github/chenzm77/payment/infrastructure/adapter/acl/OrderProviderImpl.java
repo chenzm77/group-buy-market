@@ -5,6 +5,7 @@ import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.payment.domain.acl.OrderProvider;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcContext;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,8 +16,21 @@ public class OrderProviderImpl implements OrderProvider {
 
     @Override
     public OrderInfo getOrderInfo(Long orderId) {
-        OrderDTO data = orderService.queryOrder(
-                QueryOrderRequestDTO.builder().orderId(orderId).build());
+        String userId = RpcContext.getServerAttachment().getAttachment("x-gbm-user-id");
+        String previous = RpcContext.getClientAttachment().getAttachment("x-gbm-user-id");
+        OrderDTO data;
+        try {
+            if (userId != null) {
+                RpcContext.getClientAttachment().setAttachment("x-gbm-user-id", userId);
+            }
+            data = orderService.queryOrder(QueryOrderRequestDTO.builder().orderId(orderId).build());
+        } finally {
+            if (previous == null) {
+                RpcContext.getClientAttachment().removeAttachment("x-gbm-user-id");
+            } else {
+                RpcContext.getClientAttachment().setAttachment("x-gbm-user-id", previous);
+            }
+        }
         return OrderInfo.builder()
                 .orderId(data.getOrderId())
                 .userId(data.getUserId())

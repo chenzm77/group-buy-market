@@ -24,6 +24,7 @@ public class RefundServiceRpc implements IRefundService {
 
     @Override
     public void approveRefund(ApproveRefundCommandDTO request) {
+        request.setApproveUserId(rpcUserContext.getUserIdRequired());
         refundApplicationService.approveRefund(request);
     }
 
@@ -34,7 +35,7 @@ public class RefundServiceRpc implements IRefundService {
 
     @Override
     public void shipRefundGoods(ShipRefundGoodsCommandDTO request) {
-        refundApplicationService.shipRefundGoods(request);
+        refundApplicationService.shipRefundGoods(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override
@@ -44,6 +45,6 @@ public class RefundServiceRpc implements IRefundService {
 
     @Override
     public RefundDTO queryRefund(QueryRefundRequestDTO request) {
-        return refundApplicationService.queryRefund(request);
+        return refundApplicationService.queryRefund(request, rpcUserContext.getUserIdRequired());
     }
 }

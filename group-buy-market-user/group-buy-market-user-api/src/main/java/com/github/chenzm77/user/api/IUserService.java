@@ -1,6 +1,9 @@
 package com.github.chenzm77.user.api;
 
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayAccess;
+import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
 import com.github.chenzm77.user.api.dto.*;
 
@@ -15,19 +18,26 @@ public interface IUserService {
 
     // ===== 当前用户接口（userId 来自 RpcContext）=====
 
+    @GatewayApi(path = "/api/users/profile", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
     UserResponseDTO getProfile() throws AppException;
 
+    @GatewayApi(path = "/api/users/profile", method = GatewayHttpMethod.PATCH, access = GatewayAccess.LOGIN)
     void updateProfile(UpdateProfileRequestDTO request) throws AppException;
 
+    @GatewayApi(path = "/api/users/addresses", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
     List<AddressResponseDTO> listAddresses() throws AppException;
 
+    @GatewayApi(path = "/api/users/addresses", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     AddressResponseDTO addAddress(AddAddressRequestDTO request) throws AppException;
 
-    void updateAddress(Long addressId, UpdateAddressRequestDTO request) throws AppException;
+    @GatewayApi(path = "/api/users/addresses/update", method = GatewayHttpMethod.PUT, access = GatewayAccess.LOGIN)
+    void updateAddress(UpdateAddressRequestDTO request) throws AppException;
 
-    void deleteAddress(Long addressId) throws AppException;
+    @GatewayApi(path = "/api/users/addresses/delete", method = GatewayHttpMethod.DELETE, access = GatewayAccess.LOGIN)
+    void deleteAddress(AddressIdRequestDTO request) throws AppException;
 
-    void setDefaultAddress(Long addressId) throws AppException;
+    @GatewayApi(path = "/api/users/addresses/default", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
+    void setDefaultAddress(AddressIdRequestDTO request) throws AppException;
 
     // ===== 内部查询接口（显式传 userId）=====
 

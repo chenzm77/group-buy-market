@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.infrastructure.gateway;
+package com.github.chenzm77.gateway;
 
 import com.github.chenzm77.common.gateway.GatewayApi;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;

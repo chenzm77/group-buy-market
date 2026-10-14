@@ -1,6 +1,9 @@
 package com.github.chenzm77.marketing.api;
 
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayAccess;
+import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
 import com.github.chenzm77.marketing.api.dto.*;
 
@@ -26,5 +29,6 @@ public interface IMarketingService {
     CouponReservationDTO queryOrderCouponReservation(Long orderId) throws AppException;
 
     /** 抽奖（同步，requestId 幂等） */
+    @GatewayApi(path = "/api/marketing/draw", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     DrawResponseDTO draw(DrawRequestDTO request) throws AppException;
 }

@@ -11,6 +11,7 @@
     <artifactId>group-buy-market-user-infrastructure</artifactId>
 
     <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-gateway-support</artifactId></dependency>
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
             <artifactId>mybatis-spring-boot-starter</artifactId>

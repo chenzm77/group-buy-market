@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market</artifactId><version>1.0-SNAPSHOT</version><relativePath>../pom.xml</relativePath></parent>
+    <artifactId>group-buy-market-gateway-support</artifactId>
+    <description>可复用的网关接口目录扫描和发布设施，普通 JAR，不是网关服务。</description>
+    <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-common</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter</artifactId></dependency>
+        <dependency><groupId>org.apache.dubbo</groupId><artifactId>dubbo-spring-boot-starter</artifactId></dependency>
+        <dependency><groupId>com.alibaba.nacos</groupId><artifactId>nacos-client</artifactId></dependency>
+        <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+        <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-auth-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-user-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-goods-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-inventory-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-marketing-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-order-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-payment-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-refund-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-search-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-media-api</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    </dependencies>
+</project>

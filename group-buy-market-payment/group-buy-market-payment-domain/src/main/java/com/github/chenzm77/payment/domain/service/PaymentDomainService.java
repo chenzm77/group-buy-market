@@ -11,6 +11,9 @@ public interface PaymentDomainService {
 
     PaymentOrder getByPaymentNo(String paymentNo);
 
+    /** 当前用户查询支付单，校验关联订单归属。 */
+    PaymentOrder getUserPayment(Long orderId, String paymentNo, Long userId);
+
     /** 创建支付单 + 调用支付宝 pagePay + 标记 PAYING */
     PaymentOrder createPayment(Long orderId, String channel, Long userId);
 

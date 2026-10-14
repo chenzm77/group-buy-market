@@ -30,7 +30,7 @@ public class PaymentServiceRpc implements IPaymentService {
 
     @Override
     public PaymentDTO queryPayment(QueryPaymentRequestDTO request) {
-        return paymentApplicationService.queryPayment(request);
+        return paymentApplicationService.queryPayment(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override

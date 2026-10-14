@@ -45,6 +45,21 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
     }
 
     @Override
+    public PaymentOrder getUserPayment(Long orderId, String paymentNo, Long userId) {
+        PaymentOrder payment = paymentNo != null ? getByPaymentNo(paymentNo) : getByOrderId(orderId);
+        if (payment == null) {
+            throw new AppException(ResponseCode.PAYMENT_NOT_FOUND.getCode(),
+                    ResponseCode.PAYMENT_NOT_FOUND.getInfo(), ResponseCode.PAYMENT_NOT_FOUND.getCategory());
+        }
+        OrderProvider.OrderInfo order = orderProvider.getOrderInfo(payment.getOrderId());
+        if (userId == null || !userId.equals(order.getUserId())) {
+            throw new AppException(ResponseCode.PAYMENT_ACCESS_DENIED.getCode(),
+                    ResponseCode.PAYMENT_ACCESS_DENIED.getInfo(), ResponseCode.PAYMENT_ACCESS_DENIED.getCategory());
+        }
+        return payment;
+    }
+
+    @Override
     public PaymentOrder createPayment(Long orderId, String channel, Long userId) {
         // 1. 校验订单
         OrderProvider.OrderInfo orderInfo = orderProvider.getOrderInfo(orderId);

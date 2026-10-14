@@ -93,7 +93,7 @@ bash ./deploy/nacos/init-nacos.sh
 
 外部平台密钥和密码不会以明文写入这些 YAML。配置中只保存 `${ENV_NAME:default}` 占位符，真实值后续由服务进程的环境变量提供。
 
-例外是 `configs/gateway/` 下的服务接口清单：初始空占位由初始化器导入，随后由服务启动扫描器生成并维护，不在 Web 控制台手改路由或权限。当前仅接入 Order，完整机制和启动步骤见 [网关接口目录说明](GATEWAY-API.md)。普通配置与 Sentinel 的运行期管理方式不变。
+例外是 `configs/gateway/` 下的服务接口清单：初始空占位由初始化器导入，随后由服务启动扫描器生成并维护，不在 Web 控制台手改路由或权限。十二个服务均已接入，Inventory 与 Groupbuy 保留纯内部 RPC，发布有效空清单。完整机制、46 条路由和启动步骤见 [网关接口目录说明](GATEWAY-API.md)。已有 Nacos 总目录需同步新增 DataId；默认跳过已有项的初始化不会更新总目录。普通配置与 Sentinel 的运行期管理方式不变。
 
 ## Sentinel：两处本地保护
 

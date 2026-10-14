@@ -12,6 +12,7 @@ public enum ResponseCode {
     SYSTEM_ERROR("0001", "系统异常", ErrorCategory.INTERNAL),
     INVALID_PARAMETER("0002", "参数非法", ErrorCategory.INVALID_ARGUMENT),
     REFUND_NOT_FOUND("5001", "退单不存在", ErrorCategory.NOT_FOUND),
+    REFUND_ACCESS_DENIED("5003", "无权访问该退单或订单", ErrorCategory.FORBIDDEN),
     REFUND_STATUS_INVALID("5002", "退单状态不合法", ErrorCategory.CONFLICT),
 
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常", ErrorCategory.INTERNAL),

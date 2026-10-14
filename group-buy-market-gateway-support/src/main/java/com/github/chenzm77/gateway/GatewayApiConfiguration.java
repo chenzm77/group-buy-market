@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.infrastructure.gateway;
+package com.github.chenzm77.gateway;
 
 import com.alibaba.nacos.api.NacosFactory;
 import com.alibaba.nacos.api.PropertyKeyConst;

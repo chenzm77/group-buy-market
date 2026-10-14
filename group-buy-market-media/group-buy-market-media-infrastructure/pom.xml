@@ -9,6 +9,7 @@
     </parent>
     <artifactId>group-buy-market-media-infrastructure</artifactId>
     <dependencies>
+        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-gateway-support</artifactId></dependency>
         <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-media-domain</artifactId>

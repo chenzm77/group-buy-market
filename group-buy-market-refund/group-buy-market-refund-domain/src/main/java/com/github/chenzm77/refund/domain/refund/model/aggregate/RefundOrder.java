@@ -83,6 +83,14 @@ public class RefundOrder implements Serializable {
         touch();
     }
 
+    /** 订单资源的用户归属检查，不允许仅凭 refundId 操作他人的退单。 */
+    public void assertOwner(Long currentUserId) {
+        if (currentUserId == null || !currentUserId.equals(userId)) {
+            throw new AppException(ResponseCode.REFUND_ACCESS_DENIED.getCode(),
+                    ResponseCode.REFUND_ACCESS_DENIED.getInfo(), ResponseCode.REFUND_ACCESS_DENIED.getCategory());
+        }
+    }
+
     public boolean isApplied() { return Constants.RefundStatus.APPLIED.equals(this.status); }
     public boolean isSuccess() { return Constants.RefundStatus.SUCCESS.equals(this.status); }
 

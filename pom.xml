@@ -17,6 +17,7 @@
     <packaging>pom</packaging>
     <modules>
         <module>group-buy-market-common</module>
+        <module>group-buy-market-gateway-support</module>
         <module>group-buy-market-user</module>
         <module>group-buy-market-auth</module>
         <module>group-buy-market-goods</module>
@@ -52,6 +53,7 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-gateway-support</artifactId><version>${project.version}</version></dependency>
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-common</artifactId>

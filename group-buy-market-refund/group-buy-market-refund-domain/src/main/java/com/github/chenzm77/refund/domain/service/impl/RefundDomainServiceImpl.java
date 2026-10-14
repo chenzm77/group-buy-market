@@ -1,6 +1,7 @@
 package com.github.chenzm77.refund.domain.service.impl;
 
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
+import com.github.chenzm77.refund.domain.acl.OrderProvider;
 import com.github.chenzm77.refund.domain.refund.repository.RefundOrderRepository;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
@@ -15,6 +16,16 @@ public class RefundDomainServiceImpl implements RefundDomainService {
 
     @Resource
     private RefundOrderRepository refundOrderRepository;
+    @Resource
+    private OrderProvider orderProvider;
+
+    @Override
+    public RefundOrder applyForUser(Long orderId, Long userId, String reason) {
+        orderProvider.assertOrderOwner(orderId, userId);
+        RefundOrder order = apply(orderId, userId, reason);
+        order.assertOwner(userId);
+        return order;
+    }
 
     @Override
     public RefundOrder apply(Long orderId, Long userId, String reason) {
@@ -43,8 +54,8 @@ public class RefundDomainServiceImpl implements RefundDomainService {
     }
 
     @Override
-    public RefundOrder shipGoods(Long refundId, String refundNo, String logisticsCompany, String logisticsNo) {
-        RefundOrder o = get(refundId, refundNo);
+    public RefundOrder shipGoods(Long refundId, String refundNo, String logisticsCompany, String logisticsNo, Long userId) {
+        RefundOrder o = getForUser(refundId, refundNo, userId);
         o.shipGoods(logisticsCompany, logisticsNo);
         refundOrderRepository.update(o);
         return o;
@@ -90,6 +101,13 @@ public class RefundDomainServiceImpl implements RefundDomainService {
     @Override
     public RefundOrder findByOrderId(Long orderId) {
         return refundOrderRepository.findByOrderId(orderId);
+    }
+
+    @Override
+    public RefundOrder getForUser(Long refundId, String refundNo, Long userId) {
+        RefundOrder order = get(refundId, refundNo);
+        order.assertOwner(userId);
+        return order;
     }
 
 }

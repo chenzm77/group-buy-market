@@ -23,7 +23,7 @@ public class RefundApplicationService {
 
     @Transactional
     public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request, Long userId) {
-        RefundOrder o = refundDomainService.apply(request.getOrderId(), userId, request.getReason());
+        RefundOrder o = refundDomainService.applyForUser(request.getOrderId(), userId, request.getReason());
         domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPLIED,
                 new RefundAppliedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()));
         return ApplyRefundResponseDTO.builder().refundId(o.getId()).refundNo(o.getRefundNo()).status(o.getStatus()).build();
@@ -44,9 +44,9 @@ public class RefundApplicationService {
     }
 
     @Transactional
-    public void shipRefundGoods(ShipRefundGoodsCommandDTO request) {
+    public void shipRefundGoods(ShipRefundGoodsCommandDTO request, Long userId) {
         refundDomainService.shipGoods(request.getRefundId(), request.getRefundNo(),
-                request.getReturnLogisticsCompany(), request.getReturnLogisticsNo());
+                request.getReturnLogisticsCompany(), request.getReturnLogisticsNo(), userId);
     }
 
     @Transactional
@@ -84,8 +84,8 @@ public class RefundApplicationService {
                         approved.getRefundNo(), approved.getOrderId(), approved.getReason()));
     }
 
-    public RefundDTO queryRefund(QueryRefundRequestDTO request) {
-        RefundOrder o = refundDomainService.get(request.getRefundId(), request.getRefundNo());
+    public RefundDTO queryRefund(QueryRefundRequestDTO request, Long userId) {
+        RefundOrder o = refundDomainService.getForUser(request.getRefundId(), request.getRefundNo(), userId);
         return RefundDTO.builder().id(o.getId()).refundNo(o.getRefundNo()).orderId(o.getOrderId()).userId(o.getUserId())
                 .reason(o.getReason()).status(o.getStatus()).approveUserId(o.getApproveUserId())
                 .approveTime(o.getApproveTime()).rejectReason(o.getRejectReason()).failReason(o.getFailReason())

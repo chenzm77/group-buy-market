@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.refund")
-@EnableDubbo
+@EnableDubbo(scanBasePackages = "com.github.chenzm77.refund.trigger.rpc")
 public class Application {
     public static void main(String[] args) {
         // 全项目使用 Dubbo 3；关闭旧版泛化异常兼容包装，保留公共 AppException 字段。

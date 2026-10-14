@@ -1,3 +1,15 @@
+gateway-api:
+  enabled: ${GATEWAY_API_ENABLED:true}
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+    namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
+    group: ${NACOS_GROUP:GROUP_BUY_MARKET}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+    timeout-ms: 3000
+    max-attempts: 3
+    retry-interval-ms: 200
+
 sentinel:
   enabled: ${SENTINEL_ENABLED:true}
   nacos:

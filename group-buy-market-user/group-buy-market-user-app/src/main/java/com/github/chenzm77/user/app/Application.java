@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.user")
-@EnableDubbo
+@EnableDubbo(scanBasePackages = "com.github.chenzm77.user.trigger.rpc")
 public class Application {
 
     public static void main(String[] args) {
