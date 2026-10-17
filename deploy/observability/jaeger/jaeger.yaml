@@ -1,0 +1,34 @@
+# Jaeger 2.x local pilot, based on the official 2.22.0 all-in-one configuration.
+# Memory storage: bounded, non-persistent; restarting Jaeger loses these traces.
+extensions:
+  jaeger_storage:
+    backends:
+      pilot:
+        memory:
+          max_traces: 10000
+  jaeger_query:
+    storage:
+      traces: pilot
+    http:
+      endpoint: 127.0.0.1:16686
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  batch: {}
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: pilot
+
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
