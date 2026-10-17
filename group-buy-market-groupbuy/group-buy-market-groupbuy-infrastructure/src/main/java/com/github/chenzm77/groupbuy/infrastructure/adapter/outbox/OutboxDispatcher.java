@@ -41,6 +41,7 @@ public class OutboxDispatcher {
         long delay = po.getDeliverAt() == null ? 0 : Math.max(0, po.getDeliverAt() - now);
         if (delay > MAX_DELAY_SECONDS) {
             repository.markRetry(po.getMessageId(), now + 300, "deliver_at exceeds RocketMQ max delay");
+            log.debug("event=groupbuy.outbox.delivery_deferred messageId={}", po.getMessageId());
             return;
         }
         Message<String> message = MessageBuilder.withPayload(po.getPayloadJson())
@@ -56,6 +57,7 @@ public class OutboxDispatcher {
                 : rocketMQTemplate.syncSend(destination, message, 3000, level);
         if (result == null) throw new IllegalStateException("RocketMQ returned null SendResult");
         repository.markSent(po.getMessageId());
+        log.debug("event=groupbuy.outbox.sent messageId={} topic={} tag={}", po.getMessageId(), po.getTopic(), po.getTag());
     }
 
     private long backoff(Integer retry) {

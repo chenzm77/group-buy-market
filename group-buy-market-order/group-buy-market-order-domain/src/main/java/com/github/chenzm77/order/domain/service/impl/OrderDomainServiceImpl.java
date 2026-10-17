@@ -7,6 +7,7 @@ import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransi
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -22,6 +23,7 @@ import java.util.Set;
  *   3) 当前状态未来可由前序消息推进，或 CAS 并发失败：抛异常，交给 RocketMQ 重试。
  * 履约/退款采用单调投影（后继事实证明前继已发生），不依赖 Broker 顺序，乱序不丢失、不倒退。
  */
+@Slf4j
 @Service
 public class OrderDomainServiceImpl implements OrderDomainService {
 
@@ -77,6 +79,7 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     @Override
     public Order getOrder(Long orderId) {
         Order order = orderRepository.findById(orderId);
+        log.debug("event=order.queried orderId={} found={}", orderId, order != null);
         if (order == null)
             throw new AppException(
                     ResponseCode.ORDER_NOT_FOUND.getCode(),
@@ -97,6 +100,7 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         Order order = getOrder(orderId);
         order.assertOwner(userId);
         if (Constants.OrderStatus.CANCELLED.equals(order.getStatus())) {
+            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
             return OrderStateTransition.noChange(order);
         }
         if (!Constants.OrderStatus.CREATED.equals(order.getStatus())) {
@@ -108,10 +112,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         int updated = orderRepository.casUpdateStatus(orderId,
                 Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
         if (updated == 1) {
+            log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.CANCELLED);
             return OrderStateTransition.changed(orderRepository.findById(orderId));
         }
         Order latest = orderRepository.findById(orderId);
         if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
+            log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
             return OrderStateTransition.noChange(latest);
         }
         throw new AppException(
@@ -126,6 +132,7 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         String status = order.getStatus();
         if (PAID_OR_AFTER.contains(status)) {
             // 已支付成功或更后：重复消息 no-op
+            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
             return OrderStateTransition.noChange(order);
         }
         if (Constants.OrderStatus.CANCELLED.equals(status)
@@ -145,10 +152,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         String target = order.isGroupBuy() ? Constants.OrderStatus.WAIT_GROUP : Constants.OrderStatus.WAIT_SHIP;
         int updated = orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, target);
         if (updated == 1) {
+            log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), target);
             return OrderStateTransition.changed(orderRepository.findById(orderId));
         }
         Order latest = orderRepository.findById(orderId);
         if (PAID_OR_AFTER.contains(latest.getStatus())) {
+            log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
             return OrderStateTransition.noChange(latest);
         }
         throw new AppException(
@@ -162,16 +171,19 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         Order order = getOrder(orderId);
         String status = order.getStatus();
         if (WAIT_SHIP_OR_AFTER.contains(status)) {
+            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
             return OrderStateTransition.noChange(order);
         }
         if (Constants.OrderStatus.WAIT_GROUP.equals(status)) {
             int updated = orderRepository.casUpdateStatus(orderId,
                     Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.WAIT_SHIP);
             if (updated == 1) {
+                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.WAIT_SHIP);
                 return OrderStateTransition.changed(orderRepository.findById(orderId));
             }
             Order latest = orderRepository.findById(orderId);
             if (WAIT_SHIP_OR_AFTER.contains(latest.getStatus())) {
+                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
                 return OrderStateTransition.noChange(latest);
             }
             throw new AppException(
@@ -194,10 +206,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             int updated = orderRepository.casUpdateStatus(orderId,
                     Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
             if (updated == 1) {
+                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.CANCELLED);
                 return OrderStateTransition.changed(orderRepository.findById(orderId));
             }
             Order latest = orderRepository.findById(orderId);
             if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
+                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
                 return OrderStateTransition.noChange(latest);
             }
             throw new AppException(
@@ -209,10 +223,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             int updated = orderRepository.casUpdateStatus(orderId,
                     Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.REFUNDING);
             if (updated == 1) {
+                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.REFUNDING);
                 return OrderStateTransition.changed(orderRepository.findById(orderId));
             }
             Order latest = orderRepository.findById(orderId);
             if (PAID_OR_AFTER.contains(latest.getStatus())) {
+                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
                 return OrderStateTransition.noChange(latest);
             }
             throw new AppException(
@@ -221,6 +237,7 @@ public class OrderDomainServiceImpl implements OrderDomainService {
                     ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
         // 其他状态（已取消/已发货等）：无副作用，no-op
+        log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
         return OrderStateTransition.noChange(order);
     }
 
@@ -280,9 +297,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
                                           String toStatus, Set<String> noOpStatuses) {
         Order order = getOrder(orderId);
         if (noOpStatuses.contains(order.getStatus())) {
+            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
             return OrderStateTransition.noChange(order);
         }
         if (!fromStatuses.contains(order.getStatus())) {
+            log.warn("event=order.state_change.not_ready orderId={} currentStatus={} targetStatus={}",
+                    orderId, order.getStatus(), toStatus);
             throw new AppException(
                     ResponseCode.ORDER_STATUS_INVALID.getCode(),
                     "状态不可推进: " + order.getStatus(),
@@ -290,10 +310,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         }
         int updated = orderRepository.casUpdateStatusIn(orderId, fromStatuses, toStatus);
         if (updated == 1) {
+            log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), toStatus);
             return OrderStateTransition.changed(orderRepository.findById(orderId));
         }
         Order latest = orderRepository.findById(orderId);
         if (noOpStatuses.contains(latest.getStatus()) || toStatus.equals(latest.getStatus())) {
+            log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
             return OrderStateTransition.noChange(latest);
         }
         throw new AppException(

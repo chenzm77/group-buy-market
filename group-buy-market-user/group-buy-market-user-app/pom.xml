@@ -19,19 +19,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
-        <!-- 仅 User 试点：普通日志异步直写 ES，不改变其他服务的依赖。 -->
+        <!-- 普通日志异步直写 ES；版本和无用编码器排除项由根 POM 统一管理。 -->
         <dependency>
             <groupId>com.agido</groupId>
             <artifactId>logback-elasticsearch-appender</artifactId>
-            <version>4.0.0</version>
             <scope>runtime</scope>
-            <exclusions>
-                <!-- 普通 ElasticsearchAppender 不使用 StructuredArgs 扩展，避免引入无用编码器。 -->
-                <exclusion>
-                    <groupId>net.logstash.logback</groupId>
-                    <artifactId>logstash-logback-encoder</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.github.chenzm77</groupId>

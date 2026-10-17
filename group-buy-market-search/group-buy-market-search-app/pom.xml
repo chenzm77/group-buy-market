@@ -49,5 +49,10 @@
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-spring-boot-starter</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.agido</groupId>
+            <artifactId>logback-elasticsearch-appender</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 </project>

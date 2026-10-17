@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <springProperty scope="context" name="SERVICE_NAME" source="spring.application.name"
+                    defaultValue="group-buy-market-order"/>
+    <springProperty scope="context" name="APP_ENV" source="logging.elasticsearch.environment" defaultValue="dev"/>
+    <springProperty scope="context" name="ES_LOG_URL" source="logging.elasticsearch.url"
+                    defaultValue="http://127.0.0.1:9200/_bulk"/>
+    <springProperty scope="context" name="ES_LOG_USERNAME" source="logging.elasticsearch.username" defaultValue=""/>
+    <springProperty scope="context" name="ES_LOG_PASSWORD" source="logging.elasticsearch.password" defaultValue=""/>
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [traceId=%X{trace_id} spanId=%X{span_id}] - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 显式启用 es-logs profile 才连接 ES；本地普通开发仍只有控制台。 -->
+    <springProfile name="es-logs">
+        <appender name="ELASTIC" class="com.agido.logback.elasticsearch.ElasticsearchAppender">
+            <url>${ES_LOG_URL}</url>
+            <!-- 统一使用 UTC 日期，避免不同实例时区不同而写进不同日索引。 -->
+            <index>gbm-app-logs-%date{yyyy.MM.dd,UTC}</index>
+            <operation>index</operation>
+            <timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSSXXX</timestampFormat>
+            <!-- 不设置 type：ES 8 已移除 mapping type。本组件自己负责异步，不再套 AsyncAppender。 -->
+            <connectTimeout>1000</connectTimeout>
+            <readTimeout>2000</readTimeout>
+            <shutdownTimeout>3000</shutdownTimeout>
+            <sleepTime>250</sleepTime>
+            <maxBatchSize>100</maxBatchSize>
+            <maxQueueSize>1048576</maxQueueSize>
+            <maxRetries>2</maxRetries>
+            <maxMessageSize>16384</maxMessageSize>
+            <includeCallerData>false</includeCallerData>
+            <rawJsonMessage>false</rawJsonMessage>
+            <!-- 只按下面的白名单提取 MDC，避免任意上下文覆盖公共字段或泄露敏感信息。 -->
+            <includeMdc>false</includeMdc>
+            <includeKvp>false</includeKvp>
+            <errorsToStderr>true</errorsToStderr>
+            <logsToStderr>false</logsToStderr>
+
+            <authentication class="com.agido.logback.elasticsearch.config.BasicAuthentication">
+                <username>${ES_LOG_USERNAME}</username>
+                <password>${ES_LOG_PASSWORD}</password>
+            </authentication>
+            <headers>
+                <header>
+                    <name>Content-Type</name>
+                    <value>application/x-ndjson</value>
+                </header>
+            </headers>
+            <!-- @timestamp / message 由组件生成，其余字段对齐 deploy/elasticsearch 的公共日志模板。 -->
+            <properties>
+                <esProperty><name>serviceName</name><value>${SERVICE_NAME}</value></esProperty>
+                <esProperty><name>environment</name><value>${APP_ENV}</value></esProperty>
+                <esProperty><name>level</name><value>%level</value></esProperty>
+                <esProperty><name>logger_name</name><value>%logger</value></esProperty>
+                <esProperty><name>thread_name</name><value>%thread</value></esProperty>
+                <esProperty><name>stack_trace</name><value>%ex</value></esProperty>
+                <!-- Agent 为日志事件关联当前 Span；ES 字段名保持不变，只映射 OTel 的 MDC 键。 -->
+                <esProperty><name>traceId</name><value>%X{trace_id}</value></esProperty>
+                <esProperty><name>spanId</name><value>%X{span_id}</value></esProperty>
+                <esProperty><name>requestId</name><value>%X{requestId}</value></esProperty>
+                <esProperty><name>orderId</name><value>%X{orderId}</value></esProperty>
+                <esProperty><name>userId</name><value>%X{userId}</value></esProperty>
+            </properties>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="STDOUT"/>
+            <appender-ref ref="ELASTIC"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!es-logs">
+        <root level="INFO">
+            <appender-ref ref="STDOUT"/>
+        </root>
+    </springProfile>
+
+</configuration>

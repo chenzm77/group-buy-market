@@ -40,8 +40,7 @@ public class UserServiceProfileProvider implements UserProfileProvider {
         try {
             return toPrincipal(userService.createUserByPhone(phoneNumber.getValue()));
         } catch (Exception e) {
-            log.warn("createByPhone failed, retry findByPhone, phone={}, error={}",
-                    phoneNumber.getValue(), e.getMessage());
+            log.warn("event=auth.user_creation.retry_lookup exceptionType={}", e.getClass().getSimpleName());
             UserPrincipal retry = findByPhone(phoneNumber);
             if (retry != null) return retry;
             throw new AppException(

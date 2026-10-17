@@ -37,6 +37,7 @@ import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class GoodsApplicationService {
 
@@ -63,11 +65,13 @@ public class GoodsApplicationService {
 
     public ProductDetailDTO queryProductDetail(Long userId, Long spuId) {
         GoodsDomainService.ProductDetailResult result = goodsDomainService.queryProductDetail(userId, spuId);
+        log.debug("event=goods.detail.queried spuId={} userId={}", spuId, userId);
         return toDetailDTO(result);
     }
 
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(Long spuId) {
         ProductIndexSnapshot snap = goodsDomainService.queryProductIndexSnapshot(spuId);
+        log.debug("event=goods.index_snapshot.queried spuId={}", spuId);
         return ProductIndexSnapshotDTO.builder()
                 .spuId(snap.getSpuId()).name(snap.getName()).tags(snap.getTags())
                 .mainImage(snap.getMainImage()).status(snap.getStatus()).createTime(snap.getCreateTime())
@@ -186,6 +190,7 @@ public class GoodsApplicationService {
         // 配置可被连续修改，因此不设置逻辑 dedupKey；每次真实提交都必须触发一次重建。
         integrationMessagePublisher.publish(Constants.MqTopic.GOODS_EVENT, Constants.MqTag.PRODUCT_CHANGED,
                 event, String.valueOf(spuId), null, String.valueOf(spuId));
+        log.info("event=goods.configuration_change.staged spuId={} changeType={}", spuId, changeType);
     }
 
     private Spu toCreateSpu(CreateSpuCommandDTO request) {

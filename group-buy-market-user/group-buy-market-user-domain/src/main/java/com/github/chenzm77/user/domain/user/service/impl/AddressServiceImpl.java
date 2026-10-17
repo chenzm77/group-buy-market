@@ -8,11 +8,13 @@ import com.github.chenzm77.user.domain.user.service.IAddressService;
 import com.github.chenzm77.user.types.common.Constants;
 import com.github.chenzm77.user.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
 import java.util.List;
 
+@Slf4j
 @Service
 public class AddressServiceImpl implements IAddressService {
 
@@ -31,7 +33,10 @@ public class AddressServiceImpl implements IAddressService {
                     ResponseCode.USER_NOT_FOUND.getInfo(),
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
-        return addressRepository.queryByUserId(userId);
+        List<AddressEntity> addresses = addressRepository.queryByUserId(userId);
+        log.debug("event=user.addresses.queried userId={} returnedCount={}",
+                userId, addresses == null ? 0 : addresses.size());
+        return addresses;
     }
 
     @Override
@@ -50,7 +55,13 @@ public class AddressServiceImpl implements IAddressService {
         } else {
             address.setIsDefault(Constants.AddressConst.NOT_DEFAULT);
         }
-        addressRepository.save(address);
+        boolean saved = addressRepository.save(address);
+        if (saved) {
+            log.info("event=user.address.created userId={} addressId={} isDefault={}",
+                    userId, address.getId(), address.getIsDefault());
+        } else {
+            log.warn("event=user.address.create_no_rows userId={} addressId={}", userId, address.getId());
+        }
         return address;
     }
 
@@ -66,7 +77,12 @@ public class AddressServiceImpl implements IAddressService {
         address.setId(addressId);
         address.setUserId(userId);
         address.setIsDefault(exist.getIsDefault());
-        addressRepository.update(address);
+        boolean updated = addressRepository.update(address);
+        if (updated) {
+            log.info("event=user.address.updated userId={} addressId={}", userId, addressId);
+        } else {
+            log.warn("event=user.address.update_no_rows userId={} addressId={}", userId, addressId);
+        }
     }
 
     @Override
@@ -78,7 +94,12 @@ public class AddressServiceImpl implements IAddressService {
                     ResponseCode.ADDRESS_NOT_FOUND.getInfo(),
                     ResponseCode.ADDRESS_NOT_FOUND.getCategory());
         }
-        addressRepository.delete(addressId, userId);
+        boolean deleted = addressRepository.delete(addressId, userId);
+        if (deleted) {
+            log.info("event=user.address.deleted userId={} addressId={}", userId, addressId);
+        } else {
+            log.warn("event=user.address.delete_no_rows userId={} addressId={}", userId, addressId);
+        }
     }
 
     @Override
@@ -91,6 +112,11 @@ public class AddressServiceImpl implements IAddressService {
                     ResponseCode.ADDRESS_NOT_FOUND.getCategory());
         }
         addressRepository.clearDefault(userId);
-        addressRepository.setDefault(addressId, userId);
+        boolean updated = addressRepository.setDefault(addressId, userId);
+        if (updated) {
+            log.info("event=user.address.default_set userId={} addressId={}", userId, addressId);
+        } else {
+            log.warn("event=user.address.default_no_rows userId={} addressId={}", userId, addressId);
+        }
     }
 }

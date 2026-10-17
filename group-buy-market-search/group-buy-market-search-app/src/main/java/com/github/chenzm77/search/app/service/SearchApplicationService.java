@@ -8,6 +8,7 @@ import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
 import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -15,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class SearchApplicationService {
 
@@ -75,6 +77,8 @@ public class SearchApplicationService {
                 }
             }
         } catch (Exception e) {
+            log.warn("event=search.coupon_price.fallback userId={} itemCount={} exceptionType={}",
+                    userId, items.size(), e.getClass().getSimpleName());
             // marketing 不可用降级：公共价
             for (ProductItemDTO item : items) {
                 item.setCouponAvailable(false);

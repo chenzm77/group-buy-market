@@ -39,6 +39,7 @@ public class OutboxDispatcher {
                 throw new IllegalStateException("RocketMQ returned null SendResult");
             }
             repository.markSent(messageId);
+            log.debug("event=goods.outbox.sent messageId={} topic={} tag={}", messageId, po.getTopic(), po.getTag());
         } catch (Exception e) {
             repository.markRetry(messageId,
                     Instant.now().getEpochSecond() + backoff(po.getRetryCount()), e.getMessage());

@@ -10,6 +10,10 @@
     <artifactId>group-buy-market-media-domain</artifactId>
     <dependencies>
         <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-media-types</artifactId>
         </dependency>

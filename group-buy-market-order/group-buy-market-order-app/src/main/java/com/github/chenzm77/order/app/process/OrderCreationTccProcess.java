@@ -80,6 +80,7 @@ public class OrderCreationTccProcess {
         OrderCreationProcessState process = processRepository.findByRequestId(normalized.getRequestId());
         if (process != null) {
             if (!process.assertSameUserAndFingerprint(userId, fingerprint)) {
+                log.warn("event=order.creation.idempotency_conflict orderId={} userId={}", process.getOrderId(), userId);
                 throw new AppException(
                         ResponseCode.IDEMPOTENCY_CONFLICT.getCode(),
                         "同一 requestId 携带不同业务参数",
@@ -101,6 +102,7 @@ public class OrderCreationTccProcess {
                         ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
             if (process.hasValidLease(now)) {
+                log.debug("event=order.creation.in_progress orderId={}", process.getOrderId());
                 throw new AppException(
                         ResponseCode.ORDER_CREATION_PROCESSING.getCode(),
                         "订单创建处理中，请稍后重试",
@@ -142,6 +144,7 @@ public class OrderCreationTccProcess {
         }
 
         Long orderId = process.getOrderId();
+        log.debug("event=order.creation.try.started orderId={} userId={}", orderId, userId);
         String stage = "VALIDATE";
         try {
             // ===== 顺序 Try =====
@@ -160,6 +163,7 @@ public class OrderCreationTccProcess {
                     orderId, normalized.getSpuId(), normalized.getActivityId(), invItems);
             stage = "LOCAL";
             assertInventoryTryResult(orderId, inventoryResult);
+            log.debug("event=order.creation.try.accepted orderId={} participant=inventory", orderId);
             markProgressOrThrow(orderId, ownerToken);
 
             Long teamId = null;
@@ -173,6 +177,7 @@ public class OrderCreationTccProcess {
                 stage = "LOCAL";
                 assertCouponTryResult(orderId, normalized.getUserCouponId(),
                         frozen.getCouponDiscountAmount(), couponResult);
+                log.debug("event=order.creation.try.accepted orderId={} participant=marketing", orderId);
                 markProgressOrThrow(orderId, ownerToken);
             }
             if (Constants.OrderType.GROUP_BUY.equals(normalized.getOrderType())) {
@@ -190,6 +195,7 @@ public class OrderCreationTccProcess {
                 }
                 teamId = gr.getTeamId();
                 teamMemberId = gr.getTeamMemberId();
+                log.debug("event=order.creation.try.accepted orderId={} participant=groupbuy", orderId);
                 markProgressOrThrow(orderId, ownerToken);
             }
 
@@ -214,6 +220,7 @@ public class OrderCreationTccProcess {
             stage = "COMMIT";
             txSupport.commitOrder(orderId, ownerToken, order, orderItems, teamId, teamMemberId,
                     Instant.now().getEpochSecond());
+            log.info("event=order.creation.committed orderId={} userId={}", orderId, userId);
 
             return CreateOrderResponseDTO.builder()
                     .orderId(orderId).orderNo(order.getOrderNo()).requestId(normalized.getRequestId())
@@ -221,6 +228,7 @@ public class OrderCreationTccProcess {
                     .build();
         } catch (AppException e) {
             if (isDefiniteTryRejection(stage, e)) {
+                log.info("event=order.creation.try.rejected orderId={} participant={} code={}", orderId, stage, e.getCode());
                 txSupport.abortByOwner(orderId, ownerToken, e.getCode(), e.getInfo(),
                         process.getOrderType(), process.getUserCouponId(), normalized.getActivityId(),
                         Instant.now().getEpochSecond());
@@ -274,6 +282,8 @@ public class OrderCreationTccProcess {
         try {
             processRepository.markProgress(orderId, ownerToken, Instant.now().getEpochSecond(), error.getMessage());
         } catch (Exception ignored) {
+            log.warn("event=order.creation.failure_record.failed orderId={} exceptionType={}",
+                    orderId, ignored.getClass().getSimpleName());
             // 保留原始错误，恢复任务仍可根据流程表收敛。
         }
         log.warn("order creation failure, keep TRYING. orderId={}", orderId, error);
@@ -314,6 +324,7 @@ public class OrderCreationTccProcess {
                     "订单创建数据不一致，请联系系统处理",
                     ResponseCode.SYSTEM_ERROR.getCategory());
         }
+        log.debug("event=order.creation.reused orderId={}", process.getOrderId());
         return CreateOrderResponseDTO.builder()
                 .orderId(process.getOrderId()).orderNo(order.getOrderNo()).requestId(process.getRequestId())
                 .orderType(process.getOrderType()).status(order.getStatus())

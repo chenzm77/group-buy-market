@@ -54,7 +54,9 @@ public class AuthDomainServiceImpl implements AuthDomainService {
                     ResponseCode.SYSTEM_ERROR.getInfo(),
                     ResponseCode.SYSTEM_ERROR.getCategory());
         }
-        return issueCredentials(userPrincipal);
+        IssuedCredentials credentials = issueCredentials(userPrincipal);
+        log.info("event=auth.login.completed userId={}", userPrincipal.getUserId());
+        return credentials;
     }
 
     @Override
@@ -67,6 +69,7 @@ public class AuthDomainServiceImpl implements AuthDomainService {
         }
         RefreshToken refreshToken = refreshTokenRepository.findById(refreshTokenId);
         if (refreshToken == null) {
+            log.debug("event=auth.refresh.rejected reason=token_missing_or_expired");
             throw new AppException(
                     ResponseCode.REFRESH_TOKEN_INVALID.getCode(),
                     ResponseCode.REFRESH_TOKEN_INVALID.getInfo(),
@@ -80,7 +83,9 @@ public class AuthDomainServiceImpl implements AuthDomainService {
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
         refreshTokenRepository.deleteById(refreshTokenId);
-        return issueCredentials(userPrincipal);
+        IssuedCredentials credentials = issueCredentials(userPrincipal);
+        log.info("event=auth.refresh.completed userId={}", userPrincipal.getUserId());
+        return credentials;
     }
 
     @Override
@@ -91,10 +96,13 @@ public class AuthDomainServiceImpl implements AuthDomainService {
         if (StringUtils.isNotBlank(refreshTokenId)) {
             refreshTokenRepository.deleteById(refreshTokenId);
         }
+        log.info("event=auth.logout.handled sessionProvided={} refreshTokenProvided={}",
+                StringUtils.isNotBlank(sessionId), StringUtils.isNotBlank(refreshTokenId));
     }
 
     private void checkCode(PhoneNumber phoneNumber, String code) {
         if (StringUtils.isBlank(code) || !smsVerifyProvider.checkVerifyCode(phoneNumber, code)) {
+            log.warn("event=auth.login.rejected reason=verification_failed");
             throw new AppException(
                     ResponseCode.VERIFY_CODE_ERROR.getCode(),
                     ResponseCode.VERIFY_CODE_ERROR.getInfo(),

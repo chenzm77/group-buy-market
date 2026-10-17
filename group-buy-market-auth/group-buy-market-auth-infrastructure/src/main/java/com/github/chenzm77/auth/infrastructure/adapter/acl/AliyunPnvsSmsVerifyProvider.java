@@ -45,26 +45,26 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
             SendSmsVerifyCodeResponse response = aliyunPnvsClient.sendSmsVerifyCodeWithOptions(request, new RuntimeOptions());
             SendSmsVerifyCodeResponseBody body = response == null ? null : response.getBody();
             if (body == null || !Boolean.TRUE.equals(body.getSuccess())) {
-                log.warn("PNVS send rejected, code={}, message={}, requestId={}",
+                log.warn("event=auth.sms.send.rejected code={} providerRequestId={}",
                         body == null ? null : body.getCode(),
-                        body == null ? null : body.getMessage(),
                         body == null ? null : body.getRequestId());
                 throw new AppException(
                         ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
                         ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
                         ResponseCode.VERIFY_CODE_SEND_ERROR.getCategory());
             }
-            log.info("PNVS send success, requestId={}", body.getRequestId());
+            log.info("event=auth.sms.send.accepted providerRequestId={}", body.getRequestId());
         } catch (AppException e) {
             throw e;
         } catch (TeaException e) {
-            log.warn("PNVS send business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
+            // SDK 异常文本可能包含手机号和请求参数，不将原文写入日志。
+            log.warn("event=auth.sms.send.failed exceptionType={}", e.getClass().getSimpleName());
             throw new AppException(
                     ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
                     ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
                     ResponseCode.VERIFY_CODE_SEND_ERROR.getCategory());
         } catch (Exception e) {
-            log.error("PNVS send system failed, phone={}", phoneNumber.getValue(), e);
+            log.error("event=auth.sms.send.error exceptionType={}", e.getClass().getSimpleName());
             throw new AppException(
                     ResponseCode.VERIFY_CODE_SEND_ERROR.getCode(),
                     ResponseCode.VERIFY_CODE_SEND_ERROR.getInfo(),
@@ -81,10 +81,10 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
             CheckSmsVerifyCodeResponse response = aliyunPnvsClient.checkSmsVerifyCodeWithOptions(request, new RuntimeOptions());
             return Boolean.TRUE.equals(response.getBody().getSuccess());
         } catch (TeaException e) {
-            log.warn("PNVS check business failed, phone={}, message={}", phoneNumber.getValue(), e.getMessage(), e);
+            log.warn("event=auth.sms.check.failed exceptionType={}", e.getClass().getSimpleName());
             return false;
         } catch (Exception e) {
-            log.error("PNVS check system failed, phone={}", phoneNumber.getValue(), e);
+            log.error("event=auth.sms.check.error exceptionType={}", e.getClass().getSimpleName());
             return false;
         }
     }

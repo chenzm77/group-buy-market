@@ -1,6 +1,6 @@
-# User 服务：Elasticsearch Appender 试点
+# User 服务：Elasticsearch Appender 接入说明
 
-这次只改 User，不推广其他服务，不引入 Kafka、Logstash、Filebeat，不新建生产代码类。
+User 最初作为试点，现已按相同机制推广到全部 12 个业务服务。全项目的开启方式、级别和敏感数据约定见 [项目日志说明](../deploy/logging/README.md)。不引入 Kafka、Logstash、Filebeat。
 
 ```text
 log.info / log.error
@@ -13,7 +13,7 @@ log.info / log.error
 
 ## 审核入口
 
-- `group-buy-market-user-app/pom.xml`：仅本服务增加 `com.agido:logback-elasticsearch-appender:4.0.0` 运行时依赖。
+- `group-buy-market-user-app/pom.xml`：引入 `com.agido:logback-elasticsearch-appender:4.0.0` 运行时依赖；版本和编码器排除项由根 POM 统一管理。
 - `group-buy-market-user-app/src/main/resources/logback-spring.xml`：唯一的日志装配入口，包含控制台和 ES Appender 配置。
 - 同目录 `application.yml`：ES 地址、账号、密码、环境名，以及正常退出时关闭日志组件的开关。
 - `deploy/nacos/configs/services/group-buy-market-user.yaml`：同步保存同一组启动配置，不包含实际密码。
@@ -55,7 +55,9 @@ ES 收到的文档类似：
   "environment": "dev",
   "level": "INFO",
   "logger_name": "com.github.chenzm77.user...",
-  "thread_name": "DubboServerHandler..."
+  "thread_name": "DubboServerHandler...",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "spanId": "00f067aa0ba902b7"
 }
 ```
 
@@ -63,9 +65,57 @@ ES 收到的文档类似：
 
 异常使用 `log.error("处理失败", exception)`，异常堆栈写入独立的 `stack_trace` 字段，JSON 会转义换行，不把堆栈拆成多条日志。
 
-只从 MDC 白名单提取 `traceId`、`spanId`、`requestId`、`orderId`、`userId`。当前不主动生成或传播这些标识；MDC 没值时就不输出字段。本次不实现链路追踪，也不修改业务日志埋点。普通日志正文仍需业务代码自己避免打印验证码、Token、密码等敏感信息。
+上例的 `traceId`、`spanId` 仅在日志事件有关联的有效追踪上下文时出现。配置只从 MDC 白名单提取追踪和业务标识，映射如下：
+
+| 日志事件的 MDC 键 | ES 文档字段 | 来源 |
+|---|---|---|
+| `trace_id` | `traceId` | OTel Agent 的 Logback 上下文关联 |
+| `span_id` | `spanId` | OTel Agent 的 Logback 上下文关联 |
+| `requestId` / `orderId` / `userId` | 同名字段 | 原有业务 MDC；OTel 不会自动替业务填写 |
+
+控制台同样读取 `%X{trace_id}`、`%X{span_id}`。没有追踪上下文时（例如部分启动日志），控制台的两个值为空，ES 文档省略两个字段，不伪造 ID，也不回退读取旧的 `traceId`、`spanId` MDC 键。
+
+本服务采用 Java Agent 接入：Agent 负责在日志事件中关联当前 Span，不需要业务代码手动 `MDC.put`，也不需要额外引入 OTel Logback 包装 Appender。现有 ElasticsearchAppender 继续负责日志投递。Agent 尚未加载、相关埋点被禁用或没有有效上下文时，仅修改 XML 不会自动产生追踪信息。
+
+日志仍直写 ES，不通过 OTLP 投递；后续 Agent 启动配置应设置 `OTEL_LOGS_EXPORTER=none`，避免额外开启另一条日志导出通道。该设置不等于关闭 Logback 的追踪上下文关联。
+
+公共日志模板已将 `traceId`、`spanId` 定义为 `keyword`，本次没有改变 ES 字段名称或类型，故不需要修改模板、重建索引或调整已有查询。本次只适配日志输出；完整的 Agent 启动与链路联调另行落实，不修改业务日志埋点。普通日志正文仍需业务代码自己避免打印验证码、Token、密码等敏感信息。
 
 ## 为什么这样配置
+
+### 业务日志放在哪里、用什么级别
+
+User 的业务结果日志放在处理业务的领域 Service 中，RPC、Application、Repository 不再逐层重复打印同一次成功。现有 RPC 异常 Filter 继续集中记录未知系统故障及原始异常堆栈；本次没有修改异常转换机制，也没有增加日志 AOP 或公共日志框架。
+
+| 级别 | 使用原则 | User 中的例子 |
+|---|---|---|
+| `TRACE` | 极细的内部诊断过程，通常关闭；不是“有 traceId 的日志” | 本轮不新增 |
+| `DEBUG` | 排障时才需要的查询摘要、正常分支细节 | 查询用户/地址、批量查询数量、创建用户时复用已有用户 |
+| `INFO` | 正常且值得追溯的业务状态变更 | 新建用户、修改资料、添加/修改/删除地址、设置默认地址 |
+| `WARN` | 异常迹象、恢复或兜底分支，尚不能简单当作一次系统崩溃 | 写入未影响任何记录、唯一键冲突但回查不到用户、已有的号段预取失败转同步获取 |
+| `ERROR` | 本次操作遭遇未处理的系统故障，需要排查 | 已有 RPC 异常 Filter 中的数据库等未知异常、框架/传输失败 |
+
+常规业务拒绝（用户不存在、地址不存在、会话过期等）不因为抛出了 `AppException` 就统一打印 ERROR。并发创建用户成功回查到已有用户，是正常收敛分支，记 DEBUG；原来这里直接打印手机号和数据库异常的 WARN 已删除，数据库重复键异常正文也可能含手机号。
+
+格式采用固定事件名加必要的标识，使用 SLF4J 占位符，不拼接整个 DTO/Entity：
+
+```java
+log.info("event=user.address.updated userId={} addressId={}", userId, addressId);
+```
+
+`traceId`、`spanId` 由日志配置和 Agent 关联，不在每条日志里手动重复拼接。手机号、收货人、地址详情、头像 URL、Token 和请求/响应全文不作为业务日志内容；批量操作只记录数量，不展开用户列表。未知系统故障仍需要堆栈，异常文本本身也可能包含敏感内容，因此不能把“没有直接打印 DTO”视为所有第三方异常都天然脱敏。[OWASP 日志建议](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+
+默认保持 INFO，查询 DEBUG 不会输出。排障时可通过 Spring Boot 参数仅打开本服务业务包：
+
+```text
+--logging.level.com.github.chenzm77.user=DEBUG
+```
+
+排查结束恢复 INFO，不必把所有框架和每条 SQL 都切到 DEBUG。耗时和调用层级优先看 Trace，不为每个方法增加“开始/结束”日志。
+
+日志只观察现有行为：Repository 返回 false 时记 WARN，不伪造成功日志，也不新增抛异常或改变原返回。它不是可靠审计流水，不保证与数据库事务原子一致；如果后续把操作包进更外层事务，提交前的日志也不能当作最终提交凭证。
+
+### Appender 参数
 
 | 配置 | 值 | 意义 |
 |---|---|---|
@@ -95,6 +145,8 @@ ES 收到的文档类似：
 
 上游构建基线是 Logback 1.6；我们保留现有 1.5，通过本项目的实际 XML/HTTP 测试验证本次用到的路径，不把未测试的全部扩展功能也宣称兼容。
 
-测试不依赖 MySQL、Nacos 或真实 ES，覆盖：默认只输出控制台、真实 Bulk JSON/日期索引/MDC 白名单、异常堆栈、Basic 认证、打印日志不等待 HTTP 响应、HTTP 200 中的逐条永久失败、ES 503 时空闲重试停止。真实 ES 的鉴权、模板和生命周期联调仍留到启动 ES 后验证。
+测试不依赖 MySQL、Nacos 或真实 ES，覆盖：默认只输出控制台、OTel MDC 键到控制台和 ES 的映射、旧追踪键不会被误用、无追踪上下文时不输出 ES 追踪字段、真实 Bulk JSON/日期索引/MDC 白名单、异常堆栈、Basic 认证、打印日志不等待 HTTP 响应、HTTP 200 中的逐条永久失败、ES 503 时空闲重试停止。测试手动设置 OTel 约定的 MDC 键以验证输出配置，不代表已经验证 Agent 从真实 Span 注入日志的路径；后者需要实际加载 Agent 后联调。真实 ES 的鉴权、模板和生命周期联调仍留到启动 ES 后验证。
+
+`UserBusinessLoggingTest` 另行验证真实领域服务的业务日志：写操作 INFO、读操作和幂等复用 DEBUG、异常分支 WARN、不打印个人信息和重复键异常正文、异常不被吞掉、写入返回 false 时不谎报成功。该测试使用模拟 Repository，不代表已完成真实数据库和事务场景验证。
 
 参考：[组件维护仓库与兼容说明](https://github.com/agido-malter/logback-elasticsearch-appender)、[ES Bulk API](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk)。

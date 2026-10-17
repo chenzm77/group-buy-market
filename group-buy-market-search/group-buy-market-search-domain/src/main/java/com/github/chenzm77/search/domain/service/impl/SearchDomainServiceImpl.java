@@ -5,6 +5,7 @@ import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -12,6 +13,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
+@Slf4j
 @Service
 public class SearchDomainServiceImpl implements SearchDomainService {
 
@@ -23,6 +25,7 @@ public class SearchDomainServiceImpl implements SearchDomainService {
 
     @Override
     public SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page) {
+        log.debug("event=search.query page={} keywordProvided={}", page, keyword != null && !keyword.isBlank());
         return spuIndexRepository.search(keyword, queryType, page);
     }
 
@@ -41,6 +44,7 @@ public class SearchDomainServiceImpl implements SearchDomainService {
         ProductIndexVO detail = goodsProvider.getProductIndexSnapshot(spuId);
         if (detail == null || detail.getStatus() == null || detail.getStatus() != 1) {
             spuIndexRepository.delete(spuId);
+            log.info("event=search.index.removed spuId={} reason=missing_or_inactive", spuId);
             return;
         }
         Long minPrice = calculateMinPrice(detail.getSkuPrices());
@@ -71,23 +75,27 @@ public class SearchDomainServiceImpl implements SearchDomainService {
                         : Instant.now().getEpochSecond())
                 .build();
         spuIndexRepository.save(doc);
+        log.info("event=search.index.rebuilt spuId={}", spuId);
     }
 
     @Override
     public void deleteSpuIndex(Long spuId) {
         spuIndexRepository.delete(spuId);
+        log.info("event=search.index.deleted spuId={}", spuId);
     }
 
     @Override
     public void updateSalesProjection(Long spuId, Long effective, Long refunded, Long net, Long version) {
         SpuIndexDoc current = spuIndexRepository.findById(spuId);
         if (current == null) {
+            log.warn("event=search.sales.index_missing spuId={} action=rebuild", spuId);
             // 文档不存在 → 触发一次快照 rebuild（配置 rebuild 与销量局部 update 分离）
             rebuildSpuIndex(spuId);
             return;
         }
         Long curVersion = current.getProjectionVersion();
         if (curVersion != null && version != null && version <= curVersion) {
+            log.debug("event=search.sales.ignored spuId={} incomingVersion={} currentVersion={}", spuId, version, curVersion);
             return; // 旧版本直接忽略
         }
         current.setEffective(effective);
@@ -96,6 +104,7 @@ public class SearchDomainServiceImpl implements SearchDomainService {
         current.setProjectionVersion(version);
         current.setSales(effective);
         spuIndexRepository.save(current);
+        log.debug("event=search.sales.updated spuId={} projectionVersion={}", spuId, version);
     }
 
     private Long calculateMinPrice(List<ProductIndexVO.SkuPrice> skus) {

@@ -9,6 +9,7 @@ import com.github.chenzm77.payment.domain.service.PaymentDomainService;
 import com.github.chenzm77.payment.types.common.Constants;
 import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -17,6 +18,7 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class PaymentDomainServiceImpl implements PaymentDomainService {
 
@@ -29,6 +31,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
 
     @Override
     public PaymentOrder getByOrderId(Long orderId) {
+        log.debug("event=payment.query_by_order orderId={}", orderId);
         return paymentOrderRepository.findByOrderId(orderId);
     }
 
@@ -53,6 +56,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         }
         OrderProvider.OrderInfo order = orderProvider.getOrderInfo(payment.getOrderId());
         if (userId == null || !userId.equals(order.getUserId())) {
+            log.warn("event=payment.query.denied orderId={} userId={}", payment.getOrderId(), userId);
             throw new AppException(ResponseCode.PAYMENT_ACCESS_DENIED.getCode(),
                     ResponseCode.PAYMENT_ACCESS_DENIED.getInfo(), ResponseCode.PAYMENT_ACCESS_DENIED.getCategory());
         }
@@ -79,6 +83,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 2. 幂等
         PaymentOrder existing = paymentOrderRepository.findByOrderId(orderId);
         if (existing != null) {
+            log.debug("event=payment.create.reused orderId={}", orderId);
             return existing;
         }
 
@@ -107,6 +112,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         saved.paying(pagePayResult.getPayForm(), pagePayResult.getPayUrl());
         saved.setChannelResponse(pagePayResult.getRawResponse());
         paymentOrderRepository.update(saved);
+        log.info("event=payment.paying.staged orderId={} paymentId={}", orderId, saved.getId());
         return paymentOrderRepository.findByPaymentNo(saved.getPaymentNo());
     }
 
@@ -115,6 +121,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 1. 验签
         PayChannelProvider.NotifyVerifyResult verifyResult = payChannelProvider.verifyNotify(params);
         if (!verifyResult.isSuccess()) {
+            log.warn("event=payment.callback.rejected reason=signature_verification_failed");
             throw new AppException(
                     ResponseCode.ALIPAY_VERIFY_FAILED.getCode(),
                     ResponseCode.ALIPAY_VERIFY_FAILED.getInfo(),
@@ -122,12 +129,15 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         }
         if (!Constants.TradeStatus.TRADE_SUCCESS.equals(verifyResult.getTradeStatus())
                 && !Constants.TradeStatus.TRADE_FINISHED.equals(verifyResult.getTradeStatus())) {
+            log.debug("event=payment.callback.ignored reason=non_success_trade_status");
             return PayNotifyResult.builder().paymentOrder(null).statusChanged(false).build();
         }
 
         // 2. 查支付单 + 金额校验
         PaymentOrder paymentOrder = getByPaymentNo(verifyResult.getPaymentNo());
         if (!toYuan(paymentOrder.getAmount()).equals(verifyResult.getTotalAmountYuan())) {
+            log.warn("event=payment.callback.rejected reason=amount_mismatch orderId={} paymentId={}",
+                    paymentOrder.getOrderId(), paymentOrder.getId());
             throw new AppException(
                     ResponseCode.AMOUNT_NOT_MATCH.getCode(),
                     ResponseCode.AMOUNT_NOT_MATCH.getInfo(),
@@ -136,6 +146,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
 
         // 3. 幂等：已成功不再重复处理
         if (paymentOrder.isSuccess()) {
+            log.debug("event=payment.callback.reused orderId={} paymentId={}", paymentOrder.getOrderId(), paymentOrder.getId());
             return PayNotifyResult.builder().paymentOrder(paymentOrder).statusChanged(false).build();
         }
 
@@ -143,6 +154,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         int updated = paymentOrderRepository.casUpdateStatus(
                 paymentOrder.getId(), Constants.PaymentStatus.PAYING, Constants.PaymentStatus.SUCCESS);
         if (updated != 1) {
+            log.debug("event=payment.callback.cas_not_applied orderId={} paymentId={}", paymentOrder.getOrderId(), paymentOrder.getId());
             return PayNotifyResult.builder()
                     .paymentOrder(paymentOrderRepository.findByPaymentNo(verifyResult.getPaymentNo()))
                     .statusChanged(false).build();
@@ -150,6 +162,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         paymentOrder.success(verifyResult.getChannelOrderNo(), verifyResult.getRawResponse());
         paymentOrderRepository.update(paymentOrder);
         PaymentOrder latest = paymentOrderRepository.findByPaymentNo(verifyResult.getPaymentNo());
+        log.info("event=payment.succeeded.staged orderId={} paymentId={}", paymentOrder.getOrderId(), paymentOrder.getId());
         return PayNotifyResult.builder().paymentOrder(latest).statusChanged(true).build();
     }
 
@@ -164,6 +177,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
                     ResponseCode.PAYMENT_NOT_FOUND.getCategory());
         }
         if (paymentOrder.isRefunded()) {
+            log.debug("event=payment.refund.reused orderId={} paymentId={}", orderId, paymentOrder.getId());
             return paymentOrder;
         }
         int updated = paymentOrderRepository.casUpdateStatus(
@@ -180,6 +194,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
                 paymentOrder.getPaymentNo(), paymentOrder.getChannelOrderNo(), paymentOrder.getAmount(),
                 refundNo, refundReason);
         if (!refundResult.isSuccess()) {
+            log.warn("event=payment.refund.channel_rejected orderId={} paymentId={}", orderId, paymentOrder.getId());
             throw new AppException(
                     ResponseCode.CHANNEL_CALL_FAILED.getCode(),
                     "支付宝退款失败",
@@ -189,6 +204,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         // 3. 标记 REFUNDED
         paymentOrder.refunded(refundResult.getRawResponse());
         paymentOrderRepository.update(paymentOrder);
+        log.info("event=payment.refunded.staged orderId={} paymentId={}", orderId, paymentOrder.getId());
         return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
     }
 
@@ -204,6 +220,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         paymentOrder.paying(payForm, payUrl);
         paymentOrder.setChannelResponse(rawResponse);
         paymentOrderRepository.update(paymentOrder);
+        log.info("event=payment.paying.staged orderId={} paymentId={}", orderId, paymentOrder.getId());
         return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
     }
 
@@ -218,6 +235,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         }
         paymentOrder.refunded(rawResponse);
         paymentOrderRepository.update(paymentOrder);
+        log.info("event=payment.refunded.staged orderId={} paymentId={}", orderId, paymentOrder.getId());
         return paymentOrderRepository.findByPaymentNo(paymentOrder.getPaymentNo());
     }
 

@@ -20,6 +20,7 @@ import com.github.chenzm77.marketing.domain.service.model.SpuPriceContext;
 import com.github.chenzm77.marketing.types.common.Constants;
 import com.github.chenzm77.marketing.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -30,6 +31,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+@Slf4j
 @Service
 public class MarketingDomainServiceImpl implements MarketingDomainService {
 
@@ -65,6 +67,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         OrderCoupon existing = orderCouponRepository.findByOrderIdForUpdate(command.getOrderId());
         if (existing != null) {
             if (existing.isCreationCancelled()) {
+                log.warn("event=marketing.coupon.try.suspended orderId={}", command.getOrderId());
                 throw new AppException(
                         ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
                         "订单创建已取消（墓碑），拒绝迟到券 Try orderId=" + command.getOrderId(),
@@ -82,6 +85,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                         "券分支已经释放/恢复，不能重新声明 Try 成功 orderId=" + command.getOrderId(),
                         ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
             }
+            log.debug("event=marketing.coupon.try.reused orderId={} status={}", command.getOrderId(), existing.getStatus());
             return toReservationResult(existing);
         }
 
@@ -131,11 +135,13 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         branch.reserveAsNew(command.getOrderId(), command.getUserCouponId(), command.getUserId(),
                 command.getSpuId(), command.getExpectedDiscountAmount(), fingerprint);
         orderCouponRepository.save(branch);
+        log.info("event=marketing.coupon.try.staged orderId={} userCouponId={}", command.getOrderId(), command.getUserCouponId());
         return toReservationResult(branch);
     }
 
     @Override
     public OrderCoupon queryOrderCouponReservation(Long orderId) {
+        log.debug("event=marketing.coupon.reservation.query orderId={}", orderId);
         return orderCouponRepository.findByOrderId(orderId);
     }
 
@@ -149,6 +155,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
         }
         if (!branch.markCreationConfirmed()) {
+            log.debug("event=marketing.coupon.confirm.ignored orderId={}", orderId);
             return;
         }
         UserCoupon coupon = requireOwnedCouponForUpdate(branch, orderId);
@@ -167,6 +174,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     "创建 Confirm CAS 失败 orderId=" + orderId,
                     ResponseCode.ORDER_COUPON_STATUS_INVALID.getCategory());
         }
+        log.info("event=marketing.coupon.confirm.staged orderId={}", orderId);
     }
 
     @Override
@@ -188,6 +196,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             return;
         }
         if (branch.isCreationCancelled()) {
+            log.debug("event=marketing.coupon.cancel.ignored orderId={}", orderId);
             return;
         }
         if (branch.isOrderConfirmed() || branch.isUsed() || branch.isReleased() || branch.isRestored()) {
@@ -214,6 +223,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     "创建 Cancel CAS 失败 orderId=" + orderId,
                     ResponseCode.ORDER_COUPON_STATUS_INVALID.getCategory());
         }
+        log.info("event=marketing.coupon.cancel.staged orderId={}", orderId);
     }
 
     @Override
@@ -235,6 +245,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 Constants.OrderCouponStatus.USED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "核销 OrderCoupon CAS 失败");
         }
+        log.info("event=marketing.coupon.used.staged orderId={}", orderId);
     }
 
     @Override
@@ -256,6 +267,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 Constants.OrderCouponStatus.RELEASED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "释放 OrderCoupon CAS 失败");
         }
+        log.info("event=marketing.coupon.released.staged orderId={}", orderId);
     }
 
     @Override
@@ -277,6 +289,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 Constants.OrderCouponStatus.RESTORED, branch.getVersion()) != 1) {
             throw couponStateConflict(orderId, "退款恢复 OrderCoupon CAS 失败");
         }
+        log.info("event=marketing.coupon.restored.staged orderId={}", orderId);
     }
 
     @Override
@@ -320,11 +333,13 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     "券优惠金额超过订单金额",
                     ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
+        log.debug("event=marketing.coupon.preview.completed userId={} userCouponId={} spuId={}", userId, userCouponId, spuId);
         return discount;
     }
 
     @Override
     public java.util.List<UserCoupon> findAvailableCoupons(Long userId, Long spuId) {
+        log.debug("event=marketing.coupon.available.query userId={} spuId={}", userId, spuId);
         return userCouponRepository.findAvailableByUserAndSpu(userId, spuId);
     }
 
@@ -356,6 +371,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     .normalCouponPrice(normalCouponPrice).groupCouponPrice(groupCouponPrice)
                     .build());
         }
+        log.debug("event=marketing.coupon.batch_price.completed userId={} resultCount={}", userId, results.size());
         return results;
     }
 
@@ -363,6 +379,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     public DrawRecord draw(String requestId, Long userId, Long lotteryActivityId) {
         DrawRecord existing = drawRecordRepository.findByRequestId(requestId);
         if (existing != null) {
+            log.debug("event=marketing.draw.reused userId={} lotteryActivityId={}", userId, lotteryActivityId);
             return existing; // requestId 幂等
         }
         LotteryActivity activity = lotteryActivityRepository.findById(lotteryActivityId);
@@ -381,6 +398,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             DrawRecord none = new DrawRecord();
             none.initNone(requestId, lotteryActivityId, userId, randomValue);
             drawRecordRepository.save(none);
+            log.info("event=marketing.draw.none.staged userId={} lotteryActivityId={}", userId, lotteryActivityId);
             return none;
         }
 
@@ -390,6 +408,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
             DrawRecord none = new DrawRecord();
             none.initNone(requestId, lotteryActivityId, userId, randomValue);
             drawRecordRepository.save(none);
+            log.info("event=marketing.draw.none.staged userId={} lotteryActivityId={}", userId, lotteryActivityId);
             return none;
         }
         // 发券 + DrawRecord 同事务
@@ -398,6 +417,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         hit.initHit(requestId, lotteryActivityId, userId, picked.getPrizeId(), randomValue,
                 newCoupon == null ? null : newCoupon.getUserCouponId());
         drawRecordRepository.save(hit);
+        log.info("event=marketing.draw.hit.staged userId={} lotteryActivityId={} prizeId={}", userId, lotteryActivityId, picked.getPrizeId());
         return hit;
     }
 
@@ -466,6 +486,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     }
 
     private AppException couponStateConflict(Long orderId, String detail) {
+        log.warn("event=marketing.coupon.state_conflict orderId={}", orderId);
         return new AppException(
                 ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
                 detail + " orderId=" + orderId,
@@ -516,6 +537,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 .updateTime(Instant.now().getEpochSecond())
                 .build();
         userCouponRepository.save(coupon);
+        log.info("event=marketing.coupon.issued.staged userId={} templateId={}", userId, templateId);
         return coupon;
     }
 

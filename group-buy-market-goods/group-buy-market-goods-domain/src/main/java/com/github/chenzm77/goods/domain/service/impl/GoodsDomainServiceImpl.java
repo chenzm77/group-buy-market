@@ -15,6 +15,7 @@ import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -22,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class GoodsDomainServiceImpl implements GoodsDomainService {
 
@@ -66,6 +68,7 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
                 }
             } catch (Exception e) {
                 inventoryAvailable = false;
+                log.warn("event=goods.detail.inventory_unavailable spuId={} exceptionType={}", spuId, e.getClass().getSimpleName());
             }
         }
 
@@ -81,6 +84,8 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
             } catch (Exception e) {
                 // 券只影响个性化展示。Marketing 短暂不可用时保留商品详情，并显式告诉调用方本块已降级。
                 couponInfoAvailable = false;
+                log.warn("event=goods.detail.coupon_unavailable spuId={} userId={} exceptionType={}",
+                        spuId, userId, e.getClass().getSimpleName());
             }
         }
         return new ProductDetailResult(spu, activity, groupBuyDetail, stockMap, inventoryAvailable,

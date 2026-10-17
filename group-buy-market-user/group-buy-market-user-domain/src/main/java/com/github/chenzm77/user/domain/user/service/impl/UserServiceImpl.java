@@ -34,6 +34,7 @@ public class UserServiceImpl implements IUserService {
                     ResponseCode.USER_BANNED.getInfo(),
                     ResponseCode.USER_BANNED.getCategory());
         }
+        log.debug("event=user.profile.queried userId={}", userId);
         return user;
     }
 
@@ -46,6 +47,7 @@ public class UserServiceImpl implements IUserService {
                     ResponseCode.USER_NOT_FOUND.getInfo(),
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
+        log.debug("event=user.queried userId={}", userId);
         return user;
     }
 
@@ -58,18 +60,23 @@ public class UserServiceImpl implements IUserService {
                     ResponseCode.USER_NOT_FOUND.getInfo(),
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
+        log.debug("event=user.queried_by_public_id userId={}", user.getId());
         return user;
     }
 
     @Override
     public UserEntity queryUserByPhone(String phone) {
-        return userRepository.queryUserByPhone(phone);
+        UserEntity user = userRepository.queryUserByPhone(phone);
+        log.debug("event=user.queried_by_phone found={} userId={}",
+                user != null, user == null ? null : user.getId());
+        return user;
     }
 
     @Override
     public UserEntity createUserByPhone(String phone, String defaultAvatarUrl) {
         UserEntity exists = userRepository.queryUserByPhone(phone);
         if (exists != null) {
+            log.debug("event=user.create.reused userId={}", exists.getId());
             return exists;
         }
 
@@ -78,14 +85,21 @@ public class UserServiceImpl implements IUserService {
         user.initNewUser(defaultAvatarUrl);
 
         try {
-            userRepository.saveUser(user);
+            boolean saved = userRepository.saveUser(user);
+            if (saved) {
+                log.info("event=user.created userId={}", user.getId());
+            } else {
+                log.warn("event=user.create.no_rows userId={}", user.getId());
+            }
             return user;
         } catch (DuplicateKeyException e) {
-            log.warn("createUserByPhone duplicate key for phone={}, retry query", phone, e);
             UserEntity retry = userRepository.queryUserByPhone(phone);
             if (retry != null) {
+                // 并发创建已被正常收敛；数据库异常正文可能包含手机号，不写入日志。
+                log.debug("event=user.create.concurrent_reused userId={}", retry.getId());
                 return retry;
             }
+            log.warn("event=user.create.conflict reason=duplicate_key_without_matching_user");
             throw new AppException(
                     ResponseCode.USER_ALREADY_EXISTS.getCode(),
                     ResponseCode.USER_ALREADY_EXISTS.getInfo(),
@@ -103,11 +117,19 @@ public class UserServiceImpl implements IUserService {
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
         user.updateProfile(nickname, avatar);
-        userRepository.updateUser(user);
+        boolean updated = userRepository.updateUser(user);
+        if (updated) {
+            log.info("event=user.profile.updated userId={}", userId);
+        } else {
+            log.warn("event=user.profile.update_no_rows userId={}", userId);
+        }
     }
 
     @Override
     public List<UserEntity> batchQueryUsers(List<Long> userIds) {
-        return userRepository.batchQueryUsers(userIds);
+        List<UserEntity> users = userRepository.batchQueryUsers(userIds);
+        log.debug("event=user.batch_queried requestedCount={} returnedCount={}",
+                userIds == null ? 0 : userIds.size(), users == null ? 0 : users.size());
+        return users;
     }
 }

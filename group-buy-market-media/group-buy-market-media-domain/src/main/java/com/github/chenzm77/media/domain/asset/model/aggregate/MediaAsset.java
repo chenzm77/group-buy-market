@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.Serializable;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
+@Slf4j
 @Data
 @Builder
 @NoArgsConstructor
@@ -77,6 +79,7 @@ public class MediaAsset implements Serializable {
         mustBe(MediaAssetStatus.PENDING);
         String actualContentType = MediaUsage.normalizeContentType(metadata.getContentType());
         if (!declaredSize.equals(metadata.getSize()) || !contentType.equals(actualContentType)) {
+            log.warn("event=media.upload.rejected reason=metadata_mismatch assetId={}", assetId);
             throw new AppException(
                     ResponseCode.OBJECT_METADATA_MISMATCH.getCode(),
                     ResponseCode.OBJECT_METADATA_MISMATCH.getInfo(),
@@ -104,6 +107,7 @@ public class MediaAsset implements Serializable {
 
     public void assertOwner(Long currentUserId) {
         if (currentUserId == null || !currentUserId.equals(ownerId)) {
+            log.warn("event=media.asset.access_denied assetId={} userId={}", assetId, currentUserId);
             throw new AppException(
                     ResponseCode.ASSET_ACCESS_DENIED.getCode(),
                     ResponseCode.ASSET_ACCESS_DENIED.getInfo(),

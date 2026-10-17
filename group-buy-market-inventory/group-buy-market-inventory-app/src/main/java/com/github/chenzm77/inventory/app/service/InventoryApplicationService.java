@@ -33,6 +33,8 @@ public class InventoryApplicationService {
     private OrderCreationDecisionProvider orderCreationDecisionProvider;
 
     public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
+        log.debug("event=inventory.query.batch requestedCount={} activityId={}",
+                skuIds == null ? 0 : skuIds.size(), activityId);
         return inventoryDomainService.batchQuerySaleableInventory(skuIds, activityId).stream()
                 .map(this::toSaleableInventoryDTO)
                 .collect(Collectors.toList());
@@ -40,6 +42,7 @@ public class InventoryApplicationService {
 
     public StockResponseDTO queryStock(QueryStockRequestDTO request) {
         StockWithQuotaView view = inventoryDomainService.queryStockWithQuota(request.getSkuId(), request.getActivityId());
+        log.debug("event=inventory.query.completed skuId={} activityId={}", request.getSkuId(), request.getActivityId());
         return StockResponseDTO.builder()
                 .skuId(view.getSkuId())
                 .totalStock(view.getTotalStock())
@@ -68,6 +71,7 @@ public class InventoryApplicationService {
                         .collect(Collectors.toList()))
                 .build();
         TryReserveResult result = inventoryDomainService.tryReserveOrderInventory(command);
+        log.info("event=inventory.try.handled orderId={} status={}", result.getOrderId(), result.getStatus());
         return TryReserveOrderInventoryResponseDTO.builder()
                 .orderId(result.getOrderId()).status(result.getStatus()).build();
     }
@@ -75,6 +79,7 @@ public class InventoryApplicationService {
     /** 对账只读查询（读取 Order 决策用） */
     public InventoryReservationDTO queryOrderInventoryReservation(Long orderId) {
         OrderInventory oi = inventoryDomainService.queryOrderInventoryReservation(orderId);
+        log.debug("event=inventory.reservation.query orderId={} found={}", orderId, oi != null);
         if (oi == null) {
             return null;
         }
@@ -86,26 +91,31 @@ public class InventoryApplicationService {
     /** 创建 Confirm：RESERVED -> ORDER_CONFIRMED（只改参与状态，不改库存计数） */
     public void confirmOrderCreation(Long orderId) {
         inventoryDomainService.confirmOrderCreation(orderId);
+        log.info("event=inventory.creation.confirm.handled orderId={}", orderId);
     }
 
     /** 创建 Cancel：无记录插墓碑；RESERVED 释放资源并 CAS 到 CREATION_CANCELLED；后继状态协议冲突 */
     public void cancelOrderCreation(Long orderId) {
         inventoryDomainService.cancelOrderCreation(orderId);
+        log.info("event=inventory.creation.cancel.handled orderId={}", orderId);
     }
 
     /** ConfirmInventory v2：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
     public void markOrderInventorySold(Long orderId) {
         inventoryDomainService.markOrderInventorySold(orderId);
+        log.info("event=inventory.sold.handled orderId={}", orderId);
     }
 
     /** ReleaseInventory v2：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
     public void releaseOrderInventory(Long orderId, String reason) {
         inventoryDomainService.releaseOrderInventory(orderId, reason);
+        log.info("event=inventory.release.handled orderId={}", orderId);
     }
 
     /** RefundInventory v2：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
     public void refundOrderInventory(String refundId, Long orderId) {
         inventoryDomainService.refundOrderInventory(refundId, orderId);
+        log.info("event=inventory.refund.handled orderId={} refundId={}", orderId, refundId);
     }
 
     // ===================== 对账用例：扫描长期 RESERVED，按 Order 创建决策 Confirm/Cancel =====================

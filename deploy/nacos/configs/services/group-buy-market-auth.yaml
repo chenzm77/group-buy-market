@@ -10,6 +10,14 @@ gateway-api:
     max-attempts: 3
     retry-interval-ms: 200
 
+logging:
+  register-shutdown-hook: true
+  elasticsearch:
+    url: ${LOG_ES_URL:http://127.0.0.1:9200/_bulk}
+    username: ${LOG_ES_USERNAME:}
+    password: ${LOG_ES_PASSWORD:}
+    environment: ${APP_ENV:dev}
+
 spring:
   application:
     name: group-buy-market-auth

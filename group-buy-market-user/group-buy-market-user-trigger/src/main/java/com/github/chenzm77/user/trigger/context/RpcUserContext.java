@@ -16,7 +16,6 @@ public class RpcUserContext {
     public static final String PHONE = "x-gbm-phone";
     public static final String ROLE = "x-gbm-role";
     public static final String SESSION_ID = "x-gbm-session-id";
-    public static final String TRACE_ID = "x-gbm-trace-id";
     public static final String REQUEST_ID = "x-gbm-request-id";
     public static final String SOURCE = "x-gbm-source";
     public static final String REFRESH_TOKEN = "x-gbm-refresh-token";
@@ -49,10 +48,6 @@ public class RpcUserContext {
 
     public String getSessionId() {
         return getAttachment(SESSION_ID);
-    }
-
-    public String getTraceId() {
-        return getAttachment(TRACE_ID);
     }
 
     public String getRequestId() {

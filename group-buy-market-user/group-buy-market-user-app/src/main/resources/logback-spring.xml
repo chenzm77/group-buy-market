@@ -11,7 +11,7 @@
 
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [traceId=%X{trace_id} spanId=%X{span_id}] - %msg%n</pattern>
         </encoder>
     </appender>
 
@@ -58,8 +58,9 @@
                 <esProperty><name>logger_name</name><value>%logger</value></esProperty>
                 <esProperty><name>thread_name</name><value>%thread</value></esProperty>
                 <esProperty><name>stack_trace</name><value>%ex</value></esProperty>
-                <esProperty><name>traceId</name><value>%X{traceId}</value></esProperty>
-                <esProperty><name>spanId</name><value>%X{spanId}</value></esProperty>
+                <!-- Agent 为日志事件关联当前 Span；ES 字段名保持不变，只映射 OTel 的 MDC 键。 -->
+                <esProperty><name>traceId</name><value>%X{trace_id}</value></esProperty>
+                <esProperty><name>spanId</name><value>%X{span_id}</value></esProperty>
                 <esProperty><name>requestId</name><value>%X{requestId}</value></esProperty>
                 <esProperty><name>orderId</name><value>%X{orderId}</value></esProperty>
                 <esProperty><name>userId</name><value>%X{userId}</value></esProperty>

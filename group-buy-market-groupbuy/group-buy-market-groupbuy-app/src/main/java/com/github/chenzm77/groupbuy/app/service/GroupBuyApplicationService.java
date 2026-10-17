@@ -82,6 +82,7 @@ public class GroupBuyApplicationService {
         List<Long> teamIds = teamRankingRepository.getTopTeamIds(activityId, 10);
         List<TeamDTO> teams = groupBuyDomainService.findTeamsByIds(teamIds).stream()
                 .map(this::toTeamDTO).collect(Collectors.toList());
+        log.debug("event=groupbuy.detail.queried activityId={} teamCount={}", activityId, teams.size());
         return ShopDetailGroupResponseDTO.builder().activityId(activityId).spuId(spuId)
                 .successTeamCount(successTeamCount).successMemberCount(successMemberCount)
                 .activeTeamCount(activeTeamCount).joinedMemberCount(joinedMemberCount)
@@ -92,8 +93,10 @@ public class GroupBuyApplicationService {
     public void memberPaid(GroupMemberPaidCommandDTO request) {
         TeamMember member = resolveMember(request.getOrderId());
         GroupTeam team = groupBuyDomainService.memberPaid(member.getId());
-        if (team == null)
+        if (team == null) {
+            log.debug("event=groupbuy.member_paid.ignored orderId={}", request.getOrderId());
             return;
+        }
         if (team.isSuccess()) {
             teamRankingRepository.removeTeam(team.getActivityId(), team.getId());
             activityStatsRepository.markTeamSuccess(team.getActivityId(), team.getTargetCount());
@@ -106,15 +109,18 @@ public class GroupBuyApplicationService {
                     new TeamSucceededEvent(team.getId(), team.getActivityId(), team.getSpuId(),
                             team.getTargetCount(), orderIds, Instant.now().toEpochMilli()),
                     businessKey, Constants.MqTag.TEAM_SUCCEEDED + ":" + businessKey, businessKey);
+            log.info("event=groupbuy.team_succeeded.staged teamId={} activityId={}", team.getId(), team.getActivityId());
         } else {
             teamRankingRepository.decrementScore(team.getActivityId(), team.getId());
         }
+        log.info("event=groupbuy.member_paid.staged orderId={} teamId={}", request.getOrderId(), team.getId());
     }
 
     @Transactional
     public void cancelMember(CancelGroupMemberCommandDTO request) {
         TeamMember member = resolveMember(request.getOrderId());
         groupBuyDomainService.cancelMember(member.getId());
+        log.info("event=groupbuy.member_cancel.handled_in_tx orderId={}", request.getOrderId());
     }
 
     @Transactional
@@ -124,6 +130,7 @@ public class GroupBuyApplicationService {
         if (result != null && result.isSeatReleasedBeforeSuccess()) {
             teamRankingRepository.incrementScore(result.getTeam().getActivityId(), result.getTeam().getId());
         }
+        log.info("event=groupbuy.member_refund.handled_in_tx orderId={} refundId={}", request.getOrderId(), request.getRefundId());
     }
 
     @Transactional
@@ -152,6 +159,8 @@ public class GroupBuyApplicationService {
                 .targetTeamId(request.getTargetTeamId()).targetCount(request.getTargetCount())
                 .expireSeconds(request.getExpireSeconds()).build();
         TryReserveResult result = groupBuyDomainService.tryReserveGroupSeat(command);
+        log.info("event=groupbuy.try.handled_in_tx orderId={} teamId={} status={}",
+                result.getOrderId(), result.getTeamId(), result.getStatus());
         return TryReserveGroupSeatResponseDTO.builder()
                 .orderId(result.getOrderId()).teamId(result.getTeamId())
                 .teamMemberId(result.getTeamMemberId()).role(result.getRole())
@@ -165,7 +174,10 @@ public class GroupBuyApplicationService {
 
     private void confirmOrderCreationInTransaction(Long orderId) {
         ConfirmResult result = groupBuyDomainService.confirmOrderCreation(orderId);
-        if (result == null) return; // 幂等或后继 no-op
+        if (result == null) {
+            log.debug("event=groupbuy.creation.confirm.ignored orderId={}", orderId);
+            return; // 幂等或后继 no-op
+        }
         GroupTeam team = result.getTeam();
         if (Constants.GroupAction.OPEN_TEAM.equals(result.getGroupAction())) {
             long expireAtMillis = result.getExpireAtEpochSecond() * 1000L;
@@ -184,15 +196,18 @@ public class GroupBuyApplicationService {
         } else {
             activityStatsRepository.increaseJoinedMember(team.getActivityId());
         }
+        log.info("event=groupbuy.creation.confirm.staged orderId={} teamId={}", orderId, team.getId());
     }
 
     @Transactional
     public void cancelOrderCreation(Long orderId) {
         groupBuyDomainService.cancelOrderCreation(orderId);
+        log.info("event=groupbuy.creation.cancel.handled_in_tx orderId={}", orderId);
     }
 
     public GroupReservationDTO queryGroupOrderReservation(Long orderId) {
         GroupOrderReservation reservation = groupBuyDomainService.findReservationByOrderId(orderId);
+        log.debug("event=groupbuy.reservation.queried orderId={} found={}", orderId, reservation != null);
         if (reservation == null) return null;
         return GroupReservationDTO.builder().teamId(reservation.getTeamId())
                 .teamMemberId(reservation.getTeamMemberId()).status(reservation.getStatus()).build();
@@ -265,6 +280,7 @@ public class GroupBuyApplicationService {
                         "TIMEOUT", result.getCancelOrderIds(), result.getRefundOrderIds(),
                         Instant.now().toEpochMilli()),
                 businessKey, Constants.MqTag.TEAM_CLOSED + ":" + businessKey, businessKey);
+        log.info("event=groupbuy.team_closed.staged teamId={} activityId={}", team.getId(), team.getActivityId());
         return result;
     }
 

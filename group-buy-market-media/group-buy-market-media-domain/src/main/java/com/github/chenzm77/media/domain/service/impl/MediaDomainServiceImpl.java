@@ -13,10 +13,12 @@ import com.github.chenzm77.media.domain.asset.repository.MediaAssetRepository;
 import com.github.chenzm77.media.domain.service.MediaDomainService;
 import com.github.chenzm77.media.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
 
+@Slf4j
 @Service
 public class MediaDomainServiceImpl implements MediaDomainService {
 
@@ -31,6 +33,8 @@ public class MediaDomainServiceImpl implements MediaDomainService {
         mediaAssetRepository.save(asset);
         UploadAuthorization authorization = objectStorageProvider.authorizeUpload(
             asset.getStorageScope(), asset.getObjectKey(), asset.getContentType());
+        log.info("event=media.upload_ticket.created assetId={} userId={} scope={}",
+                asset.getAssetId(), ownerId, asset.getStorageScope());
         return new UploadTicket(asset, authorization);
     }
 
@@ -38,13 +42,16 @@ public class MediaDomainServiceImpl implements MediaDomainService {
     public MediaAsset confirmUpload(Long ownerId, String assetId) {
         MediaAsset asset = getRequired(assetId);
         asset.assertOwner(ownerId);
-        if (asset.getStatus() == MediaAssetStatus.ACTIVE)
+        if (asset.getStatus() == MediaAssetStatus.ACTIVE) {
+            log.debug("event=media.upload_confirm.reused assetId={} userId={}", asset.getAssetId(), ownerId);
             return asset;
+        }
         StorageObjectMetadata metadata = objectStorageProvider.inspect(asset.getStorageScope(), asset.getObjectKey());
         String publicUrl = asset.getStorageScope() == StorageScope.PUBLIC
             ? objectStorageProvider.publicUrl(asset.getStorageScope(), asset.getObjectKey()) : null;
         if (asset.activate(metadata, publicUrl)) {
             mediaAssetRepository.update(asset);
+            log.info("event=media.upload_confirm.staged assetId={} userId={}", asset.getAssetId(), ownerId);
         }
         return asset;
     }
@@ -54,6 +61,7 @@ public class MediaDomainServiceImpl implements MediaDomainService {
         MediaAsset asset = getRequired(assetId);
         asset.assertOwner(ownerId);
         asset.assertPrivateDownloadAllowed();
+        log.debug("event=media.download.authorizing assetId={} userId={}", asset.getAssetId(), ownerId);
         return objectStorageProvider.authorizeDownload(asset.getStorageScope(), asset.getObjectKey());
     }
 
@@ -61,10 +69,14 @@ public class MediaDomainServiceImpl implements MediaDomainService {
     public void deleteAsset(Long ownerId, String assetId) {
         MediaAsset asset = getRequired(assetId);
         asset.assertOwner(ownerId);
-        if (asset.getStatus() == MediaAssetStatus.DELETED) return;
+        if (asset.getStatus() == MediaAssetStatus.DELETED) {
+            log.debug("event=media.delete.ignored assetId={} userId={}", asset.getAssetId(), ownerId);
+            return;
+        }
         objectStorageProvider.delete(asset.getStorageScope(), asset.getObjectKey());
         if (asset.delete()) {
             mediaAssetRepository.update(asset);
+            log.info("event=media.delete.staged assetId={} userId={}", asset.getAssetId(), ownerId);
         }
     }
 
@@ -77,6 +89,7 @@ public class MediaDomainServiceImpl implements MediaDomainService {
         }
         MediaAsset asset = mediaAssetRepository.findById(assetId);
         if (asset == null) {
+            log.debug("event=media.asset.not_found");
             throw new AppException(
                     ResponseCode.ASSET_NOT_FOUND.getCode(),
                     ResponseCode.ASSET_NOT_FOUND.getInfo(),
