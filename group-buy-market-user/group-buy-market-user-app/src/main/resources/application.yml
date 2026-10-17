@@ -28,6 +28,14 @@ spring:
 server:
   port: 8081
 
+logging:
+  register-shutdown-hook: true
+  elasticsearch:
+    url: ${LOG_ES_URL:http://127.0.0.1:9200/_bulk}
+    username: ${LOG_ES_USERNAME:}
+    password: ${LOG_ES_PASSWORD:}
+    environment: ${APP_ENV:dev}
+
 mybatis:
   mapper-locations: classpath*:/mybatis/mapper/**/*.xml
   configuration:

@@ -38,11 +38,11 @@ gbm-app-logs-2026.10.14
 gbm-app-logs-2026.10.15
 ```
 
-脚本只安装模板和保留策略，不提前创建每天的索引。后续 Logstash 第一次往当天索引写入时，由 ES 自动创建并应用模板。ES 的 `action.auto_create_index` 必须允许 `gbm-app-logs-*`，写入账号也要具备相应权限；脚本不修改集群级的自动创建设置。
+脚本只安装模板和保留策略，不提前创建每天的索引。日志发送端第一次往当天索引写入时，由 ES 自动创建并应用模板。ES 的 `action.auto_create_index` 必须允许 `gbm-app-logs-*`，写入账号也要具备相应权限；脚本不修改集群级的自动创建设置。
 
 所有服务共用索引，通过 `serviceName` 区分服务。日志模板显式声明：
 
-- `@timestamp`：日期类型；Logstash 的日期索引按此事件时间计算，日期边界通常为 UTC。
+- `@timestamp`：日期类型；当前 User 日志试点按此事件时间、UTC 日期确定索引名称。
 - `serviceName`、`environment`、`level`、`logger_name`、`thread_name`：精确筛选字段。
 - `message`：全文搜索；`stack_trace`：保留原文，但不建立搜索索引。
 - `traceId`、`spanId`、`requestId`、`orderId`、`userId`：精确筛选字段，ID 在日志中按标识字符串处理。
@@ -52,16 +52,7 @@ gbm-app-logs-2026.10.15
 
 七天是**索引创建时间起算的保留周期**，不是每条日志时间戳起算，不是到点立即删除；ES 的 ILM 后台任务执行删除。不使用 rollover，不设置 rollover alias。这里只配置了到期删除，尚未接入日志就不会产生任何日志索引。
 
-后续 Logstash 的 Elasticsearch output 应遵守下面的约定（**说明片段，不是本次交付的完整日志 Pipeline**）：
-
-```text
-index => "gbm-app-logs-%{+yyyy.MM.dd}"
-manage_template => false
-ilm_enabled => false
-data_stream => false
-```
-
-这里的 `ilm_enabled => false` 只关闭 **Logstash 插件代管 ILM 和写入别名**，不是关闭 ES 的 ILM；实际生命周期由本目录模板绑定的策略负责。不要再让 Logstash 安装另一份模板或改写目标索引名。
+日志投递已选择由应用的 Elasticsearch Appender 直写 ES，不要求 Logstash、Filebeat 或 Kafka。当前只在 User 服务试点，见 [User ES 日志接入说明](../../group-buy-market-user/ES日志接入说明.md)。Appender 只写日志，不管理模板、ILM 或索引别名；实际生命周期仍由本目录模板绑定的策略负责。
 
 ## 单节点默认值
 
