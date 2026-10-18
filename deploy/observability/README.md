@@ -10,7 +10,7 @@ User 已完成 OTel Java Agent 试点验证。现已为全部 12 个业务服务
 
 目前保留本机试点网络地址；最终 Docker Compose 部署时统一调整或通过环境变量覆盖。每个独立容器都可以使用内部指标端口 9464；若同一宿主机直接启动多个带 Agent 的 JVM，则需要分别覆盖指标端口。
 
-这不代表已经完成各服务的实际链路验收，也没有提前处理 Outbox 等自定义上下文传播。Prometheus 全量抓取目标和 Docker 启动参数留到最终部署时统一确定。
+这不代表已经完成各服务的实际链路验收。Prometheus 已配置全部 12 个业务服务的容器内网抓取目标；Docker 启动参数和网络接线留到最终部署时落实。
 
 ## 本次确定的形态
 
@@ -69,23 +69,24 @@ java -javaagent:/opt/otel/agent.jar -Dotel.javaagent.configuration-file=/opt/ote
 本目录只是配置资产，不新增 Dockerfile/Compose，不自动启动中间件。
 
 - `jaeger/jaeger.yaml`：参考官方 Jaeger **2.22.0** all-in-one 配置精简而来，开启 OTLP HTTP 接收、批处理、内存存储和查询 UI。用于本地试点，最多保留 10000 条 Trace，重启丢失；不把试点伪装为已完成持久化的生产部署。
-- `prometheus/prometheus.yml`：每 15 秒抓取本机 User 的 `9464/metrics`。没有启用 Prometheus OTLP Receiver，也不需要 Remote Write。
+- `prometheus/prometheus.yml`：每 15 秒分别抓取全部 12 个业务服务的 `9464/metrics`，使用 `user:9464`、`order:9464` 等 Compose 服务名。每个服务一个 job，job 名与 `otel.service.name` 一致；自动采集的 JVM 指标和手动注册的指标一起抓取，不需要指标清单。没有启用 Prometheus OTLP Receiver，也不需要 Remote Write。
 
-如果已准备好对应的本机可执行程序，可用：
+这两个程序的工作目录均为项目根目录，配置文件通过启动参数指定：
 
 ```text
 jaeger --config deploy/observability/jaeger/jaeger.yaml
 prometheus --config.file=deploy/observability/prometheus/prometheus.yml
 ```
 
-Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`。这两个程序的工作目录均为项目根目录。
+Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`。Jaeger 配置仍是本机试点监听地址；Prometheus 抓取配置已面向 Compose 内网，并非本机多 JVM 的直接运行配置。
 
 以后容器部署时，**不能原样照搬本机地址**：
 
 - User 的 Jaeger endpoint 改为可访问的 Jaeger 容器名，例如 `http://jaeger:4318/v1/traces`，可用 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 覆盖。
 - Jaeger 容器内 receiver/query 的监听地址需改为 `0.0.0.0`；宿主机端口映射应限制在本机或可信网络。
 - Agent 要让容器外的 Prometheus 访问时，用 `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`，并配置可信网络访问；不要将指标口开放到公网。
-- Prometheus 与 User 同在容器网络时，target 改为 `user:9464`；Prometheus 在 Docker、User 在 Windows IDEA 时，target 可用 `host.docker.internal:9464`，并确认监听地址和防火墙允许访问。
+- Prometheus 和全部业务容器加入同一网络；Compose 服务名或网络别名采用 `user`、`auth`、`goods`、`inventory`、`groupbuy`、`order`、`payment`、`fulfillment`、`refund`、`search`、`marketing`、`media`，与现有 target 对齐。若改名，需要同步修改抓取地址。
+- 本机单独试点时，可临时将相应 target 改为本机实际地址和端口；容器内的 `127.0.0.1` 只代表容器自身，不能用于访问另一个容器。
 - 同一台宿主机上启动多个 User JVM 时，要给各实例不同指标端口，并分别配置抓取目标，不能抢占同一个 9464。
 
 ## 看什么才能确认接上
@@ -119,6 +120,10 @@ Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`�
 ## 后续手动埋点的边界
 
 User 目前没有需要自定义追踪传播的 Outbox，不为此先加 SDK 依赖。以后处理 Order Outbox 等自定义机制时，再引入 OTel API 保存/恢复完整传播上下文，仍复用 Agent 管理的 SDK，不建立第二套 Trace 系统。
+
+## Order 自定义 Metrics 试点
+
+Order 创建订单 RPC 另有三个手动 API 指标：调用次数、处理耗时、当前并发数。它们复用 Agent 的 SDK 和现有 Prometheus 端口，不增加业务状态统计或独立采集器。统计口径、代码入口和查询示例见 [order-metrics.md](order-metrics.md)。
 
 ## 官方依据
 

@@ -1,6 +1,7 @@
-# Local pilot: Prometheus and the User JVM run on the same host.
-# When Prometheus runs in Docker, change the target to host.docker.internal:9464
-# and allow the Agent to listen on a reachable interface (see README).
+# Docker Compose 内网：以下短名称约定为业务服务的 Compose service 名或网络别名。
+# Prometheus 与业务容器须处于同一网络；每个业务容器的 Agent 均监听内部 9464 端口。
+# 启动业务容器时设置 OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0；不要把指标端口映射到公网。
+# 抓取 /metrics 即包含该实例的全部指标，不需要逐个登记指标名称。
 global:
   scrape_interval: 15s
   scrape_timeout: 5s
@@ -9,4 +10,59 @@ scrape_configs:
   - job_name: group-buy-market-user
     metrics_path: /metrics
     static_configs:
-      - targets: ["127.0.0.1:9464"]
+      - targets: ["user:9464"]
+
+  - job_name: group-buy-market-auth
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["auth:9464"]
+
+  - job_name: group-buy-market-goods
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["goods:9464"]
+
+  - job_name: group-buy-market-inventory
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["inventory:9464"]
+
+  - job_name: group-buy-market-groupbuy
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["groupbuy:9464"]
+
+  - job_name: group-buy-market-order
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["order:9464"]
+
+  - job_name: group-buy-market-payment
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["payment:9464"]
+
+  - job_name: group-buy-market-fulfillment
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["fulfillment:9464"]
+
+  - job_name: group-buy-market-refund
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["refund:9464"]
+
+  - job_name: group-buy-market-search
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["search:9464"]
+
+  - job_name: group-buy-market-marketing
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["marketing:9464"]
+
+  - job_name: group-buy-market-media
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["media:9464"]

@@ -7,6 +7,7 @@ import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
+import com.github.chenzm77.order.trigger.observability.OrderCreationMetrics;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.*;
 class OrderServiceRpcSentinelTest {
     private final OrderApplicationService application = mock(OrderApplicationService.class);
     private final RpcUserContext users = mock(RpcUserContext.class);
+    private final OrderCreationMetrics metrics = mock(OrderCreationMetrics.class);
     private final CreateOrderCommandDTO request = new CreateOrderCommandDTO();
     private OrderServiceRpc rpc;
 
@@ -31,6 +33,7 @@ class OrderServiceRpcSentinelTest {
         rpc = new OrderServiceRpc();
         ReflectionTestUtils.setField(rpc, "orderApplicationService", application);
         ReflectionTestUtils.setField(rpc, "rpcUserContext", users);
+        ReflectionTestUtils.setField(rpc, "orderCreationMetrics", metrics);
         when(users.getUserIdRequired()).thenReturn(7L);
     }
 
@@ -45,6 +48,8 @@ class OrderServiceRpcSentinelTest {
         when(application.createOrder(request, 7L)).thenReturn(response);
         assertSame(response, rpc.createOrder(request));
         verify(application).createOrder(request, 7L);
+        verify(metrics).requestStarted();
+        verify(metrics).requestFinished(doubleThat(seconds -> seconds >= 0));
     }
 
     @Test
@@ -58,6 +63,8 @@ class OrderServiceRpcSentinelTest {
         assertEquals(ResponseCode.ORDER_CREATION_RATE_LIMITED.getCode(), failure.getCode());
         assertEquals(ResponseCode.ORDER_CREATION_RATE_LIMITED.getCategory(), failure.getCategory());
         verifyNoInteractions(application);
+        verify(metrics).requestStarted();
+        verify(metrics).requestFinished(doubleThat(seconds -> seconds >= 0));
     }
 
     @Test
@@ -75,5 +82,20 @@ class OrderServiceRpcSentinelTest {
 
         assertSame(original, assertThrows(AppException.class, () -> rpc.createOrder(request)));
         assertSame(response, rpc.createOrder(request));
+        verify(metrics, times(2)).requestStarted();
+        verify(metrics, times(2)).requestFinished(doubleThat(seconds -> seconds >= 0));
+    }
+
+    @Test
+    void identityFailureStillFinishesMetricsAndKeepsOriginalException() {
+        AppException original = new AppException("401", "未登录",
+                com.github.chenzm77.common.enums.ErrorCategory.UNAUTHENTICATED);
+        when(users.getUserIdRequired()).thenThrow(original);
+
+        assertSame(original, assertThrows(AppException.class, () -> rpc.createOrder(request)));
+
+        verifyNoInteractions(application);
+        verify(metrics).requestStarted();
+        verify(metrics).requestFinished(doubleThat(seconds -> seconds >= 0));
     }
 }

@@ -13,6 +13,7 @@ import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
+import com.github.chenzm77.order.trigger.observability.OrderCreationMetrics;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
 import org.apache.dubbo.config.annotation.DubboService;
@@ -30,11 +31,16 @@ public class OrderServiceRpc implements IOrderService {
     @Resource
     private RpcUserContext rpcUserContext;
 
+    @Resource
+    private OrderCreationMetrics orderCreationMetrics;
+
     @Override
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request) {
-        Long userId = rpcUserContext.getUserIdRequired();
+        long startNanos = System.nanoTime();
+        orderCreationMetrics.requestStarted();
         Entry entry = null;
         try {
+            Long userId = rpcUserContext.getUserIdRequired();
             // 在进入 TCC 前做准入判断；拒绝不会创建流程记录，也不会预占任何资源。
             entry = SphU.entry(CREATE_ORDER_RESOURCE, EntryType.IN);
             return orderApplicationService.createOrder(request, userId);
@@ -44,7 +50,13 @@ public class OrderServiceRpc implements IOrderService {
                     ResponseCode.ORDER_CREATION_RATE_LIMITED.getInfo(),
                     ResponseCode.ORDER_CREATION_RATE_LIMITED.getCategory());
         } finally {
-            if (entry != null) entry.exit();
+            try {
+                if (entry != null)
+                    entry.exit();
+            } finally {
+                // 所有退出路径都收尾，包括未登录、被限流和业务异常；不改变原有异常传播。
+                orderCreationMetrics.requestFinished((System.nanoTime() - startNanos) / 1_000_000_000.0);
+            }
         }
     }
 
