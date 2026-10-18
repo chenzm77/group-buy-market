@@ -1,6 +1,10 @@
 package com.github.chenzm77.order.infrastructure.adapter.outbox;
 
 import com.github.chenzm77.order.infrastructure.dao.po.MqOutboxPO;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -26,10 +30,25 @@ import java.util.List;
 public class OutboxDispatcher {
 
     public static final String HEADER_MESSAGE_ID = "messageId";
-    public static final String HEADER_SCHEMA_VERSION = "schemaVersion";
     public static final String HEADER_SOURCE = "source";
     public static final String HEADER_BUSINESS_KEY = "businessKey";
     public static final String HEADER_SHARDING_KEY = "shardingKey";
+
+    private static final TextMapGetter<MqOutboxPO> TRACE_GETTER = new TextMapGetter<>() {
+        @Override
+        public Iterable<String> keys(MqOutboxPO po) {
+            return List.of("traceparent", "tracestate");
+        }
+
+        @Override
+        public String get(MqOutboxPO po, String key) {
+            return switch (key) {
+                case "traceparent" -> po.getTraceParent();
+                case "tracestate" -> po.getTraceState();
+                default -> null;
+            };
+        }
+    };
 
     /** RocketMQ 默认 18 级延时最大 2h */
     private static final long MAX_DELAY_SECONDS = 2 * 60 * 60L;
@@ -49,13 +68,20 @@ public class OutboxDispatcher {
         if (po == null || OutboxStatus.SENT.equals(po.getStatus())) {
             return;
         }
-        try {
-            send(po);
-        } catch (Exception e) {
-            long nextRetry = Instant.now().getEpochSecond() + backoffSeconds(po.getRetryCount());
-            outboxRepository.markRetry(po.getMessageId(), nextRetry, e.getMessage());
-            log.warn("outbox dispatch failed, messageId={} topic={} tag={} retryCount={}",
-                    po.getMessageId(), po.getTopic(), po.getTag(), po.getRetryCount(), e);
+        // 从 root 提取，避免继承扫描任务或上一条消息的 Span。
+        // 缺失、非法 traceparent 会得到无父 Span 的上下文，不能阻止正常投递。
+        Context messageContext = W3CTraceContextPropagator.getInstance()
+                .extract(Context.root(), po, TRACE_GETTER);
+        try (Scope scope = messageContext.makeCurrent()) {
+            try {
+                // Agent 在 RocketMQ 客户端创建 PRODUCER Span，并注入该发送 Span 的上下文。
+                send(po);
+            } catch (Exception e) {
+                long nextRetry = Instant.now().getEpochSecond() + backoffSeconds(po.getRetryCount());
+                outboxRepository.markRetry(po.getMessageId(), nextRetry, e.getMessage());
+                log.warn("outbox dispatch failed, messageId={} topic={} tag={} retryCount={}",
+                        po.getMessageId(), po.getTopic(), po.getTag(), po.getRetryCount(), e);
+            }
         }
     }
 
@@ -89,7 +115,6 @@ public class OutboxDispatcher {
                 .withPayload(po.getPayloadJson())
                 .setHeader(RocketMQHeaders.KEYS, po.getMessageId())
                 .setHeader(HEADER_MESSAGE_ID, po.getMessageId())
-                .setHeader(HEADER_SCHEMA_VERSION, po.getSchemaVersion())
                 .setHeader(HEADER_SOURCE, po.getSourceService())
                 .setHeader(HEADER_BUSINESS_KEY, po.getBusinessKey());
         if (po.getShardingKey() != null) {

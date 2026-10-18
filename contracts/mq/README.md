@@ -7,10 +7,16 @@
 - 每个服务最多维护一个 `*.event.topic` 和一个 `*.command.topic`。
 - Tag 就是 `messageType`，例如 `ConfirmInventory`。
 - **Body 只放该消息自己的 JSON payload**，消费者按自己的本地消息类反序列化。
-- `messageId / schemaVersion / source / businessKey` 放在 RocketMQ Header，不再套一层 JSON 信封。
+- `messageId / source / businessKey` 放在 RocketMQ Header，不再套一层 JSON 信封。
 - 生产者和消费者不共享 Java 类，只共同遵守这里的 JSON Schema。
 
 这意味着 `MessageBuilder.withPayload(payloadJson)` 发送的是业务 Body；`setHeader(...)` 添加的是消息元数据，二者不会混成消费者的业务对象。
+
+全部六个业务消息生产者（Order、Goods、Groupbuy、Payment、Refund、Fulfillment）统一使用本地 Outbox，并移除 Outbox 表和消息头中的 `schemaVersion`。契约目录中的 v1/v2 仍是文档的结构版本，不要求消息携带版本号。各服务将 `traceparent`、`tracestate` 保存到 Outbox，逐条发送前恢复上下文，结束后恢复线程原上下文；RocketMQ 发送 Span 和传播上下文注入交给 Java Agent。无追踪上下文时仍正常投递，重试不改写已保存的上下文，业务 Body 和消费者接收方式不变。
+
+Payment、Refund、Fulfillment 的消息发布端口统一为 Application 层的 `IntegrationMessagePublisher`，Infrastructure 的 `OutboxIntegrationMessagePublisher` 负责委托 Writer。业务状态和消息在同一本地事务提交；提交后立即尝试派发，5 秒一次的扫描任务每批补发 100 条。
+
+这三个服务的 `businessKey / shardingKey` 均使用 `orderId`；`dedupKey` 使用 `Tag:业务标识`：支付成功用 `paymentNo`，支付退款及退款服务的事件/命令用 `refundNo`，履约发货/到货用 `orderId`。数据库仍以 `(message_type, dedup_key)` 唯一键防止重复生成同一业务消息；`messageId` 由 Writer 生成并在补发时复用。
 
 ## 哪些文件是权威来源
 
@@ -47,7 +53,7 @@ contracts/mq/
 1. 新增或破坏性修改消息时，先新增 `*-vN.json`，禁止原地改变已发布版本语义。
 2. 在 `asyncapi.yaml` 切换活跃 `$ref`。
 3. Schema 的 `x-producer` 与 `x-consumers` 必须写真实服务和真实消费者组。
-4. 生产者 Outbox 的 `schemaVersion` 必须与活跃 `$ref` 后缀一致。
+4. 生产者和消费者的 payload 结构必须与活跃 `$ref` 对齐，不依赖消息中的版本头做分支。
 5. 生产者和全部消费者各自维护本地消息类，字段与 Schema 对齐。
 6. 执行检查：
 

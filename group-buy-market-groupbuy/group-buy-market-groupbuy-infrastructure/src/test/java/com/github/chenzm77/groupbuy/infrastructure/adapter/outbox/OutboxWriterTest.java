@@ -24,14 +24,13 @@ class OutboxWriterTest {
         verify(repository).insert(captor.capture());
         MqOutboxPO po = captor.getValue();
         assertEquals("PENDING", po.getStatus());
-        assertEquals(2, po.getSchemaVersion());
         assertEquals("10", po.getShardingKey()); // shardingKey 由调用方传
         assertEquals("TeamSucceeded:10", po.getDedupKey());
         verify(dispatcher).dispatch(id);
     }
 
     @Test
-    void delayCommandUsesV1SchemaForCloseExpiredTeam() {
+    void delayCommandPreservesDeliverAtForCloseExpiredTeam() {
         OutboxRepository repository = mock(OutboxRepository.class);
         OutboxDispatcher dispatcher = mock(OutboxDispatcher.class);
         OutboxWriter writer = new OutboxWriter();
@@ -44,7 +43,6 @@ class OutboxWriterTest {
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(repository).insert(captor.capture());
         MqOutboxPO po = captor.getValue();
-        assertEquals(1, po.getSchemaVersion()); // CloseExpiredTeam 为 v1
         assertEquals(Long.valueOf(1000L), po.getDeliverAt());
     }
 

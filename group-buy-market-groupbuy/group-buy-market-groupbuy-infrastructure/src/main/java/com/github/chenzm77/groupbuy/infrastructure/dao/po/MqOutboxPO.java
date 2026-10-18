@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 public class MqOutboxPO {
     private String messageId;
     private String messageType;
-    private Integer schemaVersion;
     private String topic;
     private String tag;
     private String sourceService;
@@ -20,6 +19,9 @@ public class MqOutboxPO {
     private String dedupKey;
     private String shardingKey;
     private String payloadJson;
+    /** W3C 传播上下文：写入时保存，重试时保持不变；无追踪时为空。 */
+    private String traceParent;
+    private String traceState;
     private Long deliverAt;
     private String status;
     private Integer retryCount;

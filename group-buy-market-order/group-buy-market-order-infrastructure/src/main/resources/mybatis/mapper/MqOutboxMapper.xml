@@ -6,7 +6,6 @@
     <resultMap id="outboxMap" type="com.github.chenzm77.order.infrastructure.dao.po.MqOutboxPO">
         <id property="messageId" column="message_id"/>
         <result property="messageType" column="message_type"/>
-        <result property="schemaVersion" column="schema_version"/>
         <result property="topic" column="topic"/>
         <result property="tag" column="tag"/>
         <result property="sourceService" column="source_service"/>
@@ -14,6 +13,8 @@
         <result property="dedupKey" column="dedup_key"/>
         <result property="shardingKey" column="sharding_key"/>
         <result property="payloadJson" column="payload_json"/>
+        <result property="traceParent" column="trace_parent"/>
+        <result property="traceState" column="trace_state"/>
         <result property="deliverAt" column="deliver_at"/>
         <result property="status" column="status"/>
         <result property="retryCount" column="retry_count"/>
@@ -27,12 +28,12 @@
     <!-- 唯一键 uk_outbox_dedup (message_type, dedup_key)：dedup_key 重复时抛出 DuplicateKeyException，由调用方按幂等处理 -->
     <insert id="insert">
         INSERT INTO mq_outbox
-            (message_id, message_type, schema_version, topic, tag, source_service, business_key,
-             dedup_key, sharding_key, payload_json, deliver_at, status, retry_count, next_retry_time,
+            (message_id, message_type, topic, tag, source_service, business_key,
+             dedup_key, sharding_key, payload_json, trace_parent, trace_state, deliver_at, status, retry_count, next_retry_time,
              last_error, create_time, update_time, sent_time)
         VALUES
-            (#{messageId}, #{messageType}, #{schemaVersion}, #{topic}, #{tag}, #{sourceService}, #{businessKey},
-             #{dedupKey}, #{shardingKey}, #{payloadJson}, #{deliverAt}, #{status}, #{retryCount}, #{nextRetryTime},
+            (#{messageId}, #{messageType}, #{topic}, #{tag}, #{sourceService}, #{businessKey},
+             #{dedupKey}, #{shardingKey}, #{payloadJson}, #{traceParent}, #{traceState}, #{deliverAt}, #{status}, #{retryCount}, #{nextRetryTime},
              #{lastError}, #{createTime}, #{updateTime}, #{sentTime})
     </insert>
 

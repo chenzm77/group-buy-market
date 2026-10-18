@@ -3,7 +3,7 @@ package com.github.chenzm77.payment.app.service;
 import com.github.chenzm77.payment.api.dto.*;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;
-import com.github.chenzm77.payment.domain.event.DomainEventPublisher;
+import com.github.chenzm77.payment.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.service.PaymentDomainService;
@@ -20,7 +20,7 @@ public class PaymentApplicationService {
     private PaymentDomainService paymentDomainService;
 
     @Resource
-    private DomainEventPublisher domainEventPublisher;
+    private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Transactional
     public CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request, Long userId) {
@@ -40,8 +40,9 @@ public class PaymentApplicationService {
         // 只有真实状态变更才发布 PaymentSucceeded（精确 Tag）
         if (result.isStatusChanged()) {
             PaymentOrder order = result.getPaymentOrder();
-            domainEventPublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_SUCCEEDED,
-                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo()));
+            integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_SUCCEEDED,
+                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo()),
+                    String.valueOf(order.getOrderId()), "PaymentSucceeded:" + order.getPaymentNo(), String.valueOf(order.getOrderId()));
         }
         return "success";
     }
@@ -56,8 +57,9 @@ public class PaymentApplicationService {
                 && !Constants.PaymentStatus.REFUNDED.equals(before.getStatus())
                 && Constants.PaymentStatus.REFUNDED.equals(paymentOrder.getStatus());
         if (firstRefunded) {
-            domainEventPublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_REFUNDED,
-                    new PaymentRefundedEvent(request.getRefundNo(), paymentOrder.getOrderId(), paymentOrder.getPaymentNo()));
+            integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_REFUNDED,
+                    new PaymentRefundedEvent(request.getRefundNo(), paymentOrder.getOrderId(), paymentOrder.getPaymentNo()),
+                    String.valueOf(paymentOrder.getOrderId()), "PaymentRefunded:" + request.getRefundNo(), String.valueOf(paymentOrder.getOrderId()));
         }
         return toRefundResponse(paymentOrder);
     }

@@ -1,6 +1,10 @@
 package com.github.chenzm77.goods.infrastructure.adapter.outbox;
 
 import com.github.chenzm77.goods.infrastructure.dao.po.MqOutboxPO;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -11,10 +15,26 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 import java.time.Instant;
+import java.util.List;
 
 @Slf4j
 @Component
 public class OutboxDispatcher {
+    private static final TextMapGetter<MqOutboxPO> TRACE_GETTER = new TextMapGetter<>() {
+        @Override
+        public Iterable<String> keys(MqOutboxPO po) {
+            return List.of("traceparent", "tracestate");
+        }
+
+        @Override
+        public String get(MqOutboxPO po, String key) {
+            return switch (key) {
+                case "traceparent" -> po.getTraceParent();
+                case "tracestate" -> po.getTraceState();
+                default -> null;
+            };
+        }
+    };
     @Resource
     private RocketMQTemplate rocketMQTemplate;
     @Resource
@@ -25,25 +45,30 @@ public class OutboxDispatcher {
         if (po == null || "SENT".equals(po.getStatus())) {
             return;
         }
-        try {
-            Message<String> message = MessageBuilder.withPayload(po.getPayloadJson())
-                    .setHeader(RocketMQHeaders.KEYS, po.getMessageId())
-                    .setHeader("messageId", po.getMessageId())
-                    .setHeader("schemaVersion", po.getSchemaVersion())
-                    .setHeader("source", po.getSourceService())
-                    .setHeader("businessKey", po.getBusinessKey())
-                    .build();
-            String destination = po.getTopic() + (po.getTag() == null ? "" : ":" + po.getTag());
-            SendResult result = rocketMQTemplate.syncSend(destination, message, 3000);
-            if (result == null) {
-                throw new IllegalStateException("RocketMQ returned null SendResult");
+        // 从 root 提取，缺失或非法上下文不能继承扫描任务、上一条消息的 Span。
+        Context messageContext = W3CTraceContextPropagator.getInstance()
+                .extract(Context.root(), po, TRACE_GETTER);
+        try (Scope scope = messageContext.makeCurrent()) {
+            try {
+                Message<String> message = MessageBuilder.withPayload(po.getPayloadJson())
+                        .setHeader(RocketMQHeaders.KEYS, po.getMessageId())
+                        .setHeader("messageId", po.getMessageId())
+                        .setHeader("source", po.getSourceService())
+                        .setHeader("businessKey", po.getBusinessKey())
+                        .build();
+                String destination = po.getTopic() + (po.getTag() == null ? "" : ":" + po.getTag());
+                // Agent 创建 PRODUCER Span，并注入发送上下文。
+                SendResult result = rocketMQTemplate.syncSend(destination, message, 3000);
+                if (result == null) {
+                    throw new IllegalStateException("RocketMQ returned null SendResult");
+                }
+                repository.markSent(messageId);
+                log.debug("event=goods.outbox.sent messageId={} topic={} tag={}", messageId, po.getTopic(), po.getTag());
+            } catch (Exception e) {
+                repository.markRetry(messageId,
+                        Instant.now().getEpochSecond() + backoff(po.getRetryCount()), e.getMessage());
+                log.warn("goods outbox dispatch failed messageId={}", messageId, e);
             }
-            repository.markSent(messageId);
-            log.debug("event=goods.outbox.sent messageId={} topic={} tag={}", messageId, po.getTopic(), po.getTag());
-        } catch (Exception e) {
-            repository.markRetry(messageId,
-                    Instant.now().getEpochSecond() + backoff(po.getRetryCount()), e.getMessage());
-            log.warn("goods outbox dispatch failed messageId={}", messageId, e);
         }
     }
 

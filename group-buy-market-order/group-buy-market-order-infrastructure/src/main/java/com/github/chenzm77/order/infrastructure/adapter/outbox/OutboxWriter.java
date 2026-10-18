@@ -2,7 +2,8 @@ package com.github.chenzm77.order.infrastructure.adapter.outbox;
 
 import com.alibaba.fastjson.JSON;
 import com.github.chenzm77.order.infrastructure.dao.po.MqOutboxPO;
-import com.github.chenzm77.order.types.common.Constants;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -54,7 +55,6 @@ public class OutboxWriter {
         MqOutboxPO po = MqOutboxPO.builder()
                 .messageId(messageId)
                 .messageType(tag)
-                .schemaVersion(schemaVersion(tag))
                 .topic(topic)
                 .tag(tag)
                 .sourceService(SOURCE_SERVICE)
@@ -68,6 +68,15 @@ public class OutboxWriter {
                 .createTime(now)
                 .updateTime(now)
                 .build();
+        // 将产生消息时的上下文随消息持久化，不依赖 afterCommit 或扫描线程的现场。
+        // 只保存追踪上下文，不保存 Baggage，也不把追踪信息放进业务 payload。
+        W3CTraceContextPropagator.getInstance().inject(Context.current(), po, (outbox, key, value) -> {
+            if ("traceparent".equals(key)) {
+                outbox.setTraceParent(value);
+            } else if ("tracestate".equals(key)) {
+                outbox.setTraceState(value);
+            }
+        });
         try {
             outboxRepository.insert(po);
         } catch (DuplicateKeyException e) {
@@ -90,21 +99,4 @@ public class OutboxWriter {
         return messageId;
     }
 
-    /** 与 contracts/mq/asyncapi.yaml 的当前目标版本保持一致。 */
-    private int schemaVersion(String tag) {
-        if (Constants.MqTag.CONFIRM_INVENTORY.equals(tag)
-                || Constants.MqTag.RELEASE_INVENTORY.equals(tag)
-                || Constants.MqTag.REFUND_INVENTORY.equals(tag)
-                || Constants.MqTag.MARK_GROUP_MEMBER_PAID.equals(tag)
-                || Constants.MqTag.CANCEL_GROUP_MEMBER.equals(tag)
-                || Constants.MqTag.REFUND_GROUP_MEMBER.equals(tag)
-                || Constants.MqTag.USE_COUPON.equals(tag)
-                || Constants.MqTag.RELEASE_COUPON.equals(tag)
-                || Constants.MqTag.RESTORE_COUPON.equals(tag)
-                || Constants.MqTag.ORDER_READY_TO_SHIP.equals(tag)
-                || Constants.MqTag.ORDER_REFUNDED.equals(tag)) {
-            return 2;
-        }
-        return 1;
-    }
 }

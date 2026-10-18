@@ -1,6 +1,10 @@
 package com.github.chenzm77.groupbuy.infrastructure.adapter.outbox;
 
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.MqOutboxPO;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -11,10 +15,26 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 import java.time.Instant;
+import java.util.List;
 
 @Slf4j
 @Component
 public class OutboxDispatcher {
+    private static final TextMapGetter<MqOutboxPO> TRACE_GETTER = new TextMapGetter<>() {
+        @Override
+        public Iterable<String> keys(MqOutboxPO po) {
+            return List.of("traceparent", "tracestate");
+        }
+
+        @Override
+        public String get(MqOutboxPO po, String key) {
+            return switch (key) {
+                case "traceparent" -> po.getTraceParent();
+                case "tracestate" -> po.getTraceState();
+                default -> null;
+            };
+        }
+    };
     private static final long MAX_DELAY_SECONDS = 2 * 60 * 60L;
     @Resource private RocketMQTemplate rocketMQTemplate;
     @Resource private OutboxRepository repository;
@@ -22,11 +42,17 @@ public class OutboxDispatcher {
     public void dispatch(String messageId) {
         MqOutboxPO po = repository.findById(messageId);
         if (po == null || "SENT".equals(po.getStatus())) return;
-        try {
-            send(po);
-        } catch (Exception e) {
-            repository.markRetry(messageId, Instant.now().getEpochSecond() + backoff(po.getRetryCount()), e.getMessage());
-            log.warn("groupbuy outbox dispatch failed messageId={}", messageId, e);
+        // 从 root 提取，缺失或非法上下文不能继承扫描任务、上一条消息的 Span。
+        Context messageContext = W3CTraceContextPropagator.getInstance()
+                .extract(Context.root(), po, TRACE_GETTER);
+        try (Scope scope = messageContext.makeCurrent()) {
+            try {
+                // Agent 创建 PRODUCER Span，并向 RocketMQ 原生消息注入发送上下文。
+                send(po);
+            } catch (Exception e) {
+                repository.markRetry(messageId, Instant.now().getEpochSecond() + backoff(po.getRetryCount()), e.getMessage());
+                log.warn("groupbuy outbox dispatch failed messageId={}", messageId, e);
+            }
         }
     }
 
@@ -47,7 +73,6 @@ public class OutboxDispatcher {
         Message<String> message = MessageBuilder.withPayload(po.getPayloadJson())
                 .setHeader(RocketMQHeaders.KEYS, po.getMessageId())
                 .setHeader("messageId", po.getMessageId())
-                .setHeader("schemaVersion", po.getSchemaVersion())
                 .setHeader("source", po.getSourceService())
                 .setHeader("businessKey", po.getBusinessKey()).build();
         String destination = po.getTopic() + (po.getTag() == null ? "" : ":" + po.getTag());

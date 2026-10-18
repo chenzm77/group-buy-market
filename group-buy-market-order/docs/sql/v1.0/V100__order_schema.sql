@@ -94,7 +94,6 @@ CREATE TABLE IF NOT EXISTS t_order_create_process (
 CREATE TABLE IF NOT EXISTS mq_outbox (
     message_id VARCHAR(128) NOT NULL COMMENT '消息唯一ID',
     message_type VARCHAR(64) NOT NULL COMMENT '消息类型',
-    schema_version INT NOT NULL COMMENT '消息契约版本',
     topic VARCHAR(128) NOT NULL COMMENT 'RocketMQ Topic',
     tag VARCHAR(64) NULL COMMENT 'RocketMQ Tag',
     source_service VARCHAR(64) NOT NULL COMMENT '消息来源服务',
@@ -102,6 +101,8 @@ CREATE TABLE IF NOT EXISTS mq_outbox (
     dedup_key VARCHAR(255) NULL COMMENT '业务去重键',
     sharding_key VARCHAR(128) NULL COMMENT '顺序或分片键',
     payload_json LONGTEXT NOT NULL COMMENT '消息负载JSON',
+    trace_parent VARCHAR(512) NULL COMMENT '写入消息时的W3C traceparent，发送前恢复父上下文',
+    trace_state VARCHAR(512) NULL COMMENT '写入消息时的W3C tracestate，可为空',
     deliver_at BIGINT NULL COMMENT '计划投递时间（源码传入的时间戳）',
     status VARCHAR(32) NOT NULL COMMENT '投递状态：PENDING、SENT',
     retry_count INT NOT NULL DEFAULT 0 COMMENT '已重试次数',

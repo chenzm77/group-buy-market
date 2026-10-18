@@ -21,6 +21,30 @@ CREATE TABLE IF NOT EXISTS t_payment_order (
     KEY idx_payment_channel_order_no (channel_order_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付单表';
 
+CREATE TABLE IF NOT EXISTS mq_outbox (
+    message_id VARCHAR(128) NOT NULL COMMENT '消息唯一ID',
+    message_type VARCHAR(64) NOT NULL COMMENT '消息类型',
+    topic VARCHAR(128) NOT NULL COMMENT 'RocketMQ Topic',
+    tag VARCHAR(64) NULL COMMENT 'RocketMQ Tag',
+    source_service VARCHAR(64) NOT NULL COMMENT '消息来源服务',
+    business_key VARCHAR(128) NULL COMMENT '消息关联业务键',
+    dedup_key VARCHAR(255) NULL COMMENT '业务去重键',
+    sharding_key VARCHAR(128) NULL COMMENT '顺序或分片键',
+    payload_json LONGTEXT NOT NULL COMMENT '消息负载JSON',
+    trace_parent VARCHAR(512) NULL COMMENT '写入消息时的W3C traceparent，发送前恢复父上下文',
+    trace_state VARCHAR(512) NULL COMMENT '写入消息时的W3C tracestate，可为空',
+    status VARCHAR(32) NOT NULL COMMENT '投递状态：PENDING、SENT',
+    retry_count INT NOT NULL DEFAULT 0 COMMENT '已重试次数',
+    next_retry_time BIGINT NULL COMMENT '下次重试时间（源码传入的时间戳）',
+    last_error TEXT NULL COMMENT '最后一次投递错误',
+    create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
+    update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
+    sent_time BIGINT NULL COMMENT '发送成功时间（Unix秒）',
+    PRIMARY KEY (message_id),
+    UNIQUE KEY uk_payment_outbox_dedup (message_type, dedup_key),
+    KEY idx_payment_outbox_pending (status, next_retry_time, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Payment可靠消息出站表';
+
 CREATE TABLE IF NOT EXISTS t_id_segment (
     biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT '号段业务标识',
     max_id BIGINT NOT NULL DEFAULT 0 COMMENT '已经分配出去的最大ID',

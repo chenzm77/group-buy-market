@@ -2,6 +2,8 @@ package com.github.chenzm77.goods.infrastructure.adapter.outbox;
 
 import com.alibaba.fastjson.JSON;
 import com.github.chenzm77.goods.infrastructure.dao.po.MqOutboxPO;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -30,7 +32,6 @@ public class OutboxWriter {
         MqOutboxPO record = MqOutboxPO.builder()
                 .messageId(messageId)
                 .messageType(tag)
-                .schemaVersion(1)
                 .topic(topic)
                 .tag(tag)
                 .sourceService(SOURCE_SERVICE)
@@ -43,6 +44,15 @@ public class OutboxWriter {
                 .createTime(now)
                 .updateTime(now)
                 .build();
+        // 保存消息产生时的上下文，不依赖提交后回调或扫描线程的现场。
+        // 只保存追踪上下文，不保存 Baggage，也不修改业务 payload。
+        W3CTraceContextPropagator.getInstance().inject(Context.current(), record, (outbox, key, value) -> {
+            if ("traceparent".equals(key)) {
+                outbox.setTraceParent(value);
+            } else if ("tracestate".equals(key)) {
+                outbox.setTraceState(value);
+            }
+        });
         try {
             repository.insert(record);
         } catch (DuplicateKeyException duplicate) {

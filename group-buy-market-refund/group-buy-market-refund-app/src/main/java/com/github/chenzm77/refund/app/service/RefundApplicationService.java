@@ -4,7 +4,7 @@ import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
 import com.github.chenzm77.refund.app.integration.outbound.event.*;
-import com.github.chenzm77.refund.domain.event.DomainEventPublisher;
+import com.github.chenzm77.refund.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
 import com.github.chenzm77.refund.types.common.Constants;
@@ -19,28 +19,31 @@ public class RefundApplicationService {
     @Resource
     private RefundDomainService refundDomainService;
     @Resource
-    private DomainEventPublisher domainEventPublisher;
+    private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Transactional
     public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request, Long userId) {
         RefundOrder o = refundDomainService.applyForUser(request.getOrderId(), userId, request.getReason());
-        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPLIED,
-                new RefundAppliedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()));
+        integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPLIED,
+                new RefundAppliedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()),
+                    String.valueOf(o.getOrderId()), "RefundApplied:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
         return ApplyRefundResponseDTO.builder().refundId(o.getId()).refundNo(o.getRefundNo()).status(o.getStatus()).build();
     }
 
     @Transactional
     public void approveRefund(ApproveRefundCommandDTO request) {
         RefundOrder o = refundDomainService.approve(request.getRefundId(), request.getApproveUserId());
-        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPROVED,
-                new RefundApprovedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getApproveUserId()));
+        integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPROVED,
+                new RefundApprovedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getApproveUserId()),
+                    String.valueOf(o.getOrderId()), "RefundApproved:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     @Transactional
     public void rejectRefund(RejectRefundCommandDTO request) {
         RefundOrder o = refundDomainService.reject(request.getRefundId(), request.getRejectReason());
-        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_REJECTED,
-                new RefundRejectedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getRejectReason()));
+        integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_REJECTED,
+                new RefundRejectedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getRejectReason()),
+                    String.valueOf(o.getOrderId()), "RefundRejected:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     @Transactional
@@ -53,17 +56,19 @@ public class RefundApplicationService {
     public void executeRefund(ExecuteRefundCommandDTO request) {
         RefundOrder o = refundDomainService.execute(request.getRefundId(), null);
         // 发送 RefundPaymentCommand 给 payment 服务（payment.command.topic:RefundPayment）
-        domainEventPublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
+        integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
                 new RefundPaymentCommand(
-                        o.getRefundNo(), o.getOrderId(), o.getReason()));
+                        o.getRefundNo(), o.getOrderId(), o.getReason()),
+                    String.valueOf(o.getOrderId()), "RefundPayment:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     /** 消费 PaymentRefunded：REFUNDING → SUCCESS，发布 RefundSucceeded */
     @Transactional
     public void handlePaymentRefunded(String refundNo) {
         RefundOrder o = refundDomainService.successByRefundNo(refundNo);
-        domainEventPublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_SUCCEEDED,
-                new RefundSucceededEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()));
+        integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_SUCCEEDED,
+                new RefundSucceededEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()),
+                    String.valueOf(o.getOrderId()), "RefundSucceeded:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     /** 系统退款（拼团失败等）：创建退款单并自动审批，随后触发资金退款 */
@@ -79,9 +84,10 @@ public class RefundApplicationService {
         }
         RefundOrder o = refundDomainService.apply(msg.getOrderId(), msg.getUserId(), msg.getReason());
         RefundOrder approved = refundDomainService.approve(o.getId(), Constants.SYSTEM_USER_ID);
-        domainEventPublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
+        integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
                 new RefundPaymentCommand(
-                        approved.getRefundNo(), approved.getOrderId(), approved.getReason()));
+                        approved.getRefundNo(), approved.getOrderId(), approved.getReason()),
+                    String.valueOf(approved.getOrderId()), "RefundPayment:" + approved.getRefundNo(), String.valueOf(approved.getOrderId()));
     }
 
     public RefundDTO queryRefund(QueryRefundRequestDTO request, Long userId) {

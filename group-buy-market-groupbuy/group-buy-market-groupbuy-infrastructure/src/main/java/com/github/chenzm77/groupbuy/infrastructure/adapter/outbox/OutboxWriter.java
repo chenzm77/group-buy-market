@@ -2,7 +2,8 @@ package com.github.chenzm77.groupbuy.infrastructure.adapter.outbox;
 
 import com.alibaba.fastjson.JSON;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.MqOutboxPO;
-import com.github.chenzm77.groupbuy.types.common.Constants;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -23,7 +24,6 @@ import java.util.UUID;
  * - afterCommit 发送失败只记日志，不影响已提交的业务；扫描任务负责补发。
  * - 当前没有事务时，INSERT 提交后可立即 dispatch。
  * - dedup_key 唯一键冲突按"已发布过"幂等跳过。
- * schemaVersion 按 Tag 与 contracts/mq 当前目标版本保持一致。
  */
 @Slf4j
 @Component
@@ -52,11 +52,20 @@ public class OutboxWriter {
         long now = Instant.now().getEpochSecond();
         String messageId = UUID.randomUUID().toString().replace("-", "");
         MqOutboxPO record = MqOutboxPO.builder()
-                .messageId(messageId).messageType(tag).schemaVersion(schemaVersion(tag))
+                .messageId(messageId).messageType(tag)
                 .topic(topic).tag(tag).sourceService(SOURCE_SERVICE)
                 .businessKey(businessKey).dedupKey(dedupKey).shardingKey(shardingKey)
                 .payloadJson(JSON.toJSONString(payload)).deliverAt(deliverAt)
                 .status("PENDING").retryCount(0).createTime(now).updateTime(now).build();
+        // 保存消息产生时的上下文，不依赖提交后回调或扫描线程的现场。
+        // 只保存追踪上下文，不保存 Baggage，也不修改业务 payload。
+        W3CTraceContextPropagator.getInstance().inject(Context.current(), record, (outbox, key, value) -> {
+            if ("traceparent".equals(key)) {
+                outbox.setTraceParent(value);
+            } else if ("tracestate".equals(key)) {
+                outbox.setTraceState(value);
+            }
+        });
         try {
             repository.insert(record);
         } catch (DuplicateKeyException duplicate) {
@@ -73,8 +82,4 @@ public class OutboxWriter {
         return messageId;
     }
 
-    /** 与 contracts/mq 当前目标版本保持一致：延时关团命令为 v1，其余为 v2。 */
-    private int schemaVersion(String tag) {
-        return Constants.MqTag.CLOSE_EXPIRED_TEAM.equals(tag) ? 1 : 2;
-    }
 }

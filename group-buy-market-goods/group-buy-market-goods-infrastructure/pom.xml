@@ -11,6 +11,8 @@
     <artifactId>group-buy-market-goods-infrastructure</artifactId>
 
     <dependencies>
+        <!-- 只使用上下文和 W3C 传播 API，版本跟随 Boot BOM；采集和导出仍由 Java Agent 提供。 -->
+        <dependency><groupId>io.opentelemetry</groupId><artifactId>opentelemetry-api</artifactId></dependency>
         <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-gateway-support</artifactId></dependency>
         <dependency><groupId>com.alibaba.csp</groupId><artifactId>sentinel-core</artifactId></dependency>
         <dependency>

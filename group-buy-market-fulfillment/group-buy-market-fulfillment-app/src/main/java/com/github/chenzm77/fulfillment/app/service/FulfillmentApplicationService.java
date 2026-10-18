@@ -7,7 +7,7 @@ import com.github.chenzm77.fulfillment.app.integration.outbound.event.Fulfillmen
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
 import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
-import com.github.chenzm77.fulfillment.domain.event.DomainEventPublisher;
+import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.fulfillment.types.common.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +20,7 @@ public class FulfillmentApplicationService {
     @Resource
     private FulfillmentDomainService fulfillmentDomainService;
     @Resource
-    private DomainEventPublisher domainEventPublisher;
+    private IntegrationMessagePublisher integrationMessagePublisher;
 
     /** v2.0：通过 MQ Command 创建履约单 */
     @Transactional
@@ -33,17 +33,19 @@ public class FulfillmentApplicationService {
     public void shipFulfillment(ShipFulfillmentCommandDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.ship(
                 request.getOrderId(), request.getLogisticsCompany(), request.getLogisticsNo());
-        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_SHIPPED,
+        integrationMessagePublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_SHIPPED,
                 new FulfillmentShippedEvent(order.getOrderId(),
-                        order.getLogisticsCompany(), order.getLogisticsNo()));
+                        order.getLogisticsCompany(), order.getLogisticsNo()),
+                    String.valueOf(order.getOrderId()), "FulfillmentShipped:" + order.getOrderId(), String.valueOf(order.getOrderId()));
     }
 
     /** 管理员确认到货，成功后发布 FulfillmentArrived（精确 Tag，order 按 Tag 订阅） */
     @Transactional
     public void arriveFulfillment(ArriveFulfillmentCommandDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.arrive(request.getOrderId());
-        domainEventPublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_ARRIVED,
-                new FulfillmentArrivedEvent(order.getOrderId()));
+        integrationMessagePublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_ARRIVED,
+                new FulfillmentArrivedEvent(order.getOrderId()),
+                    String.valueOf(order.getOrderId()), "FulfillmentArrived:" + order.getOrderId(), String.valueOf(order.getOrderId()));
     }
 
     /** v2.0：通过 MQ Command 确认收货（ARRIVED → RECEIVED） */

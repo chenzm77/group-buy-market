@@ -24,7 +24,6 @@ class OutboxWriterTest {
         ArgumentCaptor<MqOutboxPO> record = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(repository).insert(record.capture());
         assertEquals("PENDING", record.getValue().getStatus());
-        assertEquals(1, record.getValue().getSchemaVersion());
         assertEquals("ProductSalesChanged:10:2", record.getValue().getDedupKey());
         verify(dispatcher).dispatch(id);
     }
