@@ -1,6 +1,7 @@
 package com.github.chenzm77.goods.domain.acl;
 
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * ACL for querying group-buy detail data from the group-buy service.
@@ -16,5 +17,5 @@ public interface GroupBuyActivityStatsProvider {
      * @param activityId the activity id
      * @return GroupBuyShopDetail, or null if groupbuy service is unavailable
      */
-    GroupBuyShopDetail queryShopDetail(Long activityId);
+    CompletableFuture<GroupBuyShopDetail> queryShopDetailAsync(Long activityId);
 }

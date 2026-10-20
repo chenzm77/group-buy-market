@@ -1,1 +1,2 @@
 goodsExceptionFilter=com.github.chenzm77.goods.trigger.filter.GoodsServiceExceptionFilter
+goodsServerTracing=com.github.chenzm77.goods.trigger.filter.GoodsServerTracingFilter

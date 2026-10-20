@@ -11,6 +11,11 @@
     <artifactId>group-buy-market-goods-domain</artifactId>
 
     <dependencies>
+        <!-- 异步回调只传播上下文；领域层不创建 Span，也不初始化 SDK。 -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-context</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>

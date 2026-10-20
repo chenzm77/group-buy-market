@@ -7,14 +7,17 @@ import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
 import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
+import io.opentelemetry.context.Context;
 
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Component
@@ -27,19 +30,20 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
     private IGroupBuyService groupBuyService;
 
     @Override
-    public GroupBuyShopDetail queryShopDetail(Long activityId) {
+    public CompletableFuture<GroupBuyShopDetail> queryShopDetailAsync(Long activityId) {
         if (activityId == null) {
-            return null;
+            return CompletableFuture.completedFuture(null);
         }
-        try {
-            ShopDetailGroupResponseDTO response = groupBuyService.serveForShopDetail(
-                    ShopDetailGroupRequestDTO.builder().activityId(activityId).build());
-            return toDomain(response);
-        } catch (Exception e) {
-            // groupbuy-service 不可用时降级，商品基础详情正常返回
-            log.warn("Failed to query group-buy shop detail, activityId={}", activityId, e);
-            return null;
-        }
+        Context requestContext = Context.current();
+        CompletableFuture<ShopDetailGroupResponseDTO> response =
+                RpcContext.getServiceContext().asyncCall(() -> groupBuyService.serveForShopDetail(
+                        ShopDetailGroupRequestDTO.builder().activityId(activityId).build()));
+        return response.thenApply(requestContext.wrapFunction(this::toDomain))
+                .exceptionally(requestContext.wrapFunction(error -> {
+                    // groupbuy-service 不可用时降级，商品基础详情正常返回。
+                    log.warn("Failed to query group-buy shop detail, activityId={}", activityId, error);
+                    return null;
+                }));
     }
 
     private GroupBuyShopDetail toDomain(ShopDetailGroupResponseDTO response) {

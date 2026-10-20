@@ -9,10 +9,11 @@ import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 
 import java.util.Map;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public interface GoodsDomainService {
 
-    ProductDetailResult queryProductDetail(Long userId, Long spuId);
+    CompletableFuture<ProductDetailResult> queryProductDetailAsync(Long userId, Long spuId);
 
     /** v2.1：搜索索引专用快照（只读本地商品/活动配置，不依赖远程服务） */
     ProductIndexSnapshot queryProductIndexSnapshot(Long spuId);

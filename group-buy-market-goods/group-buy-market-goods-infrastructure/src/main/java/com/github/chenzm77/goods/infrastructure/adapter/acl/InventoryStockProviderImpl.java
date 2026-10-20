@@ -4,11 +4,14 @@ import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
+import io.opentelemetry.context.Context;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcContext;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Component
@@ -18,8 +21,15 @@ public class InventoryStockProviderImpl implements InventoryStockProvider {
     private IInventoryService inventoryService;
 
     @Override
-    public List<SaleableInventoryVO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
-        List<SaleableInventoryDTO> list = inventoryService.batchQuerySaleableInventory(skuIds, activityId);
+    public CompletableFuture<List<SaleableInventoryVO>> batchQuerySaleableInventoryAsync(
+            List<Long> skuIds, Long activityId) {
+        Context requestContext = Context.current();
+        CompletableFuture<List<SaleableInventoryDTO>> response = RpcContext.getServiceContext()
+                .asyncCall(() -> inventoryService.batchQuerySaleableInventory(skuIds, activityId));
+        return response.thenApply(requestContext.wrapFunction(this::toDomain));
+    }
+
+    private List<SaleableInventoryVO> toDomain(List<SaleableInventoryDTO> list) {
         if (list == null) {
             return Collections.emptyList();
         }

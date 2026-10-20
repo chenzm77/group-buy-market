@@ -8,12 +8,21 @@ import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
+import com.github.chenzm77.goods.domain.service.GoodsDomainService;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -77,5 +86,35 @@ class GoodsApplicationServiceTest {
         verify(productDomainService).createSku(any(Sku.class), eq(Arrays.asList(11L, 21L)));
         verify(publisher).publish(eq("goods.event.topic"), eq("ProductChanged"), any(),
                 eq("100"), eq(null), eq("100"));
+    }
+
+    @Test
+    void detailMappingRestoresRequestContextOnAnotherThread() throws Exception {
+        GoodsDomainService domain = mock(GoodsDomainService.class);
+        ReflectionTestUtils.setField(service, "goodsDomainService", domain);
+        CompletableFuture<GoodsDomainService.ProductDetailResult> pending = new CompletableFuture<>();
+        when(domain.queryProductDetailAsync(7L, 100L)).thenReturn(pending);
+        ContextKey<String> key = ContextKey.named("goods-app-test-request");
+        Spu spu = mock(Spu.class);
+        when(spu.getId()).thenAnswer(invocation -> {
+            assertEquals("request-A", Context.current().get(key));
+            return 100L;
+        });
+        var result = new GoodsDomainService.ProductDetailResult(
+                spu, null, null, Map.of(), true, 5L, List.of(), true);
+
+        CompletableFuture<com.github.chenzm77.goods.api.dto.ProductDetailDTO> detail;
+        try (Scope scope = Context.current().with(key, "request-A").makeCurrent()) {
+            detail = service.queryProductDetailAsync(7L, 100L);
+        }
+        org.junit.jupiter.api.Assertions.assertFalse(detail.isDone());
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(() -> {
+                pending.complete(result);
+                assertNull(Context.current().get(key));
+            }).get(3, TimeUnit.SECONDS);
+        }
+        assertEquals(100L, detail.get(3, TimeUnit.SECONDS).getSpuId());
+        assertEquals(5L, detail.join().getSales());
     }
 }

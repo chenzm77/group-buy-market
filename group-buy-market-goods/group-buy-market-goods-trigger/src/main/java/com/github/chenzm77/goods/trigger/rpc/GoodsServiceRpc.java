@@ -4,11 +4,16 @@ import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.goods.api.dto.*;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
+import io.opentelemetry.context.Context;
 import org.apache.dubbo.config.annotation.DubboService;
+import org.apache.dubbo.rpc.AsyncContext;
+import org.apache.dubbo.rpc.RpcContext;
 
 import jakarta.annotation.Resource;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = "1.0.0", filter = {"-opentelemetryserver", "goodsServerTracing"})
 public class GoodsServiceRpc implements IGoodsService {
 
     @Resource
@@ -20,7 +25,24 @@ public class GoodsServiceRpc implements IGoodsService {
     @Override
     public ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request) {
         // 用户身份来自网关透传的受信 RPC 上下文，不能相信请求 DTO 自报 userId。
-        return goodsApplicationService.queryProductDetail(rpcUserContext.getUserId(), request.getSpuId());
+        Long userId = rpcUserContext.getUserId();
+        Context requestContext = Context.current();
+        CompletableFuture<ProductDetailDTO> detail =
+                goodsApplicationService.queryProductDetailAsync(userId, request.getSpuId());
+
+        // API 仍返回 DTO。Dubbo 等待 write 的实际结果，当前业务线程可以先返回。
+        AsyncContext asyncContext = RpcContext.startAsync();
+        detail.whenComplete(requestContext.wrapConsumer((result, error) ->
+                asyncContext.write(error == null ? result : unwrapCompletionException(error))));
+        return null;
+    }
+
+    private Throwable unwrapCompletionException(Throwable error) {
+        while (error instanceof CompletionException && error.getCause() != null) {
+            error = error.getCause();
+        }
+        // 保留 AppException 本身，让现有异常 Filter 识别业务 code/category。
+        return error;
     }
 
     @Override

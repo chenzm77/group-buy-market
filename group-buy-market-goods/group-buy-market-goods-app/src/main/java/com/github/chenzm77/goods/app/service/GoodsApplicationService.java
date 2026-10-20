@@ -37,6 +37,7 @@ import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
+import io.opentelemetry.context.Context;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,7 @@ import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -63,10 +65,13 @@ public class GoodsApplicationService {
     @Resource
     private GoodsDomainService goodsDomainService;
 
-    public ProductDetailDTO queryProductDetail(Long userId, Long spuId) {
-        GoodsDomainService.ProductDetailResult result = goodsDomainService.queryProductDetail(userId, spuId);
-        log.debug("event=goods.detail.queried spuId={} userId={}", spuId, userId);
-        return toDetailDTO(result);
+    public CompletableFuture<ProductDetailDTO> queryProductDetailAsync(Long userId, Long spuId) {
+        Context requestContext = Context.current();
+        return goodsDomainService.queryProductDetailAsync(userId, spuId)
+                .thenApply(requestContext.wrapFunction(result -> {
+                    log.debug("event=goods.detail.queried spuId={} userId={}", spuId, userId);
+                    return toDetailDTO(result);
+                }));
     }
 
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(Long spuId) {

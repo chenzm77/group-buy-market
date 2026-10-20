@@ -15,6 +15,7 @@ import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
+import io.opentelemetry.context.Context;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,8 @@ import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @Slf4j
 @Service
@@ -46,50 +49,76 @@ public class GoodsDomainServiceImpl implements GoodsDomainService {
     private ProductSalesRepository productSalesRepository;
 
     @Override
-    public ProductDetailResult queryProductDetail(Long userId, Long spuId) {
+    public CompletableFuture<ProductDetailResult> queryProductDetailAsync(Long userId, Long spuId) {
+        Context requestContext = Context.current();
         Spu spu = productDomainService.requireSpu(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
-        GroupBuyShopDetail groupBuyDetail = activity == null ? null
-                : groupBuyActivityStatsProvider.queryShopDetail(activity.getId());
+        Long activityId = activity == null ? null : activity.getId();
 
-        // v2.1：一次批量查询库存/活动限额（inventory 不可用显式标记，禁止把 null 当 0）
-        Map<Long, SaleableInventoryVO> stockMap = new java.util.HashMap<>();
-        boolean inventoryAvailable = true;
-        if (spu.getSkus() != null && !spu.getSkus().isEmpty()) {
-            java.util.List<Long> skuIds = spu.getSkus().stream().map(Sku::getId)
-                    .collect(java.util.stream.Collectors.toList());
-            try {
-                java.util.List<SaleableInventoryVO> list = inventoryStockProvider
-                        .batchQuerySaleableInventory(skuIds, activity == null ? null : activity.getId());
-                if (list != null) {
-                    for (SaleableInventoryVO v : list) {
-                        stockMap.put(v.getSkuId(), v);
-                    }
-                }
-            } catch (Exception e) {
-                inventoryAvailable = false;
-                log.warn("event=goods.detail.inventory_unavailable spuId={} exceptionType={}", spuId, e.getClass().getSimpleName());
-            }
-        }
+        // 三个 RPC 互不依赖，先全部发出，再等待它们的完成通知；不占用线程阻塞等待。
+        CompletableFuture<GroupBuyShopDetail> groupBuyFuture = activity == null
+                ? CompletableFuture.completedFuture(null)
+                : groupBuyActivityStatsProvider.queryShopDetailAsync(activityId);
+        List<Long> skuIds = spu.getSkus() == null ? Collections.emptyList()
+                : spu.getSkus().stream().map(Sku::getId).toList();
+        CompletableFuture<List<SaleableInventoryVO>> inventoryFuture = skuIds.isEmpty()
+                ? CompletableFuture.completedFuture(Collections.emptyList())
+                : inventoryStockProvider.batchQuerySaleableInventoryAsync(skuIds, activityId);
+        CompletableFuture<List<AvailableCouponInfo>> couponFuture = userId == null
+                ? CompletableFuture.completedFuture(Collections.emptyList())
+                : marketingCouponProvider.queryAvailableCouponsAsync(userId, spuId);
 
+        // 远程请求在途时，原业务线程继续完成本地销量查询。
         ProductSalesStats salesStats = productSalesRepository.findBySpuId(spuId);
         long sales = salesStats == null ? 0L : salesStats.net();
 
+        // handle 让单个附加信息查询失败时仍能组装详情；各块保留原来的降级语义。
+        return CompletableFuture.allOf(groupBuyFuture, inventoryFuture, couponFuture)
+                .handle(requestContext.wrapFunction((ignored, error) ->
+                        assembleDetail(userId, spu, activity, sales, groupBuyFuture, inventoryFuture, couponFuture)));
+    }
+
+    private ProductDetailResult assembleDetail(Long userId, Spu spu, Activity activity, long sales,
+                                               CompletableFuture<GroupBuyShopDetail> groupBuyFuture,
+                                               CompletableFuture<List<SaleableInventoryVO>> inventoryFuture,
+                                               CompletableFuture<List<AvailableCouponInfo>> couponFuture) {
+        // 仅在 allOf 完成后调用；这些 join 只取已完成结果，不会阻塞线程。
+        GroupBuyShopDetail groupBuyDetail = groupBuyFuture.join();
+        Map<Long, SaleableInventoryVO> stockMap = new java.util.HashMap<>();
+        boolean inventoryAvailable = true;
+        try {
+            List<SaleableInventoryVO> list = inventoryFuture.join();
+            if (list != null) {
+                for (SaleableInventoryVO v : list) {
+                    stockMap.put(v.getSkuId(), v);
+                }
+            }
+        } catch (Exception e) {
+            inventoryAvailable = false;
+            log.warn("event=goods.detail.inventory_unavailable spuId={} exceptionType={}",
+                    spu.getId(), failureType(e));
+        }
+
         List<AvailableCouponInfo> coupons = Collections.emptyList();
         boolean couponInfoAvailable = true;
-        if (userId != null) {
-            try {
-                List<AvailableCouponInfo> queried = marketingCouponProvider.queryAvailableCoupons(userId, spuId);
-                coupons = queried == null ? Collections.emptyList() : queried;
-            } catch (Exception e) {
-                // 券只影响个性化展示。Marketing 短暂不可用时保留商品详情，并显式告诉调用方本块已降级。
-                couponInfoAvailable = false;
-                log.warn("event=goods.detail.coupon_unavailable spuId={} userId={} exceptionType={}",
-                        spuId, userId, e.getClass().getSimpleName());
-            }
+        try {
+            List<AvailableCouponInfo> queried = couponFuture.join();
+            coupons = queried == null ? Collections.emptyList() : queried;
+        } catch (Exception e) {
+            // 券只影响个性化展示。Marketing 短暂不可用时保留商品详情，并显式告诉调用方本块已降级。
+            couponInfoAvailable = false;
+            log.warn("event=goods.detail.coupon_unavailable spuId={} userId={} exceptionType={}",
+                    spu.getId(), userId, failureType(e));
         }
         return new ProductDetailResult(spu, activity, groupBuyDetail, stockMap, inventoryAvailable,
                 sales, coupons, couponInfoAvailable);
+    }
+
+    private String failureType(Throwable error) {
+        while (error instanceof CompletionException && error.getCause() != null) {
+            error = error.getCause();
+        }
+        return error.getClass().getSimpleName();
     }
 
     @Override
