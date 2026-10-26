@@ -1,65 +1,17 @@
-gateway-api:
-  enabled: ${GATEWAY_API_ENABLED:true}
-  nacos:
-    server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-    namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
-    group: ${NACOS_GROUP:GROUP_BUY_MARKET}
-    username: ${NACOS_USERNAME:}
-    password: ${NACOS_PASSWORD:}
-    timeout-ms: 3000
-    max-attempts: 3
-    retry-interval-ms: 200
-
-logging:
-  register-shutdown-hook: true
-  elasticsearch:
-    url: ${LOG_ES_URL:http://127.0.0.1:9200/_bulk}
-    username: ${LOG_ES_USERNAME:}
-    password: ${LOG_ES_PASSWORD:}
-    environment: ${APP_ENV:dev}
-
+# 本地仅保留启动引导；实际配置由下面的 Nacos DataId 提供。
 spring:
   application:
     name: group-buy-market-auth
-    metadata-type: remote
-
-server:
-  port: 8082
-
-aliyun:
-  pnvs:
-    access-key-id: ${ALIYUN_RAM_ACCESS_KEY_ID:}
-    access-key-secret: ${ALIYUN_RAM_ACCESS_KEY_SECRET:}
-    endpoint: dypnsapi.aliyuncs.com
-    sign-name: 恒创联众
-    template-code: 100001
-    template-param: {"code":"##code##","min":"5"}
-
-
-auth:
-  cookie:
-    secure: true
-    same-site: Lax
-    domain: ${AUTH_COOKIE_DOMAIN:}
-
-dubbo:
-  application:
-    name: group-buy-market-auth
-  registry:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-    register-mode: instance
-  config-center:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-  metadata-report:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-  protocol:
-    name: dubbo
-    port: 20882
-  consumer:
-    check: false
-
-redisson:
-  config: |
-    singleServerConfig:
-      address: "redis://127.0.0.1:6379"
-      database: 0
+  nacos:
+    config:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
+      group: ${NACOS_GROUP:GROUP_BUY_MARKET}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - nacos:group-buy-market-dubbo.yaml
+      - nacos:group-buy-market-redis.yaml
+      - nacos:group-buy-market-auth.yaml
+      - nacos:group-buy-market-auth-aliyun.yaml

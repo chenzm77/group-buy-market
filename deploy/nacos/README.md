@@ -2,7 +2,7 @@
 
 本目录保存 group-buy-market 在全新 Nacos 环境中的初始配置，以及一次性初始化脚本。
 
-本目录负责 Nacos 配置资产和配置导入，不包含 Dockerfile、Docker Compose。Order 和 Goods 已接入 Sentinel 的 Nacos 规则数据源；其他通用配置的完整远程装配不属于此次 Sentinel 接入范围。
+本目录负责 Nacos 配置资产和配置导入，不包含 Dockerfile、Docker Compose。十二个 Java 服务均通过 Spring Boot ConfigData 加载这里的普通 YAML；Order 和 Goods 的 Sentinel JSON 仍由专用数据源读取。
 
 ## 约定
 
@@ -29,7 +29,7 @@ deploy/nacos/
 
 ## 配置装配关系
 
-每个服务最终接入普通 Nacos Config 时，应按需要导入下列 YAML。Sentinel JSON 由它自己的数据源加载，不作为 Spring YAML 导入。
+每个服务的本地 `application.yml` 已显式导入下列 YAML。Sentinel JSON 由它自己的数据源加载，不作为 Spring YAML 导入。
 
 | 服务 | 共享配置 | 服务配置 | 扩展配置 |
 |---|---|---|---|
@@ -47,6 +47,23 @@ deploy/nacos/
 | media | common、dubbo、mysql | group-buy-market-media.yaml | group-buy-market-media-oss.yaml |
 
 共享配置对应的完整 DataId 均以 `group-buy-market-` 开头，例如表格中的 `common` 指 `group-buy-market-common.yaml`。
+
+### 服务启动加载
+
+各服务本地只保留 `spring.application.name`、`spring.nacos.config` 连接信息和 `spring.config.import` 清单，顺序为公共配置、服务主配置、普通扩展配置；后导入的配置可以覆盖前面的同名属性。没有本地全量配置兜底。
+
+加载使用官方独立组件 `com.alibaba.cloud:spring-alibaba-nacos-config:2023.0.3.4`，不引入 Spring Cloud BOM 或 Nacos Discovery starter；继续使用现有 Spring Boot 3.5.16、Dubbo 3.3.6 和统一的 Nacos Client 2.5.1。独立组件的属性前缀为 `spring.nacos.config`，不是 `spring.cloud.nacos.config`。
+
+启动连接信息由环境变量覆盖，默认与初始化脚本一致：
+
+- `NACOS_SERVER_ADDR=127.0.0.1:8848`，客户端地址，不带协议前缀。
+- `NACOS_NAMESPACE=group-buy-market-dev`，是 Namespace ID。
+- `NACOS_GROUP=GROUP_BUY_MARKET`。
+- `NACOS_USERNAME`、`NACOS_PASSWORD`，未开启鉴权时留空。
+
+普通配置在 Spring 创建数据库、Redis、Dubbo 等组件前加入 Environment；`${ENV_NAME:default}` 在服务进程内解析。数据库、Redis、RocketMQ、日志及业务参数都来自上述导入内容。Media 原有的 `MEDIA_DB_URL`、`MEDIA_DB_USERNAME`、`MEDIA_DB_PASSWORD` 覆盖项也保留在远程主配置中。
+
+必须先初始化 Nacos 配置再启动服务。导入未加 `optional:`，读取异常不会静默退回本地全量配置。普通配置的 Bean 热刷新不属于本次改造范围；Sentinel 的规则动态更新和接口清单发布保持原机制。
 
 ## 运行初始化器
 
@@ -118,7 +135,7 @@ bash ./deploy/nacos/init-nacos.sh
 
 服务主配置中的 `sentinel.nacos` 只登记坐标：`server-addr`、`namespace`、`group`、鉴权信息及 `flow-data-id` / `degrade-data-id`。基础设施配置类创建官方数据源，将规则绑定到对应 RuleManager，并在关闭应用时关闭数据源。运行中的错误规则更新会被拒绝，保留上一份有效规则。
 
-当前两服务的本地 `application.yml` 同时保留这些坐标的环境变量默认值，确保普通 YAML 尚未全面远程装配时，Sentinel 仍能独立接入 Nacos。deploy 主配置保留同样的坐标，便于后续迁移。规则本身只有 Nacos JSON 一份，不在代码中重复加载默认阈值。
+两服务通过本地导入清单加载远程主配置中的 `sentinel.nacos` 坐标；本地不再重复保存这些设置。随后 Sentinel 的专用数据源按这些坐标加载规则 JSON。规则不作为 Spring YAML 导入，也不在代码中重复加载默认阈值。
 
 | 服务进程环境变量 | 默认值 | 用途 |
 |---|---|---|

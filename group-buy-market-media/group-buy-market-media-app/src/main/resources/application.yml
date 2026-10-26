@@ -1,63 +1,18 @@
-gateway-api:
-  enabled: ${GATEWAY_API_ENABLED:true}
-  nacos:
-    server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-    namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
-    group: ${NACOS_GROUP:GROUP_BUY_MARKET}
-    username: ${NACOS_USERNAME:}
-    password: ${NACOS_PASSWORD:}
-    timeout-ms: 3000
-    max-attempts: 3
-    retry-interval-ms: 200
-
-logging:
-  register-shutdown-hook: true
-  elasticsearch:
-    url: ${LOG_ES_URL:http://127.0.0.1:9200/_bulk}
-    username: ${LOG_ES_USERNAME:}
-    password: ${LOG_ES_PASSWORD:}
-    environment: ${APP_ENV:dev}
-
+# 本地仅保留启动引导；实际配置由下面的 Nacos DataId 提供。
 spring:
   application:
     name: group-buy-market-media
-    metadata-type: remote
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${MEDIA_DB_URL:jdbc:mysql://127.0.0.1:3306/group_buy_media?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
-    username: ${MEDIA_DB_USERNAME:root}
-    password: ${MEDIA_DB_PASSWORD:}
-
-server:
-  port: 8100
-
-dubbo:
-  application:
-    name: group-buy-market-media
-  registry:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-    register-mode: instance
-  config-center:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-  metadata-report:
-    address: ${NACOS_ADDRESS:nacos://127.0.0.1:8848}
-  protocol:
-    name: dubbo
-    port: 20890
-
-mybatis:
-  mapper-locations: classpath*:/mybatis/mapper/**/*.xml
-  configuration:
-    map-underscore-to-camel-case: true
-
-aliyun:
-  oss:
-    endpoint: ${ALIYUN_OSS_ENDPOINT:https://oss-cn-beijing.aliyuncs.com}
-    region: ${ALIYUN_OSS_REGION:cn-beijing}
-    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
-    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
-    public-bucket-name: ${ALIYUN_OSS_PUBLIC_BUCKET_NAME:gbm-media-public}
-    private-bucket-name: ${ALIYUN_OSS_PRIVATE_BUCKET_NAME:gbm-media-private}
-    public-base-url: ${ALIYUN_OSS_PUBLIC_BASE_URL:https://gbm-media-public.oss-cn-beijing.aliyuncs.com}
-    upload-url-ttl-seconds: ${ALIYUN_OSS_UPLOAD_URL_TTL_SECONDS:600}
-    download-url-ttl-seconds: ${ALIYUN_OSS_DOWNLOAD_URL_TTL_SECONDS:300}
+  nacos:
+    config:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
+      group: ${NACOS_GROUP:GROUP_BUY_MARKET}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - nacos:group-buy-market-common.yaml
+      - nacos:group-buy-market-dubbo.yaml
+      - nacos:group-buy-market-mysql.yaml
+      - nacos:group-buy-market-media.yaml
+      - nacos:group-buy-market-media-oss.yaml

@@ -10,6 +10,10 @@
     <artifactId>group-buy-market-media-app</artifactId>
     <dependencies>
         <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-alibaba-nacos-config</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-media-api</artifactId>
         </dependency>

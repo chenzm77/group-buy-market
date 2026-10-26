@@ -22,7 +22,9 @@ spring:
   application:
     name: group-buy-market-media
   datasource:
-    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MEDIA_DB_NAME:group_buy_media}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+    url: "${MEDIA_DB_URL:jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MEDIA_DB_NAME:group_buy_media}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}"
+    username: ${MEDIA_DB_USERNAME:${MYSQL_USERNAME:root}}
+    password: ${MEDIA_DB_PASSWORD:${MYSQL_PASSWORD:}}
 
 server:
   port: 8100

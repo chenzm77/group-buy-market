@@ -50,14 +50,17 @@ class GatewayDeploymentConfigTest {
     @ValueSource(strings = {"auth", "user", "goods", "inventory", "groupbuy", "marketing", "order",
             "payment", "fulfillment", "refund", "search", "media"})
     @SuppressWarnings("unchecked")
-    void localAndDeployUseTheSameGatewayConfiguration(String service) throws Exception {
+    void gatewayConfigurationComesFromTheImportedServiceConfig(String service) throws Exception {
         String name = "group-buy-market-" + service;
         Map<String, Object> local = new Yaml().load(Files.readString(root().resolve(
                 name + "/" + name + "-app/src/main/resources/application.yml")));
         Map<String, Object> deploy = new Yaml().load(Files.readString(root().resolve(
                 "deploy/nacos/configs/services/" + name + ".yaml")));
-        assertEquals(local.get("gateway-api"), deploy.get("gateway-api"));
-        Map<String, Object> config = (Map<String, Object>) local.get("gateway-api");
+        assertFalse(local.containsKey("gateway-api"));
+        Map<String, Object> spring = (Map<String, Object>) local.get("spring");
+        Map<String, Object> imports = (Map<String, Object>) spring.get("config");
+        assertTrue(((java.util.List<String>) imports.get("import")).contains("nacos:" + name + ".yaml"));
+        Map<String, Object> config = (Map<String, Object>) deploy.get("gateway-api");
         assertNotNull(config);
         assertEquals("${GATEWAY_API_ENABLED:true}", config.get("enabled"));
         Map<String, Object> nacos = (Map<String, Object>) config.get("nacos");
