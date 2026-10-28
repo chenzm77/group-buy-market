@@ -19,6 +19,8 @@ logging:
     environment: ${APP_ENV:dev}
 
 spring:
+  main:
+    web-application-type: none
   application:
     name: group-buy-market-search
 

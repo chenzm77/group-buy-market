@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -9,26 +10,72 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/nacos"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
 )
 
-// main 是网关启动入口，后续在这里组装组件并启动服务。
+// main 只负责组装：启动配置 -> Nacos -> 普通配置/路由表 -> HTTP 接入。
+// 这里没有 Spring 容器：需要哪些对象，就在 run 中创建，再通过函数参数传给使用者。
 func main() {
-	fmt.Println("group-buy-market-gateway 项目骨架已就绪")
-
+	// Go 通常通过返回 error 表达失败，而不是抛异常；err == nil 表示成功。
+	// if 前半段先调用 run，后半段判断结果；这里的 err 只在这个 if 内可见。
+	if err := run(); err != nil {
+		slog.Error("网关启动或运行失败", "error", err)
+		os.Exit(1)
+	}
 }
+
+// run 把启动和资源释放放在同一个函数里；返回 main 后，main 才决定是否退出进程。
+// defer 是“本函数退出时执行”，不是立即执行；多个 defer 按登记的相反顺序执行。
 func run() error {
+	// flag.String 声明命令行参数，返回 *string；Parse 根据 -config xxx 填入值。
+	// 后面 *bootstrapPath 是取指针指向的字符串，作为配置文件路径。
+	bootstrapPath := flag.String("config", "configs/bootstrap.yaml", "本地启动配置路径")
+	flag.Parse()
+	// ctx 是 Go 的取消信号载体，不是之前讨论的 OTel Context。
+	// 收到 Ctrl+C/SIGTERM 后 ctx 被取消，HTTP 服务和后台路由同步器据此退出。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	listener, err := net.Listen("tcp", ":8080")
+	// 第一步：先读本地引导，才能知道到哪个 Nacos、哪个 Namespace/Group 取配置。
+	// := 表示声明并赋值；函数可以同时返回结果和 error，所以左边有两个变量。
+	bootstrap, err := config.LoadBootstrap(*bootstrapPath)
+	if err != nil {
+		return err
+	}
+	// 第二步：创建一个共享配置客户端。New 是普通函数名，不是 Go 的特殊构造语法。
+	configClient, err := nacos.New(bootstrap.Nacos)
+	if err != nil {
+		return err
+	}
+	defer configClient.Close()
+	// 第三步：拉取 imports 指定的普通 YAML，合并成 settings。暂不创建 Redis 客户端。
+	settings, err := config.Load(configClient, bootstrap.Imports)
+	if err != nil {
+		return err
+	}
+	// 第四步：routes 是共享的路由存储对象。Watcher 写它，HTTP 处理器读它。
+	// 这种通过参数传入同一个对象的方式，就是显式依赖注入。
+	routes := route.NewStore()
+	watcher, err := route.StartWatcher(ctx, configClient, routes, bootstrap.CatalogDataID, slog.Default())
+	if err != nil {
+		return err
+	}
+	defer watcher.Close()
+
+	// 第五步：必要配置及第一份路由表准备好之后，才开始接受 HTTP 连接。
+	listener, err := net.Listen("tcp", settings.ListenAddress)
 	if err != nil {
 		return fmt.Errorf("创建网关监听器失败: %w", err)
 	}
 	defer listener.Close()
 
 	slog.Info("网关开始监听", "address", listener.Addr().String())
-	if err := server.Serve(ctx, listener); err != nil {
+	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
+	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
+	if err := server.Serve(ctx, listener, server.NewHandler(routes)); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

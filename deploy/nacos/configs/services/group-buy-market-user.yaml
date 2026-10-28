@@ -11,6 +11,8 @@ gateway-api:
     retry-interval-ms: 200
 
 spring:
+  main:
+    web-application-type: none
   application:
     name: group-buy-market-user
   datasource:

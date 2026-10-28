@@ -1,0 +1,15 @@
+# 本地只保留连接 Nacos 和选择 DataId 所需的信息。
+nacos:
+  server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+  namespace: ${NACOS_NAMESPACE:group-buy-market-dev}
+  group: ${NACOS_GROUP:GROUP_BUY_MARKET}
+  username: ${NACOS_USERNAME:}
+  password: ${NACOS_PASSWORD:}
+  cache-dir: ${NACOS_CACHE_DIR:./runtime/nacos/cache}
+  log-dir: ${NACOS_LOG_DIR:./runtime/nacos/log}
+
+# 顺序加载，后面的同名配置覆盖前面的；不要导入网关用不到的 Java 配置。
+imports:
+  - group-buy-market-gateway.yaml
+
+gateway-catalog-data-id: group-buy-market-gateway-catalog.json

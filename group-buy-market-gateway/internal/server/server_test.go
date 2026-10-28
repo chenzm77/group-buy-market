@@ -8,18 +8,35 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-func TestHandleRequestIsOnlyAPlaceholder(t *testing.T) {
-	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		t.Run(method, func(t *testing.T) {
-			request := httptest.NewRequest(method, "/api/not-implemented", nil)
+type testRoutes struct{}
+
+func (testRoutes) Lookup(method, path string) (route.Entry, bool) {
+	return route.Entry{}, method == http.MethodPost && path == "/api/auth/login"
+}
+
+func TestHandlerOnlyLooksUpRoutesWithoutExecutingThem(t *testing.T) {
+	for _, test := range []struct {
+		method string
+		path   string
+		status int
+	}{
+		{http.MethodPost, "/api/auth/login", http.StatusNotImplemented},
+		{http.MethodPost, "/api/auth/login?source=test", http.StatusNotImplemented},
+		{http.MethodGet, "/api/auth/login", http.StatusNotFound},
+		{http.MethodPost, "/api/unknown", http.StatusNotFound},
+	} {
+		t.Run(test.method+test.path, func(t *testing.T) {
+			request := httptest.NewRequest(test.method, test.path, nil)
 			response := httptest.NewRecorder()
 
-			handleRequest(response, request)
+			NewHandler(testRoutes{}).ServeHTTP(response, request)
 
-			if response.Code != http.StatusNotImplemented {
-				t.Fatalf("status = %d, want %d", response.Code, http.StatusNotImplemented)
+			if response.Code != test.status {
+				t.Fatalf("status = %d, want %d", response.Code, test.status)
 			}
 			if response.Body.Len() != 0 {
 				t.Fatalf("placeholder must not return a business response: %q", response.Body.String())
@@ -39,7 +56,7 @@ func TestServeAcceptsHTTPAndStopsOnCancellation(t *testing.T) {
 	defer cancel()
 	serveResult := make(chan error, 1)
 	go func() {
-		serveResult <- Serve(ctx, listener)
+		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}))
 	}()
 
 	transport := &http.Transport{}
@@ -54,8 +71,8 @@ func TestServeAcceptsHTTPAndStopsOnCancellation(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if response.StatusCode != http.StatusNotImplemented {
-		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusNotImplemented)
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusNotFound)
 	}
 	if len(body) != 0 {
 		t.Fatalf("placeholder must have an empty body: %q", body)

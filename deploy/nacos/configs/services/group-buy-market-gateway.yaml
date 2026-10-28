@@ -1,0 +1,10 @@
+# Go 网关主配置，与其他配置使用相同的 Namespace 和 Group。
+# 网关需要的 Redis 信息直接放在这里，不依赖 Java 的 Spring 配置结构。
+server:
+  listen-address: ${GATEWAY_LISTEN_ADDRESS:0.0.0.0:8080}
+
+redis:
+  host: ${REDIS_HOST:127.0.0.1}
+  port: ${REDIS_PORT:6379}
+  password: ${REDIS_PASSWORD:}
+  database: ${REDIS_DATABASE:0}
