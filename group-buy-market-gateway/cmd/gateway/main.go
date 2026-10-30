@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/nacos"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
@@ -18,7 +19,7 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
 )
 
-// main 只负责组装：启动配置 -> Nacos -> 普通配置/路由表 -> Dubbo 客户端 -> HTTP 接入。
+// main 只负责组装：启动配置 -> Nacos -> 配置/路由表 -> Redis/Dubbo -> HTTP 接入。
 // 这里没有 Spring 容器：需要哪些对象，就在 run 中创建，再通过函数参数传给使用者。
 func main() {
 	// Go 通常通过返回 error 表达失败，而不是抛异常；err == nil 表示成功。
@@ -53,7 +54,7 @@ func run() error {
 		return err
 	}
 	defer configClient.Close()
-	// 第三步：拉取 imports 指定的普通 YAML，合并成 settings。暂不创建 Redis 客户端。
+	// 第三步：拉取 imports 指定的普通 YAML，合并成 settings。
 	settings, err := config.Load(configClient, bootstrap.Imports)
 	if err != nil {
 		return err
@@ -66,6 +67,14 @@ func run() error {
 		return err
 	}
 	defer watcher.Close()
+
+	// Session 由 Auth 写入；网关只读。整个进程共享连接池，退出时统一关闭。
+	sessions, err := auth.NewRedisStore(ctx, settings.Redis)
+	if err != nil {
+		return err
+	}
+	defer sessions.Close()
+	identities := auth.New(sessions)
 
 	// 一个网关进程共用一个 RPC 客户端，各接口引用在首次使用时创建并缓存。
 	rpcClient, err := rpc.New(settings.Dubbo, bootstrap.Nacos)
@@ -91,7 +100,7 @@ func run() error {
 	slog.Info("网关开始监听", "address", listener.Addr().String())
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
-	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient)); err != nil {
+	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities)); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

@@ -1,4 +1,4 @@
-// Package server 提供 HTTP 接入、路由查找和普通公开接口的 RPC 转发。
+// Package server 提供 HTTP 接入、路由查找、身份前处理和 RPC 转发。
 package server
 
 import (
@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
@@ -67,7 +68,7 @@ type Invoker interface {
 
 // NewHandler 返回一个处理器；调用本函数时并没有收到 HTTP 请求。
 // 匿名函数捕获 routes，后续 net/http 为每个请求调用它时，就能查同一个共享 Store。
-func NewHandler(routes RouteLookup, invoker Invoker) http.Handler {
+func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator) http.Handler {
 	// HandlerFunc 是适配器：把普通 func(ResponseWriter, *Request) 变成 http.Handler。
 	// 这个 HandlerFunc(...) 是类型转换，不是现在执行里面的函数。
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -77,8 +78,20 @@ func NewHandler(routes RouteLookup, invoker Invoker) http.Handler {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		// 通用 GET/JSON 转发不等于完成鉴权；特殊接口也不能绕过尚未实现的处理。
-		if entry.Route.Access != route.Public || requiresSpecialHandling(entry) {
+		// 先做身份与权限前处理，RPC 和后续响应处理不再重复查询路由。
+		rpcContext, failure := prepareRequest(request, entry, identities)
+		if failure != nil {
+			if request.Context().Err() != nil {
+				return
+			}
+			if failure.status >= 500 {
+				slog.Warn("网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
+			}
+			writeError(w, failure.status, failure.code, failure.info)
+			return
+		}
+		// 前处理已具备，不代表专用响应也已完成。暂不执行这些有副作用的 RPC。
+		if requiresSpecialHandling(entry) {
 			w.WriteHeader(http.StatusNotImplemented)
 			return
 		}
@@ -95,7 +108,7 @@ func NewHandler(routes RouteLookup, invoker Invoker) http.Handler {
 			}
 			return
 		}
-		value, err := invoker.Invoke(request.Context(), entry, arguments)
+		value, err := invoker.Invoke(rpcContext, entry, arguments)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				return
@@ -117,14 +130,14 @@ func NewHandler(routes RouteLookup, invoker Invoker) http.Handler {
 	})
 }
 
-// 特殊路径处理还未实现，暂时保留关闭状态；后续由专门的处理器接管。
+// 专用响应尚未实现，暂时保留关闭状态；前处理已经独立接入。
 // 按 RPC 身份判断，避免同一方法换一个 HTTP 路径就意外绕过此保护。
 func requiresSpecialHandling(entry route.Entry) bool {
 	switch entry.Route.InterfaceName {
-	case "com.github.chenzm77.auth.api.IAuthService":
+	case authInterface:
 		switch entry.Route.MethodName {
 		case "login", "refresh", "logout":
-			return true // Cookie 读写、身份 attachment 尚未接入。
+			return true // 前处理已接入；设置/清理响应 Cookie 仍未实现。
 		}
 	case "com.github.chenzm77.payment.api.IPaymentService":
 		return entry.Route.MethodName == "handleAlipayNotify" // 表单回调与专用响应，不是普通 JSON API。

@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅，以及 **Dubbo-go 泛化调用和接口引用复用**。HTTP 层接通普通 `PUBLIC` 接口的 GET 查询参数和非 GET JSON 请求体；鉴权、业务限流、OTel、Cookie/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别与权限前处理**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体；业务限流、OTel、Cookie 响应/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。
 
 ## 目录结构
 
@@ -12,8 +12,9 @@ group-buy-market-gateway/
 ├── internal/config/      # YAML 合并、环境变量解析、配置结构体
 ├── internal/nacos/       # Nacos SDK 的薄封装：读取、监听、取消、关闭
 ├── internal/route/       # Catalog/Manifest/Route、路由表、订阅同步
+├── internal/auth/        # Session JSON 读取、Redis 连接池、四种身份访问要求
 ├── internal/rpc/         # Dubbo SDK 装配、泛化调用、接口引用缓存
-├── internal/server/      # HTTP 接入、GET/JSON 参数构建、JSON 响应、关闭流程
+├── internal/server/      # HTTP 接入、身份/专用凭证前处理、参数构建、响应、关闭
 ├── .gitignore
 └── README.md
 ```
@@ -26,7 +27,7 @@ group-buy-market-gateway/
 - `imports` 当前只加载 `group-buy-market-gateway.yaml`，HTTP、Redis、Dubbo 配置都在这一份文件中；后续需要扩展配置时仍可按顺序追加，后面的同名字段覆盖前面的，映射递归合并，列表整体替换。
 - `gateway-catalog-data-id` 指向 `group-buy-market-gateway-catalog.json`，服务清单 DataId 从该总目录读取，不在 Go 代码里逐个写死。
 
-支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。**目前只读取 Redis 配置，不连接 Redis**。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
+支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。网关与 Auth 必须连接同一个 Redis database；启动时创建共享连接池并 PING，失败则停止启动。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
 
 普通配置只在启动时读取，修改后重启网关。接口目录和清单动态监听，二者生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
 
@@ -48,7 +49,35 @@ group-buy-market-gateway/
 - `releaseRevision=0, routes=[]` 是未发布占位：允许网关启动，但打印待发布服务，相关接口暂不可用。正批次的 `routes=[]` 才表示已发布的空清单。
 - 首次启动没有可用旧表，因此必要配置缺失或非法会停止启动；关闭 SDK 的普通磁盘快照回退。退出时取消所有监听并关闭 Nacos 客户端。
 
-实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**；普通 `PUBLIC` 接口可进入 RPC，`LOGIN`/`ADMIN` 仍返回 **501**。Auth 的 login/refresh/logout 及 Payment 的 handleAlipayNotify 也保持 **501**，按 RPC 接口名/方法名识别，换 HTTP 路径不会绕过保护；它们需要后续专门的 Cookie/身份透传或支付回调处理。普通 JSON 解析不代替这些机制。
+实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 前处理已经准备好，但仍缺 Cookie 响应处理，因此前处理通过后保持 **501**，不执行这些有副作用的 RPC；refresh 缺少凭证时先返回 **401**。Payment 的 handleAlipayNotify 仍保持 **501**。保护按 RPC 接口名/方法名识别，换 HTTP 路径不会绕过。
+
+## 身份与权限前处理
+
+主线：`查 Route → prepareRequest → 参数转换 → RPC`。`server/preprocess.go` 负责从 Cookie 提取凭证、选择通用身份策略和专用前处理；`auth/session.go` 负责准入判断；`auth/redis.go` 负责读取 Session。不做响应 Cookie、不增加业务限流或重写后端业务。
+
+| access | 身份处理 |
+| --- | --- |
+| PUBLIC | 不查询 Session，不构建用户身份 |
+| OPTIONAL_LOGIN | 无凭证或已过期按匿名；有效 Session 则透传身份 |
+| LOGIN | 必须有有效 Session，否则 401；USER、ADMIN 均可 |
+| ADMIN | 必须登录，且 role=ADMIN；未登录 401，角色不符 403 |
+
+认证只读取 Cookie `sessionId`，对应 Redis key `session:<sessionId>`。查询结果中取 `sessionId/userId/phone/role`，写成 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-phone`、`x-gbm-role` 的 Dubbo attachment；不相信 HTTP 自报的身份 Header。每请求创建独立 Map，不把用户身份放进共享 GenericService。没有本地 Session 缓存，不修改或续期 Redis TTL。连接池上限 32，查询期限 1 秒，不额外重试。
+
+Session 已过期与基础设施故障分开：Redis 查询失败、JSON 损坏、身份字段缺失/不匹配均返回 **503**，包括 OPTIONAL_LOGIN，不悄悄变成匿名访问。同名凭证 Cookie 或超长凭证返回 **400**。不记录 Cookie、Session JSON 或刷新令牌。
+
+专用前处理与 access 独立，按 RPC 接口名/方法名选择：
+
+- login：没有额外身份前处理，手机号/验证码仍由 JSON 参数转换交给 Auth。
+- refresh：只提取 `refreshToken` Cookie 放入 `x-gbm-refresh-token`，不要求 Session 有效；凭证有效性由 Auth 校验。
+- logout：提取携带的 `sessionId`、`refreshToken`，作为待撤销凭证交给 Auth，不把凭证存在当作认证成功。
+- 普通业务请求即使带了 refreshToken，也不向下游传递它。
+
+Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonCodec](https://raw.githubusercontent.com/redisson/redisson/redisson-3.52.0/redisson/src/main/java/org/redisson/codec/TypedJsonJacksonCodec.java)，写普通 JSON、不带 Java 类型标记；原 key 与 TTL 不变，刷新令牌等其他 Redis 数据仍沿用原 codec。Go 用 int64 接 userId，避免大整数经过 float64 丢精度。Redis 客户端固定使用 [go-redis v9.23.0](https://github.com/redis/go-redis/releases/tag/v9.23.0)。
+
+**部署注意：**旧 Kryo Session 不会自动迁移为 JSON。开发环境切换后需重新登录创建新 Session，或等待旧 Session 到期；访问旧二进制数据会被识别为存储格式故障，不是 401。本次没有删除 Redis 中的数据。先更新网关和 Auth，再发布 Goods；Goods 清单批次已从 1 递增为 2，商品详情为 OPTIONAL_LOGIN。其他服务的访问要求不变。
+
+这只是身份与角色的前处理，不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 的 Secure/SameSite、跨站请求防护等仍需在后续 HTTP 安全与响应环节完成。
 
 ## RPC 引用与调用
 
@@ -90,7 +119,7 @@ go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```
 
-启动前需运行 Nacos 并导入 `deploy/nacos/configs`，包括网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `dubbo` 配置同步到已有 DataId，再重启网关**。
+启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `dubbo` 配置同步到已有 DataId，再重启网关**。
 
 Nacos SDK 固定为 `v2.3.5`，使用 Nacos 2.x+ 的配置客户端。除 HTTP 端口 8848 外，SDK 默认还需要访问服务端 gRPC 端口 9848；Docker 端口映射/容器网络要同时可达。`NACOS_SERVER_ADDR` 使用 `host:port`，不带 `http://`；Compose 中可设置为 `nacos:8848`。
 
@@ -102,7 +131,7 @@ Dubbo-go 固定为 `v3.3.2`，Hessian2 库为 `v1.12.5`。Dubbo 服务发现的 
 
 ```powershell
 curl.exe -i "http://127.0.0.1:8080/api/goods/detail?spuId=123"
-# PUBLIC GET：调用商品详情；spuId 需换成实际存在的商品。
+# OPTIONAL_LOGIN GET：无 Cookie 时匿名查询；spuId 需换成实际存在的商品。
 curl.exe -i -X POST http://127.0.0.1:8080/api/auth/login
 # 501：Cookie 等特殊处理尚未完成，不执行登录 RPC。
 curl.exe -i http://127.0.0.1:8080/api/not-implemented
@@ -115,6 +144,6 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 ## 本地验证
 
-`go test ./...` 不需要启动 Nacos、Redis 或 Java 服务。除原有配置/路由测试，还覆盖引用缓存的并发初始化、失败重建、等待取消、引用身份隔离、GET/JSON 参数分流、嵌套容器/数字精度、请求体格式与大小限制、零参数/单 DTO，以及鉴权和特殊接口不放行。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、接口/方法/参数类型、Map、attachments 及返回值；POST/PUT/PATCH/DELETE 的嵌套 JSON 和零参数 POST 均通过 HTTP Handler 调用真实 SDK 后检查线上格式。
+`go test ./...` 不需要启动 Nacos、Redis 或 Java 服务。除原有配置/路由、RPC 引用与 GET/JSON 测试，还覆盖四种身份策略、过期/故障区分、伪造身份拒绝、特殊凭证提取、重复 Cookie、并发请求身份隔离。Redis 测试用真实客户端的命令 Hook 检查 GET 坐标和 JSON 解码；Auth 的 Java 单测执行实际 Redisson codec，验证普通 JSON 编码、Long 精度、读写删除和 TTL。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、参数、可信身份 attachments 及返回值，不只是检查内存 Map。
 
 支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 应用级发现、Java DTO 转换与序列化安全配置、异步商品详情返回值、网络重连仍需部署联调；本地报文测试不等于这些已验证。

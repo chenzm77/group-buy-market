@@ -23,6 +23,14 @@ const authJSON = `{
   }]
 }`
 
+func TestOptionalLoginIsAnExplicitAccessPolicy(t *testing.T) {
+	content := strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": "OPTIONAL_LOGIN"`, 1)
+	manifest, err := ParseManifest(authDataID, content)
+	if err != nil || manifest.Routes[0].Access != OptionalLogin {
+		t.Fatalf("manifest=%+v error=%v", manifest, err)
+	}
+}
+
 func encode(t *testing.T, value any) string {
 	t.Helper()
 	data, err := json.Marshal(value)

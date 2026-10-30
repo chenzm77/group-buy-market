@@ -15,9 +15,10 @@ import (
 type Access string
 
 const (
-	Public Access = "PUBLIC"
-	Login  Access = "LOGIN"
-	Admin  Access = "ADMIN"
+	Public        Access = "PUBLIC"
+	OptionalLogin Access = "OPTIONAL_LOGIN"
+	Login         Access = "LOGIN"
+	Admin         Access = "ADMIN"
 )
 
 // Catalog 对应总目录 JSON：列出要读取的各服务 Manifest 的 DataId。
@@ -155,7 +156,7 @@ func (r Route) validate() error {
 		return fmt.Errorf("不支持的 HTTP 方法: %s", r.HTTPMethod)
 	}
 	switch r.Access {
-	case Public, Login, Admin:
+	case Public, OptionalLogin, Login, Admin:
 	default:
 		return fmt.Errorf("未知权限不能默认放行: %s", r.Access)
 	}

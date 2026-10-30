@@ -39,7 +39,7 @@ func TestNonGETMethodsBuildNestedDTOAndInvoke(t *testing.T) {
 				return map[string]any{"accepted": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invoker).ServeHTTP(response, jsonRequest(method, entry.Route.Path, `{
+			NewHandler(oneRoute{entry}, invoker, nil).ServeHTTP(response, jsonRequest(method, entry.Route.Path, `{
 				"spuId":9007199254740993,"enabled":true,"remark":null,
 				"amount":1234567890.12345678901234567890,
 				"min":-9223372036854775808,"max":9223372036854775807,
@@ -90,7 +90,7 @@ func TestBodyArgumentValidation(t *testing.T) {
 			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
 				t.Fatal("invalid payload reached RPC")
 				return nil, nil
-			})).ServeHTTP(response, request)
+			}), nil).ServeHTTP(response, request)
 			if response.Code != test.status {
 				t.Fatalf("response = %d %s", response.Code, response.Body.String())
 			}
@@ -110,7 +110,7 @@ func TestZeroArgumentAndEmptyDTOBodies(t *testing.T) {
 				t.Fatalf("zero-arg method received %#v", args)
 			}
 			return nil, nil
-		})).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, body))
+		}), nil).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, body))
 		if !called || response.Code != 200 || response.Body.String() != "null" {
 			t.Fatalf("body=%q response=%d %s", body, response.Code, response.Body.String())
 		}
@@ -145,10 +145,12 @@ func TestSpecialPublicRPCMethodsRemainClosedEvenWithAnotherPath(t *testing.T) {
 		entry.Route.HTTPMethod = "POST"
 		entry.Route.InterfaceName, entry.Route.MethodName = test.interfaceName, test.methodName
 		response := httptest.NewRecorder()
+		request := jsonRequest("POST", entry.Route.Path, `{}`)
+		request.AddCookie(&http.Cookie{Name: "refreshToken", Value: "test-refresh"})
 		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
 			t.Fatal("special route reached generic forwarding")
 			return nil, nil
-		})).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{}`))
+		}), nil).ServeHTTP(response, request)
 		if response.Code != http.StatusNotImplemented {
 			t.Fatalf("%s: response = %d", test.methodName, response.Code)
 		}

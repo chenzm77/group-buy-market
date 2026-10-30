@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strconv"
@@ -21,11 +22,21 @@ import (
 	"dubbo.apache.org/dubbo-go/v3/global"
 	"dubbo.apache.org/dubbo-go/v3/graceful_shutdown"
 	hessian "github.com/apache/dubbo-go-hessian2"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
 )
 
 type wireRoutes struct{ entry route.Entry }
+
+type wireSessions struct{}
+
+func (wireSessions) Find(_ context.Context, id string) (*auth.Session, error) {
+	if id != "wire-session" {
+		return nil, nil
+	}
+	return &auth.Session{SessionID: id, UserID: 9007199254740993, Role: "USER", Phone: "13800000000"}, nil
+}
 
 func (r wireRoutes) Lookup(method, path string) (route.Entry, bool) {
 	return r.entry, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
@@ -153,7 +164,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
-			server.NewHandler(wireRoutes{httpEntry}, c).ServeHTTP(response, request)
+			server.NewHandler(wireRoutes{httpEntry}, c, nil).ServeHTTP(response, request)
 			if response.Code != 200 || response.Body.String() != `{"spuId":9007199254740993}` {
 				t.Fatalf("HTTP response = %d %s", response.Code, response.Body.String())
 			}
@@ -192,7 +203,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/reset", "POST", route.Public
 		httpEntry.Route.MethodName, httpEntry.Route.ParameterTypes = "reset", nil
 		response := httptest.NewRecorder()
-		server.NewHandler(wireRoutes{httpEntry}, c).ServeHTTP(response, httptest.NewRequest("POST", httpEntry.Route.Path, nil))
+		server.NewHandler(wireRoutes{httpEntry}, c, nil).ServeHTTP(response, httptest.NewRequest("POST", httpEntry.Route.Path, nil))
 		if response.Code != 200 {
 			t.Fatalf("zero-arg HTTP response = %d %s", response.Code, response.Body.String())
 		}
@@ -204,6 +215,32 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			}
 		case <-time.After(time.Second):
 			t.Fatal("no zero-arg wire request captured")
+		}
+	})
+
+	t.Run("authenticated-identity-on-wire", func(t *testing.T) {
+		httpEntry := entry
+		httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/identity", "GET", route.Login
+		request := httptest.NewRequest("GET", httpEntry.Route.Path, nil)
+		request.AddCookie(&http.Cookie{Name: "sessionId", Value: "wire-session"})
+		request.AddCookie(&http.Cookie{Name: "refreshToken", Value: "not-for-this-route"})
+		request.Header.Set("x-gbm-user-id", "forged")
+		request.Header.Set("x-gbm-role", "ADMIN")
+		response := httptest.NewRecorder()
+		server.NewHandler(wireRoutes{httpEntry}, c, auth.New(wireSessions{})).ServeHTTP(response, request)
+		if response.Code != 200 {
+			t.Fatalf("HTTP response=%d %s", response.Code, response.Body.String())
+		}
+		select {
+		case fields := <-received:
+			attachments := fields[8].(map[any]any)
+			if attachments["x-gbm-user-id"] != "9007199254740993" || attachments["x-gbm-role"] != "USER" ||
+				attachments["x-gbm-session-id"] != "wire-session" || attachments["x-gbm-phone"] != "13800000000" ||
+				attachments["x-gbm-refresh-token"] != nil {
+				t.Fatalf("incorrect trusted wire identity: %#v", attachments)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("no authenticated wire request captured")
 		}
 	})
 }

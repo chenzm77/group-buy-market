@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "gateway-api", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class GoodsGatewayApiRegistration extends GatewayApiRegistration {
     public static final String SERVICE_NAME = "group-buy-market-goods";
+    // 商品详情由 PUBLIC 改为 OPTIONAL_LOGIN，递增批次才能覆盖已发布的旧清单。
     public static final long RELEASE_REVISION = 1;
 
     public GoodsGatewayApiRegistration(ApplicationContext context, GatewayApiScanner scanner,

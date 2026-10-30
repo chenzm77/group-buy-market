@@ -82,7 +82,7 @@ class GatewayApiManifestTest {
         assertThrows(NullPointerException.class, () -> route("/api/orders/detail", null));
         assertThrows(NullPointerException.class, () -> new GatewayRoute("/api/orders/detail",
                 GatewayHttpMethod.GET, null, "sample.OrderService", "", "", "query", List.of()));
-        assertArrayEquals(new GatewayAccess[]{GatewayAccess.PUBLIC, GatewayAccess.LOGIN, GatewayAccess.ADMIN},
+        assertArrayEquals(new GatewayAccess[]{GatewayAccess.PUBLIC, GatewayAccess.OPTIONAL_LOGIN, GatewayAccess.LOGIN, GatewayAccess.ADMIN},
                 GatewayAccess.values());
     }
 }
