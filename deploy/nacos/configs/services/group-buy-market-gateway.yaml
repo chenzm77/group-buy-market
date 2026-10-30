@@ -8,3 +8,11 @@ redis:
   port: ${REDIS_PORT:6379}
   password: ${REDIS_PASSWORD:}
   database: ${REDIS_DATABASE:0}
+
+# 作为 Dubbo 调用方：沿用后端的 dubbo 协议 + Hessian2，不迁移 Triple。
+# 注册中心地址、Namespace、账号复用本地 bootstrap 的 nacos 配置。
+# registry-group 对齐 Java 的 NACOS_DUBBO_GROUP，不是接口本身的 dubboGroup。
+dubbo:
+  application-name: group-buy-market-gateway
+  registry-group: ${NACOS_DUBBO_GROUP:GROUP_BUY_MARKET}
+  timeout: ${GATEWAY_RPC_TIMEOUT:3s}

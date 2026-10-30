@@ -15,10 +15,14 @@ import (
 type testRoutes struct{}
 
 func (testRoutes) Lookup(method, path string) (route.Entry, bool) {
-	return route.Entry{}, method == http.MethodPost && path == "/api/auth/login"
+	return route.Entry{ServiceName: "group-buy-market-auth", Route: route.Route{
+		Path: "/api/auth/login", HTTPMethod: http.MethodPost, Access: route.Public,
+		InterfaceName: "com.github.chenzm77.auth.api.IAuthService", MethodName: "login",
+		ParameterTypes: []string{"com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"},
+	}}, method == http.MethodPost && path == "/api/auth/login"
 }
 
-func TestHandlerOnlyLooksUpRoutesWithoutExecutingThem(t *testing.T) {
+func TestHandlerKeepsUnimplementedAuthRoutesClosed(t *testing.T) {
 	for _, test := range []struct {
 		method string
 		path   string
@@ -33,7 +37,7 @@ func TestHandlerOnlyLooksUpRoutesWithoutExecutingThem(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
 			response := httptest.NewRecorder()
 
-			NewHandler(testRoutes{}).ServeHTTP(response, request)
+			NewHandler(testRoutes{}, nil).ServeHTTP(response, request)
 
 			if response.Code != test.status {
 				t.Fatalf("status = %d, want %d", response.Code, test.status)
@@ -56,7 +60,7 @@ func TestServeAcceptsHTTPAndStopsOnCancellation(t *testing.T) {
 	defer cancel()
 	serveResult := make(chan error, 1)
 	go func() {
-		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}))
+		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}, nil))
 	}()
 
 	transport := &http.Transport{}

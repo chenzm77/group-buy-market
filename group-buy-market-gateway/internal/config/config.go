@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -41,10 +42,19 @@ type Redis struct {
 }
 
 // Config 是第二阶段配置：远端 YAML 经合并、转换后，程序真正使用的数据。
-// 网关主配置使用自己的 server、redis 节点，不适配 Java 配置结构。
+// 网关主配置使用自己的 server、redis、dubbo 节点，不适配 Java 配置结构。
 type Config struct {
 	ListenAddress string
 	Redis         Redis
+	Dubbo         Dubbo
+}
+
+// Dubbo 只保存网关作为 RPC 调用方需要的配置。
+// 注册中心的地址、Namespace、账号复用 Bootstrap.Nacos；RegistryGroup 与配置 Group 分开表达。
+type Dubbo struct {
+	ApplicationName string
+	RegistryGroup   string
+	Timeout         time.Duration
 }
 
 // Source 只描述配置装配需要的读取能力，测试不需要真实 Nacos。
@@ -106,7 +116,7 @@ func Load(source Source, imports []string) (Config, error) {
 		merge(merged, document)
 	}
 
-	// 直接读取网关主配置的 server、redis 节点，没有 Java 配置兼容分支。
+	// 直接读取网关自己的配置节点，没有 Java 配置兼容分支。
 	// 数字先接为字符串，同时兼容 YAML 数字和环境变量展开后的字符串。
 	// raw 是函数内的匿名结构体：只用于接收 YAML，不值得为每一层都新建一个类型。
 	var raw struct {
@@ -119,6 +129,11 @@ func Load(source Source, imports []string) (Config, error) {
 			Password string `yaml:"password"`
 			Database string `yaml:"database"`
 		} `yaml:"redis"`
+		Dubbo struct {
+			ApplicationName string `yaml:"application-name"`
+			RegistryGroup   string `yaml:"registry-group"`
+			Timeout         string `yaml:"timeout"`
+		} `yaml:"dubbo"`
 	}
 	if err := bind(merged, &raw); err != nil {
 		return Config{}, fmt.Errorf("装配网关配置: %w", err)
@@ -140,10 +155,19 @@ func Load(source Source, imports []string) (Config, error) {
 	if redis.Host == "" || err != nil || database < 0 {
 		return Config{}, fmt.Errorf("Redis host 不能为空，database 必须是非负整数")
 	}
+	timeout, err := time.ParseDuration(raw.Dubbo.Timeout)
+	if raw.Dubbo.ApplicationName == "" || raw.Dubbo.RegistryGroup == "" || err != nil || timeout < time.Millisecond {
+		return Config{}, fmt.Errorf("dubbo 必须配置 application-name、registry-group 和不少于 1ms 的 timeout")
+	}
 	// Config{字段: 值} 是结构体字面量，直接组装最终对象；nil 表示没有错误。
 	return Config{
 		ListenAddress: raw.Server.ListenAddress,
 		Redis:         Redis{Host: redis.Host, Port: port, Password: redis.Password, Database: database},
+		Dubbo: Dubbo{
+			ApplicationName: raw.Dubbo.ApplicationName,
+			RegistryGroup:   raw.Dubbo.RegistryGroup,
+			Timeout:         timeout,
+		},
 	}, nil
 }
 

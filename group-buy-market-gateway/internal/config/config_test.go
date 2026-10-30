@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type memorySource map[string]string
@@ -30,6 +31,8 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 	password := "123: # not yaml\nother: secret ${NOT_AN_ENV_REFERENCE}"
 	t.Setenv("REDIS_PASSWORD", password)
 	t.Setenv("GATEWAY_LISTEN_ADDRESS", "0.0.0.0:8081")
+	t.Setenv("NACOS_DUBBO_GROUP", "GROUP_BUY_MARKET")
+	t.Setenv("GATEWAY_RPC_TIMEOUT", "2s")
 	bootstrap, err := LoadBootstrap(filepath.Join("..", "..", "configs", "bootstrap.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +58,9 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 		settings.Redis.Database != 2 || settings.Redis.Password != password {
 		t.Fatal("repository configuration was not mapped correctly")
 	}
+	if settings.Dubbo.ApplicationName != "group-buy-market-gateway" || settings.Dubbo.RegistryGroup != "GROUP_BUY_MARKET" || settings.Dubbo.Timeout != 2*time.Second {
+		t.Fatalf("Dubbo 配置装配失败: %+v", settings.Dubbo)
+	}
 }
 
 const baseConfig = `server:
@@ -64,6 +70,10 @@ redis:
   port: 6379
   database: 0
   password: original
+dubbo:
+  application-name: gateway
+  registry-group: GROUP_BUY_MARKET
+  timeout: 3s
 `
 
 func TestImportsMergeInOrder(t *testing.T) {
@@ -90,6 +100,7 @@ func TestConfigErrorsDoNotFallBackToSilentDefaults(t *testing.T) {
 		"duplicate keys":       baseConfig + "server: duplicate\n",
 		"bad port":             strings.Replace(baseConfig, "port: 6379", "port: 70000", 1),
 		"missing required env": strings.Replace(baseConfig, "host: redis", "host: ${GBM_GATEWAY_TEST_MISSING_ENV}", 1),
+		"bad rpc timeout":      strings.Replace(baseConfig, "timeout: 3s", "timeout: -1s", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Load(memorySource{"test.yaml": content}, []string{"test.yaml"}); err == nil {

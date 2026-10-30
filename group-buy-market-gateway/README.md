@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 普通配置加载、接口清单订阅和内存路由查找。**尚未实现鉴权、业务限流、参数绑定、Dubbo 调用或业务响应处理。**
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅，以及 **Dubbo-go 泛化调用和接口引用复用**。HTTP 层接通普通 `PUBLIC` 接口的 GET 查询参数和非 GET JSON 请求体；鉴权、业务限流、OTel、Cookie/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。
 
 ## 目录结构
 
@@ -12,7 +12,8 @@ group-buy-market-gateway/
 ├── internal/config/      # YAML 合并、环境变量解析、配置结构体
 ├── internal/nacos/       # Nacos SDK 的薄封装：读取、监听、取消、关闭
 ├── internal/route/       # Catalog/Manifest/Route、路由表、订阅同步
-├── internal/server/      # HTTP 接入、固定路由查找、关闭流程
+├── internal/rpc/         # Dubbo SDK 装配、泛化调用、接口引用缓存
+├── internal/server/      # HTTP 接入、GET/JSON 参数构建、JSON 响应、关闭流程
 ├── .gitignore
 └── README.md
 ```
@@ -22,10 +23,10 @@ group-buy-market-gateway/
 本地 `configs/bootstrap.yaml` 只保存引导信息。默认使用：
 
 - Nacos 地址 `127.0.0.1:8848`，Namespace ID `group-buy-market-dev`，Group `GROUP_BUY_MARKET`。
-- `imports` 当前只加载 `group-buy-market-gateway.yaml`，HTTP 和 Redis 配置都在这一份文件中；后续需要扩展配置时仍可按顺序追加，后面的同名字段覆盖前面的，映射递归合并，列表整体替换。
+- `imports` 当前只加载 `group-buy-market-gateway.yaml`，HTTP、Redis、Dubbo 配置都在这一份文件中；后续需要扩展配置时仍可按顺序追加，后面的同名字段覆盖前面的，映射递归合并，列表整体替换。
 - `gateway-catalog-data-id` 指向 `group-buy-market-gateway-catalog.json`，服务清单 DataId 从该总目录读取，不在 Go 代码里逐个写死。
 
-支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。**目前只读取 Redis 配置，不连接 Redis**。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
+支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。**目前只读取 Redis 配置，不连接 Redis**。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
 
 普通配置只在启动时读取，修改后重启网关。接口目录和清单动态监听，二者生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
 
@@ -47,7 +48,37 @@ group-buy-market-gateway/
 - `releaseRevision=0, routes=[]` 是未发布占位：允许网关启动，但打印待发布服务，相关接口暂不可用。正批次的 `routes=[]` 才表示已发布的空清单。
 - 首次启动没有可用旧表，因此必要配置缺失或非法会停止启动；关闭 SDK 的普通磁盘快照回退。退出时取消所有监听并关闭 Nacos 客户端。
 
-实例发现与负载均衡后续交给 Dubbo-Go；这些 JSON 不保存实例 IP。权限字段当前只解析、校验，不执行鉴权。HTTP 层只查表：未知接口返回 **404**，已注册接口返回 **501**，均为空响应体；不会调用后端或返回内部 RPC 元数据。
+实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**；普通 `PUBLIC` 接口可进入 RPC，`LOGIN`/`ADMIN` 仍返回 **501**。Auth 的 login/refresh/logout 及 Payment 的 handleAlipayNotify 也保持 **501**，按 RPC 接口名/方法名识别，换 HTTP 路径不会绕过保护；它们需要后续专门的 Cookie/身份透传或支付回调处理。普通 JSON 解析不代替这些机制。
+
+## RPC 引用与调用
+
+沿用后端当前的 **dubbo 协议 + Hessian2**，不改 Java 接口，不切换 Triple，不让网关依赖 Java API 包。
+
+```text
+HTTP GET → Route → 平铺查询参数 Map
+HTTP POST/PUT/PATCH/DELETE → Route → JSON 嵌套 Map
+参数列表 []any{Map} → 复用 GenericService → Invoke → Java 服务
+HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
+```
+
+- `rpc/sdk.go` 创建一个共享 Dubbo 客户端，按 Java 的 `register-mode: instance` 使用应用级发现。注册中心地址、Namespace、账号复用 Bootstrap；`dubbo.registry-group` 对齐 Java 的 `NACOS_DUBBO_GROUP`，与每条 Route 的接口 group 无关。
+- Manifest 的 `serviceName` 传入 `provided-by`，说明接口由哪个应用提供；接口全名、group、version 决定调用目标，方法名/参数类型在每次 `Invoke` 时传入。
+- `rpc/client.go` 以 `(serviceName, interfaceName, dubboGroup, dubboVersion)` 缓存泛化引用。同接口不同方法复用同一引用，首次并发访问只创建一次，创建失败可在下次请求重试。
+- 引用背后的实例列表、连接复用和随机负载均衡由 SDK 管理。关闭自动调用重试（failfast / retries=0），不把引用创建重试误当作业务请求重试。
+- 路由变化后按新契约调用；不再使用的旧引用暂时保留到进程退出，不自行销毁可能仍有在途调用的 SDK 对象。本阶段未做长期版本迭代的引用回收。
+
+`server/payload.go` 的 `requestArguments` 统一分流，两个分支最后都是零参数列表或 `[]any{fields}`：
+
+- `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
+- `bodyArguments` 处理 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，不支持表单或文件上传。
+- 使用标准库 `Decoder.UseNumber`，避免先把数字解成 float64。`normalizeArgument` 将整数转成 int64；小数、科学计数法和超出 int64 的数字转为原始数字文本，由 Java 按具体 DTO 字段类型转换（整数字段使用整数字面量，金额也可直接传十进制字符串）。因此 Long ID 和 BigDecimal 不经过网关的浮点中转；若后端字段是无具体类型的 `Object`/`Map<String,Object>`，小数会保持字符串，而不是自动推断业务类型。
+- 拒绝任意层次的 `class` 类型提示、超过 64 层的嵌套、多个连续 JSON 值/尾随垃圾内容；请求体最多 1 MiB。字段名称及层次需要与后端 DTO 对齐，网关不持有 DTO 字段元数据，不替后端做必填/业务校验。
+
+响应直接输出业务对象的 JSON，不增加 RPC `Result` 包装。Hessian Map 可能为 `map[any]any`，先递归转换字符串键 Map、去除泛化对象的 `class` 类型提示，再编码 JSON。保留整数值，但前端仍需避免用 JavaScript Number 无损表达超大 Long；统一 ID 展示策略尚未在这里改动。
+
+参数格式错误返回 400，非 JSON 请求体返回 415，请求体超过 1 MiB 返回 413；识别到请求期限耗尽返回 504；其他 RPC 失败暂时返回安全的 502，不公开内部堆栈。**尚未把 Java AppException 的 code/info/category 转成最终 HTTP 契约**，因此业务错误当前也会落入 502，后续独立对齐。
+
+默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
 
 ## 运行与构建
 
@@ -59,27 +90,31 @@ go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```
 
-启动前需运行 Nacos 并导入 `deploy/nacos/configs`，包括新增网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值。
+启动前需运行 Nacos 并导入 `deploy/nacos/configs`，包括网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `dubbo` 配置同步到已有 DataId，再重启网关**。
 
 Nacos SDK 固定为 `v2.3.5`，使用 Nacos 2.x+ 的配置客户端。除 HTTP 端口 8848 外，SDK 默认还需要访问服务端 gRPC 端口 9848；Docker 端口映射/容器网络要同时可达。`NACOS_SERVER_ADDR` 使用 `host:port`，不带 `http://`；Compose 中可设置为 `nacos:8848`。
 
+Dubbo-go 固定为 `v3.3.2`，Hessian2 库为 `v1.12.5`。Dubbo 服务发现的 Nacos 连接由 Dubbo-go 管理，不与我们拉取路由配置的 Client 混为一个对象。Java 服务注册地址必须是网关实际可达的地址；仅能访问 Nacos 不代表能访问后端 Dubbo 端口。
+
 默认 HTTP 地址为 `0.0.0.0:8080`，通过远端主配置的 `server.listen-address` 或其占位符 `GATEWAY_LISTEN_ADDRESS` 调整。`main` 加载配置和路由后创建 TCP 监听器，`http.Server` 负责 accept、连接 goroutine 和 HTTP 协议处理。
 
-在 Auth 正式发布清单后可以验证：
+后端正式发布清单且实例可达后可以验证：
 
 ```powershell
+curl.exe -i "http://127.0.0.1:8080/api/goods/detail?spuId=123"
+# PUBLIC GET：调用商品详情；spuId 需换成实际存在的商品。
 curl.exe -i -X POST http://127.0.0.1:8080/api/auth/login
-# 501：找到路由，但尚未执行 RPC。
+# 501：Cookie 等特殊处理尚未完成，不执行登录 RPC。
 curl.exe -i http://127.0.0.1:8080/api/not-implemented
 # 404：未注册的接口。
 ```
 
-按 `Ctrl+C` 关闭：先停止接受新连接，再等待当前请求结束，最多等待 5 秒；超时后关闭剩余连接。请求头读取期限为 5 秒，空闲连接期限为 60 秒。
+按 `Ctrl+C` 关闭：先停止接受新连接，再等待当前请求结束，最多等待 5 秒；超时后关闭剩余连接。随后关闭 Dubbo 客户端设施、路由监听及配置客户端。请求头读取期限为 5 秒，整个请求（含 Body）读取期限为 15 秒，空闲连接期限为 60 秒。
 
 SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACOS_LOG_DIR`、`NACOS_CACHE_DIR` 改路径。不要记录或提交运行时缓存，其中可能包含配置内容。
 
 ## 本地验证
 
-`go test ./...` 使用内存配置源和 SDK 替身，不需要启动 Nacos、Redis 或任何 Java 服务。覆盖实际部署 YAML/JSON、配置合并与占位符、契约校验、版本和删除语义、失败保留、监听增删、并发读表、HTTP 404/501 和优雅关闭。
+`go test ./...` 不需要启动 Nacos、Redis 或 Java 服务。除原有配置/路由测试，还覆盖引用缓存的并发初始化、失败重建、等待取消、引用身份隔离、GET/JSON 参数分流、嵌套容器/数字精度、请求体格式与大小限制、零参数/单 DTO，以及鉴权和特殊接口不放行。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、接口/方法/参数类型、Map、attachments 及返回值；POST/PUT/PATCH/DELETE 的嵌套 JSON 和零参数 POST 均通过 HTTP Handler 调用真实 SDK 后检查线上格式。
 
-支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 的认证、网络重连与多进程发布仍需部署联调，单元测试不替代这些验证。
+支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 应用级发现、Java DTO 转换与序列化安全配置、异步商品详情返回值、网络重连仍需部署联调；本地报文测试不等于这些已验证。

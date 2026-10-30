@@ -9,14 +9,16 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/nacos"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/rpc"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
 )
 
-// main 只负责组装：启动配置 -> Nacos -> 普通配置/路由表 -> HTTP 接入。
+// main 只负责组装：启动配置 -> Nacos -> 普通配置/路由表 -> Dubbo 客户端 -> HTTP 接入。
 // 这里没有 Spring 容器：需要哪些对象，就在 run 中创建，再通过函数参数传给使用者。
 func main() {
 	// Go 通常通过返回 error 表达失败，而不是抛异常；err == nil 表示成功。
@@ -34,7 +36,7 @@ func run() error {
 	// 后面 *bootstrapPath 是取指针指向的字符串，作为配置文件路径。
 	bootstrapPath := flag.String("config", "configs/bootstrap.yaml", "本地启动配置路径")
 	flag.Parse()
-	// ctx 是 Go 的取消信号载体，不是之前讨论的 OTel Context。
+	// ctx 是 Go 的上下文；当前用于取消，后续 OTel 也使用 context.Context 传递追踪信息。
 	// 收到 Ctrl+C/SIGTERM 后 ctx 被取消，HTTP 服务和后台路由同步器据此退出。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -65,6 +67,20 @@ func run() error {
 	}
 	defer watcher.Close()
 
+	// 一个网关进程共用一个 RPC 客户端，各接口引用在首次使用时创建并缓存。
+	rpcClient, err := rpc.New(settings.Dubbo, bootstrap.Nacos)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// 此时 Serve 已经先完成 HTTP 关闭，再释放 Dubbo 的连接和后台设施。
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := rpcClient.Close(closeCtx); err != nil {
+			slog.Warn("关闭 Dubbo 客户端未正常完成", "error", err)
+		}
+	}()
+
 	// 第五步：必要配置及第一份路由表准备好之后，才开始接受 HTTP 连接。
 	listener, err := net.Listen("tcp", settings.ListenAddress)
 	if err != nil {
@@ -75,7 +91,7 @@ func run() error {
 	slog.Info("网关开始监听", "address", listener.Addr().String())
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
-	if err := server.Serve(ctx, listener, server.NewHandler(routes)); err != nil {
+	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient)); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

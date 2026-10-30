@@ -1,10 +1,11 @@
-// Package server 提供 HTTP 接入和固定路由查找，尚未执行鉴权或 RPC 调用。
+// Package server 提供 HTTP 接入、路由查找和普通公开接口的 RPC 转发。
 package server
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"time"
@@ -19,6 +20,7 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 	httpServer := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second, // 包含请求体，避免慢速 Body 一直占住请求 goroutine。
 		IdleTimeout:       60 * time.Second,
 	}
 
@@ -58,20 +60,74 @@ type RouteLookup interface {
 	Lookup(method, path string) (route.Entry, bool)
 }
 
+// Invoker 是 HTTP 层对 RPC 的需求，不直接依赖 Dubbo SDK；测试可传入替身。
+type Invoker interface {
+	Invoke(context.Context, route.Entry, []any) (any, error)
+}
+
 // NewHandler 返回一个处理器；调用本函数时并没有收到 HTTP 请求。
 // 匿名函数捕获 routes，后续 net/http 为每个请求调用它时，就能查同一个共享 Store。
-func NewHandler(routes RouteLookup) http.Handler {
+func NewHandler(routes RouteLookup, invoker Invoker) http.Handler {
 	// HandlerFunc 是适配器：把普通 func(ResponseWriter, *Request) 变成 http.Handler。
 	// 这个 HandlerFunc(...) 是类型转换，不是现在执行里面的函数。
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		// URL.Path 不包含 ? 后的查询参数；HTTP 方法也是 key 的一部分。
-		// 暂时只关心是否存在，具体 Entry 用 _ 丢弃，后续 RPC 阶段再使用它。
-		if _, found := routes.Lookup(request.Method, request.URL.Path); !found {
+		entry, found := routes.Lookup(request.Method, request.URL.Path)
+		if !found {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		// 已知接口仍不执行：鉴权、参数转换、RPC 和响应处理留给后续步骤。
-		// 不向公网返回内部 RPC 元数据，也不把“找到路由”误当作鉴权成功。
-		w.WriteHeader(http.StatusNotImplemented)
+		// 通用 GET/JSON 转发不等于完成鉴权；特殊接口也不能绕过尚未实现的处理。
+		if entry.Route.Access != route.Public || requiresSpecialHandling(entry) {
+			w.WriteHeader(http.StatusNotImplemented)
+			return
+		}
+		arguments, err := requestArguments(request, entry.Route.ParameterTypes)
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			switch {
+			case errors.As(err, &tooLarge):
+				writeError(w, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "请求体不能超过 1 MiB")
+			case errors.Is(err, errJSONContentType):
+				writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "请求体必须使用 application/json")
+			default:
+				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
+			}
+			return
+		}
+		value, err := invoker.Invoke(request.Context(), entry, arguments)
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			slog.Warn("网关 RPC 调用失败", "path", entry.Route.Path, "method", entry.Route.MethodName, "error", err)
+			if errors.Is(err, context.DeadlineExceeded) {
+				writeError(w, http.StatusGatewayTimeout, "RPC_TIMEOUT", "服务响应超时")
+			} else {
+				// 暂不猜测 Java 业务异常。code/category 的跨语言适配下一步独立完成；
+				// 当前任何 RPC 失败都不能冒充 200，也不把异常堆栈直接交给浏览器。
+				writeError(w, http.StatusBadGateway, "RPC_FAILED", "服务调用失败")
+			}
+			return
+		}
+		if err := writeResult(w, value); err != nil {
+			slog.Error("网关响应编码失败", "path", entry.Route.Path, "error", err)
+			writeError(w, http.StatusBadGateway, "INVALID_RPC_RESPONSE", "服务响应格式不支持")
+		}
 	})
+}
+
+// 特殊路径处理还未实现，暂时保留关闭状态；后续由专门的处理器接管。
+// 按 RPC 身份判断，避免同一方法换一个 HTTP 路径就意外绕过此保护。
+func requiresSpecialHandling(entry route.Entry) bool {
+	switch entry.Route.InterfaceName {
+	case "com.github.chenzm77.auth.api.IAuthService":
+		switch entry.Route.MethodName {
+		case "login", "refresh", "logout":
+			return true // Cookie 读写、身份 attachment 尚未接入。
+		}
+	case "com.github.chenzm77.payment.api.IPaymentService":
+		return entry.Route.MethodName == "handleAlipayNotify" // 表单回调与专用响应，不是普通 JSON API。
+	}
+	return false
 }
