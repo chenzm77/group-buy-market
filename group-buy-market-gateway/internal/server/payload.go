@@ -11,16 +11,24 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// 普通 DTO 请求的大小上限；文件上传等特殊接口不走这条 JSON 通道。
+// JSON 和支付通知表单共用的请求体上限；不在这条通道实现文件上传。
 const maxRequestBodyBytes = 1 << 20 // 1 MiB
 
 var errJSONContentType = errors.New("请求体必须使用 application/json")
+var errAlipayContentType = errors.New("支付通知请求体必须使用 application/x-www-form-urlencoded")
 
-// requestArguments 是参数构建的唯一入口：GET 从 URL 取值，其余方法从 JSON Body 取值。
-// 两种方式最后都返回 Dubbo 需要的“参数列表”，单 DTO 就是 []any{fields}。
-func requestArguments(request *http.Request, parameterTypes []string) ([]any, error) {
+// requestArguments 是参数构建的唯一入口：先选 Route 专用解析，再走普通 GET/JSON 解析。
+// 传入 Entry 是为了知道目标 RPC；不能仅凭 Content-Type 就让所有接口接受表单。
+// 各种解析方式最终都返回同一种 Dubbo 参数列表，后续泛化调用不需要区别对待。
+func requestArguments(request *http.Request, entry route.Entry) ([]any, error) {
+	if isAlipayNotify(entry) {
+		return alipayNotifyArguments(request, entry.Route.ParameterTypes)
+	}
+	parameterTypes := entry.Route.ParameterTypes
 	if request.Method == http.MethodGet {
 		// 不接受一部分参数在 URL、一部分参数在 Body 的歧义请求。
 		if request.ContentLength != 0 || len(request.TransferEncoding) != 0 {
@@ -29,6 +37,58 @@ func requestArguments(request *http.Request, parameterTypes []string) ([]any, er
 		return queryArguments(request, parameterTypes)
 	}
 	return bodyArguments(request, parameterTypes)
+}
+
+// 按 RPC 接口和方法识别，不依赖 HTTP 路径；同一方法更换 URL 后仍使用相同解析规则。
+func isAlipayNotify(entry route.Entry) bool {
+	return entry.Route.InterfaceName == "com.github.chenzm77.payment.api.IPaymentService" &&
+		entry.Route.MethodName == "handleAlipayNotify"
+}
+
+// alipayNotifyArguments 只负责 HTTP 表单 -> AlipayNotifyCommandDTO 的 Map 形状。
+// 网关不判断支付成功、不验签；完整参数交给 Payment 的支付宝 SDK 和业务逻辑处理。
+func alipayNotifyArguments(request *http.Request, parameterTypes []string) ([]any, error) {
+	if request.Method != http.MethodPost {
+		return nil, fmt.Errorf("支付通知只支持 POST")
+	}
+	if len(parameterTypes) != 1 {
+		return nil, fmt.Errorf("支付通知必须使用单 DTO 参数")
+	}
+	if request.URL.RawQuery != "" {
+		return nil, fmt.Errorf("支付通知参数只能放在表单请求体中")
+	}
+	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/x-www-form-urlencoded" {
+		return nil, errAlipayContentType
+	}
+	if request.Body == nil {
+		return nil, fmt.Errorf("支付通知需要表单请求体")
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(nil, request.Body, maxRequestBodyBytes))
+	if err != nil {
+		return nil, err
+	}
+	// ParseQuery 也能解析此格式的 Body：处理 &、=、百分号转义和 +，不合并 URL 参数。
+	// 只解码一次；例如签名中的 %2B 还原为 + 后，不能再解码为一个空格。
+	form, err := url.ParseQuery(string(body))
+	if err != nil {
+		return nil, fmt.Errorf("支付通知表单格式不正确")
+	}
+	if len(form) == 0 {
+		return nil, fmt.Errorf("支付通知需要非空表单")
+	}
+	params := make(map[string]any, len(form))
+	for name, values := range form {
+		// DTO.params 是 Map<String, String>，不能擅自从同名多值中选择一个。
+		// class 是泛化 Map 的保留类型提示；拒绝整次请求，不偷偷删字段后继续验签。
+		if name == "" || name == "class" || len(values) != 1 {
+			return nil, fmt.Errorf("非法支付通知字段")
+		}
+		// 金额、订单号、空值和未知字段一律保持字符串，不 Trim、不转数字、不筛选字段。
+		params[name] = values[0]
+	}
+	// 外层是 DTO 的字段，内层才是支付宝参数；不是把这些参数直接当作 DTO 字段。
+	return []any{map[string]any{"params": params}}, nil
 }
 
 // queryArguments 实现已约定的“GET 只支持平铺参数”。

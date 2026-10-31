@@ -125,10 +125,11 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 - 引用背后的实例列表、连接复用和随机负载均衡由 SDK 管理。关闭自动调用重试（failfast / retries=0），不把引用创建重试误当作业务请求重试。
 - 路由变化后按新契约调用；不再使用的旧引用暂时保留到进程退出，不自行销毁可能仍有在途调用的 SDK 对象。本阶段未做长期版本迭代的引用回收。
 
-`server/payload.go` 的 `requestArguments` 统一分流，两个分支最后都是零参数列表或 `[]any{fields}`：
+`server/payload.go` 的 `requestArguments` 根据 Route 统一分流，最终都返回 Dubbo 参数列表：
 
 - `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
-- `bodyArguments` 处理 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，不支持表单或文件上传。
+- `bodyArguments` 处理普通 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，普通接口仍不支持表单或文件上传。
+- `alipayNotifyArguments` 仅用于 `IPaymentService.handleAlipayNotify`：POST 表单 `application/x-www-form-urlencoded` 转为 `[]any{map[string]any{"params": params}}`，对应 `AlipayNotifyCommandDTO.params`。只解码一次，完整保留字符串值、空值和未知字段；拒绝重复键、空键、保留的 `class` 类型提示、格式错误、URL 混参及超过 1 MiB 的请求体。验签和支付状态处理仍由 Payment 负责，不改 Java。该参数分支已准备，但 HTTP 入口仍返回 **501**：待后续实现纯文本确认和专用失败响应后再开放，不能误用普通 JSON 响应。
 - 使用标准库 `Decoder.UseNumber`，避免先把数字解成 float64。`normalizeArgument` 将整数转成 int64；小数、科学计数法和超出 int64 的数字转为原始数字文本，由 Java 按具体 DTO 字段类型转换（整数字段使用整数字面量，金额也可直接传十进制字符串）。因此 Long ID 和 BigDecimal 不经过网关的浮点中转；若后端字段是无具体类型的 `Object`/`Map<String,Object>`，小数会保持字符串，而不是自动推断业务类型。
 - 拒绝任意层次的 `class` 类型提示、超过 64 层的嵌套、多个连续 JSON 值/尾随垃圾内容；请求体最多 1 MiB。字段名称及层次需要与后端 DTO 对齐，网关不持有 DTO 字段元数据，不替后端做必填/业务校验。
 

@@ -97,7 +97,7 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 			w.WriteHeader(http.StatusNotImplemented)
 			return
 		}
-		arguments, err := requestArguments(request, entry.Route.ParameterTypes)
+		arguments, err := requestArguments(request, entry)
 		if err != nil {
 			var tooLarge *http.MaxBytesError
 			switch {
@@ -105,6 +105,8 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 				writeError(w, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "请求体不能超过 1 MiB")
 			case errors.Is(err, errJSONContentType):
 				writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "请求体必须使用 application/json")
+			case errors.Is(err, errAlipayContentType):
+				writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", errAlipayContentType.Error())
 			default:
 				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
 			}
@@ -145,8 +147,6 @@ func requiresSpecialHandling(entry route.Entry) bool {
 		case "login", "refresh", "logout":
 			return true // 前处理已接入；设置/清理响应 Cookie 仍未实现。
 		}
-	case "com.github.chenzm77.payment.api.IPaymentService":
-		return entry.Route.MethodName == "handleAlipayNotify" // 表单回调与专用响应，不是普通 JSON API。
 	}
-	return false
+	return isAlipayNotify(entry) // 表单参数解析已准备，纯文本确认及专用错误响应尚未实现。
 }

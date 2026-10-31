@@ -129,7 +129,7 @@ func TestZeroArgumentAndEmptyDTOBodies(t *testing.T) {
 
 func TestGETRejectsBody(t *testing.T) {
 	request := jsonRequest("GET", "/api/test?a=1", `{"a":2}`)
-	if _, err := requestArguments(request, []string{"example.Request"}); err == nil {
+	if _, err := requestArguments(request, publicQuery()); err == nil {
 		t.Fatal("GET accepted body")
 	}
 }
