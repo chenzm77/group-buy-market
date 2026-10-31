@@ -57,7 +57,11 @@ func TestRedisSessionContract(t *testing.T) {
 			client := redis.NewClient(&redis.Options{})
 			defer client.Close()
 			client.AddHook(readHook{t, test.content, test.redisErr})
-			session, err := (&RedisStore{client: client}).Find(context.Background(), "test-session")
+			store := NewRedisStore(client)
+			if store.client != client {
+				t.Fatal("Session store must reuse the provided Redis client")
+			}
+			session, err := store.Find(context.Background(), "test-session")
 			if (err != nil) != test.bad || (session == nil && err == nil) != test.missing {
 				t.Fatalf("session=%+v error=%v", session, err)
 			}

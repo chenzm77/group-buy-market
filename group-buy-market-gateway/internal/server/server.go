@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
@@ -68,7 +69,7 @@ type Invoker interface {
 
 // NewHandler 返回一个处理器；调用本函数时并没有收到 HTTP 请求。
 // 匿名函数捕获 routes，后续 net/http 为每个请求调用它时，就能查同一个共享 Store。
-func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator) http.Handler {
+func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator, limits *ratelimit.Limiter) http.Handler {
 	// HandlerFunc 是适配器：把普通 func(ResponseWriter, *Request) 变成 http.Handler。
 	// 这个 HandlerFunc(...) 是类型转换，不是现在执行里面的函数。
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -92,6 +93,7 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 		}
 		// 前处理已具备，不代表专用响应也已完成。暂不执行这些有副作用的 RPC。
 		if requiresSpecialHandling(entry) {
+			// 登录规则已定义，但关闭中的接口不消耗额度。完成 Cookie 后处理后再解除保护。
 			w.WriteHeader(http.StatusNotImplemented)
 			return
 		}
@@ -106,6 +108,10 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 			default:
 				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
 			}
+			return
+		}
+		// 使用同一份 arguments，不为取得手机号重复读取 Body。拒绝时绝不进入 RPC。
+		if !allowBusinessRequest(w, rpcContext, entry, arguments, limits) {
 			return
 		}
 		value, err := invoker.Invoke(rpcContext, entry, arguments)

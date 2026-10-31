@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别与权限前处理**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体；业务限流、OTel、Cookie 响应/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体；OTel、Cookie 响应/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。登录规则已准备好，但登录接口仍因 Cookie 后处理缺失保持关闭，不执行 RPC、不消耗额度。
 
 ## 目录结构
 
@@ -8,11 +8,12 @@
 group-buy-market-gateway/
 ├── go.mod / go.sum        # 依赖与校验信息
 ├── configs/bootstrap.yaml # 本地 Nacos 坐标和导入清单
-├── cmd/gateway/main.go    # 组装组件、启动、退出
+├── cmd/gateway/           # 组装组件、共享 Redis 连接池、启动、退出
 ├── internal/config/      # YAML 合并、环境变量解析、配置结构体
 ├── internal/nacos/       # Nacos SDK 的薄封装：读取、监听、取消、关闭
 ├── internal/route/       # Catalog/Manifest/Route、路由表、订阅同步
-├── internal/auth/        # Session JSON 读取、Redis 连接池、四种身份访问要求
+├── internal/auth/        # Session JSON 读取、四种身份访问要求
+├── internal/ratelimit/   # 三条业务频控规则、准入判断、Redis Lua
 ├── internal/rpc/         # Dubbo SDK 装配、泛化调用、接口引用缓存
 ├── internal/server/      # HTTP 接入、身份/专用凭证前处理、参数构建、响应、关闭
 ├── .gitignore
@@ -53,7 +54,7 @@ group-buy-market-gateway/
 
 ## 身份与权限前处理
 
-主线：`查 Route → prepareRequest → 参数转换 → RPC`。`server/preprocess.go` 负责从 Cookie 提取凭证、选择通用身份策略和专用前处理；`auth/session.go` 负责准入判断；`auth/redis.go` 负责读取 Session。不做响应 Cookie、不增加业务限流或重写后端业务。
+主线：`查 Route → prepareRequest → 参数转换 → 业务限流 → RPC`。`server/preprocess.go` 负责从 Cookie 提取凭证、选择通用身份策略和专用前处理；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。原有特殊响应保护保留：关闭中的接口在身份前处理之后直接返回 501，不进入后续阶段。
 
 | access | 身份处理 |
 | --- | --- |
@@ -78,6 +79,34 @@ Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonC
 **部署注意：**旧 Kryo Session 不会自动迁移为 JSON。开发环境切换后需重新登录创建新 Session，或等待旧 Session 到期；访问旧二进制数据会被识别为存储格式故障，不是 401。本次没有删除 Redis 中的数据。先更新网关和 Auth，再发布 Goods；Goods 清单批次已从 1 递增为 2，商品详情为 OPTIONAL_LOGIN。其他服务的访问要求不变。
 
 这只是身份与角色的前处理，不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 的 Secure/SameSite、跨站请求防护等仍需在后续 HTTP 安全与响应环节完成。
+
+## 业务限流
+
+只做三个业务操作的请求准入，不增加 IP 规则、黑名单、封号或按结果统计的风控。初始规则集中在 `internal/ratelimit/rules.go`：
+
+| 操作 | 主体 | 显式算法 | 规则 |
+| --- | --- | --- | --- |
+| IAuthService.sendVerifyCode | DTO 的 phone | Cooldown | 两次获准请求间隔至少 60 秒 |
+| IAuthService.login | DTO 的 phone | SlidingWindow | 任意 60 秒最多获准 5 次 |
+| IOrderService.createOrder | Session 确认的 userId | SlidingWindow | 任意 10 秒最多获准 3 次 |
+
+按 RPC 接口名 + 方法名选择规则，不按 HTTP 路径创建独立额度；同一操作换 URL 别名、不同网关实例、同一用户换 Session，都不能多领一份额度。不同操作、手机号或 userId 相互独立。未匹配规则的接口不查询限流 Redis。
+
+- `limiter.go` 复用解析好的参数 Map，手机号严格对齐 Auth 的 11 位大陆手机号字符串格式；不重复读取 Body，不把手机号存在当作已认证身份。下单只能用前处理建立的可信 userId，不信任请求体/Header 自报身份，不再次查询 Session。
+- `cooldown.lua` 用 `SET NX PX` 原子设置冷却标记，同时返回拒绝时的剩余 TTL；拒绝不会延长冷却时间。
+- `sliding_window.lua` 使用 ZSET 保存获准请求，原子完成清理过期记录、计数、判断和加入本次记录。使用 Redis 时间和随机唯一 member；同一毫秒的并发请求不互相覆盖。每次放行设置 TTL，拒绝不新增记录、不刷新 TTL。
+- `redis.go` 根据规则的 `algorithm` 选择脚本，不再根据 `limit == 1` 猜算法。Cooldown 要求 limit 为 1；SlidingWindow 支持任意正次数，包括 1。未知算法/非法组合拒绝执行，不会默默回退。用 `go:embed` 把脚本编入二进制；无需手工初始化 Redis key，也无需部署独立 Lua 文件。SDK 使用 EVALSHA，脚本缓存丢失时回退 EVAL。Redis 账号需允许对应脚本及脚本内命令。
+- `server/ratelimit.go` 把额度不足转换为 **429 / BUSINESS_RATE_LIMITED**，附带向上取整秒数的 `Retry-After`。限流 Redis 故障返回 **503 / RATE_LIMIT_UNAVAILABLE**，不冒充 429，也不默默放行。手机号格式错误返回 400，缺少下单可信身份返回 401。
+
+共享 key 前缀是 `gbm:gateway:ratelimit:`，逻辑 key 由操作和主体组成，RedisStore 统一追加算法后缀。完整示例：`gbm:gateway:ratelimit:sms:phone:<手机号>:cooldown`、`gbm:gateway:ratelimit:login:phone:<手机号>:sliding-window`。冷却使用 String，滑动窗口使用 ZSET，显式切换算法不复用同一个物理 key；只修改滑动窗口次数不会因为从 1 改到多次而改变存储类型。
+
+**key 升级注意：**旧版无算法后缀的限流记录不迁移、不删除，按原 TTL 自然过期；本次升级后首次请求使用新额度。以后更换算法也使用其独立的额度，不是无损继承历史。切换时应统一更新网关实例，避免新旧 key 规则并行提供两份额度；如果要求严格连续限流，应安排停止接入并等待旧窗口结束后切换，不把后缀隔离当成数据迁移。
+
+这些 key 与 `session:` 分开，不修改 Session。`cmd/gateway/redis.go` 创建同一个有界连接池供两个功能使用，数据库沿用现有网关 Redis 配置；每次操作期限 1 秒，不自动重试。日志与 HTTP 错误不输出原始 Redis 错误、手机号、凭证或 key。
+
+额度统计的是**获准进入后续链路的请求**，不是短信送达次数、验证码失败次数或成功下单次数。RPC 失败、超时都不退还名额；限流不能替代后端幂等、库存约束和 Sentinel 容量保护。Lua 保证单次操作原子性，不等于 Redis 故障切换时的额度永不丢失。
+
+**当前登录尚未开放：**现有 `requiresSpecialHandling` 的 501 保护仍位于参数转换/限流之前，避免未实现 Cookie 响应时执行登录。登录限流规则、Lua 与 HTTP 适配已验证；以后完成 Cookie 响应并解除该保护，就会进入同一个限流阶段，无需另写登录限流逻辑。
 
 ## RPC 引用与调用
 
@@ -144,6 +173,6 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 ## 本地验证
 
-`go test ./...` 不需要启动 Nacos、Redis 或 Java 服务。除原有配置/路由、RPC 引用与 GET/JSON 测试，还覆盖四种身份策略、过期/故障区分、伪造身份拒绝、特殊凭证提取、重复 Cookie、并发请求身份隔离。Redis 测试用真实客户端的命令 Hook 检查 GET 坐标和 JSON 解码；Auth 的 Java 单测执行实际 Redisson codec，验证普通 JSON 编码、Long 精度、读写删除和 TTL。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、参数、可信身份 attachments 及返回值，不只是检查内存 Map。
+`go test ./...` 不需要启动 Nacos、外部 Redis 或 Java 服务。除原有配置/路由、RPC 引用与 GET/JSON 测试，还覆盖四种身份策略、过期/故障区分、伪造身份拒绝、特殊凭证提取、重复 Cookie、并发请求身份隔离。限流测试使用仅供测试的 miniredis，在本进程内启动临时 Redis 协议服务并执行实际 Lua 脚本，验证多客户端并发额度、同毫秒记录、滑动窗口边界、TTL 清理、拒绝不续期、脚本缓存重载、Redis 故障及 HTTP 429/503；不等于真实 Redis 部署联调。Session 测试还用真实客户端的命令 Hook 检查 GET 坐标和 JSON 解码；Auth 的 Java 单测执行实际 Redisson codec，验证普通 JSON 编码、Long 精度、读写删除和 TTL。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、参数、可信身份 attachments 及返回值，不只是检查内存 Map。
 
 支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 应用级发现、Java DTO 转换与序列化安全配置、异步商品详情返回值、网络重连仍需部署联调；本地报文测试不等于这些已验证。

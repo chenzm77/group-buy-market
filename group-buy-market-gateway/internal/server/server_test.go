@@ -37,7 +37,7 @@ func TestHandlerKeepsUnimplementedAuthRoutesClosed(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
 			response := httptest.NewRecorder()
 
-			NewHandler(testRoutes{}, nil, nil).ServeHTTP(response, request)
+			NewHandler(testRoutes{}, nil, nil, nil).ServeHTTP(response, request)
 
 			if response.Code != test.status {
 				t.Fatalf("status = %d, want %d", response.Code, test.status)
@@ -60,7 +60,7 @@ func TestServeAcceptsHTTPAndStopsOnCancellation(t *testing.T) {
 	defer cancel()
 	serveResult := make(chan error, 1)
 	go func() {
-		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}, nil, nil))
+		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}, nil, nil, nil))
 	}()
 
 	transport := &http.Transport{}

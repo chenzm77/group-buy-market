@@ -4,6 +4,7 @@ go 1.26.5
 
 require (
 	dubbo.apache.org/dubbo-go/v3 v3.3.2
+	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/apache/dubbo-go-hessian2 v1.12.5
 	github.com/nacos-group/nacos-sdk-go/v2 v2.3.5
 	github.com/redis/go-redis/v9 v9.23.0
@@ -92,6 +93,7 @@ require (
 	github.com/uber/jaeger-client-go v2.29.1+incompatible // indirect
 	github.com/uber/jaeger-lib v2.4.1+incompatible // indirect
 	github.com/ugorji/go/codec v1.2.6 // indirect
+	github.com/yuin/gopher-lua v1.1.1 // indirect
 	github.com/yusufpapurcu/wmi v1.2.2 // indirect
 	go.opentelemetry.io/contrib/propagators/b3 v1.10.0 // indirect
 	go.opentelemetry.io/otel v1.28.0 // indirect

@@ -4,41 +4,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"net"
-	"strconv"
 	"time"
 
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
 	"github.com/redis/go-redis/v9"
 )
 
 const sessionPrefix = "session:" // 与 Auth Constants.RedisKey.SESSION_PREFIX 一致。
 const sessionTimeout = time.Second
 
-// RedisStore 共享一个有界连接池，不为每个 HTTP 请求创建 Redis 客户端。
+// RedisStore 是 Session 存取的包装，不创建 Redis 客户端或连接池。
+// 内部持有 main 传入的共享 Client，与限流包复用同一套连接。
 type RedisStore struct {
 	client *redis.Client
 }
 
-func NewRedisStore(ctx context.Context, settings config.Redis) (*RedisStore, error) {
-	client := redis.NewClient(&redis.Options{
-		Addr:     net.JoinHostPort(settings.Host, strconv.Itoa(settings.Port)),
-		Password: settings.Password, DB: settings.Database, Protocol: 2,
-		DialTimeout: sessionTimeout, ReadTimeout: sessionTimeout, WriteTimeout: sessionTimeout,
-		PoolTimeout: sessionTimeout, PoolSize: 32, MaxActiveConns: 32,
-		MaxRetries: -1, ContextTimeoutEnabled: true,
-	})
-	pingCtx, cancel := context.WithTimeout(ctx, sessionTimeout)
-	defer cancel()
-	if err := client.Ping(pingCtx).Err(); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("连接 Session Redis: %w", err)
-	}
-	return &RedisStore{client: client}, nil
+// NewRedisStore 只保存指针，不建立连接、不执行 PING，因此不返回网络错误。
+// Client 的创建、连通性检查和关闭都由 cmd/gateway 负责；本包不提供 Close，
+// 避免释放 Session 包装时把限流仍在使用的共享连接也关掉。
+func NewRedisStore(client *redis.Client) *RedisStore {
+	return &RedisStore{client: client}
 }
-
-func (s *RedisStore) Close() error { return s.client.Close() }
 
 func (s *RedisStore) Find(ctx context.Context, sessionID string) (*Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, sessionTimeout)

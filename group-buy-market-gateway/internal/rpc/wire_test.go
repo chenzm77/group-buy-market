@@ -164,7 +164,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
-			server.NewHandler(wireRoutes{httpEntry}, c, nil).ServeHTTP(response, request)
+			server.NewHandler(wireRoutes{httpEntry}, c, nil, nil).ServeHTTP(response, request)
 			if response.Code != 200 || response.Body.String() != `{"spuId":9007199254740993}` {
 				t.Fatalf("HTTP response = %d %s", response.Code, response.Body.String())
 			}
@@ -203,7 +203,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/reset", "POST", route.Public
 		httpEntry.Route.MethodName, httpEntry.Route.ParameterTypes = "reset", nil
 		response := httptest.NewRecorder()
-		server.NewHandler(wireRoutes{httpEntry}, c, nil).ServeHTTP(response, httptest.NewRequest("POST", httpEntry.Route.Path, nil))
+		server.NewHandler(wireRoutes{httpEntry}, c, nil, nil).ServeHTTP(response, httptest.NewRequest("POST", httpEntry.Route.Path, nil))
 		if response.Code != 200 {
 			t.Fatalf("zero-arg HTTP response = %d %s", response.Code, response.Body.String())
 		}
@@ -227,7 +227,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		request.Header.Set("x-gbm-user-id", "forged")
 		request.Header.Set("x-gbm-role", "ADMIN")
 		response := httptest.NewRecorder()
-		server.NewHandler(wireRoutes{httpEntry}, c, auth.New(wireSessions{})).ServeHTTP(response, request)
+		server.NewHandler(wireRoutes{httpEntry}, c, auth.New(wireSessions{}), nil).ServeHTTP(response, request)
 		if response.Code != 200 {
 			t.Fatalf("HTTP response=%d %s", response.Code, response.Body.String())
 		}

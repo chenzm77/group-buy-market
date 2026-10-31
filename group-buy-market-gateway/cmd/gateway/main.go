@@ -14,6 +14,7 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/nacos"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/rpc"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
@@ -68,13 +69,14 @@ func run() error {
 	}
 	defer watcher.Close()
 
-	// Session 由 Auth 写入；网关只读。整个进程共享连接池，退出时统一关闭。
-	sessions, err := auth.NewRedisStore(ctx, settings.Redis)
+	// Session 由 Auth 写入、网关只读；限流写自己的 key。两者共用一个 Redis 连接池。
+	redisClient, err := newRedisClient(ctx, settings.Redis)
 	if err != nil {
 		return err
 	}
-	defer sessions.Close()
-	identities := auth.New(sessions)
+	defer redisClient.Close()
+	identities := auth.New(auth.NewRedisStore(redisClient))
+	limits := ratelimit.New(ratelimit.NewRedisStore(redisClient))
 
 	// 一个网关进程共用一个 RPC 客户端，各接口引用在首次使用时创建并缓存。
 	rpcClient, err := rpc.New(settings.Dubbo, bootstrap.Nacos)
@@ -100,7 +102,7 @@ func run() error {
 	slog.Info("网关开始监听", "address", listener.Addr().String())
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
-	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities)); err != nil {
+	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities, limits)); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")
