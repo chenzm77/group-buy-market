@@ -22,14 +22,14 @@ func (testRoutes) Lookup(method, path string) (route.Entry, bool) {
 	}}, method == http.MethodPost && path == "/api/auth/login"
 }
 
-func TestHandlerKeepsUnimplementedAuthRoutesClosed(t *testing.T) {
+func TestHandlerRejectsInvalidAndUnknownAuthRequests(t *testing.T) {
 	for _, test := range []struct {
 		method string
 		path   string
 		status int
 	}{
-		{http.MethodPost, "/api/auth/login", http.StatusNotImplemented},
-		{http.MethodPost, "/api/auth/login?source=test", http.StatusNotImplemented},
+		{http.MethodPost, "/api/auth/login", http.StatusBadRequest},
+		{http.MethodPost, "/api/auth/login?source=test", http.StatusBadRequest},
 		{http.MethodGet, "/api/auth/login", http.StatusNotFound},
 		{http.MethodPost, "/api/unknown", http.StatusNotFound},
 	} {
@@ -37,13 +37,13 @@ func TestHandlerKeepsUnimplementedAuthRoutesClosed(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
 			response := httptest.NewRecorder()
 
-			NewHandler(testRoutes{}, nil, nil, nil).ServeHTTP(response, request)
+			NewHandler(testRoutes{}, nil, nil, nil, false).ServeHTTP(response, request)
 
 			if response.Code != test.status {
 				t.Fatalf("status = %d, want %d", response.Code, test.status)
 			}
-			if response.Body.Len() != 0 {
-				t.Fatalf("placeholder must not return a business response: %q", response.Body.String())
+			if test.status == http.StatusNotFound && response.Body.Len() != 0 {
+				t.Fatalf("unknown route must have an empty response: %q", response.Body.String())
 			}
 		})
 	}
@@ -60,7 +60,7 @@ func TestServeAcceptsHTTPAndStopsOnCancellation(t *testing.T) {
 	defer cancel()
 	serveResult := make(chan error, 1)
 	go func() {
-		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}, nil, nil, nil))
+		serveResult <- Serve(ctx, listener, NewHandler(testRoutes{}, nil, nil, nil, false))
 	}()
 
 	transport := &http.Transport{}

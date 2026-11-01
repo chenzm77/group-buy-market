@@ -153,15 +153,22 @@ func TestFormSupportDoesNotExpandToOtherRPCMethods(t *testing.T) {
 	}
 }
 
-func TestAlipayCallbackRemainsClosedUntilResponseHandlingExists(t *testing.T) {
+func TestAlipayCallbackWritesPlainSuccess(t *testing.T) {
 	entry := alipayNotifyRoute()
+	entry.Route.Path = "/api/payment-callback-alias"
 	response := httptest.NewRecorder()
 	request := alipayFormRequest(entry.Route.Path, "out_trade_no=P123&sign=test")
-	NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
-		t.Fatal("callback reached RPC before its response handling was implemented")
-		return nil, nil
-	}), nil, nil).ServeHTTP(response, request)
-	if response.Code != http.StatusNotImplemented || response.Body.Len() != 0 {
+	calls := 0
+	NewHandler(oneRoute{entry}, invokeFunc(func(_ context.Context, _ route.Entry, args []any) (any, error) {
+		calls++
+		params := args[0].(map[string]any)["params"].(map[string]any)
+		if params["out_trade_no"] != "P123" || params["sign"] != "test" {
+			t.Fatal("callback parameters lost")
+		}
+		value := "success"
+		return &value, nil
+	}), nil, nil, false).ServeHTTP(response, request)
+	if calls != 1 || response.Code != http.StatusOK || response.Body.String() != "success" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
 		t.Fatalf("response = %d %s", response.Code, response.Body.String())
 	}
 }

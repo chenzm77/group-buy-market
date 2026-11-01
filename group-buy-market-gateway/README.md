@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体，已接入公共异常的 Go 类型映射与 HTTP 错误出口。OTel、Cookie 响应/支付回调仍未实现，不应作为完整生产网关开放。登录规则已准备好，但登录接口仍因 Cookie 后处理缺失保持关闭，不执行 RPC、不消耗额度。
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。OTel 与真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
 ## 目录结构
 
@@ -50,11 +50,11 @@ group-buy-market-gateway/
 - `releaseRevision=0, routes=[]` 是未发布占位：允许网关启动，但打印待发布服务，相关接口暂不可用。正批次的 `routes=[]` 才表示已发布的空清单。
 - 首次启动没有可用旧表，因此必要配置缺失或非法会停止启动；关闭 SDK 的普通磁盘快照回退。退出时取消所有监听并关闭 Nacos 客户端。
 
-实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 前处理已经准备好，但仍缺 Cookie 响应处理，因此前处理通过后保持 **501**，不执行这些有副作用的 RPC；refresh 缺少凭证时先返回 **401**。Payment 的 handleAlipayNotify 仍保持 **501**。保护按 RPC 接口名/方法名识别，换 HTTP 路径不会绕过。
+实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。专用前后处理均按 RPC 接口名/方法名识别，换 HTTP 路径不会失效。
 
 ## 身份与权限前处理
 
-主线：`查 Route → prepareRequest → 参数转换 → 业务限流 → RPC`。`server/preprocess.go` 负责从 Cookie 提取凭证、选择通用身份策略和专用前处理；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。原有特殊响应保护保留：关闭中的接口在身份前处理之后直接返回 501，不进入后续阶段。
+主线：`查 Route → prepareRequest → 参数转换 → 业务限流 → RPC → 通用/专用响应`。`server/preprocess.go` 负责从 Cookie 提取凭证、选择通用身份策略和专用前处理；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
 
 | access | 身份处理 |
 | --- | --- |
@@ -78,7 +78,7 @@ Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonC
 
 **部署注意：**旧 Kryo Session 不会自动迁移为 JSON。开发环境切换后需重新登录创建新 Session，或等待旧 Session 到期；访问旧二进制数据会被识别为存储格式故障，不是 401。本次没有删除 Redis 中的数据。先更新网关和 Auth，再发布 Goods；Goods 清单批次已从 1 递增为 2，商品详情为 OPTIONAL_LOGIN。其他服务的访问要求不变。
 
-这只是身份与角色的前处理，不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 的 Secure/SameSite、跨站请求防护等仍需在后续 HTTP 安全与响应环节完成。
+这不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 安全属性已设置，但跨站请求防护、CORS 和前后端部署方式仍需结合真实环境验收。
 
 ## 业务限流
 
@@ -106,7 +106,7 @@ Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonC
 
 额度统计的是**获准进入后续链路的请求**，不是短信送达次数、验证码失败次数或成功下单次数。RPC 失败、超时都不退还名额；限流不能替代后端幂等、库存约束和 Sentinel 容量保护。Lua 保证单次操作原子性，不等于 Redis 故障切换时的额度永不丢失。
 
-**当前登录尚未开放：**现有 `requiresSpecialHandling` 的 501 保护仍位于参数转换/限流之前，避免未实现 Cookie 响应时执行登录。登录限流规则、Lua 与 HTTP 适配已验证；以后完成 Cookie 响应并解除该保护，就会进入同一个限流阶段，无需另写登录限流逻辑。
+登录现在进入同一个限流阶段：每手机号任意 60 秒最多获准 5 次；第六次返回 429，不调用 Auth，也不设置 Cookie。RPC 失败仍不返还名额。
 
 ## RPC 引用与调用
 
@@ -129,7 +129,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 - `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
 - `bodyArguments` 处理普通 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，普通接口仍不支持表单或文件上传。
-- `alipayNotifyArguments` 仅用于 `IPaymentService.handleAlipayNotify`：POST 表单 `application/x-www-form-urlencoded` 转为 `[]any{map[string]any{"params": params}}`，对应 `AlipayNotifyCommandDTO.params`。只解码一次，完整保留字符串值、空值和未知字段；拒绝重复键、空键、保留的 `class` 类型提示、格式错误、URL 混参及超过 1 MiB 的请求体。验签和支付状态处理仍由 Payment 负责，不改 Java。该参数分支已准备，但 HTTP 入口仍返回 **501**：待后续实现纯文本确认和专用失败响应后再开放，不能误用普通 JSON 响应。
+- `alipayNotifyArguments` 仅用于 `IPaymentService.handleAlipayNotify`：POST 表单 `application/x-www-form-urlencoded` 转为 `[]any{map[string]any{"params": params}}`，对应 `AlipayNotifyCommandDTO.params`。只解码一次，完整保留字符串值、空值和未知字段；拒绝重复键、空键、保留的 `class` 类型提示、格式错误、URL 混参及超过 1 MiB 的请求体。验签和支付状态处理仍由 Payment 负责，不改 Java；成功/失败由专用纯文本响应处理。
 - 使用标准库 `Decoder.UseNumber`，避免先把数字解成 float64。`normalizeArgument` 将整数转成 int64；小数、科学计数法和超出 int64 的数字转为原始数字文本，由 Java 按具体 DTO 字段类型转换（整数字段使用整数字面量，金额也可直接传十进制字符串）。因此 Long ID 和 BigDecimal 不经过网关的浮点中转；若后端字段是无具体类型的 `Object`/`Map<String,Object>`，小数会保持字符串，而不是自动推断业务类型。
 - 拒绝任意层次的 `class` 类型提示、超过 64 层的嵌套、多个连续 JSON 值/尾随垃圾内容；请求体最多 1 MiB。字段名称及层次需要与后端 DTO 对齐，网关不持有 DTO 字段元数据，不替后端做必填/业务校验。
 
@@ -147,7 +147,19 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 **项目配置：** 各 Java 服务的 `Application.main` 已在 Spring/Dubbo 初始化前设置 `dubbo.compact.enable=false`，避免旧版泛化兼容路径将公共异常包装成丢失业务字段的 `GenericException`。这是已有的项目约定，不需要新增错误 attachment 或改成 `Result<T>`；Go 端通过 Hessian 类型映射接收原始公共异常，普通泛化 DTO 仍使用 Map。
 
-`internal/rpc/testdata/ExceptionFixtures.java` 只生成代表性的 Java Hessian 异常报文。Go wire 测试验证公共异常字段经过真实 SDK、`Client.Invoke` 和 HTTP Handler 后仍可用，并验证未知异常安全兜底；完整 HTTP 分类映射由 `server/errors_test.go` 覆盖。报文测试不等于启动完整 Java 服务的联调，实际部署仍需端到端验收。
+完整 HTTP 分类映射由 `server/errors_test.go` 覆盖；真实 Java 服务到 Go 网关的异常传递仍需部署联调。先前的离线 Java 样本目录已移除，普通 RPC wire 测试保留。
+
+### 特殊接口的后处理
+
+`server/postprocess.go` 是成功响应的分派点；非特殊接口仍走原来的 `writeResult`，不新增 Result 包装。
+
+- login/refresh：校验 Auth 返回的 `user + credential`，JSON 只输出 `{user: ...}`（AuthUserDTO 的五个公开字段）；将 `sessionId`、`refreshTokenId` 分别写为 `sessionId`、`refreshToken` Cookie，Max-Age 使用 Auth 返回的两个 TTL。先完成全部校验和 JSON 编码再写 Header，结果缺字段/凭证非法时返回安全 502，不设置半套 Cookie。
+- logout：Auth 的 void RPC 成功后清除两个 Cookie，返回 `200 + null`；RPC 失败不清除 Cookie，保留重试撤销的机会。登录/刷新失败也不改写已有 Cookie。
+- Cookie 均为 host-only、`Path=/`、`HttpOnly`、`SameSite=Lax`，签发与删除使用相同属性。根路径使路由别名、refresh 和 logout 均可取得凭证；前处理仍仅在 Auth refresh/logout 向 RPC 透传 refreshToken。Auth 三类响应均设置 `Cache-Control: no-store`。
+- `server.cookie-secure` 默认 false 供本地 HTTP 使用；公网 HTTPS **必须设置 `GATEWAY_COOKIE_SECURE=true`**，即使 HTTPS 在 Nginx 终止。网关不信任请求自报的 `X-Forwarded-Proto` 来决定 Secure。配置只在启动时装配，修改后重启。
+- 支付通知：仅当 Payment 的 RPC 正常返回字符串 `success` 时，输出 `200 + text/plain + success`，不带引号或换行。参数错误、RPC 异常、超时、未知返回值均输出相应非 2xx 状态和纯文本 `failure`，不把内部错误交给支付宝，不伪造成功确认。
+
+上线前还需两项独立核对：`ALIPAY_NOTIFY_URL` 必须设置成真实公网网关地址加 `/api/payments/alipay/notify`，现有 Payment 配置的 localhost 默认值不能用于支付宝回调；Auth 的短信校验目前仅检查 SDK `Success`，按[阿里云 API 契约](https://help.aliyun.com/en/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode)还必须检查 `Model.VerifyResult=PASS`，本轮未修改 Java 业务。
 
 默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
 
@@ -161,7 +173,7 @@ go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```
 
-启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `dubbo` 配置同步到已有 DataId，再重启网关**。
+启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、总目录及各服务占位清单。业务服务启动后会发布正式清单。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `server.cookie-secure`（以及缺失的 `dubbo` 配置）同步到已有 DataId，再重启网关**。
 
 Nacos SDK 固定为 `v2.3.5`，使用 Nacos 2.x+ 的配置客户端。除 HTTP 端口 8848 外，SDK 默认还需要访问服务端 gRPC 端口 9848；Docker 端口映射/容器网络要同时可达。`NACOS_SERVER_ADDR` 使用 `host:port`，不带 `http://`；Compose 中可设置为 `nacos:8848`。
 
@@ -175,7 +187,7 @@ Dubbo-go 固定为 `v3.3.2`，Hessian2 库为 `v1.12.5`。Dubbo 服务发现的 
 curl.exe -i "http://127.0.0.1:8080/api/goods/detail?spuId=123"
 # OPTIONAL_LOGIN GET：无 Cookie 时匿名查询；spuId 需换成实际存在的商品。
 curl.exe -i -X POST http://127.0.0.1:8080/api/auth/login
-# 501：Cookie 等特殊处理尚未完成，不执行登录 RPC。
+# 400：此示例缺少 JSON 参数；真实登录应提供 phone/code，成功后通过 Set-Cookie 签发凭证。
 curl.exe -i http://127.0.0.1:8080/api/not-implemented
 # 404：未注册的接口。
 ```

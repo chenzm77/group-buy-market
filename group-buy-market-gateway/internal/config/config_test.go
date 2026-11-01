@@ -33,6 +33,7 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 	t.Setenv("GATEWAY_LISTEN_ADDRESS", "0.0.0.0:8081")
 	t.Setenv("NACOS_DUBBO_GROUP", "GROUP_BUY_MARKET")
 	t.Setenv("GATEWAY_RPC_TIMEOUT", "2s")
+	t.Setenv("GATEWAY_COOKIE_SECURE", "true")
 	bootstrap, err := LoadBootstrap(filepath.Join("..", "..", "configs", "bootstrap.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +56,7 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if settings.ListenAddress != "0.0.0.0:8081" || settings.Redis.Host != "redis" || settings.Redis.Port != 6379 ||
-		settings.Redis.Database != 2 || settings.Redis.Password != password {
+		settings.Redis.Database != 2 || settings.Redis.Password != password || !settings.CookieSecure {
 		t.Fatal("repository configuration was not mapped correctly")
 	}
 	if settings.Dubbo.ApplicationName != "group-buy-market-gateway" || settings.Dubbo.RegistryGroup != "GROUP_BUY_MARKET" || settings.Dubbo.Timeout != 2*time.Second {
@@ -101,6 +102,7 @@ func TestConfigErrorsDoNotFallBackToSilentDefaults(t *testing.T) {
 		"bad port":             strings.Replace(baseConfig, "port: 6379", "port: 70000", 1),
 		"missing required env": strings.Replace(baseConfig, "host: redis", "host: ${GBM_GATEWAY_TEST_MISSING_ENV}", 1),
 		"bad rpc timeout":      strings.Replace(baseConfig, "timeout: 3s", "timeout: -1s", 1),
+		"bad cookie policy":    strings.Replace(baseConfig, "listen-address: 127.0.0.1:8080", "listen-address: 127.0.0.1:8080\n  cookie-secure: sometimes", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Load(memorySource{"test.yaml": content}, []string{"test.yaml"}); err == nil {

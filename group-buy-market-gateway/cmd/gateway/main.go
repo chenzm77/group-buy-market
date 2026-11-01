@@ -102,7 +102,7 @@ func run() error {
 	slog.Info("网关开始监听", "address", listener.Addr().String())
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
-	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities, limits)); err != nil {
+	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities, limits, settings.CookieSecure)); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

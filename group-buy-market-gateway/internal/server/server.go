@@ -69,7 +69,8 @@ type Invoker interface {
 
 // NewHandler 返回一个处理器；调用本函数时并没有收到 HTTP 请求。
 // 匿名函数捕获 routes，后续 net/http 为每个请求调用它时，就能查同一个共享 Store。
-func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator, limits *ratelimit.Limiter) http.Handler {
+// cookieSecure 来自部署配置，不根据客户端的转发头推测 HTTPS。
+func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator, limits *ratelimit.Limiter, cookieSecure bool) http.Handler {
 	// HandlerFunc 是适配器：把普通 func(ResponseWriter, *Request) 变成 http.Handler。
 	// 这个 HandlerFunc(...) 是类型转换，不是现在执行里面的函数。
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -78,6 +79,9 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 		if !found {
 			w.WriteHeader(http.StatusNotFound)
 			return
+		}
+		if isAuthResponse(entry) {
+			w.Header().Set("Cache-Control", "no-store")
 		}
 		// 先做身份与权限前处理，RPC 和后续响应处理不再重复查询路由。
 		rpcContext, failure := prepareRequest(request, entry, identities)
@@ -88,13 +92,7 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 			if failure.status >= 500 {
 				slog.Warn("网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
 			}
-			writeError(w, failure.status, failure.code, failure.info)
-			return
-		}
-		// 前处理已具备，不代表专用响应也已完成。暂不执行这些有副作用的 RPC。
-		if requiresSpecialHandling(entry) {
-			// 登录规则已定义，但关闭中的接口不消耗额度。完成 Cookie 后处理后再解除保护。
-			w.WriteHeader(http.StatusNotImplemented)
+			writeRouteError(w, entry, failure.status, failure.code, failure.info)
 			return
 		}
 		arguments, err := requestArguments(request, entry)
@@ -102,13 +100,13 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 			var tooLarge *http.MaxBytesError
 			switch {
 			case errors.As(err, &tooLarge):
-				writeError(w, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "请求体不能超过 1 MiB")
+				writeRouteError(w, entry, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "请求体不能超过 1 MiB")
 			case errors.Is(err, errJSONContentType):
-				writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "请求体必须使用 application/json")
+				writeRouteError(w, entry, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "请求体必须使用 application/json")
 			case errors.Is(err, errAlipayContentType):
-				writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", errAlipayContentType.Error())
+				writeRouteError(w, entry, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", errAlipayContentType.Error())
 			default:
-				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
+				writeRouteError(w, entry, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
 			}
 			return
 		}
@@ -121,22 +119,9 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 			writeRPCError(w, request.Context(), entry, err)
 			return
 		}
-		if err := writeResult(w, value); err != nil {
+		if err := writeRouteResult(w, entry, value, cookieSecure); err != nil {
 			slog.Error("网关响应编码失败", "path", entry.Route.Path, "error", err)
-			writeError(w, http.StatusBadGateway, "INVALID_RPC_RESPONSE", "服务响应格式不支持")
+			writeRouteError(w, entry, http.StatusBadGateway, "INVALID_RPC_RESPONSE", "服务响应格式不支持")
 		}
 	})
-}
-
-// 专用响应尚未实现，暂时保留关闭状态；前处理已经独立接入。
-// 按 RPC 身份判断，避免同一方法换一个 HTTP 路径就意外绕过此保护。
-func requiresSpecialHandling(entry route.Entry) bool {
-	switch entry.Route.InterfaceName {
-	case authInterface:
-		switch entry.Route.MethodName {
-		case "login", "refresh", "logout":
-			return true // 前处理已接入；设置/清理响应 Cookie 仍未实现。
-		}
-	}
-	return isAlipayNotify(entry) // 表单参数解析已准备，纯文本确认及专用错误响应尚未实现。
 }

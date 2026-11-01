@@ -2,6 +2,8 @@
 # 网关需要的 Redis 信息直接放在这里，不依赖 Java 的 Spring 配置结构。
 server:
   listen-address: ${GATEWAY_LISTEN_ADDRESS:0.0.0.0:8080}
+  # 本地 HTTP 用 false；公网 HTTPS 必须改为 true，包括在 Nginx 终止 TLS 的部署。
+  cookie-secure: ${GATEWAY_COOKIE_SECURE:false}
 
 redis:
   host: ${REDIS_HOST:127.0.0.1}

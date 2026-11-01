@@ -83,7 +83,7 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 				return map[string]any{"ok": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invoker, identities, nil).ServeHTTP(response, request)
+			NewHandler(oneRoute{entry}, invoker, identities, nil, false).ServeHTTP(response, request)
 			if response.Code != test.status || reads != test.reads || (calls == 1) != (test.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
 			}
@@ -170,7 +170,7 @@ func TestConcurrentRequestsNeverShareIdentityAttachments(t *testing.T) {
 			t.Error("cross-request identity contamination")
 		}
 		return nil, nil
-	}), identities, nil)
+	}), identities, nil, false)
 	var workers sync.WaitGroup
 	for i := 1; i <= 50; i++ {
 		workers.Go(func() {

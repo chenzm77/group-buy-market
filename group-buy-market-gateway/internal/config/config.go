@@ -45,6 +45,7 @@ type Redis struct {
 // 网关主配置使用自己的 server、redis、dubbo 节点，不适配 Java 配置结构。
 type Config struct {
 	ListenAddress string
+	CookieSecure  bool
 	Redis         Redis
 	Dubbo         Dubbo
 }
@@ -122,6 +123,7 @@ func Load(source Source, imports []string) (Config, error) {
 	var raw struct {
 		Server struct {
 			ListenAddress string `yaml:"listen-address"`
+			CookieSecure  string `yaml:"cookie-secure"`
 		} `yaml:"server"`
 		Redis struct {
 			Host     string `yaml:"host"`
@@ -146,6 +148,15 @@ func Load(source Source, imports []string) (Config, error) {
 	if _, err := parsePort(listenPort); err != nil {
 		return Config{}, fmt.Errorf("server.listen-address 端口无效")
 	}
+	// 本地 HTTP 默认关闭；公网 HTTPS（即使在 Nginx 终止 TLS）必须显式开启。
+	// 不信任请求自报的 X-Forwarded-Proto 来决定 Cookie 的安全属性。
+	var cookieSecure bool
+	if raw.Server.CookieSecure != "" {
+		cookieSecure, err = strconv.ParseBool(raw.Server.CookieSecure)
+		if err != nil {
+			return Config{}, fmt.Errorf("server.cookie-secure 必须是布尔值")
+		}
+	}
 	redis := raw.Redis
 	port, err := parsePort(redis.Port)
 	if err != nil {
@@ -162,6 +173,7 @@ func Load(source Source, imports []string) (Config, error) {
 	// Config{字段: 值} 是结构体字面量，直接组装最终对象；nil 表示没有错误。
 	return Config{
 		ListenAddress: raw.Server.ListenAddress,
+		CookieSecure:  cookieSecure,
 		Redis:         Redis{Host: redis.Host, Port: port, Password: redis.Password, Database: database},
 		Dubbo: Dubbo{
 			ApplicationName: raw.Dubbo.ApplicationName,

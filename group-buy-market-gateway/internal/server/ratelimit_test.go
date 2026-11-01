@@ -68,7 +68,7 @@ func TestSMSRateLimitBeforeRPCAndAliasesShareQuota(t *testing.T) {
 		entry.Route.Path = test.path
 		request := jsonRequest("POST", test.path, `{"phone":"`+test.phone+`"}`)
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, invoker, nil, limits).ServeHTTP(response, request)
+		NewHandler(oneRoute{entry}, invoker, nil, limits, false).ServeHTTP(response, request)
 		if response.Code != test.status {
 			t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 		}
@@ -82,7 +82,7 @@ func TestSMSRateLimitBeforeRPCAndAliasesShareQuota(t *testing.T) {
 	s.FastForward(time.Minute)
 	entry := limitedRoute("sendVerifyCode")
 	response := httptest.NewRecorder()
-	NewHandler(oneRoute{entry}, invoker, nil, limits).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000"}`))
+	NewHandler(oneRoute{entry}, invoker, nil, limits, false).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000"}`))
 	if response.Code != 200 || calls != 3 {
 		t.Fatal("expired cooldown did not recover")
 	}
@@ -107,7 +107,7 @@ func TestOrderUsesTrustedUserNotBodyHeaderOrSessionID(t *testing.T) {
 			t.Fatal("forged identity reached RPC")
 		}
 		return nil, nil
-	}), identities, limits)
+	}), identities, limits, false)
 	for i, sessionID := range []string{"session-a", "session-a", "session-b", "session-c", "different-user"} {
 		request := jsonRequest("POST", entry.Route.Path, `{"userId":`+strconv.Itoa(i+1)+`}`)
 		request.AddCookie(&http.Cookie{Name: "sessionId", Value: sessionID})
@@ -149,7 +149,7 @@ func TestInvalidRequestsAndDeniedIdentityDoNotConsumeQuota(t *testing.T) {
 			request.AddCookie(&http.Cookie{Name: "sessionId", Value: test.cookie})
 		}
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, nil, identities, limits).ServeHTTP(response, request)
+		NewHandler(oneRoute{entry}, nil, identities, limits, false).ServeHTTP(response, request)
 		if response.Code != test.status || len(s.Keys()) != 0 {
 			t.Fatalf("status=%d keys=%v body=%s", response.Code, s.Keys(), response.Body.String())
 		}
@@ -163,7 +163,7 @@ func TestLimitStoreFailureIs503AndRPCFailureDoesNotRefund(t *testing.T) {
 	handler := NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
 		calls++
 		return nil, errors.New("downstream unavailable")
-	}), nil, limits)
+	}), nil, limits, false)
 	for _, status := range []int{502, 429} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000"}`))
@@ -181,30 +181,34 @@ func TestLimitStoreFailureIs503AndRPCFailureDoesNotRefund(t *testing.T) {
 	// 没有限流规则的公开接口不会因限流 Redis 故障被拒绝。
 	other := publicQuery()
 	response = httptest.NewRecorder()
-	NewHandler(oneRoute{other}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) { return nil, nil }), nil, limits).
+	NewHandler(oneRoute{other}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) { return nil, nil }), nil, limits, false).
 		ServeHTTP(response, httptest.NewRequest("GET", other.Route.Path, nil))
 	if response.Code != 200 {
 		t.Fatal("unmatched public route was blocked by quota store")
 	}
 }
 
-func TestLoginRuleAndHTTPAdapterReadyButSpecialRouteStaysClosed(t *testing.T) {
+func TestLoginEntersExistingRateLimitBeforeRPC(t *testing.T) {
 	s, limits := httpLimits(t)
 	entry := limitedRoute("login")
-	request := jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000","code":"1234"}`)
-	response := httptest.NewRecorder()
-	NewHandler(oneRoute{entry}, nil, nil, limits).ServeHTTP(response, request)
-	if response.Code != 501 || len(s.Keys()) != 0 {
-		t.Fatal("closed login route executed or consumed quota")
-	}
-	// 单独验证已具备的限流阶段；没有为了测试而解除 login 的 Cookie 响应保护。
-	ctx := trustedAttachmentContext(context.Background(), nil)
+	calls := 0
+	handler := NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+		calls++
+		return authTokenResult(), nil
+	}), nil, limits, false)
 	for i := 0; i < 6; i++ {
 		response := httptest.NewRecorder()
-		allowed := allowBusinessRequest(response, ctx, entry, []any{map[string]any{"phone": "13800000000"}}, limits)
-		if allowed != (i < 5) || (!allowed && (response.Code != 429 || response.Header().Get("Retry-After") != "60")) {
-			t.Fatalf("attempt=%d allowed=%v response=%d", i, allowed, response.Code)
+		handler.ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000","code":"1234"}`))
+		status := 200
+		if i == 5 {
+			status = 429
 		}
+		if response.Code != status || (i == 5 && (response.Header().Get("Retry-After") != "60" || len(response.Result().Cookies()) != 0)) {
+			t.Fatalf("attempt=%d response=%d %s", i, response.Code, response.Body.String())
+		}
+	}
+	if calls != 5 || len(s.Keys()) == 0 {
+		t.Fatalf("calls=%d keys=%v", calls, s.Keys())
 	}
 }
 
@@ -221,7 +225,7 @@ func TestRetryAfterRoundsUpAndMissingLimiterFailsClosed(t *testing.T) {
 		{nil, 503, ""},
 	} {
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, nil, nil, test.limits).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000"}`))
+		NewHandler(oneRoute{entry}, nil, nil, test.limits, false).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, `{"phone":"13800000000"}`))
 		if response.Code != test.status || response.Header().Get("Retry-After") != test.wait {
 			t.Fatalf("status=%d headers=%v", response.Code, response.Header())
 		}

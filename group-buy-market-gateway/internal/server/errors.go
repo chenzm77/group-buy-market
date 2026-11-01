@@ -11,7 +11,7 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// writeRPCError 是普通 JSON 接口的 RPC 错误出口。特殊路径的 Cookie/纯文本响应另行处理。
+// writeRPCError 统一分类 RPC 错误，最终 HTTP 表达由 writeRouteError 区分 JSON/支付通知纯文本。
 func writeRPCError(w http.ResponseWriter, ctx context.Context, entry route.Entry, err error) {
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 		return // HTTP 请求已取消，不再尝试向断开的客户端写响应。
@@ -23,7 +23,7 @@ func writeRPCError(w http.ResponseWriter, ctx context.Context, entry route.Entry
 			// 缺字段、未知分类或把 SUCCESS 装进异常，均视为上游错误契约异常。
 			// 不猜测 code，不把 err.Error()、Java 类名或堆栈交给公网。
 			slog.Warn("RPC 公共异常契约无效", "path", entry.Route.Path, "method", entry.Route.MethodName)
-			writeError(w, http.StatusBadGateway, "INVALID_RPC_ERROR", "服务错误响应格式不支持")
+			writeRouteError(w, entry, http.StatusBadGateway, "INVALID_RPC_ERROR", "服务错误响应格式不支持")
 			return
 		}
 		if status >= 500 {
@@ -32,16 +32,16 @@ func writeRPCError(w http.ResponseWriter, ctx context.Context, entry route.Entry
 			slog.Debug("业务请求被拒绝", "path", entry.Route.Path, "code", appErr.Code, "category", appErr.Category.Name)
 		}
 		// 服务端公共 Filter 负责脱敏，网关保留明确契约中的 code/info，不再包装 Result。
-		writeError(w, status, appErr.Code, appErr.Info)
+		writeRouteError(w, entry, status, appErr.Code, appErr.Info)
 		return
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		slog.Warn("网关 RPC 调用超时", "path", entry.Route.Path, "method", entry.Route.MethodName)
-		writeError(w, http.StatusGatewayTimeout, "RPC_TIMEOUT", "服务响应超时")
+		writeRouteError(w, entry, http.StatusGatewayTimeout, "RPC_TIMEOUT", "服务响应超时")
 		return
 	}
 	slog.Warn("网关 RPC 调用失败", "path", entry.Route.Path, "method", entry.Route.MethodName, "error", err)
-	writeError(w, http.StatusBadGateway, "RPC_FAILED", "服务调用失败")
+	writeRouteError(w, entry, http.StatusBadGateway, "RPC_FAILED", "服务调用失败")
 }
 
 // HTTP 只看 category；业务 code 可以是任意服务自定义的字符串，不拿它猜状态码。

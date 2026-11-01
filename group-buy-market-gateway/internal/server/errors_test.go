@@ -27,7 +27,7 @@ func TestAppExceptionHTTPMapping(t *testing.T) {
 			response := httptest.NewRecorder()
 			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
 				return map[string]any{"secret": "not a successful value"}, err
-			}), nil, nil).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil))
+			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil))
 			var body map[string]string
 			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)
