@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体；OTel、Cookie 响应/支付回调、Java 业务异常映射仍未实现，不应作为完整生产网关开放。登录规则已准备好，但登录接口仍因 Cookie 后处理缺失保持关闭，不执行 RPC、不消耗额度。
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数和非 GET JSON 请求体，已接入公共异常的 Go 类型映射与 HTTP 错误出口。OTel、Cookie 响应/支付回调仍未实现，不应作为完整生产网关开放。登录规则已准备好，但登录接口仍因 Cookie 后处理缺失保持关闭，不执行 RPC、不消耗额度。
 
 ## 目录结构
 
@@ -135,7 +135,19 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 响应直接输出业务对象的 JSON，不增加 RPC `Result` 包装。Hessian Map 可能为 `map[any]any`，先递归转换字符串键 Map、去除泛化对象的 `class` 类型提示，再编码 JSON。保留整数值，但前端仍需避免用 JavaScript Number 无损表达超大 Long；统一 ID 展示策略尚未在这里改动。
 
-参数格式错误返回 400，非 JSON 请求体返回 415，请求体超过 1 MiB 返回 413；识别到请求期限耗尽返回 504；其他 RPC 失败暂时返回安全的 502，不公开内部堆栈。**尚未把 Java AppException 的 code/info/category 转成最终 HTTP 契约**，因此业务错误当前也会落入 502，后续独立对齐。
+参数格式错误返回 400，非 JSON 请求体返回 415，请求体超过 1 MiB 返回 413；识别到请求期限耗尽返回 504；其他无法识别的 RPC 失败返回安全的 502，不公开内部堆栈。
+
+### 公共异常的网关侧适配
+
+- `apperror/error.go` 只定义公共错误契约：`AppException` 的 `Code/Info/Category`；`ErrorCategory.Name` 承接 Java 枚举名称。
+- `rpc/errors.go` 在首次响应解码前注册两个 Java 全类名的 Hessian 映射。只对齐公共异常，不引入服务 API 包，不逐个注册业务 DTO。承接类型只实现 Go `error`，不嵌入 SDK 的 `Throwable`，避免被再次收拢为通用异常而丢字段。
+- `server/errors.go` 用 `errors.As` 读取具体错误类型。有效公共异常直接输出 `{code,info}`；不解析 `err.Error()` 字符串，不从业务 code 猜 HTTP 状态码，正常返回对象保持原样。
+- category 映射：`INVALID_ARGUMENT→400`、`UNAUTHENTICATED→401`、`FORBIDDEN→403`、`NOT_FOUND→404`、`CONFLICT→409`、`INTERNAL→500`、`UNAVAILABLE→503`。
+- 公共异常缺字段、分类未知或分类为 `SUCCESS`：返回 `502 / INVALID_RPC_ERROR`；未识别的异常、网络/发现故障：返回 `502 / RPC_FAILED`。可识别的请求超时继续返回 `504 / RPC_TIMEOUT`。不会将异常伪装成 200。
+
+**项目配置：** 各 Java 服务的 `Application.main` 已在 Spring/Dubbo 初始化前设置 `dubbo.compact.enable=false`，避免旧版泛化兼容路径将公共异常包装成丢失业务字段的 `GenericException`。这是已有的项目约定，不需要新增错误 attachment 或改成 `Result<T>`；Go 端通过 Hessian 类型映射接收原始公共异常，普通泛化 DTO 仍使用 Map。
+
+`internal/rpc/testdata/ExceptionFixtures.java` 只生成代表性的 Java Hessian 异常报文。Go wire 测试验证公共异常字段经过真实 SDK、`Client.Invoke` 和 HTTP Handler 后仍可用，并验证未知异常安全兜底；完整 HTTP 分类映射由 `server/errors_test.go` 覆盖。报文测试不等于启动完整 Java 服务的联调，实际部署仍需端到端验收。
 
 默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
 

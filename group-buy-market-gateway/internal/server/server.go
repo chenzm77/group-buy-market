@@ -118,17 +118,7 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 		}
 		value, err := invoker.Invoke(rpcContext, entry, arguments)
 		if err != nil {
-			if errors.Is(err, context.Canceled) {
-				return
-			}
-			slog.Warn("网关 RPC 调用失败", "path", entry.Route.Path, "method", entry.Route.MethodName, "error", err)
-			if errors.Is(err, context.DeadlineExceeded) {
-				writeError(w, http.StatusGatewayTimeout, "RPC_TIMEOUT", "服务响应超时")
-			} else {
-				// 暂不猜测 Java 业务异常。code/category 的跨语言适配下一步独立完成；
-				// 当前任何 RPC 失败都不能冒充 200，也不把异常堆栈直接交给浏览器。
-				writeError(w, http.StatusBadGateway, "RPC_FAILED", "服务调用失败")
-			}
+			writeRPCError(w, request.Context(), entry, err)
 			return
 		}
 		if err := writeResult(w, value); err != nil {

@@ -96,7 +96,8 @@ func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	// 保留 SDK 原始错误供后续业务异常适配使用，不把错误包装成成功的 Result。
+	// errors.go 已注册公共异常映射，保留 *apperror.AppException 的动态类型和字段。
+	// 网络/发现等错误也原样保留，由 HTTP 层区分；不包装成成功的 Result。
 	return value, err
 }
 

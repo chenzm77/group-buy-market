@@ -2,12 +2,16 @@ package rpc
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -21,7 +25,9 @@ import (
 	"dubbo.apache.org/dubbo-go/v3/filter/generic"
 	"dubbo.apache.org/dubbo-go/v3/global"
 	"dubbo.apache.org/dubbo-go/v3/graceful_shutdown"
+	dubbohessian "dubbo.apache.org/dubbo-go/v3/protocol/dubbo/hessian2"
 	hessian "github.com/apache/dubbo-go-hessian2"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/apperror"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
@@ -45,6 +51,7 @@ func (r wireRoutes) Lookup(method, path string) (route.Entry, bool) {
 // 只在测试中实现一个很小的 Dubbo 对端：验证真实 SDK 发出的报文，而不是模拟 Invoke。
 // 不启动 Nacos/Java，也不把这个对端当作真实跨语言联调的替代品。
 func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
+	exceptionBodies := readExceptionFixtures(t)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -63,8 +70,12 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			peers.Go(func() {
 				defer connection.Close()
 				_ = connection.SetDeadline(time.Now().Add(8 * time.Second))
-				if err := serveDubboTestPeer(connection, received); err != nil {
-					peerErrors <- err
+				if err := serveDubboTestPeer(connection, received, exceptionBodies); err != nil {
+					// 连接故障/关闭时可能同时产生很多 EOF，诊断队列满了也不能卡住清理。
+					select {
+					case peerErrors <- err:
+					default:
+					}
 				}
 			})
 		}
@@ -243,9 +254,89 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			t.Fatal("no authenticated wire request captured")
 		}
 	})
+
+	// Java 实际生成的异常响应体经过真实 Dubbo-go 解码/代理后，再交给 HTTP 层。
+	// 覆盖带/不带 response attachments 两种报文，不用 Go 自己编码来证明自己正确。
+	for name, status := range map[string]int{
+		// HTTP 分类的完整映射由 server/errors_test.go 覆盖；这里只选两个业务异常，
+		// 验证 Java 枚举/字段解码以及带、不带 response attachments 两种报文。
+		"NOT_FOUND": 404, "CONFLICT": 409, "GENERIC": 502,
+	} {
+		t.Run("java-exception-"+name, func(t *testing.T) {
+			errorEntry := entry
+			errorEntry.Route.Path, errorEntry.Route.Access = "/api/test/error", route.Public
+			errorEntry.Route.HTTPMethod, errorEntry.Route.MethodName = "GET", "fail_"+name
+			_, err := c.Invoke(context.Background(), errorEntry, []any{map[string]any{}})
+			awaitWireRequest(t, received)
+			if err == nil {
+				t.Fatal("exception response returned success")
+			}
+			var appErr *apperror.AppException
+			if name == "GENERIC" {
+				var genericErr *dubbohessian.GenericException
+				if !errors.As(err, &genericErr) || errors.As(err, &appErr) {
+					t.Fatalf("expected generic exception, got %T %#v", err, err)
+				}
+			} else if !errors.As(err, &appErr) {
+				t.Fatalf("expected AppException, got %T %#v", err, err)
+			}
+			if status != 502 {
+				if !errors.As(err, &appErr) || appErr.Category == nil || appErr.Category.Name != name ||
+					appErr.Code != "TEST_"+name || appErr.Info != "业务拒绝："+name {
+					t.Fatalf("business fields lost: %T %#v", err, err)
+				}
+			}
+			response := httptest.NewRecorder()
+			server.NewHandler(wireRoutes{errorEntry}, c, nil, nil).ServeHTTP(response, httptest.NewRequest("GET", errorEntry.Route.Path, nil))
+			awaitWireRequest(t, received)
+			if response.Code != status || strings.Contains(response.Body.String(), "SECRET") {
+				t.Fatalf("HTTP response = %d %s", response.Code, response.Body.String())
+			}
+			var body map[string]string
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if len(body) != 2 {
+				t.Fatalf("unexpected error envelope: %v", body)
+			}
+			if status != 502 && (body["code"] != "TEST_"+name || body["info"] != "业务拒绝："+name) {
+				t.Fatalf("incorrect public error: %v", body)
+			}
+		})
+	}
 }
 
-func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
+func awaitWireRequest(t *testing.T, received <-chan []any) {
+	t.Helper()
+	select {
+	case <-received:
+	case <-time.After(time.Second):
+		t.Fatal("no exception test request captured")
+	}
+}
+
+func readExceptionFixtures(t *testing.T) map[string][]byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/exceptions.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies := make(map[string][]byte)
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) != 2 {
+			t.Fatalf("invalid fixture line: %q", line)
+		}
+		body, err := base64.StdEncoding.DecodeString(parts[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies["fail_"+parts[0]] = body
+	}
+	return bodies
+}
+
+func serveDubboTestPeer(conn net.Conn, received chan<- []any, exceptionBodies map[string][]byte) error {
 	for {
 		header := make([]byte, 16)
 		if _, err := io.ReadFull(conn, header); err != nil {
@@ -263,6 +354,7 @@ func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
 			return err
 		}
 		encoder := hessian.NewEncoder()
+		var exceptionBody []byte
 		if header[2]&0x20 != 0 {
 			// 心跳同样要回应，不把它误认为业务调用。
 			_ = encoder.Encode(nil)
@@ -278,6 +370,7 @@ func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
 				fields[index] = field
 			}
 			received <- fields
+			exceptionBody = exceptionBodies[fmt.Sprint(fields[5])]
 			// RESPONSE_VALUE=1，保留请求 ID；返回 Java 泛化调用通常使用的 Map 形状。
 			_ = encoder.Encode(int32(1))
 			if err := encoder.Encode(map[string]any{"class": "example.Response", "spuId": int64(9007199254740993)}); err != nil {
@@ -286,8 +379,12 @@ func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
 			header[2] = 2
 		}
 		header[3] = 20 // Dubbo OK；不是 HTTP 状态码。
-		binary.BigEndian.PutUint32(header[12:], uint32(len(encoder.Buffer())))
-		if _, err := conn.Write(append(header, encoder.Buffer()...)); err != nil {
+		responseBody := encoder.Buffer()
+		if exceptionBody != nil {
+			responseBody = exceptionBody
+		}
+		binary.BigEndian.PutUint32(header[12:], uint32(len(responseBody)))
+		if _, err := conn.Write(append(header, responseBody...)); err != nil {
 			return err
 		}
 	}
