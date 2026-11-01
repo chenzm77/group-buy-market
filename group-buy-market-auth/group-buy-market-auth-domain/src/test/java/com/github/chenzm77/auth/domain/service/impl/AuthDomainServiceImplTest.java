@@ -9,6 +9,8 @@ import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
 import com.github.chenzm77.auth.domain.model.aggregate.AuthSession;
 import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
 import com.github.chenzm77.auth.domain.repository.RefreshTokenRepository;
+import com.github.chenzm77.auth.types.enums.ResponseCode;
+import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,9 +22,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +46,16 @@ class AuthDomainServiceImplTest {
         ReflectionTestUtils.setField(service, "userProfileProvider", userProfileProvider);
         ReflectionTestUtils.setField(service, "authSessionRepository", authSessionRepository);
         ReflectionTestUtils.setField(service, "refreshTokenRepository", refreshTokenRepository);
+    }
+
+    @Test
+    void failedVerificationDoesNotLookUpUserOrIssueCredentials() {
+        when(smsVerifyProvider.checkVerifyCode(any(PhoneNumber.class), eq("123456"))).thenReturn(false);
+
+        AppException error = assertThrows(AppException.class, () -> service.login("13800000000", "123456"));
+
+        assertEquals(ResponseCode.VERIFY_CODE_ERROR.getCode(), error.getCode());
+        verifyNoInteractions(userProfileProvider, authSessionRepository, refreshTokenRepository);
     }
 
     @Test

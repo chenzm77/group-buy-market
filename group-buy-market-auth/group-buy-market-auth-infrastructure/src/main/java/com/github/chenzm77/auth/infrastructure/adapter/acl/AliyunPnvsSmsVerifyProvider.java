@@ -3,6 +3,7 @@ package com.github.chenzm77.auth.infrastructure.adapter.acl;
 import com.aliyun.dypnsapi20170525.Client;
 import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeRequest;
 import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeResponse;
+import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeResponseBody;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeRequest;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponse;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponseBody;
@@ -79,7 +80,13 @@ public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
             request.setPhoneNumber(phoneNumber.getValue());
             request.setVerifyCode(code);
             CheckSmsVerifyCodeResponse response = aliyunPnvsClient.checkSmsVerifyCodeWithOptions(request, new RuntimeOptions());
-            return Boolean.TRUE.equals(response.getBody().getSuccess());
+            CheckSmsVerifyCodeResponseBody body = response == null ? null : response.getBody();
+            // Success 只表示 API 调用成功；只有 Model.VerifyResult=PASS 才表示验证码匹配。
+            // 缺少明确核验结果时拒绝登录，不把未知/不完整响应当作验证通过。
+            return body != null
+                    && Boolean.TRUE.equals(body.getSuccess())
+                    && body.getModel() != null
+                    && "PASS".equals(body.getModel().getVerifyResult());
         } catch (TeaException e) {
             log.warn("event=auth.sms.check.failed exceptionType={}", e.getClass().getSimpleName());
             return false;

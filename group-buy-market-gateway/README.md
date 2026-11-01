@@ -159,7 +159,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 - `server.cookie-secure` 默认 false 供本地 HTTP 使用；公网 HTTPS **必须设置 `GATEWAY_COOKIE_SECURE=true`**，即使 HTTPS 在 Nginx 终止。网关不信任请求自报的 `X-Forwarded-Proto` 来决定 Secure。配置只在启动时装配，修改后重启。
 - 支付通知：仅当 Payment 的 RPC 正常返回字符串 `success` 时，输出 `200 + text/plain + success`，不带引号或换行。参数错误、RPC 异常、超时、未知返回值均输出相应非 2xx 状态和纯文本 `failure`，不把内部错误交给支付宝，不伪造成功确认。
 
-上线前还需两项独立核对：`ALIPAY_NOTIFY_URL` 必须设置成真实公网网关地址加 `/api/payments/alipay/notify`，现有 Payment 配置的 localhost 默认值不能用于支付宝回调；Auth 的短信校验目前仅检查 SDK `Success`，按[阿里云 API 契约](https://help.aliyun.com/en/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode)还必须检查 `Model.VerifyResult=PASS`，本轮未修改 Java 业务。
+上线前需将 `ALIPAY_NOTIFY_URL` 设置成真实公网网关地址加 `/api/payments/alipay/notify`，现有 Payment 配置的 localhost 默认值不能用于支付宝回调。Auth 的短信校验已按[阿里云 API 契约](https://help.aliyun.com/en/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode)同时检查 SDK `Success=true` 和 `Model.VerifyResult=PASS`；空响应、缺失核验结果和未知结果均不通过，不能只凭 API 调用成功放行。
 
 默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
 
