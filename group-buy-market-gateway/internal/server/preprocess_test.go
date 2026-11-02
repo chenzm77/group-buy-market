@@ -69,16 +69,16 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 			request = request.WithContext(context.WithValue(request.Context(), constant.AttachmentKey, previous))
 			invoker := invokeFunc(func(ctx context.Context, _ route.Entry, _ []any) (any, error) {
 				calls++
-				fields := ctx.Value(constant.AttachmentKey).(map[string]any)
-				if fields["traceparent"] != "test-trace" || fields["x-gbm-refresh-token"] != nil {
-					t.Fatalf("attachments=%v", fields)
+				caller := auth.CallerFromContext(ctx)
+				if caller.RefreshToken != "" {
+					t.Fatal("ordinary route forwarded refresh credential")
 				}
 				if test.access == route.Public || test.role == "" {
-					if fields["x-gbm-user-id"] != nil || fields["x-gbm-role"] != nil || fields["x-gbm-session-id"] != nil {
-						t.Fatalf("anonymous identity leaked: %v", fields)
+					if caller.UserID != 0 || caller.Role != "" || caller.SessionID != "" {
+						t.Fatalf("anonymous identity leaked: %+v", caller)
 					}
-				} else if fields["x-gbm-user-id"] != "9007199254740993" || fields["x-gbm-role"] != test.role || fields["x-gbm-session-id"] != "sid" || fields["x-gbm-phone"] != "13800000000" {
-					t.Fatalf("incorrect trusted identity: %v", fields)
+				} else if caller.UserID != 9007199254740993 || caller.Role != test.role || caller.SessionID != "sid" || caller.Phone != "13800000000" {
+					t.Fatalf("incorrect trusted identity: %+v", caller)
 				}
 				return map[string]any{"ok": true}, nil
 			})
@@ -117,7 +117,11 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 				t.Fatal("PUBLIC auth routes must not require a valid Session")
 				return nil, nil
 			}))
-			ctx, failure := prepareRequest(request, entry, identities)
+			caller, failure := authenticate(request, entry.Route.Access, identities)
+			behavior := (&handler{behaviors: specialBehaviors(false)}).behaviorFor(entry)
+			if failure == nil && behavior.prepare != nil {
+				failure = behavior.prepare(request, &caller)
+			}
 			if test.status != 0 {
 				if failure == nil || failure.status != test.status {
 					t.Fatalf("failure=%+v", failure)
@@ -127,11 +131,8 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 			if failure != nil {
 				t.Fatalf("failure=%+v", failure)
 			}
-			fields := ctx.Value(constant.AttachmentKey).(map[string]any)
-			sessionID, _ := fields["x-gbm-session-id"].(string)
-			refreshToken, _ := fields["x-gbm-refresh-token"].(string)
-			if sessionID != test.wantSession || refreshToken != test.wantRefresh || fields["x-gbm-user-id"] != nil {
-				t.Fatalf("attachments=%v", fields)
+			if caller.SessionID != test.wantSession || caller.RefreshToken != test.wantRefresh || caller.UserID != 0 {
+				t.Fatalf("caller=%+v", caller)
 			}
 		})
 	}
@@ -150,7 +151,7 @@ func TestIdentityCookieAmbiguityAndMissingStore(t *testing.T) {
 		entry.Route.Access = route.Login
 		request := httptest.NewRequest("GET", entry.Route.Path, nil)
 		request.Header.Set("Cookie", test.cookie)
-		_, failure := prepareRequest(request, entry, nil)
+		_, failure := authenticate(request, entry.Route.Access, nil)
 		if failure == nil || failure.status != test.status {
 			t.Fatalf("failure=%+v", failure)
 		}
@@ -165,8 +166,8 @@ func TestConcurrentRequestsNeverShareIdentityAttachments(t *testing.T) {
 		return &auth.Session{SessionID: id, UserID: userID, Role: "USER"}, nil
 	}))
 	handler := NewHandler(oneRoute{entry}, invokeFunc(func(ctx context.Context, _ route.Entry, args []any) (any, error) {
-		fields := ctx.Value(constant.AttachmentKey).(map[string]any)
-		if fields["x-gbm-user-id"] != args[0].(map[string]any)["expected"] {
+		caller := auth.CallerFromContext(ctx)
+		if strconv.FormatInt(caller.UserID, 10) != args[0].(map[string]any)["expected"] {
 			t.Error("cross-request identity contamination")
 		}
 		return nil, nil

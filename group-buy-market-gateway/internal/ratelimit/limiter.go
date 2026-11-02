@@ -6,13 +6,11 @@ import (
 	"regexp"
 	"strconv"
 	"time"
-
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
 var (
 	ErrInvalidPhone    = errors.New("手机号格式不正确")
-	ErrMissingIdentity = errors.New("创建订单需要可信用户身份")
+	ErrMissingIdentity = errors.New("此限流规则需要可信用户身份")
 	ErrUnavailable     = errors.New("业务限流暂不可用")
 	// 与 Auth 的 PhoneNumber 一致：只接收 11 位大陆手机号字符串，不猜测数字/国际区号。
 	phonePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
@@ -38,13 +36,16 @@ func New(store Store) *Limiter { return &Limiter{store: store} }
 
 // Allow 复用已解析的 DTO Map 和前处理确认的 userId，不读取 Body、不查询 Session。
 // PUBLIC 也可能有规则：验证码和登录按请求中的手机号计数，不要求用户已登录。
-func (l *Limiter) Allow(ctx context.Context, entry route.Entry, userID int64, arguments []any) (Decision, error) {
-	r, limited := ruleFor(entry)
-	if !limited {
+func (l *Limiter) Allow(ctx context.Context, r *Rule, userID int64, arguments []any) (Decision, error) {
+	if r == nil {
 		return Decision{Allowed: true}, nil // 普通接口不访问 Redis，也不分摊这些额度。
 	}
+	if r.Name == "" {
+		return Decision{}, ErrUnavailable
+	}
 	var subject string
-	if r.byPhone {
+	switch r.Subject {
+	case Phone:
 		if len(arguments) != 1 {
 			return Decision{}, ErrInvalidPhone
 		}
@@ -54,18 +55,20 @@ func (l *Limiter) Allow(ctx context.Context, entry route.Entry, userID int64, ar
 			return Decision{}, ErrInvalidPhone
 		}
 		subject = "phone:" + phone
-	} else {
+	case User:
 		if userID <= 0 {
 			return Decision{}, ErrMissingIdentity
 		}
 		subject = "user:" + strconv.FormatInt(userID, 10)
+	default:
+		return Decision{}, ErrUnavailable // 未知主体不能静默套用用户限流。
 	}
 	if l == nil || l.store == nil {
 		return Decision{}, ErrUnavailable // 漏接依赖时，受保护操作不能默默无限放行。
 	}
-	key := "gbm:gateway:ratelimit:" + r.name + ":" + subject
+	key := "gbm:gateway:ratelimit:" + r.Name + ":" + subject
 	// 这里只生成逻辑 key。RedisStore 会追加算法后缀，隔离不同算法的数据结构。
-	decision, err := l.store.Take(ctx, key, r.algorithm, r.limit, r.window)
+	decision, err := l.store.Take(ctx, key, r.Algorithm, r.Limit, r.Window)
 	if err != nil {
 		// Redis 错误可能带命令参数，不能把 key 中的手机号直接透出或记录。
 		return Decision{}, ErrUnavailable

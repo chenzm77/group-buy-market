@@ -1,55 +1,31 @@
-// Package ratelimit 提供业务请求的准入限流，目前只为三个操作注册规则。
+// Package ratelimit 提供业务请求的准入限流，规则由调用方传入。
 // 不做封号、IP 限制或业务成功次数统计。
 package ratelimit
 
-import (
-	"time"
+import "time"
 
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
-)
-
-// Algorithm 表示如何计算额度，和“允许几次”的 limit 是两个独立概念。
-// 例如 SlidingWindow 的 limit 也可以为 1，不能因此擅自换成 Cooldown。
+// Algorithm 表示如何计算额度，与“允许几次”的 Limit 是两个独立概念。
 type Algorithm string
 
 const (
-	Cooldown      Algorithm = "cooldown"       // 每次放行后，必须等待一个完整的冷却时长。
-	SlidingWindow Algorithm = "sliding-window" // 最近一个时间窗口内，最多放行 limit 次。
+	Cooldown      Algorithm = "cooldown"       // 每次放行后等待一个完整冷却时长。
+	SlidingWindow Algorithm = "sliding-window" // 最近一个窗口内最多放行 Limit 次。
 )
 
-// rule 只描述某个业务操作的规则，不执行 Redis 命令。
-type rule struct {
-	name      string        // 稳定的业务操作名；参与 key，HTTP 路径改名不影响额度。
-	byPhone   bool          // 当前有两种主体：true 为 DTO 中的手机号，false 为可信 userId。
-	algorithm Algorithm     // 显式选择算法，由 RedisStore 执行对应脚本。
-	window    time.Duration // Cooldown 的冷却时长，或 SlidingWindow 的统计窗口。
-	limit     int           // SlidingWindow 的次数上限；Cooldown 固定要求为 1。
-}
+// Subject 明确表达额度归谁所有，不用 bool 隐含“不是手机号就是用户”。
+type Subject string
 
-// 按 RPC 接口和方法识别业务操作：HTTP 路径改名/增加别名也不能多领一份额度。
-// 这里只集中声明本轮确定的三个初始规则，不引入规则引擎或动态配置体系。
-func ruleFor(entry route.Entry) (rule, bool) {
-	switch entry.Route.InterfaceName {
-	case "com.github.chenzm77.auth.api.IAuthService":
-		switch entry.Route.MethodName {
-		case "sendVerifyCode":
-			return rule{
-				name: "sms", byPhone: true, algorithm: Cooldown,
-				window: time.Minute, limit: 1,
-			}, true
-		case "login":
-			return rule{
-				name: "login", byPhone: true, algorithm: SlidingWindow,
-				window: time.Minute, limit: 5,
-			}, true
-		}
-	case "com.github.chenzm77.order.api.IOrderService":
-		if entry.Route.MethodName == "createOrder" {
-			return rule{
-				name: "order-create", algorithm: SlidingWindow,
-				window: 10 * time.Second, limit: 3,
-			}, true
-		}
-	}
-	return rule{}, false
+const (
+	Phone Subject = "phone"
+	User  Subject = "user"
+)
+
+// Rule 只描述规则，不认识 HTTP 路由或 Dubbo 接口。
+// 哪个接口使用哪条规则，统一在 server/behavior.go 中装配。
+type Rule struct {
+	Name      string        // 稳定业务名；参与 Redis key，URL 改名不影响额度。
+	Subject   Subject       // 手机号来自已解析 DTO，用户 ID 来自已认证身份。
+	Algorithm Algorithm     // 显式选择算法，不通过 Limit 推断。
+	Window    time.Duration // 冷却时长或滑动窗口时长。
+	Limit     int           // 次数上限；Cooldown 固定要求为 1。
 }

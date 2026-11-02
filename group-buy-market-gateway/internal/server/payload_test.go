@@ -130,14 +130,14 @@ func TestHTTPFailuresAreSafeAndNeverSuccess(t *testing.T) {
 	}
 }
 
-func TestJSONNormalizationRejectsCyclesWithoutWritingHeaders(t *testing.T) {
+func TestJSONNormalizationRejectsCyclesWithoutPreparingResponse(t *testing.T) {
 	cyclic := map[string]any{}
 	cyclic["self"] = cyclic
-	response := httptest.NewRecorder()
-	if err := writeResult(response, cyclic); err == nil {
+	result, err := jsonResponse(cyclic)
+	if err == nil {
 		t.Fatal("accepted cycle")
 	}
-	if response.Body.Len() != 0 || response.Header().Get("Content-Type") != "" {
-		t.Fatal("wrote incomplete response")
+	if result.status != 0 || len(result.body) != 0 || len(result.headers) != 0 {
+		t.Fatal("prepared incomplete response")
 	}
 }

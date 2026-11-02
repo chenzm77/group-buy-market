@@ -5,14 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net"
 	"net/http"
 	"time"
-
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
 // Serve 接管监听器，由 net/http 负责 accept、连接 goroutine 和 HTTP 协议处理。
@@ -55,73 +50,4 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 		return fmt.Errorf("HTTP 接入服务停止: %w", err)
 	}
 	return nil
-}
-
-// HTTP 层只需要查路由，不需要知道 Nacos 或更新机制；*route.Store 自然满足这个接口。
-type RouteLookup interface {
-	Lookup(method, path string) (route.Entry, bool)
-}
-
-// Invoker 是 HTTP 层对 RPC 的需求，不直接依赖 Dubbo SDK；测试可传入替身。
-type Invoker interface {
-	Invoke(context.Context, route.Entry, []any) (any, error)
-}
-
-// NewHandler 返回一个处理器；调用本函数时并没有收到 HTTP 请求。
-// 匿名函数捕获 routes，后续 net/http 为每个请求调用它时，就能查同一个共享 Store。
-// cookieSecure 来自部署配置，不根据客户端的转发头推测 HTTPS。
-func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authenticator, limits *ratelimit.Limiter, cookieSecure bool) http.Handler {
-	// HandlerFunc 是适配器：把普通 func(ResponseWriter, *Request) 变成 http.Handler。
-	// 这个 HandlerFunc(...) 是类型转换，不是现在执行里面的函数。
-	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		// URL.Path 不包含 ? 后的查询参数；HTTP 方法也是 key 的一部分。
-		entry, found := routes.Lookup(request.Method, request.URL.Path)
-		if !found {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		if isAuthResponse(entry) {
-			w.Header().Set("Cache-Control", "no-store")
-		}
-		// 先做身份与权限前处理，RPC 和后续响应处理不再重复查询路由。
-		rpcContext, failure := prepareRequest(request, entry, identities)
-		if failure != nil {
-			if request.Context().Err() != nil {
-				return
-			}
-			if failure.status >= 500 {
-				slog.Warn("网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
-			}
-			writeRouteError(w, entry, failure.status, failure.code, failure.info)
-			return
-		}
-		arguments, err := requestArguments(request, entry)
-		if err != nil {
-			var tooLarge *http.MaxBytesError
-			switch {
-			case errors.As(err, &tooLarge):
-				writeRouteError(w, entry, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "请求体不能超过 1 MiB")
-			case errors.Is(err, errJSONContentType):
-				writeRouteError(w, entry, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "请求体必须使用 application/json")
-			case errors.Is(err, errAlipayContentType):
-				writeRouteError(w, entry, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", errAlipayContentType.Error())
-			default:
-				writeRouteError(w, entry, http.StatusBadRequest, "INVALID_ARGUMENT", "请求参数格式不正确")
-			}
-			return
-		}
-		// 使用同一份 arguments，不为取得手机号重复读取 Body。拒绝时绝不进入 RPC。
-		if !allowBusinessRequest(w, rpcContext, entry, arguments, limits) {
-			return
-		}
-		value, err := invoker.Invoke(rpcContext, entry, arguments)
-		if err != nil {
-			writeRPCError(w, request.Context(), entry, err)
-			return
-		}
-		if err := writeRouteResult(w, entry, value, cookieSecure); err != nil {
-			slog.Error("网关响应编码失败", "path", entry.Route.Path, "error", err)
-			writeRouteError(w, entry, http.StatusBadGateway, "INVALID_RPC_RESPONSE", "服务响应格式不支持")
-		}
-	})
 }

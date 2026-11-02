@@ -72,17 +72,7 @@ func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any)
 	if remaining < time.Millisecond {
 		return nil, context.DeadlineExceeded
 	}
-	attachments := make(map[string]any)
-	switch existing := ctx.Value(constant.AttachmentKey).(type) {
-	case map[string]any:
-		for key, value := range existing {
-			attachments[key] = value
-		}
-	case map[string]string:
-		for key, value := range existing {
-			attachments[key] = value
-		}
-	}
+	attachments := callerAttachments(ctx)
 	attachments[constant.TimeoutKey] = remaining.String()
 	ctx = context.WithValue(ctx, constant.AttachmentKey, attachments)
 	args := make([]hessian.Object, len(arguments))

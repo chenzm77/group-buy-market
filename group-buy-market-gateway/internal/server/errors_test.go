@@ -52,7 +52,10 @@ func TestInvalidAppExceptionsNeverBecomeSuccessOrLeakMessages(t *testing.T) {
 		{Code: "TEST", Info: " ", Category: &apperror.ErrorCategory{Name: "CONFLICT"}},
 	} {
 		response := httptest.NewRecorder()
-		writeRPCError(response, context.Background(), publicQuery(), e)
+		entry := publicQuery()
+		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+			return nil, e
+		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil))
 		if response.Code != 502 || !strings.Contains(response.Body.String(), "INVALID_RPC_ERROR") || strings.Contains(response.Body.String(), "SECRET") {
 			t.Fatalf("response = %d %s", response.Code, response.Body.String())
 		}
@@ -70,7 +73,10 @@ func TestRPCErrorCancellationDoesNotWriteResponse(t *testing.T) {
 		{context.Background(), fmt.Errorf("wrapped: %w", context.Canceled)},
 	} {
 		response := httptest.NewRecorder()
-		writeRPCError(response, test.ctx, publicQuery(), test.err)
+		entry := publicQuery()
+		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+			return nil, test.err
+		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil).WithContext(test.ctx))
 		if response.Body.Len() != 0 || len(response.Header()) != 0 {
 			t.Fatal("canceled request wrote response")
 		}

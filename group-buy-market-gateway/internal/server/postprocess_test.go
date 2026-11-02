@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"dubbo.apache.org/dubbo-go/v3/common/constant"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/apperror"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
@@ -182,15 +182,15 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	var calls atomic.Int32
 	handler := NewHandler(authFlowRoutes{}, invokeFunc(func(ctx context.Context, entry route.Entry, _ []any) (any, error) {
 		calls.Add(1)
-		attachments := ctx.Value(constant.AttachmentKey).(map[string]any)
+		caller := auth.CallerFromContext(ctx)
 		if entry.Route.MethodName == "refresh" || entry.Route.MethodName == "logout" {
-			if attachments["x-gbm-refresh-token"] != "SECRET-refresh" {
+			if caller.RefreshToken != "SECRET-refresh" {
 				t.Error("refresh cookie did not reach Auth")
 				return nil, errors.New("missing refresh")
 			}
 		}
 		if entry.Route.MethodName == "logout" {
-			if attachments["x-gbm-session-id"] != "SECRET-session" {
+			if caller.SessionID != "SECRET-session" {
 				t.Error("session cookie did not reach logout")
 				return nil, errors.New("missing session")
 			}

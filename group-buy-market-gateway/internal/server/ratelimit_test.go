@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"dubbo.apache.org/dubbo-go/v3/common/constant"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
@@ -102,8 +101,8 @@ func TestOrderUsesTrustedUserNotBodyHeaderOrSessionID(t *testing.T) {
 	}))
 	handler := NewHandler(oneRoute{entry}, invokeFunc(func(ctx context.Context, _ route.Entry, _ []any) (any, error) {
 		calls++
-		fields := ctx.Value(constant.AttachmentKey).(map[string]any)
-		if fields["x-gbm-user-id"] == "666" {
+		caller := auth.CallerFromContext(ctx)
+		if caller.UserID == 666 {
 			t.Fatal("forged identity reached RPC")
 		}
 		return nil, nil

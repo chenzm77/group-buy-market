@@ -47,7 +47,7 @@ func TestAlipayArgumentsPreserveStringsAndWrapDTO(t *testing.T) {
 			entry := entry
 			entry.Route.Path = path
 			request := alipayFormRequest(path, form.Encode())
-			arguments, err := requestArguments(request, entry)
+			arguments, err := routeArgumentsForTest(request, entry)
 			if err != nil || !reflect.DeepEqual(arguments, want) {
 				t.Fatalf("arguments = %#v, err = %v", arguments, err)
 			}
@@ -94,7 +94,7 @@ func TestAlipayArgumentsRejectInvalidForm(t *testing.T) {
 			if test.contentType != "" {
 				request.Header.Set("Content-Type", strings.TrimSpace(test.contentType))
 			}
-			arguments, err := requestArguments(request, entry)
+			arguments, err := routeArgumentsForTest(request, entry)
 			if err == nil || arguments != nil {
 				t.Fatalf("accepted invalid form: arguments=%#v err=%v", arguments, err)
 			}
@@ -110,7 +110,7 @@ func TestAlipayArgumentsBoundBodyAndHandleReadFailure(t *testing.T) {
 	for _, size := range []int{maxRequestBodyBytes, maxRequestBodyBytes + 1} {
 		request := alipayFormRequest(entry.Route.Path, "a="+strings.Repeat("x", size-2))
 		request.ContentLength = -1 // 未知长度的流式请求也必须受限。
-		arguments, err := requestArguments(request, entry)
+		arguments, err := routeArgumentsForTest(request, entry)
 		if size == maxRequestBodyBytes {
 			if err != nil || len(arguments) != 1 {
 				t.Fatalf("boundary request rejected: %v", err)
@@ -124,12 +124,12 @@ func TestAlipayArgumentsBoundBodyAndHandleReadFailure(t *testing.T) {
 	}
 	request := alipayFormRequest(entry.Route.Path, "")
 	request.Body = nil
-	if _, err := requestArguments(request, entry); err == nil {
+	if _, err := routeArgumentsForTest(request, entry); err == nil {
 		t.Fatal("accepted nil Body")
 	}
 	readError := errors.New("body read failed")
 	request.Body = io.NopCloser(iotest.ErrReader(readError))
-	if arguments, err := requestArguments(request, entry); !errors.Is(err, readError) || arguments != nil {
+	if arguments, err := routeArgumentsForTest(request, entry); !errors.Is(err, readError) || arguments != nil {
 		t.Fatalf("body read failure: arguments=%#v err=%v", arguments, err)
 	}
 }
@@ -142,10 +142,10 @@ func TestFormSupportDoesNotExpandToOtherRPCMethods(t *testing.T) {
 		t.Run(test.interfaceName+"."+test.methodName, func(t *testing.T) {
 			entry := alipayNotifyRoute() // 保持相同 HTTP 路径，只改变 RPC 身份。
 			entry.Route.InterfaceName, entry.Route.MethodName = test.interfaceName, test.methodName
-			if _, err := requestArguments(alipayFormRequest(entry.Route.Path, "a=1"), entry); !errors.Is(err, errJSONContentType) {
+			if _, err := routeArgumentsForTest(alipayFormRequest(entry.Route.Path, "a=1"), entry); !errors.Is(err, errJSONContentType) {
 				t.Fatalf("ordinary RPC accepted form or returned wrong error: %v", err)
 			}
-			arguments, err := requestArguments(jsonRequest(http.MethodPost, entry.Route.Path, `{"a":"1"}`), entry)
+			arguments, err := routeArgumentsForTest(jsonRequest(http.MethodPost, entry.Route.Path, `{"a":"1"}`), entry)
 			if err != nil || !reflect.DeepEqual(arguments, []any{map[string]any{"a": "1"}}) {
 				t.Fatalf("ordinary JSON handling changed: arguments=%#v err=%v", arguments, err)
 			}
@@ -171,4 +171,10 @@ func TestAlipayCallbackWritesPlainSuccess(t *testing.T) {
 	if calls != 1 || response.Code != http.StatusOK || response.Body.String() != "success" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
 		t.Fatalf("response = %d %s", response.Code, response.Body.String())
 	}
+}
+
+// 验证参数解析确实经过装配表，而不是测试直接绕过普通/特殊方案的选择。
+func routeArgumentsForTest(request *http.Request, entry route.Entry) ([]any, error) {
+	behavior := (&handler{behaviors: specialBehaviors(false)}).behaviorFor(entry)
+	return behavior.arguments(request, entry.Route.ParameterTypes)
 }
