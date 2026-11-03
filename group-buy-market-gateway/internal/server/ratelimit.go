@@ -23,7 +23,7 @@ func checkBusinessLimit(ctx context.Context, entry route.Entry, rule *ratelimit.
 		case errors.Is(err, ratelimit.ErrMissingIdentity):
 			return fail(http.StatusUnauthorized, "UNAUTHENTICATED", "未登录或登录已过期")
 		default:
-			slog.Warn("网关业务限流不可用", "path", entry.Route.Path)
+			slog.WarnContext(ctx, "网关业务限流不可用", "path", entry.Route.Path)
 			return fail(http.StatusServiceUnavailable, "RATE_LIMIT_UNAVAILABLE", "服务暂不可用，请稍后重试")
 		}
 	}

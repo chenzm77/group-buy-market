@@ -25,6 +25,11 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type wireRoutes struct{ entry route.Entry }
@@ -45,6 +50,19 @@ func (r wireRoutes) Lookup(method, path string) (route.Entry, bool) {
 // 只在测试中实现一个很小的 Dubbo 对端：验证真实 SDK 发出的报文，而不是模拟 Invoke。
 // 不启动 Nacos/Java，也不把这个对端当作真实跨语言联调的替代品。
 func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
+	// 同时检查实际 Hessian2 报文中的传播类型、traceId 和 CLIENT -> SERVER 父子关系。
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	previousProvider, previousPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
+	otel.SetTracerProvider(provider)
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	defer func() {
+		otel.SetTracerProvider(previousProvider)
+		otel.SetTextMapPropagator(previousPropagator)
+		_ = provider.Shutdown(context.Background())
+	}()
+	parentContext, parent := provider.Tracer("wire-test").Start(context.Background(), "HTTP", trace.WithSpanKind(trace.SpanKindServer))
+	defer parent.End()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +116,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	})
 	entry := testEntry()
 	entry.Route.DubboGroup, entry.Route.DubboVersion = "test-group", "1.0"
-	ctx := context.WithValue(context.Background(), constant.AttachmentKey, map[string]any{"test-header": "from-context"})
+	ctx := context.WithValue(parentContext, constant.AttachmentKey, map[string]any{"test-header": "from-context"})
 	value, err := c.Invoke(ctx, entry, []any{map[string]any{"spuId": "9007199254740993"}})
 	if err != nil {
 		select {
@@ -143,6 +161,19 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			t.Fatalf("DTO = %#v", dto)
 		}
 		attachments := fields[8].(map[any]any)
+		text, ok := attachments["traceparent"].(string)
+		if !ok {
+			t.Fatalf("Java-compatible traceparent must be string, got %T", attachments["traceparent"])
+		}
+		remoteContext := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier{"traceparent": text})
+		remoteSpan := trace.SpanContextFromContext(remoteContext)
+		if remoteSpan.TraceID() != parent.SpanContext().TraceID() || remoteSpan.SpanID() == parent.SpanContext().SpanID() {
+			t.Fatal("wrong RPC parent propagation")
+		}
+		spans := exporter.GetSpans()
+		if len(spans) != 1 || spans[0].SpanKind != trace.SpanKindClient || spans[0].SpanContext.SpanID() != remoteSpan.SpanID() || spans[0].Parent.SpanID() != parent.SpanContext().SpanID() {
+			t.Fatal("wrong CLIENT span lifetime/parent")
+		}
 		if attachments["generic"] != "true" || attachments["group"] != "test-group" || attachments["test-header"] != "from-context" {
 			t.Fatalf("attachments = %#v", attachments)
 		}

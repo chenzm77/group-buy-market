@@ -4,10 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // RouteLookup / Invoker 是主流程所需能力；不要求使用者理解 Nacos 或 Dubbo SDK。
@@ -36,16 +40,41 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 // ServeHTTP 只负责选择路由/方案、执行流程、最终写回。
 // Route 和处理方案每个请求只选一次，后续各阶段不会各自判断“是不是登录/支付宝”。
 func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+	started := time.Now()
+	status, size, path := http.StatusInternalServerError, 0, "unmatched"
+	// 一次请求只记一条完成摘要。不记录 RawQuery、Cookie、Header、参数或响应体。
+	defer func() {
+		level := slog.LevelInfo
+		if status >= 500 {
+			level = slog.LevelWarn
+		} else if status >= 400 {
+			level = slog.LevelDebug
+		}
+		slog.Log(request.Context(), level, "网关请求处理完成", "event", "gateway.request.completed",
+			"httpMethod", request.Method, "path", path, "status", status,
+			"durationMs", float64(time.Since(started).Microseconds())/1000, "responseBytes", size)
+	}()
 	entry, found := h.routes.Lookup(request.Method, request.URL.Path)
 	if !found {
+		status = http.StatusNotFound
 		writeResponse(w, response{status: http.StatusNotFound}) // 保持未注册路由的空 404。
 		return
+	}
+	path = entry.Route.Path
+	// 只使用已注册的固定路径作为维度，不把任意 URL/用户 ID 变成指标标签。
+	span := trace.SpanFromContext(request.Context())
+	span.SetName(request.Method + " " + path)
+	span.SetAttributes(attribute.String("http.route", path))
+	if labeler, ok := otelhttp.LabelerFromContext(request.Context()); ok {
+		labeler.Add(attribute.String("http.route", path))
 	}
 	behavior := h.behaviorFor(entry)
 	result := h.execute(request, entry, behavior)
 	if result == nil {
-		return // 请求取消，不再尝试写回。
+		status = 499 // 仅日志：客户端取消；不向客户端新写一个 499 响应。
+		return       // 请求取消，不再尝试写回。
 	}
+	status, size = result.status, len(result.body)
 	if behavior.noStore {
 		if result.headers == nil {
 			result.headers = make(http.Header)
@@ -62,7 +91,7 @@ func (h *handler) execute(request *http.Request, entry route.Entry, behavior rou
 	caller, failure := authenticate(request, entry.Route.Access, h.identities)
 	if failure != nil {
 		if failure.status >= 500 {
-			slog.Warn("网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
+			slog.WarnContext(ctx, "网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
 		}
 		return behavior.reject(ctx, failure)
 	}
@@ -88,7 +117,7 @@ func (h *handler) execute(request *http.Request, entry route.Entry, behavior rou
 	}
 	result, err := behavior.success(value)
 	if err != nil {
-		slog.Error("网关响应编码失败", "path", entry.Route.Path, "error", err)
+		slog.ErrorContext(ctx, "网关响应编码失败", "path", entry.Route.Path, "error", err)
 		return behavior.reject(ctx, fail(http.StatusBadGateway, "INVALID_RPC_RESPONSE", "服务响应格式不支持"))
 	}
 	return &result

@@ -7,6 +7,12 @@ global:
   scrape_timeout: 5s
 
 scrape_configs:
+  # Go 网关由 SDK 提供独立的 /metrics，不是 Java Agent，也不是业务 HTTP 端口。
+  - job_name: group-buy-market-gateway
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["gateway:9464"]
+
   - job_name: group-buy-market-user
     metrics_path: /metrics
     static_configs:

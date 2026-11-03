@@ -68,6 +68,12 @@ test('shared logs bind a delete-only seven-day policy without touching SPU', asy
     assert.equal(spu.template.settings['index.lifecycle.name'], undefined);
     assert.equal(logs.template.mappings.dynamic, false);
     assert.equal(logs.template.mappings.properties['@timestamp'].type, 'date');
+    for (const [field, type] of Object.entries({
+        traceId: 'keyword', spanId: 'keyword', event: 'keyword', httpMethod: 'keyword',
+        path: 'keyword', status: 'integer', durationMs: 'double', responseBytes: 'long', errorType: 'keyword',
+    })) {
+        assert.equal(logs.template.mappings.properties[field].type, type, field);
+    }
 });
 
 test('shell script is LF-only and does not contain destructive or cluster-setting APIs', async () => {

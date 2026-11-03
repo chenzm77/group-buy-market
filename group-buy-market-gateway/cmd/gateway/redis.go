@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
+	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -21,6 +22,15 @@ func newRedisClient(ctx context.Context, settings config.Redis) (*redis.Client, 
 		PoolTimeout: time.Second, PoolSize: 32, MaxActiveConns: 32,
 		MaxRetries: -1, ContextTimeoutEnabled: true,
 	})
+	// Hook 基于每次命令的 ctx 创建子 Span。禁止采集命令文本：key/参数可能含 Session 或手机号。
+	if err := redisotel.InstrumentTracing(client, redisotel.WithDBStatement(false)); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("初始化 Redis Trace: %w", err)
+	}
+	if err := redisotel.InstrumentMetrics(client); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("初始化 Redis Metrics: %w", err)
+	}
 	pingCtx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := client.Ping(pingCtx).Err(); err != nil {

@@ -12,6 +12,7 @@ import (
 	"dubbo.apache.org/dubbo-go/v3/filter/generic"
 	hessian "github.com/apache/dubbo-go-hessian2"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // referenceKey 表达“哪个应用提供的哪个 RPC 接口”。不包含方法名和 HTTP 路径：
@@ -73,6 +74,8 @@ func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any)
 		return nil, context.DeadlineExceeded
 	}
 	attachments := callerAttachments(ctx)
+	ctx, span := startRPCSpan(ctx, entry, attachments)
+	defer span.End() // 同步 SDK 在收到结果或超时后返回；覆盖真正的整段 RPC 等待。
 	attachments[constant.TimeoutKey] = remaining.String()
 	ctx = context.WithValue(ctx, constant.AttachmentKey, attachments)
 	args := make([]hessian.Object, len(arguments))
@@ -83,6 +86,9 @@ func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any)
 	parameterTypes := make([]string, len(entry.Route.ParameterTypes))
 	copy(parameterTypes, entry.Route.ParameterTypes)
 	value, err := service.Invoke(ctx, entry.Route.MethodName, parameterTypes, args)
+	if err != nil || ctx.Err() != nil {
+		span.SetStatus(codes.Error, "RPC 调用失败")
+	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

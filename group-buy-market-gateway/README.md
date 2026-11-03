@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。OTel 与真实部署联调仍待完成，不能把本地测试视为公网安全验收。
+拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
 ## 目录结构
 
@@ -15,6 +15,8 @@ group-buy-market-gateway/
 ├── internal/auth/        # Session JSON、四种身份访问要求、请求身份 Caller
 ├── internal/ratelimit/   # 规则模型、准入判断、Redis Lua（不绑定具体 RPC 接口）
 ├── internal/rpc/         # Dubbo SDK、泛化调用、引用缓存、身份 attachment 适配
+├── internal/telemetry/   # OTel SDK、HTTP 埋点、OTLP 导出、独立 Metrics 监听器
+├── internal/logging/     # slog JSON、Context 关联、有界 ES 异步批量投递
 ├── internal/server/      # 固定主流程、接口处理方案装配、HTTP 参数与响应适配
 ├── .gitignore
 └── README.md
@@ -191,7 +193,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 使用 Go 1.26.5 或更新版本，在本目录执行：
 
 ```powershell
-go run ./cmd/gateway -config configs/bootstrap.yaml
+go run ./cmd/gateway -config configs/bootstrap.yaml -observability ../deploy/observability/otel/gateway.yaml
 go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```

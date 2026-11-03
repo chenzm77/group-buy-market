@@ -13,11 +13,13 @@ import (
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/logging"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/nacos"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/ratelimit"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/rpc"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/telemetry"
 )
 
 // main 只负责组装：启动配置 -> Nacos -> 配置/路由表 -> Redis/Dubbo -> HTTP 接入。
@@ -26,22 +28,52 @@ func main() {
 	// Go 通常通过返回 error 表达失败，而不是抛异常；err == nil 表示成功。
 	// if 前半段先调用 run，后半段判断结果；这里的 err 只在这个 if 内可见。
 	if err := run(); err != nil {
-		slog.Error("网关启动或运行失败", "error", err)
 		os.Exit(1)
 	}
 }
 
 // run 把启动和资源释放放在同一个函数里；返回 main 后，main 才决定是否退出进程。
 // defer 是“本函数退出时执行”，不是立即执行；多个 defer 按登记的相反顺序执行。
-func run() error {
+func run() (runErr error) {
 	// flag.String 声明命令行参数，返回 *string；Parse 根据 -config xxx 填入值。
 	// 后面 *bootstrapPath 是取指针指向的字符串，作为配置文件路径。
 	bootstrapPath := flag.String("config", "configs/bootstrap.yaml", "本地启动配置路径")
+	observabilityPath := flag.String("observability", "../deploy/observability/otel/gateway.yaml", "OTel 和日志启动配置路径")
 	flag.Parse()
+	observability, err := config.LoadObservability(*observabilityPath)
+	if err != nil {
+		slog.Error("读取网关可观测配置失败", "error", err)
+		return err
+	}
+	logs := logging.New(observability.Logging, observability.OTel)
+	slog.SetDefault(logs.Logger)
+	defer func() {
+		// main 决定退出前，在 Appender 仍可用时记录失败，再排空日志。
+		if runErr != nil {
+			slog.Error("网关启动或运行失败", "error", runErr)
+		}
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := logs.Close(closeCtx); err != nil {
+			fmt.Fprintln(os.Stderr, "网关 ES 日志退出刷新未完成")
+		}
+	}()
 	// ctx 是 Go 的上下文；当前用于取消，后续 OTel 也使用 context.Context 传递追踪信息。
 	// 收到 Ctrl+C/SIGTERM 后 ctx 被取消，HTTP 服务和后台路由同步器据此退出。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	tracing, err := telemetry.New(ctx, observability.OTel)
+	if err != nil {
+		slog.Error("网关 OTel 初始化失败", "error", err)
+		return err
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := tracing.Close(closeCtx); err != nil {
+			slog.Warn("关闭网关 OTel 未正常完成", "error", err)
+		}
+	}()
 
 	// 第一步：先读本地引导，才能知道到哪个 Nacos、哪个 Namespace/Group 取配置。
 	// := 表示声明并赋值；函数可以同时返回结果和 error，所以左边有两个变量。
@@ -102,7 +134,8 @@ func run() error {
 	slog.Info("网关开始监听", "address", listener.Addr().String())
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// Serve 在这里等待服务结束；退出时先停 Watcher，再关闭它依赖的 Nacos 客户端。
-	if err := server.Serve(ctx, listener, server.NewHandler(routes, rpcClient, identities, limits, settings.CookieSecure)); err != nil {
+	handler := telemetry.HTTP(server.NewHandler(routes, rpcClient, identities, limits, settings.CookieSecure))
+	if err := server.Serve(ctx, listener, handler); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

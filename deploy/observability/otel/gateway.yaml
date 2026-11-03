@@ -1,0 +1,21 @@
+# Go 网关主动读取：-observability /opt/otel/gateway.yaml；不是 Java Agent 配置。
+# 支持与现有 YAML 相同的 ${ENV:default} 占位符；没有配置热更新。
+otel:
+  service-name: ${OTEL_SERVICE_NAME:group-buy-market-gateway}
+  service-version: ${APP_VERSION:1.0-SNAPSHOT}
+  environment: ${APP_ENV:dev}
+  # 完整的 OTLP/HTTP protobuf Trace 地址，必须带 /v1/traces；直接发 Jaeger。
+  traces-endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://127.0.0.1:4318/v1/traces}
+  # 开发阶段全采样；公网请求强制在网关建立新 Trace，不接受外部采样决定和 baggage。
+  sample-ratio: ${OTEL_TRACES_SAMPLER_ARG:1.0}
+  # 与业务端口独立；Compose 使用 0.0.0.0:9464，仅允许内网 Prometheus 访问。
+  metrics-address: ${GATEWAY_METRICS_ADDRESS:127.0.0.1:9464}
+
+logging:
+  level: ${LOG_LEVEL:INFO}
+  # 默认 JSON 控制台；开启后同时异步投递 ES，不落本地日志文件、不经过 Collector。
+  elasticsearch:
+    enabled: ${LOG_ES_ENABLED:false}
+    bulk-url: ${LOG_ES_URL:http://127.0.0.1:9200/_bulk}
+    username: ${LOG_ES_USERNAME:}
+    password: ${LOG_ES_PASSWORD:}

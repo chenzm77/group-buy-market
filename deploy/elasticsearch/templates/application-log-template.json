@@ -1,7 +1,7 @@
 {
   "index_patterns": ["gbm-app-logs-*"],
   "priority": 100,
-  "version": 1,
+  "version": 2,
   "_meta": {
     "description": "Shared daily application logs, not a data stream; single-node development settings."
   },
@@ -26,6 +26,13 @@
         "stack_trace": { "type": "text", "index": false },
         "traceId": { "type": "keyword" },
         "spanId": { "type": "keyword" },
+        "event": { "type": "keyword" },
+        "httpMethod": { "type": "keyword" },
+        "path": { "type": "keyword" },
+        "status": { "type": "integer" },
+        "durationMs": { "type": "double" },
+        "responseBytes": { "type": "long" },
+        "errorType": { "type": "keyword" },
         "requestId": { "type": "keyword" },
         "orderId": { "type": "keyword" },
         "userId": { "type": "keyword" }

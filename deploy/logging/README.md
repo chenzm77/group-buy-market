@@ -1,5 +1,7 @@
 # 项目日志约定与 ES 接入
 
+Go 网关使用 `slog` JSON + OTel Context 关联 + 有界异步 ES Bulk，配置在 `deploy/observability/otel/gateway.yaml`。与 Java 共用日期索引、traceId/spanId 字段和保留策略，接线与边界见 [网关可观测说明](../observability/gateway.md)。以下主要说明 Java 服务的 Logback 配置。
+
 12 个业务服务使用同一套配置：各自 App 模块引入 ES Appender，资源目录保存 `logback-spring.xml`，依赖版本由根 POM 统一管理。没有新增日志框架、拦截器或业务包装层。
 
 ## 如何开启

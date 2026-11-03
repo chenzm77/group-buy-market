@@ -1,4 +1,5 @@
-# Jaeger 2.x local pilot, based on the official 2.22.0 all-in-one configuration.
+# Jaeger 2.x single-node development, based on the official 2.22.0 all-in-one configuration.
+# Bind inside the container; publish UI ports only on localhost/trusted networks.
 # Memory storage: bounded, non-persistent; restarting Jaeger loses these traces.
 extensions:
   jaeger_storage:
@@ -10,13 +11,13 @@ extensions:
     storage:
       traces: pilot
     http:
-      endpoint: 127.0.0.1:16686
+      endpoint: 0.0.0.0:16686
 
 receivers:
   otlp:
     protocols:
       http:
-        endpoint: 127.0.0.1:4318
+        endpoint: 0.0.0.0:4318
 
 processors:
   batch: {}

@@ -1,5 +1,7 @@
 # OTel 配置与 User 试点
 
+Go 网关采用 SDK + 埋点库，不使用 Java Agent。启动配置为 `otel/gateway.yaml`，接线、日志与容器环境变量见 [Go 网关说明](gateway.md)。Prometheus 已增加 `gateway:9464`；Jaeger 接收端/UI 改为容器内监听 `0.0.0.0`，宿主机端口只映射到回环或可信网络。以下保留 Java 服务试点的配置说明。
+
 User 已完成 OTel Java Agent 试点验证。现已为全部 12 个业务服务准备独立的 Agent properties 配置；本轮只推广配置，不改业务代码、RpcUserContext、Dubbo Filter 或现有日志投递链路，不引入 Starter 或手动 SDK 初始化。
 
 ## 各服务的配置文件
@@ -78,12 +80,12 @@ jaeger --config deploy/observability/jaeger/jaeger.yaml
 prometheus --config.file=deploy/observability/prometheus/prometheus.yml
 ```
 
-Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`。Jaeger 配置仍是本机试点监听地址；Prometheus 抓取配置已面向 Compose 内网，并非本机多 JVM 的直接运行配置。
+Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`。Jaeger 已改为容器内监听所有网卡，宿主机端口仅映射回环或可信网络；Prometheus 抓取配置面向 Compose 内网，并非本机多 JVM 的直接运行配置。
 
 以后容器部署时，**不能原样照搬本机地址**：
 
 - User 的 Jaeger endpoint 改为可访问的 Jaeger 容器名，例如 `http://jaeger:4318/v1/traces`，可用 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 覆盖。
-- Jaeger 容器内 receiver/query 的监听地址需改为 `0.0.0.0`；宿主机端口映射应限制在本机或可信网络。
+- Jaeger 容器内 receiver/query 已监听 `0.0.0.0`；宿主机端口映射应限制在本机或可信网络。本机直接运行时可按需改回 `127.0.0.1`。
 - Agent 要让容器外的 Prometheus 访问时，用 `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`，并配置可信网络访问；不要将指标口开放到公网。
 - Prometheus 和全部业务容器加入同一网络；Compose 服务名或网络别名采用 `user`、`auth`、`goods`、`inventory`、`groupbuy`、`order`、`payment`、`fulfillment`、`refund`、`search`、`marketing`、`media`，与现有 target 对齐。若改名，需要同步修改抓取地址。
 - 本机单独试点时，可临时将相应 target 改为本机实际地址和端口；容器内的 `127.0.0.1` 只代表容器自身，不能用于访问另一个容器。
