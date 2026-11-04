@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
@@ -10,17 +11,15 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <groupId>com.github.chenzm77</groupId>
     <artifactId>group-buy-market-search</artifactId>
-    <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <modules>
         <module>group-buy-market-search-api</module>
         <module>group-buy-market-search-types</module>
         <module>group-buy-market-search-domain</module>
-        <module>group-buy-market-search-infrastructure</module>
         <module>group-buy-market-search-app</module>
+        <module>group-buy-market-search-infrastructure</module>
         <module>group-buy-market-search-trigger</module>
     </modules>
 
@@ -30,56 +29,54 @@
 
     <dependencyManagement>
         <dependencies>
-            <dependency>
-                <groupId>co.elastic.clients</groupId>
-                <artifactId>elasticsearch-java</artifactId>
-                <version>${elasticsearch-java.version}</version>
-            </dependency>
+            <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-search-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-search-types</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-search-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <dependency>
-                <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-search-infrastructure</artifactId>
-                <version>${project.version}</version>
-            </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-search-app</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-search-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- 本服务实际引用的其他服务契约；同仓库当前统一发布版本 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-goods-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-marketing-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- 仅本服务使用的 SDK；不提升到项目根层 -->
+            <dependency>
+                <groupId>co.elastic.clients</groupId>
+                <artifactId>elasticsearch-java</artifactId>
+                <version>${elasticsearch-java.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.1</version>
-                <configuration>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
-                    <encoding>${project.build.sourceEncoding}</encoding>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 </project>

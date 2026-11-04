@@ -1,3 +1,27 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"><modelVersion>4.0.0</modelVersion><parent><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment</artifactId><version>1.0-SNAPSHOT</version></parent><artifactId>group-buy-market-fulfillment-types</artifactId><dependencies>
-        <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-common</artifactId></dependency>
-<dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.46</version></dependency><dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId></dependency></dependencies></project>
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.github.chenzm77</groupId>
+        <artifactId>group-buy-market-fulfillment</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>group-buy-market-fulfillment-types</artifactId>
+    <!-- 服务内部的常量、错误码与事件模型，保持轻量，不引入运行时 Starter。 -->
+
+    <dependencies>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+    </dependencies>
+</project>

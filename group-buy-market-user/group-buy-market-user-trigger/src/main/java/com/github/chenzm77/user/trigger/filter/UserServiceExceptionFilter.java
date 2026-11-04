@@ -43,7 +43,8 @@ public class UserServiceExceptionFilter implements Filter, Filter.Listener {
     }
 
     private AppException normalize(Throwable error, Invocation invocation) {
-        if (error instanceof AppException) return (AppException) error;
+        if (error instanceof AppException)
+            return (AppException) error;
         log.error("Provider system exception: service={}, method={}",
                 invocation.getServiceName(), invocation.getMethodName(), error);
         ResponseCode code = classify(error);
@@ -51,15 +52,20 @@ public class UserServiceExceptionFilter implements Filter, Filter.Listener {
     }
 
     private ResponseCode classify(Throwable error) {
-        if (hasCause(error, QueryTimeoutException.class)) return ResponseCode.DB_QUERY_TIMEOUT;
-        if (hasCause(error, DuplicateKeyException.class)) return ResponseCode.DUPLICATE_KEY;
-        if (hasCause(error, SQLTransientConnectionException.class)) return ResponseCode.DB_CONNECTION_BUSY;
-        if (hasCause(error, TimeoutException.class)) return ResponseCode.RPC_TIMEOUT;
+        if (hasCause(error, QueryTimeoutException.class))
+            return ResponseCode.DB_QUERY_TIMEOUT;
+        if (hasCause(error, DuplicateKeyException.class))
+            return ResponseCode.DUPLICATE_KEY;
+        if (hasCause(error, SQLTransientConnectionException.class))
+            return ResponseCode.DB_CONNECTION_BUSY;
+        if (hasCause(error, TimeoutException.class))
+            return ResponseCode.RPC_TIMEOUT;
         if (error instanceof RpcException) {
             return ((RpcException) error).isTimeout()
                     ? ResponseCode.RPC_TIMEOUT : ResponseCode.RPC_UNAVAILABLE;
         }
-        if (hasCause(error, ConnectException.class)) return ResponseCode.RPC_UNAVAILABLE;
+        if (hasCause(error, ConnectException.class))
+            return ResponseCode.RPC_UNAVAILABLE;
         return ResponseCode.SYSTEM_ERROR;
     }
 

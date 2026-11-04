@@ -1,35 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market</artifactId>
         <version>1.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
-    <groupId>com.github.chenzm77</groupId>
+
     <artifactId>group-buy-market-groupbuy</artifactId>
-    <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+
     <modules>
         <module>group-buy-market-groupbuy-api</module>
         <module>group-buy-market-groupbuy-types</module>
         <module>group-buy-market-groupbuy-domain</module>
-        <module>group-buy-market-groupbuy-infrastructure</module>
         <module>group-buy-market-groupbuy-app</module>
+        <module>group-buy-market-groupbuy-infrastructure</module>
         <module>group-buy-market-groupbuy-trigger</module>
     </modules>
-    <properties>
-    </properties>
+
     <dependencyManagement>
         <dependencies>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-api</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-types</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-domain</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-infrastructure</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-groupbuy-app</artifactId><version>${project.version}</version></dependency>
+            <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-groupbuy-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-groupbuy-types</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-groupbuy-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-groupbuy-app</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-groupbuy-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- 本服务实际引用的其他服务契约；同仓库当前统一发布版本 -->
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-order-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
-    <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version><configuration><source>${java.version}</source><target>${java.version}</target><encoding>${project.build.sourceEncoding}</encoding></configuration></plugin></plugins></build>
 </project>

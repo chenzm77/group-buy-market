@@ -3,6 +3,7 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market</artifactId>
@@ -17,66 +18,59 @@
         <module>group-buy-market-auth-api</module>
         <module>group-buy-market-auth-types</module>
         <module>group-buy-market-auth-domain</module>
-        <module>group-buy-market-auth-infrastructure</module>
         <module>group-buy-market-auth-app</module>
+        <module>group-buy-market-auth-infrastructure</module>
         <module>group-buy-market-auth-trigger</module>
     </modules>
 
     <properties>
+        <aliyun-pnvs.version>2.0.0</aliyun-pnvs.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <dependency>
-                <groupId>com.aliyun</groupId>
-                <artifactId>dypnsapi20170525</artifactId>
-                <version>2.0.0</version>
-            </dependency>
+            <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-auth-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-auth-types</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-auth-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <dependency>
-                <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-auth-infrastructure</artifactId>
-                <version>${project.version}</version>
-            </dependency>
+
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-auth-app</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-auth-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- 本服务实际引用的其他服务契约；同仓库当前统一发布版本 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-user-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- 仅本服务使用的 SDK；不提升到项目根层 -->
+            <dependency>
+                <groupId>com.aliyun</groupId>
+                <artifactId>dypnsapi20170525</artifactId>
+                <version>${aliyun-pnvs.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.1</version>
-                <configuration>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
-                    <encoding>${project.build.sourceEncoding}</encoding>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 </project>

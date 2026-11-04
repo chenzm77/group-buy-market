@@ -1,35 +1,70 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market</artifactId>
         <version>1.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
-    <groupId>com.github.chenzm77</groupId>
+
     <artifactId>group-buy-market-fulfillment</artifactId>
-    <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+
     <modules>
         <module>group-buy-market-fulfillment-api</module>
         <module>group-buy-market-fulfillment-types</module>
         <module>group-buy-market-fulfillment-domain</module>
-        <module>group-buy-market-fulfillment-infrastructure</module>
         <module>group-buy-market-fulfillment-app</module>
+        <module>group-buy-market-fulfillment-infrastructure</module>
         <module>group-buy-market-fulfillment-trigger</module>
     </modules>
+
     <properties>
+        <fulfillment.mybatis-spring.version>3.0.3</fulfillment.mybatis-spring.version>
     </properties>
+
     <dependencyManagement>
         <dependencies>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-order-api</artifactId><version>1.0-SNAPSHOT</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-api</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-types</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-domain</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-infrastructure</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.github.chenzm77</groupId><artifactId>group-buy-market-fulfillment-app</artifactId><version>${project.version}</version></dependency>
+            <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-fulfillment-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-fulfillment-types</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-fulfillment-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-fulfillment-app</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-fulfillment-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- 本服务实际引用的其他服务契约；同仓库当前统一发布版本 -->
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-order-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 </project>
