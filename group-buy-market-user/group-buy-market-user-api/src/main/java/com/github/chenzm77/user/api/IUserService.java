@@ -19,7 +19,7 @@ public interface IUserService {
     // ===== 当前用户接口（userId 来自 RpcContext）=====
 
     @GatewayApi(path = "/api/users/profile", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
-    UserResponseDTO getProfile() throws AppException;
+    UserProfileResponseDTO getProfile() throws AppException;
 
     @GatewayApi(path = "/api/users/profile", method = GatewayHttpMethod.PATCH, access = GatewayAccess.LOGIN)
     void updateProfile(UpdateProfileRequestDTO request) throws AppException;

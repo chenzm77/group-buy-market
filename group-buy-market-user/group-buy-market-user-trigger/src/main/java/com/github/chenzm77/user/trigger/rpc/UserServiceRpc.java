@@ -24,9 +24,9 @@ public class UserServiceRpc implements IUserService {
     // ===== 当前用户接口：从 RpcContext 取 userId =====
 
     @Override
-    public UserResponseDTO getProfile() {
+    public UserProfileResponseDTO getProfile() {
         Long userId = rpcUserContext.getUserIdRequired();
-        return toUserDTO(userApplicationService.getProfile(userId));
+        return toUserProfileDTO(userApplicationService.getProfile(userId));
     }
 
     @Override
@@ -107,6 +107,13 @@ public class UserServiceRpc implements IUserService {
     public List<UserResponseDTO> batchQueryUsers(List<Long> userIds) {
         return userApplicationService.batchQueryUsers(userIds).stream()
                 .map(this::toUserDTO).collect(Collectors.toList());
+    }
+
+    private UserProfileResponseDTO toUserProfileDTO(UserEntity user) {
+        return UserProfileResponseDTO.builder()
+                .publicUserId(user.getPublicUserId()).phone(user.getPhone())
+                .nickname(user.getNickname()).avatar(user.getAvatar())
+                .role(user.getRole()).status(user.getStatus()).build();
     }
 
     private UserResponseDTO toUserDTO(UserEntity user) {

@@ -16,7 +16,7 @@ spring:
   application:
     name: group-buy-market-user
   datasource:
-    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${USER_DB_NAME:group_buy_market}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${USER_DB_NAME:group_buy_market_user}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
 
 server:
   port: 8081

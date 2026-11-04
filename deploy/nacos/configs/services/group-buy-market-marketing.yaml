@@ -24,7 +24,7 @@ spring:
   application:
     name: group-buy-market-marketing
   datasource:
-    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MARKETING_DB_NAME:group_buy_market}"
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MARKETING_DB_NAME:group_buy_market_marketing}"
 
 server:
   port: 8099

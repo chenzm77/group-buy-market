@@ -63,6 +63,8 @@ deploy/nacos/
 
 普通配置在 Spring 创建数据库、Redis、Dubbo 等组件前加入 Environment；`${ENV_NAME:default}` 在服务进程内解析。数据库、Redis、RocketMQ、日志及业务参数都来自上述导入内容。Media 原有的 `MEDIA_DB_URL`、`MEDIA_DB_USERNAME`、`MEDIA_DB_PASSWORD` 覆盖项也保留在远程主配置中。
 
+MySQL 统一采用单实例、服务独立库，默认名为 `group_buy_market_<服务名>`，由 [mysql-init](../mysql/README.md) 建库并执行各服务原始 SQL。覆盖 `*_DB_NAME` 时，初始化任务与业务服务必须使用相同值。已有 Nacos 的同名 DataId 不会被初始化器覆盖；本次库名默认值调整需要显式更新配置，不会自动迁移旧数据库的数据。
+
 必须先初始化 Nacos 配置再启动服务。导入未加 `optional:`，读取异常不会静默退回本地全量配置。普通配置的 Bean 热刷新不属于本次改造范围；Sentinel 的规则动态更新和接口清单发布保持原机制。
 
 ## 运行初始化器
