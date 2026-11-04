@@ -1,15 +1,14 @@
 package com.github.chenzm77.order.app.service;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
-import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
+import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -63,7 +62,7 @@ class OrderApplicationServiceTest {
     void queryOrderDelegatesOwnershipCheckToDomainAndDoesNotPublishMessages() {
         Order owned = normalOrder(Constants.OrderStatus.CREATED);
         when(orderDomainService.getUserOrder(1L, 1L)).thenReturn(owned);
-        assertEquals(Long.valueOf(1L), service.queryOrder(1L, 1L).getOrderId());
+        assertEquals(Long.valueOf(1L), service.queryOrder(1L, 1L).getId());
         verify(orderDomainService).getUserOrder(1L, 1L);
         verify(orderDomainService, never()).getOrder(anyLong());
         verifyNoInteractions(messagePublisher);

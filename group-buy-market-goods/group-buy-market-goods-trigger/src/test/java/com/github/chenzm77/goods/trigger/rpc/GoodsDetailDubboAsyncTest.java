@@ -141,7 +141,7 @@ class GoodsDetailDubboAsyncTest {
 
             // 同一个 Dubbo Service 的其他同步方法仍按原方式执行和结束追踪。
             AtomicReference<Span> synchronousSpan = new AtomicReference<>();
-            when(application.createSpu(any(CreateSpuCommandDTO.class))).thenAnswer(invocation -> {
+            when(application.createSpu(any(com.github.chenzm77.goods.domain.product.model.aggregate.Spu.class))).thenAnswer(invocation -> {
                 synchronousSpan.set(Span.current());
                 return 101L;
             });

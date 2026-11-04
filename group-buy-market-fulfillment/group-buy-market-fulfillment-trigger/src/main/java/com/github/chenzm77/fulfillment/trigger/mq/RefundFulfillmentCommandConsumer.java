@@ -2,13 +2,11 @@ package com.github.chenzm77.fulfillment.trigger.mq;
 
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.RefundFulfillmentCommandMessage;
 import com.github.chenzm77.fulfillment.app.service.FulfillmentApplicationService;
-import com.github.chenzm77.fulfillment.api.dto.RefundFulfillmentCommandDTO;
 import com.github.chenzm77.fulfillment.types.common.Constants;
+import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /**
  * v2.1：fulfillment.command.topic:RefundFulfillment（精确 Tag；本地消息模型，不共享 RPC DTO）。
@@ -25,7 +23,6 @@ public class RefundFulfillmentCommandConsumer implements RocketMQListener<Refund
 
     @Override
     public void onMessage(RefundFulfillmentCommandMessage message) {
-        fulfillmentApplicationService.refundFulfillment(RefundFulfillmentCommandDTO.builder()
-                .orderId(message.getOrderId()).build());
+        fulfillmentApplicationService.refundFulfillment(message.getOrderId());
     }
 }

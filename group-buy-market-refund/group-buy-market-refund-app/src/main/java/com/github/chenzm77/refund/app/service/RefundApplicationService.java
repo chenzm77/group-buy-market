@@ -1,6 +1,5 @@
 package com.github.chenzm77.refund.app.service;
 
-import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
 import com.github.chenzm77.refund.app.integration.outbound.event.*;
@@ -8,10 +7,9 @@ import com.github.chenzm77.refund.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.service.RefundDomainService;
 import com.github.chenzm77.refund.types.common.Constants;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import jakarta.annotation.Resource;
 
 @Service
 public class RefundApplicationService {
@@ -22,39 +20,39 @@ public class RefundApplicationService {
     private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Transactional
-    public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request, Long userId) {
-        RefundOrder o = refundDomainService.applyForUser(request.getOrderId(), userId, request.getReason());
+    public RefundOrder applyForRefundOrder(Long orderId, String reason, Long userId) {
+        RefundOrder o = refundDomainService.applyForUser(orderId, userId, reason);
         integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPLIED,
                 new RefundAppliedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId()),
                     String.valueOf(o.getOrderId()), "RefundApplied:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
-        return ApplyRefundResponseDTO.builder().refundId(o.getId()).refundNo(o.getRefundNo()).status(o.getStatus()).build();
+        return o;
     }
 
     @Transactional
-    public void approveRefund(ApproveRefundCommandDTO request) {
-        RefundOrder o = refundDomainService.approve(request.getRefundId(), request.getApproveUserId());
+    public void approveRefund(Long refundId, Long approveUserId) {
+        RefundOrder o = refundDomainService.approve(refundId, approveUserId);
         integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_APPROVED,
                 new RefundApprovedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getApproveUserId()),
                     String.valueOf(o.getOrderId()), "RefundApproved:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     @Transactional
-    public void rejectRefund(RejectRefundCommandDTO request) {
-        RefundOrder o = refundDomainService.reject(request.getRefundId(), request.getRejectReason());
+    public void rejectRefund(Long refundId, String rejectReason) {
+        RefundOrder o = refundDomainService.reject(refundId, rejectReason);
         integrationMessagePublisher.publish(Constants.MqTopic.REFUND_EVENT, Constants.MqTag.REFUND_REJECTED,
                 new RefundRejectedEvent(o.getId(), o.getRefundNo(), o.getOrderId(), o.getUserId(), o.getRejectReason()),
                     String.valueOf(o.getOrderId()), "RefundRejected:" + o.getRefundNo(), String.valueOf(o.getOrderId()));
     }
 
     @Transactional
-    public void shipRefundGoods(ShipRefundGoodsCommandDTO request, Long userId) {
-        refundDomainService.shipGoods(request.getRefundId(), request.getRefundNo(),
-                request.getReturnLogisticsCompany(), request.getReturnLogisticsNo(), userId);
+    public void shipRefundGoods(Long refundId, String refundNo, String returnLogisticsCompany, String returnLogisticsNo, Long userId) {
+        refundDomainService.shipGoods(refundId, refundNo,
+                returnLogisticsCompany, returnLogisticsNo, userId);
     }
 
     @Transactional
-    public void executeRefund(ExecuteRefundCommandDTO request) {
-        RefundOrder o = refundDomainService.execute(request.getRefundId(), null);
+    public void executeRefund(Long refundId) {
+        RefundOrder o = refundDomainService.execute(refundId, null);
         // 发送 RefundPaymentCommand 给 payment 服务（payment.command.topic:RefundPayment）
         integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_COMMAND, Constants.MqTag.REFUND_PAYMENT,
                 new RefundPaymentCommand(
@@ -90,11 +88,8 @@ public class RefundApplicationService {
                     String.valueOf(approved.getOrderId()), "RefundPayment:" + approved.getRefundNo(), String.valueOf(approved.getOrderId()));
     }
 
-    public RefundDTO queryRefund(QueryRefundRequestDTO request, Long userId) {
-        RefundOrder o = refundDomainService.getForUser(request.getRefundId(), request.getRefundNo(), userId);
-        return RefundDTO.builder().id(o.getId()).refundNo(o.getRefundNo()).orderId(o.getOrderId()).userId(o.getUserId())
-                .reason(o.getReason()).status(o.getStatus()).approveUserId(o.getApproveUserId())
-                .approveTime(o.getApproveTime()).rejectReason(o.getRejectReason()).failReason(o.getFailReason())
-                .createTime(o.getCreateTime()).updateTime(o.getUpdateTime()).build();
+    public RefundOrder queryRefund(Long refundId, String refundNo, Long userId) {
+        RefundOrder o = refundDomainService.getForUser(refundId, refundNo, userId);
+        return o;
     }
 }

@@ -1,6 +1,5 @@
 package com.github.chenzm77.groupbuy.app.service;
 
-import com.github.chenzm77.groupbuy.api.dto.GroupMemberPaidCommandDTO;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamClosedEvent;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamSucceededEvent;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
@@ -48,7 +47,7 @@ class GroupBuyLifecycleApplicationServiceTest {
         when(domainService.findMemberByOrderId(11L)).thenReturn(member);
         when(domainService.memberPaid(51L)).thenReturn(null);
 
-        service.memberPaid(GroupMemberPaidCommandDTO.builder().orderId(11L).build());
+        service.memberPaid(11L);
 
         verifyNoInteractions(ranking, activityStats, publisher);
     }
@@ -63,7 +62,7 @@ class GroupBuyLifecycleApplicationServiceTest {
         when(domainService.findMemberByOrderId(11L)).thenReturn(member);
         when(domainService.memberPaid(51L)).thenReturn(success);
 
-        service.memberPaid(GroupMemberPaidCommandDTO.builder().orderId(11L).build());
+        service.memberPaid(11L);
 
         verify(ranking).removeTeam(71L, 41L);
         verify(activityStats).markTeamSuccess(71L, 2);

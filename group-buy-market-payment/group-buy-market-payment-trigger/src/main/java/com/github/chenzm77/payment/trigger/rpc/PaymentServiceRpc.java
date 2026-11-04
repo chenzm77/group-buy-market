@@ -4,9 +4,8 @@ import com.github.chenzm77.payment.api.IPaymentService;
 import com.github.chenzm77.payment.api.dto.*;
 import com.github.chenzm77.payment.app.service.PaymentApplicationService;
 import com.github.chenzm77.payment.trigger.context.RpcUserContext;
-import org.apache.dubbo.config.annotation.DubboService;
-
 import jakarta.annotation.Resource;
+import org.apache.dubbo.config.annotation.DubboService;
 
 @DubboService(version = "1.0.0")
 public class PaymentServiceRpc implements IPaymentService {
@@ -20,21 +19,30 @@ public class PaymentServiceRpc implements IPaymentService {
     @Override
     public CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
-        return paymentApplicationService.createPayment(request, userId);
+        return PaymentRpcAssembler.toCreateResponse(
+                paymentApplicationService.createPayment(request.getOrderId(), request.getChannel(), userId));
     }
 
     @Override
     public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
-        return paymentApplicationService.refundPayment(request);
+        return PaymentRpcAssembler.toRefundResponse(
+                paymentApplicationService.refundPayment(
+                        request.getOrderId(),
+                        request.getRefundNo(),
+                        request.getRefundReason()));
     }
 
     @Override
     public PaymentDTO queryPayment(QueryPaymentRequestDTO request) {
-        return paymentApplicationService.queryPayment(request, rpcUserContext.getUserIdRequired());
+        return PaymentRpcAssembler.toPaymentDTO(
+                paymentApplicationService.queryPayment(
+                        request.getOrderId(),
+                        request.getPaymentNo(),
+                        rpcUserContext.getUserIdRequired()));
     }
 
     @Override
     public String handleAlipayNotify(AlipayNotifyCommandDTO request) {
-        return paymentApplicationService.handleAlipayNotify(request);
+        return paymentApplicationService.handleAlipayNotify(request.getParams());
     }
 }

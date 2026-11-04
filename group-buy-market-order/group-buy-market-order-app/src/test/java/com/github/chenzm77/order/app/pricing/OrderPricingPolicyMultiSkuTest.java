@@ -1,13 +1,13 @@
 package com.github.chenzm77.order.app.pricing;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
+import com.github.chenzm77.order.app.model.command.CreateOrderItem;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
-import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,13 +67,13 @@ class OrderPricingPolicyMultiSkuTest {
     }
 
     private NormalizedOrderRequest groupRequest() {
-        CreateOrderCommandDTO command = CreateOrderCommandDTO.builder()
+        CreateOrderCommand command = CreateOrderCommand.builder()
                 .requestId("r1").spuId(100L).addressId(10L)
                 .orderType(Constants.OrderType.GROUP_BUY).activityId(300L)
                 .groupAction(Constants.GroupAction.OPEN_TEAM)
                 .items(Arrays.asList(
-                        CreateOrderItemDTO.builder().skuId(201L).quantity(2).build(),
-                        CreateOrderItemDTO.builder().skuId(202L).quantity(2).build()))
+                        CreateOrderItem.builder().skuId(201L).quantity(2).build(),
+                        CreateOrderItem.builder().skuId(202L).quantity(2).build()))
                 .build();
         return NormalizedOrderRequest.normalize(command, 1L);
     }

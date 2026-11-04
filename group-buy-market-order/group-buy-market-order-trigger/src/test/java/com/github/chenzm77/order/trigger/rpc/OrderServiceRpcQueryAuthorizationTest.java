@@ -1,10 +1,10 @@
 package com.github.chenzm77.order.trigger.rpc;
 
-import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.common.enums.ErrorCategory;
-import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
+import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -18,10 +18,10 @@ class OrderServiceRpcQueryAuthorizationTest {
         OrderApplicationService application = mock(OrderApplicationService.class);
         RpcUserContext users = mock(RpcUserContext.class);
         when(users.getUserIdRequired()).thenReturn(7L);
-        OrderDTO dto = new OrderDTO();
+        Order dto = Order.builder().id(9001L).build();
         when(application.queryOrder(9001L, 7L)).thenReturn(dto);
         OrderServiceRpc rpc = rpc(application, users);
-        assertSame(dto, rpc.queryOrder(new QueryOrderRequestDTO(9001L)));
+        assertEquals(OrderRpcAssembler.toOrderDTOWithItems(dto), rpc.queryOrder(new QueryOrderRequestDTO(9001L)));
         verify(application).queryOrder(9001L, 7L);
     }
 

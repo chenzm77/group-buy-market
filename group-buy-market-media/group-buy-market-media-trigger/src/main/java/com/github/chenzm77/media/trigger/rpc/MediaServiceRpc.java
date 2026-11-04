@@ -10,9 +10,8 @@ import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
 import com.github.chenzm77.media.api.dto.UploadTicketDTO;
 import com.github.chenzm77.media.app.asset.MediaApplicationService;
 import com.github.chenzm77.media.trigger.context.RpcMediaContext;
-import org.apache.dubbo.config.annotation.DubboService;
-
 import jakarta.annotation.Resource;
+import org.apache.dubbo.config.annotation.DubboService;
 
 @DubboService(version = "1.0.0")
 public class MediaServiceRpc implements IMediaService {
@@ -24,18 +23,23 @@ public class MediaServiceRpc implements IMediaService {
 
     @Override
     public UploadTicketDTO createUpload(CreateUploadCommandDTO request) {
-        return mediaApplicationService.createUpload(rpcMediaContext.getUserIdRequired(), request);
+        return MediaRpcAssembler.toUploadTicketDTO(
+                mediaApplicationService.createUpload(
+                        rpcMediaContext.getUserIdRequired(),
+                        MediaRpcAssembler.toUploadRequest(request)));
     }
 
     @Override
     public UploadConfirmationDTO confirmUpload(ConfirmUploadCommandDTO request) {
-        return mediaApplicationService.confirmUpload(rpcMediaContext.getUserIdRequired(), request.getAssetId());
+        return MediaRpcAssembler.toUploadConfirmationDTO(
+                mediaApplicationService.confirmUpload(rpcMediaContext.getUserIdRequired(), request.getAssetId()));
     }
 
     @Override
     public DownloadUrlDTO createDownloadUrl(CreateDownloadUrlRequestDTO request) {
-        return mediaApplicationService.createDownloadUrl(
-                rpcMediaContext.getUserIdRequired(), request.getAssetId());
+        return MediaRpcAssembler.toDownloadUrlDTO(
+                mediaApplicationService.createDownloadUrl(rpcMediaContext.getUserIdRequired(), request.getAssetId()),
+                request.getAssetId());
     }
 
     @Override

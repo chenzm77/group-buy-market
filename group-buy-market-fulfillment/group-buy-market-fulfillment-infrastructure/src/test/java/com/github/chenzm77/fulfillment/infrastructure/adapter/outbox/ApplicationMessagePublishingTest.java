@@ -1,7 +1,5 @@
 package com.github.chenzm77.fulfillment.infrastructure.adapter.outbox;
 
-import com.github.chenzm77.fulfillment.api.dto.ArriveFulfillmentCommandDTO;
-import com.github.chenzm77.fulfillment.api.dto.ShipFulfillmentCommandDTO;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentArrivedEvent;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;
@@ -28,9 +26,8 @@ class ApplicationMessagePublishingTest {
         when(domain.ship(101L, "company", "L1")).thenReturn(order);
         when(domain.arrive(101L)).thenReturn(order);
 
-        app.shipFulfillment(ShipFulfillmentCommandDTO.builder().orderId(101L)
-                .logisticsCompany("company").logisticsNo("L1").build());
-        app.arriveFulfillment(ArriveFulfillmentCommandDTO.builder().orderId(101L).build());
+        app.shipFulfillment(101L, "company", "L1");
+        app.arriveFulfillment(101L);
 
         verify(messages).publish(eq(Constants.MqTopic.FULFILLMENT_EVENT), eq(Constants.MqTag.FULFILLMENT_SHIPPED),
                 isA(FulfillmentShippedEvent.class), eq("101"), eq("FulfillmentShipped:101"), eq("101"));

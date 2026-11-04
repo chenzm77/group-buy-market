@@ -5,11 +5,11 @@ import com.github.chenzm77.goods.api.dto.*;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import io.opentelemetry.context.Context;
+import jakarta.annotation.Resource;
 import org.apache.dubbo.config.annotation.DubboService;
 import org.apache.dubbo.rpc.AsyncContext;
 import org.apache.dubbo.rpc.RpcContext;
 
-import jakarta.annotation.Resource;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -28,7 +28,8 @@ public class GoodsServiceRpc implements IGoodsService {
         Long userId = rpcUserContext.getUserId();
         Context requestContext = Context.current();
         CompletableFuture<ProductDetailDTO> detail =
-                goodsApplicationService.queryProductDetailAsync(userId, request.getSpuId());
+                goodsApplicationService.queryProductDetailAsync(userId, request.getSpuId())
+                        .thenApply(requestContext.wrapFunction(GoodsRpcAssembler::toDetailDTO));
 
         // API 仍返回 DTO。Dubbo 等待 write 的实际结果，当前业务线程可以先返回。
         AsyncContext asyncContext = RpcContext.startAsync();
@@ -47,22 +48,22 @@ public class GoodsServiceRpc implements IGoodsService {
 
     @Override
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
-        return goodsApplicationService.queryProductIndexSnapshot(request.getSpuId());
+        return GoodsRpcAssembler.toIndexSnapshotDTO(goodsApplicationService.queryProductIndexSnapshot(request.getSpuId()));
     }
 
     @Override
     public Long createSpu(CreateSpuCommandDTO request) {
-        return goodsApplicationService.createSpu(request);
+        return goodsApplicationService.createSpu(GoodsRpcAssembler.toCreateSpu(request));
     }
 
     @Override
     public void updateSpu(UpdateSpuCommandDTO request) {
-        goodsApplicationService.updateSpu(request);
+        goodsApplicationService.updateSpu(GoodsRpcAssembler.toUpdateSpu(request));
     }
 
     @Override
     public void replaceSpuSpecs(ReplaceSpuSpecsCommandDTO request) {
-        goodsApplicationService.replaceSpuSpecs(request);
+        goodsApplicationService.replaceSpuSpecs(request.getSpuId(), GoodsRpcAssembler.toSpecKeys(request.getSpecKeys()));
     }
 
     @Override
@@ -72,12 +73,12 @@ public class GoodsServiceRpc implements IGoodsService {
 
     @Override
     public Long createSku(CreateSkuCommandDTO request) {
-        return goodsApplicationService.createSku(request);
+        return goodsApplicationService.createSku(GoodsRpcAssembler.toCreateSku(request), request.getSpecValueIds());
     }
 
     @Override
     public void updateSku(UpdateSkuCommandDTO request) {
-        goodsApplicationService.updateSku(request);
+        goodsApplicationService.updateSku(GoodsRpcAssembler.toUpdateSku(request));
     }
 
     @Override
@@ -87,12 +88,12 @@ public class GoodsServiceRpc implements IGoodsService {
 
     @Override
     public void createActivity(ActivityCommandDTO request) {
-        goodsApplicationService.createActivity(request);
+        goodsApplicationService.createActivity(GoodsRpcAssembler.toActivity(request));
     }
 
     @Override
     public void updateActivity(ActivityCommandDTO request) {
-        goodsApplicationService.updateActivity(request);
+        goodsApplicationService.updateActivity(GoodsRpcAssembler.toActivity(request));
     }
 
     @Override
@@ -102,16 +103,16 @@ public class GoodsServiceRpc implements IGoodsService {
 
     @Override
     public void createActivityItem(ActivityItemCommandDTO request) {
-        goodsApplicationService.createActivityItem(request);
+        goodsApplicationService.createActivityItem(GoodsRpcAssembler.toActivityItem(request), request.getSpuId());
     }
 
     @Override
     public void updateActivityItem(ActivityItemCommandDTO request) {
-        goodsApplicationService.updateActivityItem(request);
+        goodsApplicationService.updateActivityItem(GoodsRpcAssembler.toActivityItem(request), request.getSpuId());
     }
 
     @Override
     public void deleteActivityItem(ActivityItemCommandDTO request) {
-        goodsApplicationService.deleteActivityItem(request);
+        goodsApplicationService.deleteActivityItem(request.getActivityId(), request.getSkuId(), request.getSpuId());
     }
 }

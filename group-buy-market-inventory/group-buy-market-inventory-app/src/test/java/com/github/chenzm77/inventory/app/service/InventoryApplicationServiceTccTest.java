@@ -1,14 +1,9 @@
 package com.github.chenzm77.inventory.app.service;
 
-import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
-import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
-import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
-import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO;
-import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO;
-import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryResponseDTO;
 import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
 import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
+import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveItem;
 import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveResult;
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.SaleableInventoryView;
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQuotaView;
@@ -29,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * InventoryApplicationService 薄门面测试：验证委托正确性与 DTO/Command/Result/View 转换。
+ * InventoryApplicationService 薄门面测试：验证内部命令、执行结果和查询视图的委托。
  * 业务编排由 InventoryDomainServiceImplTest 守护，此处不重复验编排。
  */
 @ExtendWith(MockitoExtension.class)
@@ -47,17 +42,17 @@ class InventoryApplicationServiceTccTest {
     }
 
     @Test
-    void tryReserveConvertsDtoToCommandAndResultToResponse() {
-        TryReserveOrderInventoryRequestDTO request = TryReserveOrderInventoryRequestDTO.builder()
+    void tryReserveDelegatesDomainCommandAndResult() {
+        TryReserveCommand request = TryReserveCommand.builder()
                 .orderId(10001L).spuId(101L).activityId(300L)
-                .items(Collections.singletonList(TryReserveOrderInventoryItemDTO.builder()
+                .items(Collections.singletonList(TryReserveItem.builder()
                         .skuId(201L).quantity(2).build()))
                 .build();
         when(inventoryDomainService.tryReserveOrderInventory(any(TryReserveCommand.class)))
                 .thenReturn(TryReserveResult.builder()
                         .orderId(10001L).status(Constants.OrderInventoryStatus.RESERVED).build());
 
-        TryReserveOrderInventoryResponseDTO response = service.tryReserveOrderInventory(request);
+        TryReserveResult response = service.tryReserveOrderInventory(request);
 
         ArgumentCaptor<TryReserveCommand> captor = ArgumentCaptor.forClass(TryReserveCommand.class);
         verify(inventoryDomainService).tryReserveOrderInventory(captor.capture());
@@ -82,7 +77,7 @@ class InventoryApplicationServiceTccTest {
     }
 
     @Test
-    void batchQueryConvertsViewToDto() {
+    void batchQueryReturnsDomainViews() {
         when(inventoryDomainService.batchQuerySaleableInventory(Arrays.asList(201L, 202L), 300L))
                 .thenReturn(Arrays.asList(
                         SaleableInventoryView.builder()
@@ -92,10 +87,10 @@ class InventoryApplicationServiceTccTest {
                                 .skuId(202L).availableStock(5).lockedStock(0).soldStock(0)
                                 .activityId(300L).availableQuota(null).lockedQuota(null).usedQuota(null).build()));
 
-        List<SaleableInventoryDTO> dtos = service.batchQuerySaleableInventory(Arrays.asList(201L, 202L), 300L);
+        List<SaleableInventoryView> dtos = service.batchQuerySaleableInventory(Arrays.asList(201L, 202L), 300L);
 
         assertEquals(2, dtos.size());
-        SaleableInventoryDTO d0 = dtos.get(0);
+        SaleableInventoryView d0 = dtos.get(0);
         assertEquals(Long.valueOf(201L), d0.getSkuId());
         assertEquals(Integer.valueOf(10), d0.getAvailableStock());
         assertEquals(Integer.valueOf(2), d0.getLockedStock());
@@ -106,13 +101,13 @@ class InventoryApplicationServiceTccTest {
     }
 
     @Test
-    void queryStockConvertsViewToDto() {
+    void queryStockReturnsDomainView() {
         when(inventoryDomainService.queryStockWithQuota(201L, 300L))
                 .thenReturn(StockWithQuotaView.builder()
                         .skuId(201L).totalStock(15).availableStock(10).lockedStock(2).soldStock(3)
                         .activityId(300L).totalQuota(10).availableQuota(8).lockedQuota(1).usedQuota(1).build());
 
-        StockResponseDTO dto = service.queryStock(new QueryStockRequestDTO(201L, 300L));
+        StockWithQuotaView dto = service.queryStock(201L, 300L);
 
         assertEquals(Long.valueOf(201L), dto.getSkuId());
         assertEquals(Integer.valueOf(15), dto.getTotalStock());

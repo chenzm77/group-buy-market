@@ -1,26 +1,23 @@
 package com.github.chenzm77.inventory.app.service;
 
-import com.github.chenzm77.inventory.api.dto.*;
 import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
 import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveItem;
 import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveResult;
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.SaleableInventoryView;
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQuotaView;
 import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.Resource;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * Inventory 应用服务：薄门面。
- * 只负责 DTO/领域对象转换、用例调用，以及跨限界上下文的 ACL 编排（对账查 Order 创建决策）。
+ * 只负责用例调用与跨限界上下文的 ACL 编排（对账查 Order 创建决策）；RPC DTO 由入口层转换。
  * 上下文内部的跨聚合编排（OrderInventory/Stock/ActivityQuota）下沉到 InventoryDomainService。
- * 所有 public 方法签名与返回值保持重构前不变，事务边界随编排下沉至 Domain Service。
+ * 复用领域命令与查询视图，事务边界仍由 Domain Service 管理。
  */
 @Slf4j
 @Service
@@ -32,60 +29,32 @@ public class InventoryApplicationService {
     @Resource
     private OrderCreationDecisionProvider orderCreationDecisionProvider;
 
-    public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
+    public List<SaleableInventoryView> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         log.debug("event=inventory.query.batch requestedCount={} activityId={}",
                 skuIds == null ? 0 : skuIds.size(), activityId);
-        return inventoryDomainService.batchQuerySaleableInventory(skuIds, activityId).stream()
-                .map(this::toSaleableInventoryDTO)
-                .collect(Collectors.toList());
+        return inventoryDomainService.batchQuerySaleableInventory(skuIds, activityId);
     }
 
-    public StockResponseDTO queryStock(QueryStockRequestDTO request) {
-        StockWithQuotaView view = inventoryDomainService.queryStockWithQuota(request.getSkuId(), request.getActivityId());
-        log.debug("event=inventory.query.completed skuId={} activityId={}", request.getSkuId(), request.getActivityId());
-        return StockResponseDTO.builder()
-                .skuId(view.getSkuId())
-                .totalStock(view.getTotalStock())
-                .availableStock(view.getAvailableStock())
-                .lockedStock(view.getLockedStock())
-                .soldStock(view.getSoldStock())
-                .activityId(view.getActivityId())
-                .totalQuota(view.getTotalQuota())
-                .availableQuota(view.getAvailableQuota())
-                .lockedQuota(view.getLockedQuota())
-                .usedQuota(view.getUsedQuota())
-                .build();
+    public StockWithQuotaView queryStock(Long skuId, Long activityId) {
+        StockWithQuotaView view = inventoryDomainService.queryStockWithQuota(skuId, activityId);
+        log.debug("event=inventory.query.completed skuId={} activityId={}", skuId, activityId);
+        return view;
     }
 
     // ===================== TCC 创建链路（orderId 幂等；Confirm/Cancel 走 MQ 决策事件） =====================
 
     /** 按 orderId 原子预留多 SKU 库存；委托 Domain Service 编排，DTO ↔ Command 转换。 */
-    public TryReserveOrderInventoryResponseDTO tryReserveOrderInventory(TryReserveOrderInventoryRequestDTO request) {
-        TryReserveCommand command = TryReserveCommand.builder()
-                .orderId(request.getOrderId())
-                .spuId(request.getSpuId())
-                .activityId(request.getActivityId())
-                .items(request.getItems() == null ? null : request.getItems().stream()
-                        .map(i -> TryReserveItem.builder()
-                                .skuId(i.getSkuId()).quantity(i.getQuantity()).build())
-                        .collect(Collectors.toList()))
-                .build();
+    public TryReserveResult tryReserveOrderInventory(TryReserveCommand command) {
         TryReserveResult result = inventoryDomainService.tryReserveOrderInventory(command);
         log.info("event=inventory.try.handled orderId={} status={}", result.getOrderId(), result.getStatus());
-        return TryReserveOrderInventoryResponseDTO.builder()
-                .orderId(result.getOrderId()).status(result.getStatus()).build();
+        return result;
     }
 
     /** 对账只读查询（读取 Order 决策用） */
-    public InventoryReservationDTO queryOrderInventoryReservation(Long orderId) {
+    public OrderInventory queryOrderInventoryReservation(Long orderId) {
         OrderInventory oi = inventoryDomainService.queryOrderInventoryReservation(orderId);
         log.debug("event=inventory.reservation.query orderId={} found={}", orderId, oi != null);
-        if (oi == null) {
-            return null;
-        }
-        return InventoryReservationDTO.builder()
-                .requestId(oi.getRequestId()).orderId(oi.getOrderId())
-                .activityId(oi.getActivityId()).status(oi.getStatus()).build();
+        return oi;
     }
 
     /** 创建 Confirm：RESERVED -> ORDER_CONFIRMED（只改参与状态，不改库存计数） */
@@ -161,17 +130,4 @@ public class InventoryApplicationService {
     }
 
     // ===================== DTO 转换 =====================
-
-    private SaleableInventoryDTO toSaleableInventoryDTO(SaleableInventoryView v) {
-        return SaleableInventoryDTO.builder()
-                .skuId(v.getSkuId())
-                .availableStock(v.getAvailableStock())
-                .lockedStock(v.getLockedStock())
-                .soldStock(v.getSoldStock())
-                .activityId(v.getActivityId())
-                .availableQuota(v.getAvailableQuota())
-                .lockedQuota(v.getLockedQuota())
-                .usedQuota(v.getUsedQuota())
-                .build();
-    }
 }

@@ -1,10 +1,10 @@
 package com.github.chenzm77.order.app.process.model;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
+import com.github.chenzm77.order.app.model.command.CreateOrderItem;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,7 +22,7 @@ public class NormalizedOrderRequest {
     private final String requestId;
     private final Long userId;
     private final Long spuId;
-    private final List<CreateOrderItemDTO> items;
+    private final List<CreateOrderItem> items;
     private final Long expectedPayableAmount;
     private final Long addressId;
     private final String orderType;
@@ -31,7 +31,7 @@ public class NormalizedOrderRequest {
     private final String groupAction;
     private final Long userCouponId;
 
-    private NormalizedOrderRequest(String requestId, Long userId, Long spuId, List<CreateOrderItemDTO> items,
+    private NormalizedOrderRequest(String requestId, Long userId, Long spuId, List<CreateOrderItem> items,
                                    Long expectedPayableAmount, Long addressId, String orderType, Long activityId,
                                    Long teamId, String groupAction, Long userCouponId) {
         this.requestId = requestId;
@@ -47,7 +47,7 @@ public class NormalizedOrderRequest {
         this.userCouponId = userCouponId;
     }
 
-    public static NormalizedOrderRequest normalize(CreateOrderCommandDTO request, Long userId) {
+    public static NormalizedOrderRequest normalize(CreateOrderCommand request, Long userId) {
         if (request == null || request.getRequestId() == null || request.getRequestId().trim().isEmpty()) {
             throw new AppException(
                     ResponseCode.INVALID_PARAMETER.getCode(),
@@ -75,7 +75,7 @@ public class NormalizedOrderRequest {
         }
         // 按 skuId 分组合并，Math.addExact 防溢出
         Map<Long, Integer> merged = new LinkedHashMap<>();
-        for (CreateOrderItemDTO item : request.getItems()) {
+        for (CreateOrderItem item : request.getItems()) {
             if (item == null || item.getSkuId() == null || item.getQuantity() == null || item.getQuantity() <= 0) {
                 throw new AppException(
                         ResponseCode.INVALID_PARAMETER.getCode(),
@@ -88,9 +88,9 @@ public class NormalizedOrderRequest {
             }
             merged.put(item.getSkuId(), qty);
         }
-        List<CreateOrderItemDTO> items = new ArrayList<>();
-        merged.forEach((skuId, qty) -> items.add(CreateOrderItemDTO.builder().skuId(skuId).quantity(qty).build()));
-        items.sort(Comparator.comparing(CreateOrderItemDTO::getSkuId));
+        List<CreateOrderItem> items = new ArrayList<>();
+        merged.forEach((skuId, qty) -> items.add(CreateOrderItem.builder().skuId(skuId).quantity(qty).build()));
+        items.sort(Comparator.comparing(CreateOrderItem::getSkuId));
 
         String orderType = request.getOrderType();
         if (!Constants.OrderType.NORMAL.equals(orderType) && !Constants.OrderType.GROUP_BUY.equals(orderType)) {
@@ -155,7 +155,7 @@ public class NormalizedOrderRequest {
         return spuId;
     }
 
-    public List<CreateOrderItemDTO> getItems() {
+    public List<CreateOrderItem> getItems() {
         return items;
     }
 

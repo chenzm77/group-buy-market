@@ -109,5 +109,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- 网关契约扫描测试直接使用本服务 RPC 接口，不再借 app 间接引入。 -->
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-order-api</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

@@ -1,13 +1,14 @@
 package com.github.chenzm77.groupbuy.app.service;
 
-import com.github.chenzm77.groupbuy.api.dto.*;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.groupbuy.app.integration.outbound.command.CloseExpiredTeamCommand;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamClosedEvent;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamSucceededEvent;
+import com.github.chenzm77.groupbuy.app.model.result.GroupShopDetailResult;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.groupbuy.domain.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
 import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
-import com.github.chenzm77.groupbuy.domain.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.groupbuy.domain.ranking.repository.TeamRankingRepository;
 import com.github.chenzm77.groupbuy.domain.reservation.model.aggregate.GroupOrderReservation;
 import com.github.chenzm77.groupbuy.domain.service.GroupBuyDomainService;
@@ -19,21 +20,20 @@ import com.github.chenzm77.groupbuy.domain.service.model.command.TryReserveResul
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.types.common.Constants;
-import com.github.chenzm77.common.exception.AppException;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Groupbuy 应用服务：用例入口、DTO 转换、事务边界、读模型协作与集成消息发送。
+ * Groupbuy 应用服务：用例入口、事务边界、读模型协作与集成消息发送；不依赖 RPC DTO。
  * 上下文内部的跨聚合编排（Reservation + Team + Member）下沉到 GroupBuyDomainService。
  * 本类不直接操作 GroupOrderReservationRepository 和 TeamRepository，
  * 只调 DomainService 与读模型端口 / 集成消息端口。
@@ -56,8 +56,7 @@ public class GroupBuyApplicationService {
     private PlatformTransactionManager transactionManager;
 
     @Transactional
-    public ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request) {
-        Long activityId = request == null ? null : request.getActivityId();
+    public GroupShopDetailResult serveForShopDetail(Long activityId) {
         if (activityId == null) return null;
 
         ActivityStats stats = activityStatsRepository.queryByActivityId(activityId);
@@ -80,21 +79,20 @@ public class GroupBuyApplicationService {
             joinedMemberCount = 0;
         }
         List<Long> teamIds = teamRankingRepository.getTopTeamIds(activityId, 10);
-        List<TeamDTO> teams = groupBuyDomainService.findTeamsByIds(teamIds).stream()
-                .map(this::toTeamDTO).collect(Collectors.toList());
+        List<GroupTeam> teams = groupBuyDomainService.findTeamsByIds(teamIds);
         log.debug("event=groupbuy.detail.queried activityId={} teamCount={}", activityId, teams.size());
-        return ShopDetailGroupResponseDTO.builder().activityId(activityId).spuId(spuId)
+        return GroupShopDetailResult.builder().activityId(activityId).spuId(spuId)
                 .successTeamCount(successTeamCount).successMemberCount(successMemberCount)
                 .activeTeamCount(activeTeamCount).joinedMemberCount(joinedMemberCount)
                 .topWaitingTeams(teams).build();
     }
 
     @Transactional
-    public void memberPaid(GroupMemberPaidCommandDTO request) {
-        TeamMember member = resolveMember(request.getOrderId());
+    public void memberPaid(Long orderId) {
+        TeamMember member = resolveMember(orderId);
         GroupTeam team = groupBuyDomainService.memberPaid(member.getId());
         if (team == null) {
-            log.debug("event=groupbuy.member_paid.ignored orderId={}", request.getOrderId());
+            log.debug("event=groupbuy.member_paid.ignored orderId={}", orderId);
             return;
         }
         if (team.isSuccess()) {
@@ -113,31 +111,31 @@ public class GroupBuyApplicationService {
         } else {
             teamRankingRepository.decrementScore(team.getActivityId(), team.getId());
         }
-        log.info("event=groupbuy.member_paid.staged orderId={} teamId={}", request.getOrderId(), team.getId());
+        log.info("event=groupbuy.member_paid.staged orderId={} teamId={}", orderId, team.getId());
     }
 
     @Transactional
-    public void cancelMember(CancelGroupMemberCommandDTO request) {
-        TeamMember member = resolveMember(request.getOrderId());
+    public void cancelMember(Long orderId) {
+        TeamMember member = resolveMember(orderId);
         groupBuyDomainService.cancelMember(member.getId());
-        log.info("event=groupbuy.member_cancel.handled_in_tx orderId={}", request.getOrderId());
+        log.info("event=groupbuy.member_cancel.handled_in_tx orderId={}", orderId);
     }
 
     @Transactional
-    public void refundMember(RefundGroupMemberCommandDTO request) {
-        TeamMember member = resolveMember(request.getOrderId());
-        MemberReleaseResult result = groupBuyDomainService.refundMember(request.getRefundId(), member.getId());
+    public void refundMember(Long orderId, String refundId) {
+        TeamMember member = resolveMember(orderId);
+        MemberReleaseResult result = groupBuyDomainService.refundMember(refundId, member.getId());
         if (result != null && result.isSeatReleasedBeforeSuccess()) {
             teamRankingRepository.incrementScore(result.getTeam().getActivityId(), result.getTeam().getId());
         }
-        log.info("event=groupbuy.member_refund.handled_in_tx orderId={} refundId={}", request.getOrderId(), request.getRefundId());
+        log.info("event=groupbuy.member_refund.handled_in_tx orderId={} refundId={}", orderId, refundId);
     }
 
     @Transactional
-    public GroupTeam closeTimeoutTeam(CloseTimeoutTeamCommandDTO request) {
-        if (request.getExpectedExpireAt() != null
-                && Instant.now().toEpochMilli() < request.getExpectedExpireAt()) return null;
-        TeamCloseResult result = closeTimeoutTeamInternal(request.getTeamId());
+    public GroupTeam closeTimeoutTeam(Long teamId, Long expectedExpireAt) {
+        if (expectedExpireAt != null
+                && Instant.now().toEpochMilli() < expectedExpireAt) return null;
+        TeamCloseResult result = closeTimeoutTeamInternal(teamId);
         return result == null ? null : result.getTeam();
     }
 
@@ -152,19 +150,11 @@ public class GroupBuyApplicationService {
     // ===== v2.1 创建订单 TCC 分支：orderId 是参与者唯一业务键 =====
 
     @Transactional
-    public TryReserveGroupSeatResponseDTO tryReserveGroupSeat(TryReserveGroupSeatRequestDTO request) {
-        TryReserveCommand command = TryReserveCommand.builder()
-                .orderId(request.getOrderId()).userId(request.getUserId()).spuId(request.getSpuId())
-                .activityId(request.getActivityId()).groupAction(request.getGroupAction())
-                .targetTeamId(request.getTargetTeamId()).targetCount(request.getTargetCount())
-                .expireSeconds(request.getExpireSeconds()).build();
+    public TryReserveResult tryReserveGroupSeat(TryReserveCommand command) {
         TryReserveResult result = groupBuyDomainService.tryReserveGroupSeat(command);
         log.info("event=groupbuy.try.handled_in_tx orderId={} teamId={} status={}",
                 result.getOrderId(), result.getTeamId(), result.getStatus());
-        return TryReserveGroupSeatResponseDTO.builder()
-                .orderId(result.getOrderId()).teamId(result.getTeamId())
-                .teamMemberId(result.getTeamMemberId()).role(result.getRole())
-                .status(result.getStatus()).build();
+        return result;
     }
 
     @Transactional
@@ -205,12 +195,10 @@ public class GroupBuyApplicationService {
         log.info("event=groupbuy.creation.cancel.handled_in_tx orderId={}", orderId);
     }
 
-    public GroupReservationDTO queryGroupOrderReservation(Long orderId) {
+    public GroupOrderReservation queryGroupOrderReservation(Long orderId) {
         GroupOrderReservation reservation = groupBuyDomainService.findReservationByOrderId(orderId);
         log.debug("event=groupbuy.reservation.queried orderId={} found={}", orderId, reservation != null);
-        if (reservation == null) return null;
-        return GroupReservationDTO.builder().teamId(reservation.getTeamId())
-                .teamMemberId(reservation.getTeamMemberId()).status(reservation.getStatus()).build();
+        return reservation;
     }
 
     /**
@@ -282,14 +270,6 @@ public class GroupBuyApplicationService {
                 businessKey, Constants.MqTag.TEAM_CLOSED + ":" + businessKey, businessKey);
         log.info("event=groupbuy.team_closed.staged teamId={} activityId={}", team.getId(), team.getActivityId());
         return result;
-    }
-
-    private TeamDTO toTeamDTO(GroupTeam team) {
-        return TeamDTO.builder().teamId(team.getId()).activityId(team.getActivityId())
-                .skuId(team.getSkuId()).leaderUserId(team.getLeaderUserId())
-                .targetCount(team.getTargetCount()).lockedCount(team.getLockedCount())
-                .paidCount(team.getPaidCount()).remainingCount(team.remainingCount())
-                .status(team.getStatus()).expireTime(team.getExpireTime()).build();
     }
 
     private int valueOrZero(Integer value) {

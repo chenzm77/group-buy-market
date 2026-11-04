@@ -1,6 +1,7 @@
 package com.github.chenzm77.order.app.pricing;
 
-import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.order.app.model.command.CreateOrderItem;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
@@ -8,10 +9,9 @@ import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
-import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -55,7 +55,7 @@ public class OrderPricingPolicy {
         long activityDiscountAmount = 0L;
         long dealAmount = 0L;
         Integer groupSize = null;
-        for (CreateOrderItemDTO item : req.getItems()) {
+        for (CreateOrderItem item : req.getItems()) {
             GoodsProvider.ProductInfo info = goodsProvider.validateProduct(req.getSpuId(), item.getSkuId(), req.getActivityId());
             if (!Boolean.TRUE.equals(info.getSpuOnShelf())) {
                 throw new AppException(
@@ -125,5 +125,4 @@ public class OrderPricingPolicy {
                 .groupSize(groupSize)
                 .build();
     }
-
 }

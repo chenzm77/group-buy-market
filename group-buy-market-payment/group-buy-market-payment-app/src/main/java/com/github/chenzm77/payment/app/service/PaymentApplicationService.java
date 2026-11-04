@@ -1,6 +1,5 @@
 package com.github.chenzm77.payment.app.service;
 
-import com.github.chenzm77.payment.api.dto.*;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;
 import com.github.chenzm77.payment.app.port.IntegrationMessagePublisher;
@@ -8,10 +7,9 @@ import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.service.PaymentDomainService;
 import com.github.chenzm77.payment.types.common.Constants;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import jakarta.annotation.Resource;
 
 @Service
 public class PaymentApplicationService {
@@ -23,17 +21,17 @@ public class PaymentApplicationService {
     private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Transactional
-    public CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request, Long userId) {
+    public PaymentOrder createPayment(Long orderId, String channel, Long userId) {
         PaymentOrder paymentOrder = paymentDomainService.createPayment(
-                request.getOrderId(),
-                request.getChannel() == null ? Constants.PaymentChannel.ALIPAY : request.getChannel(),
+                orderId,
+                channel == null ? Constants.PaymentChannel.ALIPAY : channel,
                 userId);
-        return toCreateResponse(paymentOrder);
+        return paymentOrder;
     }
 
     @Transactional
-    public String handleAlipayNotify(AlipayNotifyCommandDTO request) {
-        PayNotifyResult result = paymentDomainService.handleAlipayNotify(request.getParams());
+    public String handleAlipayNotify(java.util.Map<String, String> params) {
+        PayNotifyResult result = paymentDomainService.handleAlipayNotify(params);
         if (result.getPaymentOrder() == null) {
             return "success";
         }
@@ -48,64 +46,23 @@ public class PaymentApplicationService {
     }
 
     @Transactional
-    public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
-        PaymentOrder before = paymentDomainService.getByOrderId(request.getOrderId());
+    public PaymentOrder refundPayment(Long orderId, String refundNo, String refundReason) {
+        PaymentOrder before = paymentDomainService.getByOrderId(orderId);
         PaymentOrder paymentOrder = paymentDomainService.refundPayment(
-                request.getOrderId(), request.getRefundNo(), request.getRefundReason());
+                orderId, refundNo, refundReason);
         // v2.1：退款首次状态变化（→REFUNDED）才发布 PaymentRefunded
         boolean firstRefunded = before != null
                 && !Constants.PaymentStatus.REFUNDED.equals(before.getStatus())
                 && Constants.PaymentStatus.REFUNDED.equals(paymentOrder.getStatus());
         if (firstRefunded) {
             integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_REFUNDED,
-                    new PaymentRefundedEvent(request.getRefundNo(), paymentOrder.getOrderId(), paymentOrder.getPaymentNo()),
-                    String.valueOf(paymentOrder.getOrderId()), "PaymentRefunded:" + request.getRefundNo(), String.valueOf(paymentOrder.getOrderId()));
+                    new PaymentRefundedEvent(refundNo, paymentOrder.getOrderId(), paymentOrder.getPaymentNo()),
+                    String.valueOf(paymentOrder.getOrderId()), "PaymentRefunded:" + refundNo, String.valueOf(paymentOrder.getOrderId()));
         }
-        return toRefundResponse(paymentOrder);
+        return paymentOrder;
     }
 
-    public PaymentDTO queryPayment(QueryPaymentRequestDTO request, Long userId) {
-        return toPaymentDTO(paymentDomainService.getUserPayment(request.getOrderId(), request.getPaymentNo(), userId));
-    }
-
-    private CreatePaymentResponseDTO toCreateResponse(PaymentOrder paymentOrder) {
-        return CreatePaymentResponseDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .channel(paymentOrder.getChannel())
-                .status(paymentOrder.getStatus())
-                .payForm(paymentOrder.getPayForm())
-                .payUrl(paymentOrder.getPayUrl())
-                .build();
-    }
-
-    private RefundPaymentResponseDTO toRefundResponse(PaymentOrder paymentOrder) {
-        return RefundPaymentResponseDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .status(paymentOrder.getStatus())
-                .channelOrderNo(paymentOrder.getChannelOrderNo())
-                .build();
-    }
-
-    private PaymentDTO toPaymentDTO(PaymentOrder paymentOrder) {
-        return PaymentDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .channel(paymentOrder.getChannel())
-                .amount(paymentOrder.getAmount())
-                .subject(paymentOrder.getSubject())
-                .payForm(paymentOrder.getPayForm())
-                .payUrl(paymentOrder.getPayUrl())
-                .status(paymentOrder.getStatus())
-                .channelOrderNo(paymentOrder.getChannelOrderNo())
-                .channelResponse(paymentOrder.getChannelResponse())
-                .callbackTime(paymentOrder.getCallbackTime())
-                .createTime(paymentOrder.getCreateTime())
-                .updateTime(paymentOrder.getUpdateTime())
-                .build();
+    public PaymentOrder queryPayment(Long orderId, String paymentNo, Long userId) {
+        return paymentDomainService.getUserPayment(orderId, paymentNo, userId);
     }
 }

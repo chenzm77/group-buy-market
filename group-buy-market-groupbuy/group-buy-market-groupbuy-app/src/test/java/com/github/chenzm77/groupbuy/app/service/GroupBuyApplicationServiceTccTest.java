@@ -1,7 +1,5 @@
 package com.github.chenzm77.groupbuy.app.service;
 
-import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
-import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatResponseDTO;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
 import com.github.chenzm77.groupbuy.domain.ranking.repository.TeamRankingRepository;
@@ -22,7 +20,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * GroupBuyApplicationService 薄门面测试：验证 DTO→Command、Result→ResponseDTO 转换与集成消息发送。
+ * GroupBuyApplicationService 薄门面测试：验证领域命令/结果委托与集成消息发送。
  * TCC 跨聚合编排由 GroupBuyDomainServiceImplTest 守护，此处不重复验编排。
  */
 class GroupBuyApplicationServiceTccTest {
@@ -44,13 +42,13 @@ class GroupBuyApplicationServiceTccTest {
     }
 
     @Test
-    void tryReserveConvertsDtoToCommandAndResultToResponse() {
+    void tryReserveDelegatesDomainCommandAndResult() {
         when(domainService.tryReserveGroupSeat(any(TryReserveCommand.class)))
                 .thenReturn(TryReserveResult.builder().orderId(11L).teamId(41L)
                         .teamMemberId(51L).role(Constants.MemberRole.LEADER)
                         .status(Constants.ReservationStatus.TRIED).build());
 
-        TryReserveGroupSeatResponseDTO result = service.tryReserveGroupSeat(openRequest());
+        TryReserveResult result = service.tryReserveGroupSeat(openRequest());
 
         ArgumentCaptor<TryReserveCommand> captor = ArgumentCaptor.forClass(TryReserveCommand.class);
         verify(domainService).tryReserveGroupSeat(captor.capture());
@@ -121,8 +119,8 @@ class GroupBuyApplicationServiceTccTest {
         verifyNoInteractions(publisher);
     }
 
-    private TryReserveGroupSeatRequestDTO openRequest() {
-        return TryReserveGroupSeatRequestDTO.builder().orderId(11L).userId(21L).spuId(61L)
+    private TryReserveCommand openRequest() {
+        return TryReserveCommand.builder().orderId(11L).userId(21L).spuId(61L)
                 .activityId(71L).groupAction(Constants.GroupAction.OPEN_TEAM)
                 .targetCount(3).expireSeconds(900L).build();
     }

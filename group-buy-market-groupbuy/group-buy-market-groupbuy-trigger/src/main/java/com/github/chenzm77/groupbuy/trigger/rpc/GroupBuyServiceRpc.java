@@ -3,9 +3,8 @@ package com.github.chenzm77.groupbuy.trigger.rpc;
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.*;
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
-import org.apache.dubbo.config.annotation.DubboService;
-
 import jakarta.annotation.Resource;
+import org.apache.dubbo.config.annotation.DubboService;
 
 @DubboService(version = "2.0.0")
 public class GroupBuyServiceRpc implements IGroupBuyService {
@@ -15,18 +14,19 @@ public class GroupBuyServiceRpc implements IGroupBuyService {
 
     @Override
     public ShopDetailGroupResponseDTO serveForShopDetail(ShopDetailGroupRequestDTO request) {
-        return groupBuyApplicationService.serveForShopDetail(request);
+        return GroupBuyRpcAssembler.toShopDetail(
+                groupBuyApplicationService.serveForShopDetail(request == null ? null : request.getActivityId()));
     }
 
     // ===== TCC 创建链路 =====
     @Override
     public TryReserveGroupSeatResponseDTO tryReserveGroupSeat(TryReserveGroupSeatRequestDTO request) {
-        return groupBuyApplicationService.tryReserveGroupSeat(request);
+        return GroupBuyRpcAssembler.toReserveResponse(
+                groupBuyApplicationService.tryReserveGroupSeat(GroupBuyRpcAssembler.toReserveCommand(request)));
     }
 
     @Override
     public GroupReservationDTO queryGroupOrderReservation(Long orderId) {
-        return groupBuyApplicationService.queryGroupOrderReservation(orderId);
+        return GroupBuyRpcAssembler.toReservation(groupBuyApplicationService.queryGroupOrderReservation(orderId));
     }
-
 }

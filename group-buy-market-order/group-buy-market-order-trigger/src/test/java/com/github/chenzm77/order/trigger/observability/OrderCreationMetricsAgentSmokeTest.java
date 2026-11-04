@@ -6,7 +6,7 @@ import com.alibaba.csp.sentinel.slots.block.flow.FlowRuleManager;
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
+import com.github.chenzm77.order.app.model.result.CreateOrderResult;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import com.github.chenzm77.order.trigger.rpc.OrderServiceRpc;
@@ -45,7 +45,7 @@ class OrderCreationMetricsAgentSmokeTest {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             OrderApplicationService application = mock(OrderApplicationService.class);
             RpcUserContext users = mock(RpcUserContext.class);
-            CreateOrderResponseDTO response = new CreateOrderResponseDTO();
+            CreateOrderResult response = CreateOrderResult.builder().orderId(101L).build();
             when(users.getUserIdRequired()).thenReturn(7L);
             when(application.createOrder(any(), eq(7L))).thenAnswer(invocation -> {
                 entered.countDown();
@@ -69,12 +69,12 @@ class OrderCreationMetricsAgentSmokeTest {
             assertEquals(2.0, sample(active, "order_creation_in_flight"));
 
             release.countDown();
-            assertSame(response, first.get(10, TimeUnit.SECONDS));
-            assertSame(response, second.get(10, TimeUnit.SECONDS));
+            assertEquals(101L, first.get(10, TimeUnit.SECONDS).getOrderId());
+            assertEquals(101L, second.get(10, TimeUnit.SECONDS).getOrderId());
             assertFinished(2);
 
             AppException businessFailure = new AppException("STOCK_TEST", "库存不足", ErrorCategory.CONFLICT);
-            when(application.createOrder(request, 7L)).thenThrow(businessFailure);
+            when(application.createOrder(any(), eq(7L))).thenThrow(businessFailure);
             assertSame(businessFailure, assertThrows(AppException.class, () -> rpc.createOrder(request)));
             assertFinished(3);
 
@@ -85,7 +85,7 @@ class OrderCreationMetricsAgentSmokeTest {
             AppException blocked = assertThrows(AppException.class, () -> rpc.createOrder(request));
             assertEquals(ResponseCode.ORDER_CREATION_RATE_LIMITED.getCode(), blocked.getCode());
             assertFinished(4);
-            verify(application, times(3)).createOrder(request, 7L);
+            verify(application, times(3)).createOrder(any(), eq(7L));
 
             AppException identityFailure = new AppException("401", "未登录", ErrorCategory.UNAUTHENTICATED);
             when(users.getUserIdRequired()).thenThrow(identityFailure);

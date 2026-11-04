@@ -6,9 +6,8 @@ import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
 import com.github.chenzm77.auth.trigger.context.RpcAuthContext;
-import org.apache.dubbo.config.annotation.DubboService;
-
 import jakarta.annotation.Resource;
+import org.apache.dubbo.config.annotation.DubboService;
 
 /**
  * Auth v2.0 RPC 实现。
@@ -31,13 +30,13 @@ public class AuthServiceRpc implements IAuthService {
 
     @Override
     public AuthTokenIssueResultDTO login(PhoneCodeAuthRequestDTO request) {
-        return authApplicationService.login(request.getPhone(), request.getCode());
+        return AuthRpcAssembler.toResponse(authApplicationService.login(request.getPhone(), request.getCode()));
     }
 
     @Override
     public AuthTokenIssueResultDTO refresh() {
         String refreshToken = rpcAuthContext.getRefreshTokenRequired();
-        return authApplicationService.refresh(refreshToken);
+        return AuthRpcAssembler.toResponse(authApplicationService.refresh(refreshToken));
     }
 
     @Override

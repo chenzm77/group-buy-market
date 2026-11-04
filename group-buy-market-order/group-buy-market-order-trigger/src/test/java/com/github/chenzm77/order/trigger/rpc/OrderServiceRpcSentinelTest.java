@@ -3,13 +3,13 @@ package com.github.chenzm77.order.trigger.rpc;
 import com.alibaba.csp.sentinel.slots.block.RuleConstant;
 import com.alibaba.csp.sentinel.slots.block.flow.FlowRule;
 import com.alibaba.csp.sentinel.slots.block.flow.FlowRuleManager;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
+import com.github.chenzm77.order.app.model.result.CreateOrderResult;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import com.github.chenzm77.order.trigger.observability.OrderCreationMetrics;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,10 +44,10 @@ class OrderServiceRpcSentinelTest {
 
     @Test
     void allowedRequestReachesApplicationUnchanged() {
-        CreateOrderResponseDTO response = mock(CreateOrderResponseDTO.class);
-        when(application.createOrder(request, 7L)).thenReturn(response);
-        assertSame(response, rpc.createOrder(request));
-        verify(application).createOrder(request, 7L);
+        CreateOrderResult response = mock(CreateOrderResult.class);
+        when(application.createOrder(OrderRpcAssembler.toCreateCommand(request), 7L)).thenReturn(response);
+        assertEquals(OrderRpcAssembler.toCreateResponse(response), rpc.createOrder(request));
+        verify(application).createOrder(OrderRpcAssembler.toCreateCommand(request), 7L);
         verify(metrics).requestStarted();
         verify(metrics).requestFinished(doubleThat(seconds -> seconds >= 0));
     }
@@ -77,11 +77,11 @@ class OrderServiceRpcSentinelTest {
                 ResponseCode.STOCK_INSUFFICIENT.getCode(),
                 ResponseCode.STOCK_INSUFFICIENT.getInfo(),
                 ResponseCode.STOCK_INSUFFICIENT.getCategory());
-        CreateOrderResponseDTO response = mock(CreateOrderResponseDTO.class);
-        when(application.createOrder(request, 7L)).thenThrow(original).thenReturn(response);
+        CreateOrderResult response = mock(CreateOrderResult.class);
+        when(application.createOrder(OrderRpcAssembler.toCreateCommand(request), 7L)).thenThrow(original).thenReturn(response);
 
         assertSame(original, assertThrows(AppException.class, () -> rpc.createOrder(request)));
-        assertSame(response, rpc.createOrder(request));
+        assertEquals(OrderRpcAssembler.toCreateResponse(response), rpc.createOrder(request));
         verify(metrics, times(2)).requestStarted();
         verify(metrics, times(2)).requestFinished(doubleThat(seconds -> seconds >= 0));
     }

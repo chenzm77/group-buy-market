@@ -1,14 +1,12 @@
 package com.github.chenzm77.groupbuy.trigger.mq;
 
-import com.github.chenzm77.groupbuy.api.dto.RefundGroupMemberCommandDTO;
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.RefundGroupMemberCommandMessage;
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
+import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
@@ -21,7 +19,6 @@ public class RefundGroupMemberCommandConsumer implements RocketMQListener<Refund
 
     @Override
     public void onMessage(RefundGroupMemberCommandMessage message) {
-        groupBuyApplicationService.refundMember(RefundGroupMemberCommandDTO.builder()
-                .refundId(message.getRefundId()).orderId(message.getOrderId()).reason(message.getReason()).build());
+        groupBuyApplicationService.refundMember(message.getOrderId(), message.getRefundId());
     }
 }

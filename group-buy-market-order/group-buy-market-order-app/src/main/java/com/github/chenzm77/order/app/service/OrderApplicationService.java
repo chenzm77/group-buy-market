@@ -1,14 +1,6 @@
 package com.github.chenzm77.order.app.service;
 
-import com.github.chenzm77.order.api.dto.*;
-import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
-import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
-import com.github.chenzm77.order.app.process.OrderCreationTccProcess;
-import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
-import com.github.chenzm77.order.domain.order.model.aggregate.Order;
-import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
-import com.github.chenzm77.order.domain.service.OrderDomainService;
-import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMemberCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInventoryCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
@@ -24,15 +16,21 @@ import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponC
 import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
+import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
+import com.github.chenzm77.order.app.model.result.CreateOrderResult;
+import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
+import com.github.chenzm77.order.app.process.OrderCreationTccProcess;
+import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
+import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
+import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
+import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import jakarta.annotation.Resource;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class OrderApplicationService {
@@ -49,26 +47,18 @@ public class OrderApplicationService {
     @Resource
     private OrderCreationTccProcess orderCreationTccProcess;
 
-    public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
+    public CreateOrderResult createOrder(CreateOrderCommand request, Long userId) {
         // v2.1 TCC：Process/lease/顺序 Try/Commit-Abort（替代旧 Saga 编排）
         return orderCreationTccProcess.createOrder(request, userId);
     }
 
-    public OrderDTO queryOrder(Long orderId, Long userId) {
-        Order order = orderDomainService.getUserOrder(orderId, userId);
-        return toOrderDTOWithItems(order);
+    public Order queryOrder(Long orderId, Long userId) {
+        return orderDomainService.getUserOrder(orderId, userId);
     }
 
     /** 创建决策只读查询（读取 Process，不改变租约；供三参与者对账） */
-    public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
-        OrderCreationProcessState p = processRepository.findByOrderId(orderId);
-        if (p == null) {
-            return OrderCreationDecisionDTO.builder().found(false).orderId(orderId).build();
-        }
-        return OrderCreationDecisionDTO.builder()
-                .found(true).orderId(orderId).status(p.getStatus())
-                .leaseUntil(p.getLeaseUntil()).decisionDeadline(p.getDecisionDeadline())
-                .updateTime(p.getUpdateTime()).build();
+    public OrderCreationProcessState queryOrderCreationDecision(Long orderId) {
+        return processRepository.findByOrderId(orderId);
     }
 
     @Transactional
@@ -372,35 +362,5 @@ public class OrderApplicationService {
             return sum;
         }
         return o.getQuantity() == null ? 0 : o.getQuantity();
-    }
-
-    private OrderDTO toOrderDTO(Order o) {
-        return OrderDTO.builder()
-                .orderId(o.getId()).orderNo(o.getOrderNo()).requestId(o.getRequestId()).userId(o.getUserId())
-                .orderType(o.getOrderType()).spuId(o.getSpuId()).skuId(o.getSkuId())
-                .activityId(o.getActivityId()).teamId(o.getTeamId()).teamMemberId(o.getTeamMemberId())
-                .quantity(o.getQuantity()).amount(o.getAmount())
-                .payableAmount(o.getPayableAmount()).originalAmount(o.getOriginalAmount())
-                .activityDiscountAmount(o.getActivityDiscountAmount()).couponDiscountAmount(o.getCouponDiscountAmount())
-                .addressId(o.getAddressId())
-                .status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
-                .build();
-    }
-
-    private OrderDTO toOrderDTOWithItems(Order o) {
-        OrderDTO dto = toOrderDTO(o);
-        if (o.getItems() != null) {
-            List<OrderItemDTO> itemDtos = new ArrayList<>();
-            for (OrderItem it : o.getItems()) {
-                itemDtos.add(OrderItemDTO.builder()
-                        .skuId(it.getSkuId()).quantity(it.getQuantity())
-                        .originalUnitPrice(it.getOriginalUnitPrice()).dealUnitPrice(it.getDealUnitPrice())
-                        .originalSubtotal(it.getOriginalSubtotal())
-                        .activityDiscountSubtotal(it.getActivityDiscountSubtotal())
-                        .dealSubtotal(it.getDealSubtotal()).build());
-            }
-            dto.setItems(itemDtos);
-        }
-        return dto;
     }
 }

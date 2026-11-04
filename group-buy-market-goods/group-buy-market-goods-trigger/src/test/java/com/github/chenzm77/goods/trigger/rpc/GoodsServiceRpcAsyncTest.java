@@ -4,6 +4,8 @@ import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
+import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
+import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
 import io.opentelemetry.context.Context;
@@ -45,7 +47,7 @@ class GoodsServiceRpcAsyncTest {
 
     @Test
     void returnsImmediatelyAndWritesResultWithOriginalContextOnCompletion() throws Exception {
-        CompletableFuture<ProductDetailDTO> pending = new CompletableFuture<>();
+        CompletableFuture<GoodsDomainService.ProductDetailResult> pending = new CompletableFuture<>();
         when(application.queryProductDetailAsync(7L, 100L)).thenReturn(pending);
         ContextKey<String> key = ContextKey.named("goods-rpc-test-request");
         try (Scope scope = Context.current().with(key, "request-A").makeCurrent()) {
@@ -55,7 +57,14 @@ class GoodsServiceRpcAsyncTest {
         assertFalse(response.isDone());
         AtomicReference<String> responseContext = new AtomicReference<>();
         response.whenComplete((value, error) -> responseContext.set(Context.current().get(key)));
-        ProductDetailDTO detail = ProductDetailDTO.builder().spuId(100L).build();
+        Spu spu = mock(Spu.class);
+        when(spu.getId()).thenAnswer(invocation -> {
+            // DTO 映射也必须在原始请求上下文中执行，不能继承完成回调线程的 request-B。
+            assertEquals("request-A", Context.current().get(key));
+            return 100L;
+        });
+        GoodsDomainService.ProductDetailResult detail = new GoodsDomainService.ProductDetailResult(
+                spu, null, null, java.util.Map.of(), true, 0L, java.util.List.of(), true);
 
         try (var executor = Executors.newSingleThreadExecutor()) {
             executor.submit(() -> {
@@ -67,20 +76,20 @@ class GoodsServiceRpcAsyncTest {
             }).get(3, TimeUnit.SECONDS);
         }
 
-        assertSame(detail, response.get(3, TimeUnit.SECONDS));
+        assertEquals(100L, ((ProductDetailDTO) response.get(3, TimeUnit.SECONDS)).getSpuId());
         assertEquals("request-A", responseContext.get());
         verify(application).queryProductDetailAsync(7L, 100L);
     }
 
     @Test
     void alreadyCompletedFutureStillWritesTheRealDto() {
-        ProductDetailDTO detail = ProductDetailDTO.builder().spuId(100L).build();
+        GoodsDomainService.ProductDetailResult detail = detailResult();
         when(application.queryProductDetailAsync(7L, 100L))
                 .thenReturn(CompletableFuture.completedFuture(detail));
 
         assertNull(service.queryProductDetail(request()));
         assertTrue(RpcContext.getServerAttachment().isAsyncStarted());
-        assertSame(detail, responseFuture().join());
+        assertEquals(100L, ((ProductDetailDTO) responseFuture().join()).getSpuId());
     }
 
     @Test
@@ -103,6 +112,23 @@ class GoodsServiceRpcAsyncTest {
         assertSame(failure, assertThrows(IllegalArgumentException.class,
                 () -> service.queryProductDetail(request())));
         assertFalse(RpcContext.getServerAttachment().isAsyncStarted());
+    }
+
+    @Test
+    void mappingFailureCompletesTheRpcExceptionallyInsteadOfLeavingItWaiting() {
+        when(application.queryProductDetailAsync(7L, 100L)).thenReturn(
+                CompletableFuture.completedFuture(new GoodsDomainService.ProductDetailResult(
+                        null, null, null, java.util.Map.of(), true, 0L, java.util.List.of(), true)));
+
+        assertNull(service.queryProductDetail(request()));
+
+        assertInstanceOf(NullPointerException.class,
+                assertThrows(CompletionException.class, () -> responseFuture().join()).getCause());
+    }
+
+    private GoodsDomainService.ProductDetailResult detailResult() {
+        return new GoodsDomainService.ProductDetailResult(Spu.builder().id(100L).build(),
+                null, null, java.util.Map.of(), true, 0L, java.util.List.of(), true);
     }
 
     private ProductDetailRequestDTO request() {

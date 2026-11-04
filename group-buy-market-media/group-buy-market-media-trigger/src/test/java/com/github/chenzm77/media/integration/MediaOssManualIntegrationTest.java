@@ -5,14 +5,13 @@ import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.common.auth.DefaultCredentialProvider;
 import com.aliyun.oss.common.comm.SignVersion;
-import com.github.chenzm77.media.api.dto.CreateUploadCommandDTO;
-import com.github.chenzm77.media.api.dto.DownloadUrlDTO;
-import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
-import com.github.chenzm77.media.api.dto.UploadTicketDTO;
 import com.github.chenzm77.media.app.asset.MediaApplicationService;
 import com.github.chenzm77.media.domain.asset.model.aggregate.MediaAsset;
 import com.github.chenzm77.media.domain.asset.model.vo.MediaUsage;
+import com.github.chenzm77.media.domain.asset.model.vo.DownloadAuthorization;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
+import com.github.chenzm77.media.domain.asset.model.vo.UploadRequest;
+import com.github.chenzm77.media.domain.asset.model.vo.UploadTicket;
 import com.github.chenzm77.media.domain.asset.repository.MediaAssetRepository;
 import com.github.chenzm77.media.domain.service.impl.MediaDomainServiceImpl;
 import com.github.chenzm77.media.infrastructure.adapter.oss.AliyunOssObjectStorageProvider;
@@ -72,35 +71,31 @@ class MediaOssManualIntegrationTest {
             MediaApplicationService mediaApplicationService = createApplicationService(
                     ossClient, endpoint, publicBucketName, privateBucketName, publicBaseUrl);
 
-            UploadTicketDTO ticket = mediaApplicationService.createUpload(ownerId,
-                    CreateUploadCommandDTO.builder()
-                            .fileName(imagePath.getFileName().toString())
-                            .contentType(contentType)
-                            .size(Files.size(imagePath))
-                            .usage(usage)
-                            .build());
+            UploadTicket ticket = mediaApplicationService.createUpload(ownerId,
+                    new UploadRequest(imagePath.getFileName().toString(), contentType,
+                            Files.size(imagePath), MediaUsage.fromCode(usage)));
+            String assetId = ticket.getAsset().getAssetId();
 
-            System.out.println("assetId  : " + ticket.getAssetId());
-            uploadWithCurl(imagePath, contentType, ticket.getUploadUrl());
+            System.out.println("assetId  : " + assetId);
+            uploadWithCurl(imagePath, contentType, ticket.getAuthorization().getUploadUrl());
 
-            UploadConfirmationDTO confirmation = mediaApplicationService.confirmUpload(
-                    ownerId, ticket.getAssetId());
+            MediaAsset confirmation = mediaApplicationService.confirmUpload(ownerId, assetId);
 
-            assertEquals(ticket.getAssetId(), confirmation.getAssetId());
+            assertEquals(assetId, confirmation.getAssetId());
             System.out.println("confirmed: true");
             if (storageScope == StorageScope.PUBLIC) {
                 assertTrue(confirmation.getPublicUrl().startsWith(publicBaseUrl + "/"));
                 System.out.println("publicUrl: " + confirmation.getPublicUrl());
             } else {
                 assertNull(confirmation.getPublicUrl());
-                DownloadUrlDTO download = mediaApplicationService.createDownloadUrl(ownerId, ticket.getAssetId());
+                DownloadAuthorization download = mediaApplicationService.createDownloadUrl(ownerId, assetId);
                 assertTrue(download.getExpiresAt() > System.currentTimeMillis() / 1000);
                 downloadAndCompareWithCurl(imagePath, download.getDownloadUrl());
                 System.out.println("download : temporary URL verified");
             }
 
             if (Boolean.parseBoolean(environmentOrDefault("MEDIA_TEST_DELETE_AFTER_CONFIRM", "false"))) {
-                mediaApplicationService.deleteAsset(ownerId, ticket.getAssetId());
+                mediaApplicationService.deleteAsset(ownerId, assetId);
                 System.out.println("cleanup  : deleted from OSS");
             }
         } finally {
