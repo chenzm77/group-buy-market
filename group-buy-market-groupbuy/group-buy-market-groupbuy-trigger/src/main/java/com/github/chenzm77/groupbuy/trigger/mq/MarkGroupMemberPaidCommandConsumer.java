@@ -19,6 +19,6 @@ public class MarkGroupMemberPaidCommandConsumer implements RocketMQListener<Mark
 
     @Override
     public void onMessage(MarkGroupMemberPaidCommandMessage message) {
-        groupBuyApplicationService.memberPaid(message.getOrderId());
+        groupBuyApplicationService.memberPaid(message);
     }
 }

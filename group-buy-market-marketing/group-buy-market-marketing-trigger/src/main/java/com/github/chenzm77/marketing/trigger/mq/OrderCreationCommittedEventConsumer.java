@@ -1,13 +1,12 @@
 package com.github.chenzm77.marketing.trigger.mq;
 
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationCommittedEventMessage;
+import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import com.github.chenzm77.marketing.types.common.Constants;
+import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /** 创建成功决策：order.event.topic:OrderCreationCommitted -> OrderCoupon RESERVED->ORDER_CONFIRMED（仅 userCouponId 非空适用） */
 @Component
@@ -27,6 +26,6 @@ public class OrderCreationCommittedEventConsumer implements RocketMQListener<Ord
         if (message.getUserCouponId() == null) {
             return; // 无券订单不适用
         }
-        marketingApplicationService.confirmOrderCreation(message.getOrderId());
+        marketingApplicationService.confirmOrderCreation(message);
     }
 }

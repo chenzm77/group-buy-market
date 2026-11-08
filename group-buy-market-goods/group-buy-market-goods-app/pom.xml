@@ -13,7 +13,6 @@
     <artifactId>group-buy-market-goods-app</artifactId>
 
     <dependencies>
-        <!-- 应用层只依赖内部用例/领域模型；RPC API 契约由 trigger 层适配。 -->
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-alibaba-nacos-config</artifactId>
@@ -47,6 +46,11 @@
         <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-goods-domain</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-goods-api</artifactId>
         </dependency>
 
         <dependency>

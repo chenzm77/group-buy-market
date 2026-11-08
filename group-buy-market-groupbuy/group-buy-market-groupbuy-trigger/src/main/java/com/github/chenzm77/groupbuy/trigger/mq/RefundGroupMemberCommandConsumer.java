@@ -19,6 +19,6 @@ public class RefundGroupMemberCommandConsumer implements RocketMQListener<Refund
 
     @Override
     public void onMessage(RefundGroupMemberCommandMessage message) {
-        groupBuyApplicationService.refundMember(message.getOrderId(), message.getRefundId());
+        groupBuyApplicationService.refundMember(message);
     }
 }

@@ -1,14 +1,13 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentArrivedEventMessage;
+import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.types.common.Constants;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /**
  * v2.1：fulfillment.event.topic:FulfillmentArrived → 单调推进到 ARRIVED（抗乱序）。
@@ -29,6 +28,6 @@ public class FulfillmentArrivedEventConsumer implements RocketMQListener<Fulfill
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("FulfillmentArrived 缺少必填 orderId");
         }
-        orderApplicationService.markArrived(m.getOrderId());
+        orderApplicationService.markArrived(m);
     }
 }

@@ -13,7 +13,6 @@
     <artifactId>group-buy-market-refund-app</artifactId>
 
     <dependencies>
-        <!-- 应用层只依赖内部用例/领域模型；RPC API 契约由 trigger 层适配。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
@@ -31,7 +30,37 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-refund-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-refund-domain</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-order-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-payment-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-inventory-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-groupbuy-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-fulfillment-api</artifactId>
         </dependency>
 
         <dependency>

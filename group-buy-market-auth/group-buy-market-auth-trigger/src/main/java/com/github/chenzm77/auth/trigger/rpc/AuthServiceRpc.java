@@ -25,18 +25,18 @@ public class AuthServiceRpc implements IAuthService {
 
     @Override
     public void sendVerifyCode(SendVerifyCodeRequestDTO request) {
-        authApplicationService.sendVerifyCode(request.getPhone());
+        authApplicationService.sendVerifyCode(request);
     }
 
     @Override
     public AuthTokenIssueResultDTO login(PhoneCodeAuthRequestDTO request) {
-        return AuthRpcAssembler.toResponse(authApplicationService.login(request.getPhone(), request.getCode()));
+        return authApplicationService.login(request);
     }
 
     @Override
     public AuthTokenIssueResultDTO refresh() {
         String refreshToken = rpcAuthContext.getRefreshTokenRequired();
-        return AuthRpcAssembler.toResponse(authApplicationService.refresh(refreshToken));
+        return authApplicationService.refresh(refreshToken);
     }
 
     @Override

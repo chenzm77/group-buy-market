@@ -1,14 +1,13 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.app.integration.inbound.event.RefundSucceededEventMessage;
+import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.types.common.Constants;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /**
  * v2.1：refund.event.topic:RefundSucceeded → 首次 REFUNDED 并产生五类退款 Outbox。
@@ -29,6 +28,6 @@ public class RefundSucceededEventConsumer implements RocketMQListener<RefundSucc
         if (m.getOrderId() == null || m.getRefundId() == null) {
             throw new IllegalArgumentException("RefundSucceeded 缺少必填 orderId/refundId");
         }
-        orderApplicationService.handleRefundSucceeded(m.getOrderId(), m.getRefundId());
+        orderApplicationService.handleRefundSucceeded(m);
     }
 }

@@ -6,6 +6,7 @@ import com.github.chenzm77.user.api.dto.UserProfileResponseDTO;
 import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
+import com.github.chenzm77.user.domain.user.service.IUserService;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,8 @@ class UserServiceRpcProfileTest {
     private static final String PHONE = "13800138000";
     private static final String PUBLIC_USER_ID = "5c8b15f1dc0d47ef95cd8fe02fd38c50";
 
-    private final UserApplicationService application = mock(UserApplicationService.class);
+    private final UserApplicationService application = new UserApplicationService();
+    private final IUserService users = mock(IUserService.class);
     private final RpcUserContext userContext = mock(RpcUserContext.class);
     private final UserServiceRpc rpc = new UserServiceRpc();
     private final UserEntity user = UserEntity.builder()
@@ -32,6 +34,7 @@ class UserServiceRpcProfileTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(application, "userService", users);
         ReflectionTestUtils.setField(rpc, "userApplicationService", application);
         ReflectionTestUtils.setField(rpc, "rpcUserContext", userContext);
     }
@@ -39,7 +42,7 @@ class UserServiceRpcProfileTest {
     @Test
     void profileReturnsPublicFieldsWithoutInternalUserId() {
         when(userContext.getUserIdRequired()).thenReturn(USER_ID);
-        when(application.getProfile(USER_ID)).thenReturn(user);
+        when(users.getProfile(USER_ID)).thenReturn(user);
 
         UserProfileResponseDTO result = rpc.getProfile();
 
@@ -53,12 +56,12 @@ class UserServiceRpcProfileTest {
         assertThat(json.size()).isEqualTo(6);
         assertThat(json.has("id")).isFalse();
         assertThat(json.has("userId")).isFalse();
-        verify(application).getProfile(USER_ID);
+        verify(users).getProfile(USER_ID);
     }
 
     @Test
     void internalPhoneQueryStillReturnsInternalUserIdForAuth() {
-        when(application.queryUserByPhone(PHONE)).thenReturn(user);
+        when(users.queryUserByPhone(PHONE)).thenReturn(user);
 
         UserResponseDTO result = rpc.queryUserByPhone(PHONE);
 

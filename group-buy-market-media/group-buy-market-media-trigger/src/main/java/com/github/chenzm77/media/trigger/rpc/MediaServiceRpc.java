@@ -23,27 +23,22 @@ public class MediaServiceRpc implements IMediaService {
 
     @Override
     public UploadTicketDTO createUpload(CreateUploadCommandDTO request) {
-        return MediaRpcAssembler.toUploadTicketDTO(
-                mediaApplicationService.createUpload(
-                        rpcMediaContext.getUserIdRequired(),
-                        MediaRpcAssembler.toUploadRequest(request)));
+        return mediaApplicationService.createUpload(rpcMediaContext.getUserIdRequired(), request);
     }
 
     @Override
     public UploadConfirmationDTO confirmUpload(ConfirmUploadCommandDTO request) {
-        return MediaRpcAssembler.toUploadConfirmationDTO(
-                mediaApplicationService.confirmUpload(rpcMediaContext.getUserIdRequired(), request.getAssetId()));
+        return mediaApplicationService.confirmUpload(rpcMediaContext.getUserIdRequired(), request);
     }
 
     @Override
     public DownloadUrlDTO createDownloadUrl(CreateDownloadUrlRequestDTO request) {
-        return MediaRpcAssembler.toDownloadUrlDTO(
-                mediaApplicationService.createDownloadUrl(rpcMediaContext.getUserIdRequired(), request.getAssetId()),
-                request.getAssetId());
+        return mediaApplicationService.createDownloadUrl(
+                rpcMediaContext.getUserIdRequired(), request);
     }
 
     @Override
     public void deleteAsset(DeleteMediaAssetCommandDTO request) {
-        mediaApplicationService.deleteAsset(rpcMediaContext.getUserIdRequired(), request.getAssetId());
+        mediaApplicationService.deleteAsset(rpcMediaContext.getUserIdRequired(), request);
     }
 }

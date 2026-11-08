@@ -20,6 +20,6 @@ public class RefundPaymentCommandConsumer implements RocketMQListener<RefundPaym
 
     @Override
     public void onMessage(RefundPaymentCommandMessage command) {
-        paymentApplicationService.refundPayment(command.getOrderId(), command.getRefundNo(), command.getRefundReason());
+        paymentApplicationService.handleRefundPayment(command);
     }
 }

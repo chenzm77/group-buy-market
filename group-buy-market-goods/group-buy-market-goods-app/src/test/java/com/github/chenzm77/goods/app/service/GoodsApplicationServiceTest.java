@@ -1,19 +1,18 @@
 package com.github.chenzm77.goods.app.service;
 
+import com.github.chenzm77.goods.api.dto.CreateSkuCommandDTO;
+import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
+import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.dto.SpecKeyDefinitionDTO;
+import com.github.chenzm77.goods.api.dto.SpecValueDefinitionDTO;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
-import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
-import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +20,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -47,12 +49,12 @@ class GoodsApplicationServiceTest {
     @Test
     void createSpuUsesGeneratedIdAndDefinitionsWithoutPersistentIds() {
         when(productDomainService.createSpu(any(Spu.class))).thenReturn(100L);
-        Spu command = Spu.builder()
-                .name("纯棉短袖")
-                .specKeys(Collections.singletonList(SpecKey.builder()
+        CreateSpuCommandDTO command = CreateSpuCommandDTO.builder()
+                .spuName("纯棉短袖")
+                .specKeys(Collections.singletonList(SpecKeyDefinitionDTO.builder()
                         .specName("颜色")
                         .values(Collections.singletonList(
-                                SpecValue.builder().specValue("红色").build()))
+                                SpecValueDefinitionDTO.builder().specValue("红色").build()))
                         .build()))
                 .build();
 
@@ -72,12 +74,13 @@ class GoodsApplicationServiceTest {
     void createSkuPassesSelectedValueIdsAndPublishesWithGeneratedSpuContext() {
         when(productDomainService.createSku(any(Sku.class), eq(Arrays.asList(11L, 21L))))
                 .thenReturn(500L);
-        Sku command = Sku.builder()
+        CreateSkuCommandDTO command = CreateSkuCommandDTO.builder()
                 .spuId(100L)
+                .specValueIds(Arrays.asList(11L, 21L))
                 .price(9900L)
                 .build();
 
-        Long skuId = service.createSku(command, Arrays.asList(11L, 21L));
+        Long skuId = service.createSku(command);
 
         assertEquals(500L, skuId);
         verify(productDomainService).createSku(any(Sku.class), eq(Arrays.asList(11L, 21L)));
@@ -86,7 +89,7 @@ class GoodsApplicationServiceTest {
     }
 
     @Test
-    void asyncDetailReturnsInternalResultWithoutBlocking() throws Exception {
+    void detailMappingRestoresRequestContextOnAnotherThread() throws Exception {
         GoodsDomainService domain = mock(GoodsDomainService.class);
         ReflectionTestUtils.setField(service, "goodsDomainService", domain);
         CompletableFuture<GoodsDomainService.ProductDetailResult> pending = new CompletableFuture<>();
@@ -94,14 +97,15 @@ class GoodsApplicationServiceTest {
         ContextKey<String> key = ContextKey.named("goods-app-test-request");
         Spu spu = mock(Spu.class);
         when(spu.getId()).thenAnswer(invocation -> {
+            assertEquals("request-A", Context.current().get(key));
             return 100L;
         });
         var result = new GoodsDomainService.ProductDetailResult(
                 spu, null, null, Map.of(), true, 5L, List.of(), true);
 
-        CompletableFuture<GoodsDomainService.ProductDetailResult> detail;
+        CompletableFuture<com.github.chenzm77.goods.api.dto.ProductDetailDTO> detail;
         try (Scope scope = Context.current().with(key, "request-A").makeCurrent()) {
-            detail = service.queryProductDetailAsync(7L, 100L);
+            detail = service.queryProductDetailAsync(7L, ProductDetailRequestDTO.builder().spuId(100L).build());
         }
         org.junit.jupiter.api.Assertions.assertFalse(detail.isDone());
         try (var executor = Executors.newSingleThreadExecutor()) {
@@ -110,7 +114,7 @@ class GoodsApplicationServiceTest {
                 assertNull(Context.current().get(key));
             }).get(3, TimeUnit.SECONDS);
         }
-        assertEquals(100L, detail.get(3, TimeUnit.SECONDS).getSpu().getId());
+        assertEquals(100L, detail.get(3, TimeUnit.SECONDS).getSpuId());
         assertEquals(5L, detail.join().getSales());
     }
 }

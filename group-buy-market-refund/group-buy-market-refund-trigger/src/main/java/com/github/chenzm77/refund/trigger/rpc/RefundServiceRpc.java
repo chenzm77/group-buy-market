@@ -4,8 +4,9 @@ import com.github.chenzm77.refund.api.IRefundService;
 import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.service.RefundApplicationService;
 import com.github.chenzm77.refund.trigger.context.RpcUserContext;
-import jakarta.annotation.Resource;
 import org.apache.dubbo.config.annotation.DubboService;
+
+import jakarta.annotation.Resource;
 
 @DubboService(version = "1.0.0")
 public class RefundServiceRpc implements IRefundService {
@@ -18,42 +19,32 @@ public class RefundServiceRpc implements IRefundService {
     @Override
     public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
-        return RefundRpcAssembler.toApplyResponse(
-                refundApplicationService.applyForRefundOrder(request.getOrderId(), request.getReason(), userId));
+        return refundApplicationService.applyForRefundOrder(request, userId);
     }
 
     @Override
     public void approveRefund(ApproveRefundCommandDTO request) {
         request.setApproveUserId(rpcUserContext.getUserIdRequired());
-        refundApplicationService.approveRefund(request.getRefundId(), request.getApproveUserId());
+        refundApplicationService.approveRefund(request);
     }
 
     @Override
     public void rejectRefund(RejectRefundCommandDTO request) {
-        refundApplicationService.rejectRefund(request.getRefundId(), request.getRejectReason());
+        refundApplicationService.rejectRefund(request);
     }
 
     @Override
     public void shipRefundGoods(ShipRefundGoodsCommandDTO request) {
-        refundApplicationService.shipRefundGoods(
-                request.getRefundId(),
-                request.getRefundNo(),
-                request.getReturnLogisticsCompany(),
-                request.getReturnLogisticsNo(),
-                rpcUserContext.getUserIdRequired());
+        refundApplicationService.shipRefundGoods(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override
     public void executeRefund(ExecuteRefundCommandDTO request) {
-        refundApplicationService.executeRefund(request.getRefundId());
+        refundApplicationService.executeRefund(request);
     }
 
     @Override
     public RefundDTO queryRefund(QueryRefundRequestDTO request) {
-        return RefundRpcAssembler.toResponse(
-                refundApplicationService.queryRefund(
-                        request.getRefundId(),
-                        request.getRefundNo(),
-                        rpcUserContext.getUserIdRequired()));
+        return refundApplicationService.queryRefund(request, rpcUserContext.getUserIdRequired());
     }
 }

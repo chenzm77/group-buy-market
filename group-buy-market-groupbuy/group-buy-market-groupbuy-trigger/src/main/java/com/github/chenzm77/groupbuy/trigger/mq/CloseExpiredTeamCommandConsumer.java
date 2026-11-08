@@ -19,6 +19,6 @@ public class CloseExpiredTeamCommandConsumer implements RocketMQListener<CloseEx
 
     @Override
     public void onMessage(CloseExpiredTeamCommandMessage message) {
-        groupBuyApplicationService.closeTimeoutTeam(message.getTeamId(), message.getExpectedExpireAt());
+        groupBuyApplicationService.closeTimeoutTeam(message);
     }
 }

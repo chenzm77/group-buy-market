@@ -42,7 +42,7 @@ public class OrderServiceRpc implements IOrderService {
             Long userId = rpcUserContext.getUserIdRequired();
             // 在进入 TCC 前做准入判断；拒绝不会创建流程记录，也不会预占任何资源。
             entry = SphU.entry(CREATE_ORDER_RESOURCE, EntryType.IN);
-            return OrderRpcAssembler.toCreateResponse(orderApplicationService.createOrder(OrderRpcAssembler.toCreateCommand(request), userId));
+            return orderApplicationService.createOrder(request, userId);
         } catch (BlockException e) {
             throw new AppException(
                     ResponseCode.ORDER_CREATION_RATE_LIMITED.getCode(),
@@ -61,18 +61,17 @@ public class OrderServiceRpc implements IOrderService {
 
     @Override
     public OrderDTO queryOrder(QueryOrderRequestDTO request) {
-        return OrderRpcAssembler.toOrderDTOWithItems(
-                orderApplicationService.queryOrder(request.getOrderId(), rpcUserContext.getUserIdRequired()));
+        return orderApplicationService.queryOrder(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override
     public void cancelOrder(CancelOrderCommandDTO request) {
-        orderApplicationService.cancelOrder(request.getOrderId(), rpcUserContext.getUserIdRequired());
+        orderApplicationService.cancelOrder(request, rpcUserContext.getUserIdRequired());
     }
 
     @Override
     public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
-        // 只读创建决策；未找到流程时由 RPC 适配器返回 found=false，不改变租约。
-        return OrderRpcAssembler.toDecision(orderId, orderApplicationService.queryOrderCreationDecision(orderId));
+        // M6：接入 OrderCreationProcessRepository 真实查询；当前返回 found=false（不改变租约）
+        return orderApplicationService.queryOrderCreationDecision(orderId);
     }
 }

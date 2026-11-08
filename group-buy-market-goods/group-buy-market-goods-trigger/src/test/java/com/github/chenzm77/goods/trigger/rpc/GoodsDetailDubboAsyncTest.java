@@ -11,6 +11,11 @@ import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.dubbo.config.ApplicationConfig;
 import org.apache.dubbo.config.ProtocolConfig;
 import org.apache.dubbo.config.ReferenceConfig;
@@ -26,12 +31,6 @@ import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -45,7 +44,7 @@ class GoodsDetailDubboAsyncTest {
         ReflectionTestUtils.setField(rpc, "goodsApplicationService", application);
         ReflectionTestUtils.setField(rpc, "rpcUserContext", new RpcUserContext());
         AtomicReference<PendingQuery> nextQuery = new AtomicReference<>();
-        when(application.queryProductDetailAsync(nullable(Long.class), eq(100L))).thenAnswer(invocation -> {
+        when(application.queryProductDetailAsync(nullable(Long.class), eq(ProductDetailRequestDTO.builder().spuId(100L).build()))).thenAnswer(invocation -> {
             PendingQuery query = nextQuery.get();
             query.serverSpan.set(Span.current());
             query.received.countDown();
@@ -141,7 +140,7 @@ class GoodsDetailDubboAsyncTest {
 
             // 同一个 Dubbo Service 的其他同步方法仍按原方式执行和结束追踪。
             AtomicReference<Span> synchronousSpan = new AtomicReference<>();
-            when(application.createSpu(any(com.github.chenzm77.goods.domain.product.model.aggregate.Spu.class))).thenAnswer(invocation -> {
+            when(application.createSpu(any(CreateSpuCommandDTO.class))).thenAnswer(invocation -> {
                 synchronousSpan.set(Span.current());
                 return 101L;
             });

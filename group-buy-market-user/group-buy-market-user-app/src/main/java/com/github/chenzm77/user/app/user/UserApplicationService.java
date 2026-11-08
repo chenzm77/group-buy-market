@@ -1,15 +1,17 @@
 package com.github.chenzm77.user.app.user;
 
+import com.github.chenzm77.user.api.dto.*;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IAddressService;
 import com.github.chenzm77.user.domain.user.service.IUserService;
-import org.springframework.stereotype.Service;
-
 import jakarta.annotation.Resource;
 import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 
+/** 用户用例入口：接收 RPC DTO，调用领域服务，并组装公开或内部响应。 */
 @Service
 public class UserApplicationService {
 
@@ -22,51 +24,89 @@ public class UserApplicationService {
     @Resource
     private UserProfileProperties userProfileProperties;
 
-    public UserEntity getProfile(Long userId) {
-        return userService.getProfile(userId);
+    public UserProfileResponseDTO getProfile(Long userId) {
+        return toUserProfileDTO(userService.getProfile(userId));
     }
 
-    public UserEntity queryUserById(Long userId) {
-        return userService.queryUserById(userId);
+    public UserResponseDTO queryUserById(Long userId) {
+        return toUserDTO(userService.queryUserById(userId));
     }
 
-    public UserEntity queryUserByPublicId(String publicUserId) {
-        return userService.queryUserByPublicId(publicUserId);
+    public UserResponseDTO queryUserByPublicId(String publicUserId) {
+        return toUserDTO(userService.queryUserByPublicId(publicUserId));
     }
 
-    public UserEntity queryUserByPhone(String phone) {
-        return userService.queryUserByPhone(phone);
+    public UserResponseDTO queryUserByPhone(String phone) {
+        UserEntity user = userService.queryUserByPhone(phone);
+        return user == null ? null : toUserDTO(user);
     }
 
-    public UserEntity createUserByPhone(String phone) {
-        return userService.createUserByPhone(phone, userProfileProperties.getDefaultAvatarUrl());
+    public UserResponseDTO createUserByPhone(String phone) {
+        return toUserDTO(userService.createUserByPhone(phone, userProfileProperties.getDefaultAvatarUrl()));
     }
 
-    public void updateProfile(Long userId, String nickname, String avatar) {
-        userService.updateProfile(userId, nickname, avatar);
+    public void updateProfile(Long userId, UpdateProfileRequestDTO request) {
+        userService.updateProfile(userId, request.getNickname(), request.getAvatar());
     }
 
-    public List<AddressEntity> listAddresses(Long userId) {
-        return addressService.listAddresses(userId);
+    public List<AddressResponseDTO> listAddresses(Long userId) {
+        return addressService.listAddresses(userId).stream().map(this::toAddressDTO).collect(Collectors.toList());
     }
 
-    public AddressEntity addAddress(Long userId, AddressEntity entity) {
-        return addressService.addAddress(userId, entity);
+    public AddressResponseDTO addAddress(Long userId, AddAddressRequestDTO request) {
+        AddressEntity entity = new AddressEntity();
+        entity.setReceiverName(request.getReceiverName());
+        entity.setReceiverPhone(request.getReceiverPhone());
+        entity.setProvince(request.getProvince());
+        entity.setCity(request.getCity());
+        entity.setDistrict(request.getDistrict());
+        entity.setDetailAddress(request.getDetailAddress());
+        return toAddressDTO(addressService.addAddress(userId, entity));
     }
 
-    public void updateAddress(Long userId, Long addressId, AddressEntity entity) {
-        addressService.updateAddress(userId, addressId, entity);
+    public void updateAddress(Long userId, UpdateAddressRequestDTO request) {
+        AddressEntity entity = new AddressEntity();
+        entity.setReceiverName(request.getReceiverName());
+        entity.setReceiverPhone(request.getReceiverPhone());
+        entity.setProvince(request.getProvince());
+        entity.setCity(request.getCity());
+        entity.setDistrict(request.getDistrict());
+        entity.setDetailAddress(request.getDetailAddress());
+        addressService.updateAddress(userId, request.getAddressId(), entity);
     }
 
-    public void deleteAddress(Long userId, Long addressId) {
-        addressService.deleteAddress(userId, addressId);
+    public void deleteAddress(Long userId, AddressIdRequestDTO request) {
+        addressService.deleteAddress(userId, request.getAddressId());
     }
 
-    public void setDefaultAddress(Long userId, Long addressId) {
-        addressService.setDefaultAddress(userId, addressId);
+    public void setDefaultAddress(Long userId, AddressIdRequestDTO request) {
+        addressService.setDefaultAddress(userId, request.getAddressId());
     }
 
-    public List<UserEntity> batchQueryUsers(List<Long> userIds) {
-        return userService.batchQueryUsers(userIds);
+    public List<UserResponseDTO> batchQueryUsers(List<Long> userIds) {
+        return userService.batchQueryUsers(userIds).stream().map(this::toUserDTO).collect(Collectors.toList());
+    }
+
+    private UserProfileResponseDTO toUserProfileDTO(UserEntity user) {
+        return UserProfileResponseDTO.builder()
+                .publicUserId(user.getPublicUserId()).phone(user.getPhone())
+                .nickname(user.getNickname()).avatar(user.getAvatar())
+                .role(user.getRole()).status(user.getStatus()).build();
+    }
+
+    private UserResponseDTO toUserDTO(UserEntity user) {
+        return UserResponseDTO.builder()
+                .id(user.getId()).publicUserId(user.getPublicUserId()).phone(user.getPhone())
+                .nickname(user.getNickname()).avatar(user.getAvatar())
+                .role(user.getRole()).status(user.getStatus()).build();
+    }
+
+    private AddressResponseDTO toAddressDTO(AddressEntity a) {
+        return AddressResponseDTO.builder()
+                .id(a.getId())
+                .receiverName(a.getReceiverName()).receiverPhone(a.getReceiverPhone())
+                .province(a.getProvince()).city(a.getCity())
+                .district(a.getDistrict()).detailAddress(a.getDetailAddress())
+                .isDefault(a.getIsDefault()).build();
     }
 }

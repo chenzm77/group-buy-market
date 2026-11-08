@@ -19,6 +19,6 @@ public class CancelGroupMemberCommandConsumer implements RocketMQListener<Cancel
 
     @Override
     public void onMessage(CancelGroupMemberCommandMessage message) {
-        groupBuyApplicationService.cancelMember(message.getOrderId());
+        groupBuyApplicationService.cancelMember(message);
     }
 }

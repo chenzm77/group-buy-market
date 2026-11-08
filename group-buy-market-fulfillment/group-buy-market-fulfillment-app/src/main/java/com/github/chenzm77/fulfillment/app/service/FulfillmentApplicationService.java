@@ -1,7 +1,9 @@
 package com.github.chenzm77.fulfillment.app.service;
 
+import com.github.chenzm77.fulfillment.api.dto.*;
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.CreateFulfillmentCommandMessage;
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.ReceiveFulfillmentCommandMessage;
+import com.github.chenzm77.fulfillment.app.integration.inbound.command.RefundFulfillmentCommandMessage;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentArrivedEvent;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;
@@ -28,9 +30,9 @@ public class FulfillmentApplicationService {
 
     /** 管理员发货，成功后发布 FulfillmentShipped（精确 Tag，order 按 Tag 订阅） */
     @Transactional
-    public void shipFulfillment(Long orderId, String logisticsCompany, String logisticsNo) {
+    public void shipFulfillment(ShipFulfillmentCommandDTO request) {
         FulfillmentOrder order = fulfillmentDomainService.ship(
-                orderId, logisticsCompany, logisticsNo);
+                request.getOrderId(), request.getLogisticsCompany(), request.getLogisticsNo());
         integrationMessagePublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_SHIPPED,
                 new FulfillmentShippedEvent(order.getOrderId(),
                         order.getLogisticsCompany(), order.getLogisticsNo()),
@@ -39,8 +41,8 @@ public class FulfillmentApplicationService {
 
     /** 管理员确认到货，成功后发布 FulfillmentArrived（精确 Tag，order 按 Tag 订阅） */
     @Transactional
-    public void arriveFulfillment(Long orderId) {
-        FulfillmentOrder order = fulfillmentDomainService.arrive(orderId);
+    public void arriveFulfillment(ArriveFulfillmentCommandDTO request) {
+        FulfillmentOrder order = fulfillmentDomainService.arrive(request.getOrderId());
         integrationMessagePublisher.publish(Constants.MqTopic.FULFILLMENT_EVENT, Constants.MqTag.FULFILLMENT_ARRIVED,
                 new FulfillmentArrivedEvent(order.getOrderId()),
                     String.valueOf(order.getOrderId()), "FulfillmentArrived:" + order.getOrderId(), String.valueOf(order.getOrderId()));
@@ -52,20 +54,25 @@ public class FulfillmentApplicationService {
         fulfillmentDomainService.receive(command.getOrderId());
     }
 
+
     /** @deprecated RPC 保留但标记废弃 */
     @Deprecated
     @Transactional
-    public void receiveFulfillmentLegacy(Long orderId) {
-        fulfillmentDomainService.receive(orderId);
+    public void receiveFulfillmentLegacy(ReceiveFulfillmentCommandDTO request) {
+        fulfillmentDomainService.receive(request.getOrderId());
     }
 
     @Transactional
-    public void refundFulfillment(Long orderId) {
-        fulfillmentDomainService.refund(orderId);
+    public void refundFulfillment(RefundFulfillmentCommandMessage request) {
+        fulfillmentDomainService.refund(request.getOrderId());
     }
 
-    public FulfillmentOrder queryFulfillment(Long orderId) {
-        FulfillmentOrder order = fulfillmentDomainService.get(orderId);
-        return order;
+    public FulfillmentDTO queryFulfillment(QueryFulfillmentRequestDTO request) {
+        FulfillmentOrder order = fulfillmentDomainService.get(request.getOrderId());
+        return FulfillmentDTO.builder().id(order.getId()).orderId(order.getOrderId()).userId(order.getUserId())
+                .addressSnapshot(order.getAddressSnapshot()).status(order.getStatus())
+                .logisticsCompany(order.getLogisticsCompany()).logisticsNo(order.getLogisticsNo())
+                .shipTime(order.getShipTime()).receiveTime(order.getReceiveTime())
+                .createTime(order.getCreateTime()).updateTime(order.getUpdateTime()).build();
     }
 }

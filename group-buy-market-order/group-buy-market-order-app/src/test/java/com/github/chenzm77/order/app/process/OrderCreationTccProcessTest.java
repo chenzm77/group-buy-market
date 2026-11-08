@@ -1,11 +1,9 @@
 package com.github.chenzm77.order.app.process;
 
 import com.alibaba.fastjson.JSON;
-import com.github.chenzm77.common.enums.ErrorCategory;
-import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
-import com.github.chenzm77.order.app.model.command.CreateOrderItem;
-import com.github.chenzm77.order.app.model.result.CreateOrderResult;
+import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
@@ -14,11 +12,14 @@ import com.github.chenzm77.order.app.strategy.NormalOrderCreationStrategy;
 import com.github.chenzm77.order.domain.acl.InventoryProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.pricing.PriceQuote;
 import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.enums.ErrorCategory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,7 +77,7 @@ class OrderCreationTccProcessTest {
 
     @Test
     void happyPath_commitsOnlyAfterValidatedTryResult() {
-        CreateOrderResult response = process.createOrder(normalRequest(null), 7L);
+        CreateOrderResponseDTO response = process.createOrder(normalRequest(null), 7L);
 
         assertEquals(Long.valueOf(9001L), response.getOrderId());
         assertEquals(Constants.OrderStatus.CREATED, response.getStatus());
@@ -194,12 +196,12 @@ class OrderCreationTccProcessTest {
                 anyString(), any(), any(), anyLong());
     }
 
-    private CreateOrderCommand normalRequest(Long couponId) {
-        return CreateOrderCommand.builder()
+    private CreateOrderCommandDTO normalRequest(Long couponId) {
+        return CreateOrderCommandDTO.builder()
                 .requestId("request-1").spuId(100L).addressId(10L)
                 .orderType(Constants.OrderType.NORMAL).userCouponId(couponId)
                 .items(Collections.singletonList(
-                        CreateOrderItem.builder().skuId(201L).quantity(1).build()))
+                        CreateOrderItemDTO.builder().skuId(201L).quantity(1).build()))
                 .build();
     }
 

@@ -1,5 +1,9 @@
 package com.github.chenzm77.groupbuy.app.service;
 
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatResponseDTO;
+import com.github.chenzm77.groupbuy.app.integration.inbound.event.OrderCreationAbortedEventMessage;
+import com.github.chenzm77.groupbuy.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
 import com.github.chenzm77.groupbuy.domain.ranking.repository.TeamRankingRepository;
@@ -20,7 +24,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * GroupBuyApplicationService 薄门面测试：验证领域命令/结果委托与集成消息发送。
+ * GroupBuyApplicationService 薄门面测试：验证 DTO→Command、Result→ResponseDTO 转换与集成消息发送。
  * TCC 跨聚合编排由 GroupBuyDomainServiceImplTest 守护，此处不重复验编排。
  */
 class GroupBuyApplicationServiceTccTest {
@@ -42,13 +46,13 @@ class GroupBuyApplicationServiceTccTest {
     }
 
     @Test
-    void tryReserveDelegatesDomainCommandAndResult() {
+    void tryReserveConvertsDtoToCommandAndResultToResponse() {
         when(domainService.tryReserveGroupSeat(any(TryReserveCommand.class)))
                 .thenReturn(TryReserveResult.builder().orderId(11L).teamId(41L)
                         .teamMemberId(51L).role(Constants.MemberRole.LEADER)
                         .status(Constants.ReservationStatus.TRIED).build());
 
-        TryReserveResult result = service.tryReserveGroupSeat(openRequest());
+        TryReserveGroupSeatResponseDTO result = service.tryReserveGroupSeat(openRequest());
 
         ArgumentCaptor<TryReserveCommand> captor = ArgumentCaptor.forClass(TryReserveCommand.class);
         verify(domainService).tryReserveGroupSeat(captor.capture());
@@ -76,7 +80,7 @@ class GroupBuyApplicationServiceTccTest {
                 .team(team).member(member).groupAction(Constants.GroupAction.OPEN_TEAM)
                 .expireAtEpochSecond(expireAt).build());
 
-        service.confirmOrderCreation(11L);
+        service.confirmOrderCreation(OrderCreationCommittedEventMessage.builder().orderId(11L).build());
 
         verify(activityStats).initIfAbsent(71L, 61L);
         verify(activityStats).increaseActiveTeam(71L);
@@ -97,7 +101,7 @@ class GroupBuyApplicationServiceTccTest {
                 .team(team).member(member).groupAction(Constants.GroupAction.JOIN_TEAM)
                 .expireAtEpochSecond(null).build());
 
-        service.confirmOrderCreation(11L);
+        service.confirmOrderCreation(OrderCreationCommittedEventMessage.builder().orderId(11L).build());
 
         verify(activityStats).increaseJoinedMember(71L);
         verifyNoInteractions(ranking, publisher);
@@ -107,20 +111,20 @@ class GroupBuyApplicationServiceTccTest {
     void duplicateConfirmIsNoOpAndPublishesNothing() {
         when(domainService.confirmOrderCreation(11L)).thenReturn(null);
 
-        service.confirmOrderCreation(11L);
+        service.confirmOrderCreation(OrderCreationCommittedEventMessage.builder().orderId(11L).build());
 
         verifyNoInteractions(publisher, activityStats, ranking);
     }
 
     @Test
     void cancelDelegatesToDomainService() {
-        service.cancelOrderCreation(11L);
+        service.cancelOrderCreation(OrderCreationAbortedEventMessage.builder().orderId(11L).build());
         verify(domainService).cancelOrderCreation(11L);
         verifyNoInteractions(publisher);
     }
 
-    private TryReserveCommand openRequest() {
-        return TryReserveCommand.builder().orderId(11L).userId(21L).spuId(61L)
+    private TryReserveGroupSeatRequestDTO openRequest() {
+        return TryReserveGroupSeatRequestDTO.builder().orderId(11L).userId(21L).spuId(61L)
                 .activityId(71L).groupAction(Constants.GroupAction.OPEN_TEAM)
                 .targetCount(3).expireSeconds(900L).build();
     }

@@ -23,6 +23,6 @@ public class RefundFulfillmentCommandConsumer implements RocketMQListener<Refund
 
     @Override
     public void onMessage(RefundFulfillmentCommandMessage message) {
-        fulfillmentApplicationService.refundFulfillment(message.getOrderId());
+        fulfillmentApplicationService.refundFulfillment(message);
     }
 }

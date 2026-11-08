@@ -1,16 +1,15 @@
 package com.github.chenzm77.user.trigger.rpc;
 
-import com.github.chenzm77.user.api.dto.AddressIdRequestDTO;
 import com.github.chenzm77.user.api.IUserService;
+import com.github.chenzm77.user.api.dto.AddressIdRequestDTO;
 import com.github.chenzm77.user.api.dto.UpdateAddressRequestDTO;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
-import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -29,10 +28,10 @@ class UserGatewayAddressTest {
 
     @Test
     void singleDtoAddressUpdateDelegatesWithTrustedIdentityAndAddressId() {
-        rpc.updateAddress(UpdateAddressRequestDTO.builder().addressId(7L).receiverName("张三").build());
-        ArgumentCaptor<AddressEntity> address = ArgumentCaptor.forClass(AddressEntity.class);
-        verify(app).updateAddress(eq(10L), eq(7L), address.capture());
-        assertEquals("张三", address.getValue().getReceiverName());
+        UpdateAddressRequestDTO request = UpdateAddressRequestDTO.builder()
+                .addressId(7L).receiverName("张三").build();
+        rpc.updateAddress(request);
+        verify(app).updateAddress(eq(10L), same(request));
     }
 
     @Test
@@ -40,8 +39,8 @@ class UserGatewayAddressTest {
         AddressIdRequestDTO request = AddressIdRequestDTO.builder().addressId(7L).build();
         rpc.deleteAddress(request);
         rpc.setDefaultAddress(request);
-        verify(app).deleteAddress(10L, 7L);
-        verify(app).setDefaultAddress(10L, 7L);
+        verify(app).deleteAddress(10L, request);
+        verify(app).setDefaultAddress(10L, request);
     }
 
     @Test

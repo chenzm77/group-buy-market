@@ -1,8 +1,11 @@
 package com.github.chenzm77.marketing.app.service;
 
+import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.integration.inbound.command.ReleaseCouponCommandMessage;
 import com.github.chenzm77.marketing.app.integration.inbound.command.RestoreCouponCommandMessage;
 import com.github.chenzm77.marketing.app.integration.inbound.command.UseCouponCommandMessage;
+import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationAbortedEventMessage;
+import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
 import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCoupon;
@@ -11,16 +14,16 @@ import com.github.chenzm77.marketing.domain.service.model.CouponPriceResult;
 import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservationCommand;
 import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservationResult;
 import com.github.chenzm77.marketing.domain.service.model.SpuPriceContext;
+import com.github.chenzm77.marketing.types.common.Constants;
 import jakarta.annotation.Resource;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Marketing 用例入口：负责事务边界、集成消息用例和调用领域服务；RPC 契约转换留在入口层。
+ * Marketing 用例入口：接收 RPC DTO 或 MQ Message，负责事务、领域调用与响应组装。
  * OrderCoupon + UserCoupon 的本地跨聚合规则由 MarketingDomainService 负责。
  */
 @Service
@@ -29,44 +32,79 @@ public class MarketingApplicationService {
     @Resource
     private MarketingDomainService marketingDomainService;
 
-    public List<UserCoupon> queryAvailableCoupons(Long userId, Long spuId) {
+    public List<AvailableCouponDTO> queryAvailableCoupons(Long userId, Long spuId) {
         List<UserCoupon> coupons = marketingDomainService.findAvailableCoupons(userId, spuId);
         if (coupons == null) return Collections.emptyList();
-        return coupons.stream().filter(UserCoupon::isAvailable).collect(Collectors.toList());
+        return coupons.stream().filter(UserCoupon::isAvailable)
+                .map(c -> AvailableCouponDTO.builder()
+                        .userCouponId(c.getUserCouponId()).templateId(c.getTemplateId())
+                        .spuId(c.getSpuId()).discountAmount(c.getDiscountAmountSnapshot())
+                        .validUntil(c.getValidUntil()).build())
+                .collect(Collectors.toList());
     }
 
-    public List<CouponPriceResult> batchQueryBestCouponPrice(Long userId,
-                                                                List<SpuPriceContext> contexts) {
+    public List<CouponPriceResultDTO> batchQueryBestCouponPrice(Long userId,
+                                                                List<SpuPriceContextDTO> contexts) {
         if (contexts == null || contexts.isEmpty()) return Collections.emptyList();
-        return marketingDomainService.batchQueryBestCouponPrice(userId, contexts);
+        List<SpuPriceContext> domainContexts = contexts.stream()
+                .map(c -> SpuPriceContext.builder().spuId(c.getSpuId())
+                        .normalMinPrice(c.getNormalMinPrice()).groupMinPrice(c.getGroupMinPrice()).build())
+                .collect(Collectors.toList());
+        return marketingDomainService.batchQueryBestCouponPrice(userId, domainContexts).stream()
+                .map(this::toPriceResultDTO).collect(Collectors.toList());
     }
 
-    public Long previewCoupon(Long userId, Long userCouponId, Long spuId, Long baseAmount) {
-        Long discount = marketingDomainService.previewCoupon(userId,
-                userCouponId, spuId, baseAmount);
-        return discount;
+    public CouponPreviewDTO previewCoupon(PreviewCouponRequestDTO request) {
+        Long discount = marketingDomainService.previewCoupon(request.getUserId(),
+                request.getUserCouponId(), request.getSpuId(), request.getBaseAmount());
+        return CouponPreviewDTO.builder().userCouponId(request.getUserCouponId())
+                .spuId(request.getSpuId()).discountAmount(discount).available(true).build();
     }
 
     @Transactional
-    public DrawRecord draw(String requestId, Long userId, Long lotteryActivityId) {
+    public DrawResponseDTO draw(DrawRequestDTO request) {
         DrawRecord record = marketingDomainService.draw(
-                requestId, userId, lotteryActivityId);
-        return record;
+                request.getRequestId(), request.getUserId(), request.getLotteryActivityId());
+        return DrawResponseDTO.builder().drawId(record.getDrawId()).result(record.getResult())
+                .prizeId(record.getPrizeId())
+                .prizeType(Constants.DrawResult.HIT.equals(record.getResult())
+                        ? Constants.LotteryPrizeType.COUPON : Constants.LotteryPrizeType.NONE)
+                .userCouponId(record.getUserCouponId()).build();
     }
 
     @Transactional
-    public OrderCouponReservationResult tryReserveOrderCoupon(OrderCouponReservationCommand command) {
-        return marketingDomainService.tryReserveOrderCoupon(command);
+    public TryReserveOrderCouponResponseDTO tryReserveOrderCoupon(TryReserveOrderCouponRequestDTO request) {
+        OrderCouponReservationResult result = marketingDomainService.tryReserveOrderCoupon(
+                OrderCouponReservationCommand.builder().orderId(request.getOrderId())
+                        .userId(request.getUserId()).userCouponId(request.getUserCouponId())
+                        .spuId(request.getSpuId()).baseAmount(request.getBaseAmount())
+                        .expectedDiscountAmount(request.getExpectedDiscountAmount()).build());
+        return TryReserveOrderCouponResponseDTO.builder().orderId(result.getOrderId())
+                .userCouponId(result.getUserCouponId()).discountAmount(result.getDiscountAmount())
+                .status(result.getStatus()).build();
     }
 
-    public OrderCoupon queryOrderCouponReservation(Long orderId) {
+    public CouponReservationDTO queryOrderCouponReservation(Long orderId) {
         OrderCoupon branch = marketingDomainService.queryOrderCouponReservation(orderId);
-        return branch;
+        if (branch == null) return null;
+        return CouponReservationDTO.builder().requestId(null).userCouponId(branch.getUserCouponId())
+                .orderId(branch.getOrderId()).spuId(branch.getSpuId())
+                .discountAmount(branch.getDiscountAmountSnapshot()).status(branch.getStatus()).build();
+    }
+
+    @Transactional
+    public void confirmOrderCreation(OrderCreationCommittedEventMessage message) {
+        marketingDomainService.confirmOrderCreation(message.getOrderId());
     }
 
     @Transactional
     public void confirmOrderCreation(Long orderId) {
         marketingDomainService.confirmOrderCreation(orderId);
+    }
+
+    @Transactional
+    public void cancelOrderCreation(OrderCreationAbortedEventMessage message) {
+        marketingDomainService.cancelOrderCreation(message.getOrderId());
     }
 
     @Transactional
@@ -103,5 +141,12 @@ public class MarketingApplicationService {
     public void handleRestoreCoupon(RestoreCouponCommandMessage command) {
         marketingDomainService.restoreOrderCoupon(
                 command.getRefundId(), command.getOrderId(), command.getReason());
+    }
+
+    private CouponPriceResultDTO toPriceResultDTO(CouponPriceResult result) {
+        return CouponPriceResultDTO.builder().spuId(result.getSpuId())
+                .couponAvailable(result.getCouponAvailable()).userCouponId(result.getUserCouponId())
+                .discountAmount(result.getDiscountAmount()).normalCouponPrice(result.getNormalCouponPrice())
+                .groupCouponPrice(result.getGroupCouponPrice()).build();
     }
 }

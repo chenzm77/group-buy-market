@@ -1,14 +1,13 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.app.integration.inbound.event.RefundRejectedEventMessage;
+import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.types.common.Constants;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /** v2.1：refund.event.topic:RefundRejected → RECEIVED/REFUND_APPLYING→REFUND_REJECTED（单调退款投影，不倒退） */
 @Slf4j
@@ -26,6 +25,6 @@ public class RefundRejectedEventConsumer implements RocketMQListener<RefundRejec
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("RefundRejected 缺少必填 orderId");
         }
-        orderApplicationService.markRefundRejected(m.getOrderId());
+        orderApplicationService.markRefundRejected(m);
     }
 }

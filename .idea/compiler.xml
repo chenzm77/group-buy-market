@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="group-buy-market-goods-api" />
+        <module name="group-buy-market-marketing-app" />
+        <module name="group-buy-market-auth-api" />
+        <module name="group-buy-market-common" />
+        <module name="group-buy-market-goods-app" />
+        <module name="group-buy-market-order-app" />
+        <module name="group-buy-market-marketing-api" />
+        <module name="group-buy-market-auth-app" />
+        <module name="group-buy-market-payment-types" />
+        <module name="group-buy-market-marketing-types" />
+        <module name="group-buy-market-media-infrastructure" />
+        <module name="group-buy-market-payment-trigger" />
+        <module name="group-buy-market-search-domain" />
+        <module name="group-buy-market-auth-types" />
+        <module name="group-buy-market-user-infrastructure" />
+        <module name="group-buy-market-marketing-trigger" />
+        <module name="group-buy-market-inventory-domain" />
+        <module name="group-buy-market-auth-trigger" />
+        <module name="group-buy-market-fulfillment-infrastructure" />
+        <module name="group-buy-market-groupbuy-infrastructure" />
+        <module name="group-buy-market-search-types" />
+        <module name="group-buy-market-auth-infrastructure" />
+        <module name="group-buy-market-payment-domain" />
+        <module name="group-buy-market-groupbuy-api" />
+        <module name="group-buy-market-marketing-domain" />
+        <module name="group-buy-market-refund-domain" />
+        <module name="group-buy-market-goods-trigger" />
+        <module name="group-buy-market-groupbuy-app" />
+        <module name="group-buy-market-goods-domain" />
+        <module name="group-buy-market-payment-app" />
+        <module name="group-buy-market-refund-types" />
+        <module name="group-buy-market-groupbuy-types" />
+        <module name="group-buy-market-fulfillment-types" />
+        <module name="group-buy-market-search-app" />
+        <module name="group-buy-market-media-types" />
+        <module name="group-buy-market-payment-api" />
+        <module name="group-buy-market-user-types" />
+        <module name="group-buy-market-search-api" />
+        <module name="group-buy-market-fulfillment-trigger" />
+        <module name="group-buy-market-inventory-api" />
+        <module name="group-buy-market-marketing-infrastructure" />
+        <module name="group-buy-market-order-domain" />
+        <module name="group-buy-market-refund-trigger" />
+        <module name="group-buy-market-fulfillment-domain" />
+        <module name="group-buy-market-refund-infrastructure" />
+        <module name="group-buy-market-fulfillment-app" />
+        <module name="group-buy-market-media-trigger" />
+        <module name="group-buy-market-user-domain" />
+        <module name="group-buy-market-fulfillment-api" />
+        <module name="group-buy-market-order-infrastructure" />
+        <module name="group-buy-market-order-types" />
+        <module name="group-buy-market-user-trigger" />
+        <module name="group-buy-market-payment-infrastructure" />
+        <module name="group-buy-market-inventory-app" />
+        <module name="group-buy-market-inventory-infrastructure" />
+        <module name="group-buy-market-inventory-types" />
+        <module name="group-buy-market-groupbuy-domain" />
+        <module name="group-buy-market-refund-app" />
+        <module name="group-buy-market-user-api" />
+        <module name="group-buy-market-groupbuy-trigger" />
+        <module name="group-buy-market-goods-types" />
+        <module name="group-buy-market-media-app" />
+        <module name="group-buy-market-refund-api" />
+        <module name="group-buy-market-gateway-support" />
+        <module name="group-buy-market-user-app" />
+        <module name="group-buy-market-media-api" />
+        <module name="group-buy-market-order-api" />
+        <module name="group-buy-market-search-infrastructure" />
+        <module name="group-buy-market-media-domain" />
+        <module name="group-buy-market-search-trigger" />
+        <module name="group-buy-market-order-trigger" />
+        <module name="group-buy-market-goods-infrastructure" />
+        <module name="group-buy-market-inventory-trigger" />
+        <module name="group-buy-market-auth-domain" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="group-buy-market-auth-api" options="-parameters" />
+      <module name="group-buy-market-auth-app" options="-parameters" />
+      <module name="group-buy-market-auth-domain" options="-parameters" />
+      <module name="group-buy-market-auth-infrastructure" options="-parameters" />
+      <module name="group-buy-market-auth-trigger" options="-parameters" />
+      <module name="group-buy-market-auth-types" options="-parameters" />
+      <module name="group-buy-market-common" options="-parameters" />
+      <module name="group-buy-market-fulfillment-api" options="-parameters" />
+      <module name="group-buy-market-fulfillment-app" options="-parameters" />
+      <module name="group-buy-market-fulfillment-domain" options="-parameters" />
+      <module name="group-buy-market-fulfillment-infrastructure" options="-parameters" />
+      <module name="group-buy-market-fulfillment-trigger" options="-parameters" />
+      <module name="group-buy-market-fulfillment-types" options="-parameters" />
+      <module name="group-buy-market-gateway-support" options="-parameters" />
+      <module name="group-buy-market-goods-api" options="-parameters" />
+      <module name="group-buy-market-goods-app" options="-parameters" />
+      <module name="group-buy-market-goods-domain" options="-parameters" />
+      <module name="group-buy-market-goods-infrastructure" options="-parameters" />
+      <module name="group-buy-market-goods-trigger" options="-parameters" />
+      <module name="group-buy-market-goods-types" options="-parameters" />
+      <module name="group-buy-market-groupbuy-api" options="-parameters" />
+      <module name="group-buy-market-groupbuy-app" options="-parameters" />
+      <module name="group-buy-market-groupbuy-domain" options="-parameters" />
+      <module name="group-buy-market-groupbuy-infrastructure" options="-parameters" />
+      <module name="group-buy-market-groupbuy-trigger" options="-parameters" />
+      <module name="group-buy-market-groupbuy-types" options="-parameters" />
+      <module name="group-buy-market-inventory-api" options="-parameters" />
+      <module name="group-buy-market-inventory-app" options="-parameters" />
+      <module name="group-buy-market-inventory-domain" options="-parameters" />
+      <module name="group-buy-market-inventory-infrastructure" options="-parameters" />
+      <module name="group-buy-market-inventory-trigger" options="-parameters" />
+      <module name="group-buy-market-inventory-types" options="-parameters" />
+      <module name="group-buy-market-marketing-api" options="-parameters" />
+      <module name="group-buy-market-marketing-app" options="-parameters" />
+      <module name="group-buy-market-marketing-domain" options="-parameters" />
+      <module name="group-buy-market-marketing-infrastructure" options="-parameters" />
+      <module name="group-buy-market-marketing-trigger" options="-parameters" />
+      <module name="group-buy-market-marketing-types" options="-parameters" />
+      <module name="group-buy-market-media-api" options="-parameters" />
+      <module name="group-buy-market-media-app" options="-parameters" />
+      <module name="group-buy-market-media-domain" options="-parameters" />
+      <module name="group-buy-market-media-infrastructure" options="-parameters" />
+      <module name="group-buy-market-media-trigger" options="-parameters" />
+      <module name="group-buy-market-media-types" options="-parameters" />
+      <module name="group-buy-market-order-api" options="-parameters" />
+      <module name="group-buy-market-order-app" options="-parameters" />
+      <module name="group-buy-market-order-domain" options="-parameters" />
+      <module name="group-buy-market-order-infrastructure" options="-parameters" />
+      <module name="group-buy-market-order-trigger" options="-parameters" />
+      <module name="group-buy-market-order-types" options="-parameters" />
+      <module name="group-buy-market-payment-api" options="-parameters" />
+      <module name="group-buy-market-payment-app" options="-parameters" />
+      <module name="group-buy-market-payment-domain" options="-parameters" />
+      <module name="group-buy-market-payment-infrastructure" options="-parameters" />
+      <module name="group-buy-market-payment-trigger" options="-parameters" />
+      <module name="group-buy-market-payment-types" options="-parameters" />
+      <module name="group-buy-market-refund-api" options="-parameters" />
+      <module name="group-buy-market-refund-app" options="-parameters" />
+      <module name="group-buy-market-refund-domain" options="-parameters" />
+      <module name="group-buy-market-refund-infrastructure" options="-parameters" />
+      <module name="group-buy-market-refund-trigger" options="-parameters" />
+      <module name="group-buy-market-refund-types" options="-parameters" />
+      <module name="group-buy-market-search-api" options="-parameters" />
+      <module name="group-buy-market-search-app" options="-parameters" />
+      <module name="group-buy-market-search-domain" options="-parameters" />
+      <module name="group-buy-market-search-infrastructure" options="-parameters" />
+      <module name="group-buy-market-search-trigger" options="-parameters" />
+      <module name="group-buy-market-search-types" options="-parameters" />
+      <module name="group-buy-market-user-api" options="-parameters" />
+      <module name="group-buy-market-user-app" options="-parameters" />
+      <module name="group-buy-market-user-domain" options="-parameters" />
+      <module name="group-buy-market-user-infrastructure" options="-parameters" />
+      <module name="group-buy-market-user-trigger" options="-parameters" />
+      <module name="group-buy-market-user-types" options="-parameters" />
+    </option>
+  </component>
+</project>

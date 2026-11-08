@@ -1,6 +1,8 @@
 package com.github.chenzm77.refund.infrastructure.adapter.outbox;
 
+import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
+import com.github.chenzm77.refund.app.integration.inbound.event.PaymentRefundedEventMessage;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
 import com.github.chenzm77.refund.app.integration.outbound.event.*;
 import com.github.chenzm77.refund.app.port.IntegrationMessagePublisher;
@@ -38,10 +40,10 @@ class ApplicationMessagePublishingTest {
         when(domain.reject(1L, "reason")).thenReturn(order);
         when(domain.successByRefundNo("R1")).thenReturn(order);
 
-        app.applyForRefundOrder(101L, "reason", 9L);
-        app.approveRefund(1L, 8L);
-        app.rejectRefund(1L, "reason");
-        app.handlePaymentRefunded("R1");
+        app.applyForRefundOrder(ApplyRefundCommandDTO.builder().orderId(101L).reason("reason").build(), 9L);
+        app.approveRefund(ApproveRefundCommandDTO.builder().refundId(1L).approveUserId(8L).build());
+        app.rejectRefund(RejectRefundCommandDTO.builder().refundId(1L).rejectReason("reason").build());
+        app.handlePaymentRefunded(PaymentRefundedEventMessage.builder().refundNo("R1").build());
 
         verifyEvent(Constants.MqTag.REFUND_APPLIED, RefundAppliedEvent.class);
         verifyEvent(Constants.MqTag.REFUND_APPROVED, RefundApprovedEvent.class);
@@ -53,7 +55,7 @@ class ApplicationMessagePublishingTest {
     @Test
     void userRefundCommandUsesStableRefundNumber() {
         when(domain.execute(1L, null)).thenReturn(order);
-        app.executeRefund(1L);
+        app.executeRefund(ExecuteRefundCommandDTO.builder().refundId(1L).build());
         verifyCommand();
     }
 

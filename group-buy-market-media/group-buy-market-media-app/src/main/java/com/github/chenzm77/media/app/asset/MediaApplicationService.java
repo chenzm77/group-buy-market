@@ -1,7 +1,15 @@
 package com.github.chenzm77.media.app.asset;
 
+import com.github.chenzm77.media.api.dto.ConfirmUploadCommandDTO;
+import com.github.chenzm77.media.api.dto.CreateDownloadUrlRequestDTO;
+import com.github.chenzm77.media.api.dto.CreateUploadCommandDTO;
+import com.github.chenzm77.media.api.dto.DeleteMediaAssetCommandDTO;
+import com.github.chenzm77.media.api.dto.DownloadUrlDTO;
+import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
+import com.github.chenzm77.media.api.dto.UploadTicketDTO;
 import com.github.chenzm77.media.domain.asset.model.aggregate.MediaAsset;
 import com.github.chenzm77.media.domain.asset.model.vo.DownloadAuthorization;
+import com.github.chenzm77.media.domain.asset.model.vo.MediaUsage;
 import com.github.chenzm77.media.domain.asset.model.vo.UploadRequest;
 import com.github.chenzm77.media.domain.asset.model.vo.UploadTicket;
 import com.github.chenzm77.media.domain.service.MediaDomainService;
@@ -16,24 +24,40 @@ public class MediaApplicationService {
     private MediaDomainService mediaDomainService;
 
     @Transactional
-    public UploadTicket createUpload(Long ownerId, UploadRequest uploadRequest) {
+    public UploadTicketDTO createUpload(Long ownerId, CreateUploadCommandDTO request) {
+        UploadRequest uploadRequest = new UploadRequest(request.getFileName(), request.getContentType(),
+                request.getSize() == null ? 0L : request.getSize(), MediaUsage.fromCode(request.getUsage()));
         UploadTicket ticket = mediaDomainService.createUpload(ownerId, uploadRequest);
-        return ticket;
+        return UploadTicketDTO.builder()
+                .assetId(ticket.getAsset().getAssetId())
+                .uploadUrl(ticket.getAuthorization().getUploadUrl())
+                .expiresAt(ticket.getAuthorization().getExpiresAt())
+                .build();
     }
 
     @Transactional
-    public MediaAsset confirmUpload(Long ownerId, String assetId) {
+    public UploadConfirmationDTO confirmUpload(Long ownerId, ConfirmUploadCommandDTO request) {
+        String assetId = request.getAssetId();
         MediaAsset asset = mediaDomainService.confirmUpload(ownerId, assetId);
-        return asset;
+        return UploadConfirmationDTO.builder()
+                .assetId(asset.getAssetId())
+                .publicUrl(asset.getPublicUrl())
+                .build();
     }
 
-    public DownloadAuthorization createDownloadUrl(Long ownerId, String assetId) {
+    public DownloadUrlDTO createDownloadUrl(Long ownerId, CreateDownloadUrlRequestDTO request) {
+        String assetId = request.getAssetId();
         DownloadAuthorization authorization = mediaDomainService.createDownloadUrl(ownerId, assetId);
-        return authorization;
+        return DownloadUrlDTO.builder()
+                .assetId(assetId)
+                .downloadUrl(authorization.getDownloadUrl())
+                .expiresAt(authorization.getExpiresAt())
+                .build();
     }
 
     @Transactional
-    public void deleteAsset(Long ownerId, String assetId) {
+    public void deleteAsset(Long ownerId, DeleteMediaAssetCommandDTO request) {
+        String assetId = request.getAssetId();
         mediaDomainService.deleteAsset(ownerId, assetId);
     }
 }

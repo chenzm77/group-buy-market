@@ -1,14 +1,13 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
+import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.types.common.Constants;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /**
  * v2.1：payment.event.topic:PaymentSucceeded，幂等支付推进。
@@ -30,6 +29,6 @@ public class PaymentSucceededEventConsumer implements RocketMQListener<PaymentSu
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("PaymentSucceeded 缺少必填 orderId");
         }
-        orderApplicationService.handlePaymentSuccess(m.getOrderId(), m.getPaidAt());
+        orderApplicationService.handlePaymentSuccess(m);
     }
 }

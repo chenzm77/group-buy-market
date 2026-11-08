@@ -1,6 +1,17 @@
 package com.github.chenzm77.order.app.service;
 
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.order.api.dto.*;
+import com.github.chenzm77.order.app.integration.inbound.command.CancelUnpaidOrderCommandMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentArrivedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentShippedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundAppliedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundApprovedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundRejectedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.TeamClosedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.TeamSucceededEventMessage;
 import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMemberCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInventoryCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
@@ -16,8 +27,6 @@ import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponC
 import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
-import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
-import com.github.chenzm77.order.app.model.result.CreateOrderResult;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.process.OrderCreationTccProcess;
@@ -29,14 +38,27 @@ import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import jakarta.annotation.Resource;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
 public class OrderApplicationService {
 
     @Resource
     private OrderDomainService orderDomainService;
+
+    @Resource
+    private PlatformTransactionManager transactionManager;
 
     @Resource
     private IntegrationMessagePublisher messagePublisher;
@@ -47,22 +69,101 @@ public class OrderApplicationService {
     @Resource
     private OrderCreationTccProcess orderCreationTccProcess;
 
-    public CreateOrderResult createOrder(CreateOrderCommand request, Long userId) {
+    /** 整条消息不共用事务；每个订单独立提交，失败项在 MQ 重试时由业务幂等兜底。 */
+    public void handleTeamClosed(TeamClosedEventMessage m) {
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        List<Long> cancelIds = distinctNonNull(m.getCancelOrderIds());
+        List<Long> refundIds = distinctNonNull(m.getRefundOrderIds());
+
+        // 两个列表不可有交集；有交集时记录并抛异常（避免同一订单被取消又被退款）
+        Set<Long> cancelSet = new HashSet<>(cancelIds);
+        List<Long> overlap = refundIds.stream().filter(cancelSet::contains).collect(Collectors.toList());
+        if (!overlap.isEmpty()) {
+            throw new IllegalArgumentException("TeamClosed cancelOrderIds 与 refundOrderIds 存在交集: " + overlap);
+        }
+
+        List<Throwable> failures = new ArrayList<>();
+        for (Long orderId : cancelIds) {
+            try {
+                transactions.executeWithoutResult(status -> handleTimeoutCancel(orderId));
+            } catch (Throwable e) {
+                failures.add(e);
+                log.error("TeamClosed cancel item failed, teamId={}, orderId={}", m.getTeamId(), orderId, e);
+            }
+        }
+        for (Long orderId : refundIds) {
+            try {
+                transactions.executeWithoutResult(status -> handleTeamFailedRefund(orderId));
+            } catch (Throwable e) {
+                failures.add(e);
+                log.error("TeamClosed refund item failed, teamId={}, orderId={}", m.getTeamId(), orderId, e);
+            }
+        }
+        if (!failures.isEmpty()) {
+            throw new RuntimeException("TeamClosed contains failed order items", failures.get(0));
+        }
+    }
+
+    private List<Long> distinctNonNull(List<Long> ids) {
+        if (ids == null) {
+            return new ArrayList<>();
+        }
+        return ids.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    }
+
+    /** 整条消息不共用事务；每个订单独立提交，失败项在 MQ 重试时由业务幂等兜底。 */
+    public void handleTeamSucceeded(TeamSucceededEventMessage m) {
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        if (m.getOrderIds() == null) {
+            throw new IllegalArgumentException("TeamSucceeded 缺少 orderIds");
+        }
+        List<Long> orderIds = m.getOrderIds().stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (orderIds.isEmpty()) {
+            return;
+        }
+        List<Throwable> failures = new ArrayList<>();
+        for (Long orderId : orderIds) {
+            try {
+                transactions.executeWithoutResult(status -> handleGroupSuccessForOrder(orderId));
+            } catch (Throwable e) {
+                failures.add(e);
+                log.error("TeamSucceeded item failed, teamId={}, orderId={}", m.getTeamId(), orderId, e);
+            }
+        }
+        if (!failures.isEmpty()) {
+            throw new RuntimeException("TeamSucceeded contains failed order items", failures.get(0));
+        }
+    }
+
+    public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
         // v2.1 TCC：Process/lease/顺序 Try/Commit-Abort（替代旧 Saga 编排）
         return orderCreationTccProcess.createOrder(request, userId);
     }
 
-    public Order queryOrder(Long orderId, Long userId) {
-        return orderDomainService.getUserOrder(orderId, userId);
+    public OrderDTO queryOrder(QueryOrderRequestDTO request, Long userId) {
+        Long orderId = request.getOrderId();
+        Order order = orderDomainService.getUserOrder(orderId, userId);
+        return toOrderDTOWithItems(order);
     }
 
     /** 创建决策只读查询（读取 Process，不改变租约；供三参与者对账） */
-    public OrderCreationProcessState queryOrderCreationDecision(Long orderId) {
-        return processRepository.findByOrderId(orderId);
+    public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
+        OrderCreationProcessState p = processRepository.findByOrderId(orderId);
+        if (p == null) {
+            return OrderCreationDecisionDTO.builder().found(false).orderId(orderId).build();
+        }
+        return OrderCreationDecisionDTO.builder()
+                .found(true).orderId(orderId).status(p.getStatus())
+                .leaseUntil(p.getLeaseUntil()).decisionDeadline(p.getDecisionDeadline())
+                .updateTime(p.getUpdateTime()).build();
     }
 
     @Transactional
-    public void cancelOrder(Long orderId, Long userId) {
+    public void cancelOrder(CancelOrderCommandDTO request, Long userId) {
+        Long orderId = request.getOrderId();
         OrderStateTransition r = orderDomainService.cancelOrder(orderId, userId);
         if (!r.isChanged()) {
             return; // 已取消：幂等 no-op，不重复释放资源
@@ -74,7 +175,9 @@ public class OrderApplicationService {
     }
 
     @Transactional
-    public void handlePaymentSuccess(Long orderId, Long paidAt) {
+    public void handlePaymentSuccess(PaymentSucceededEventMessage message) {
+        Long orderId = message.getOrderId();
+        Long paidAt = message.getPaidAt();
         OrderStateTransition r = orderDomainService.handlePaymentSuccess(orderId);
         if (!r.isChanged()) {
             return; // 已推进/重复支付：幂等 no-op，不重复写下游 Outbox
@@ -122,7 +225,10 @@ public class OrderApplicationService {
 
     /** 未支付超时延时消息入口：校验 deadlineAt/expectedStatus，未到截止或状态不匹配则 no-op/重试 */
     @Transactional
-    public void handleCancelUnpaidOrder(Long orderId, String expectedStatus, Long deadlineAtMs) {
+    public void handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage message) {
+        Long orderId = message.getOrderId();
+        String expectedStatus = message.getExpectedStatus();
+        Long deadlineAtMs = message.getDeadlineAt();
         if (deadlineAtMs != null && System.currentTimeMillis() < deadlineAtMs) {
             // 消息提前到达：抛异常交给 RocketMQ 重试，不能提前关单
             throw new AppException(
@@ -164,12 +270,14 @@ public class OrderApplicationService {
     }
 
     @Transactional
-    public void markShipped(Long orderId) {
+    public void markShipped(FulfillmentShippedEventMessage message) {
+        Long orderId = message.getOrderId();
         orderDomainService.markShipped(orderId);
     }
 
     @Transactional
-    public void markArrived(Long orderId) {
+    public void markArrived(FulfillmentArrivedEventMessage message) {
+        Long orderId = message.getOrderId();
         orderDomainService.markArrived(orderId);
     }
 
@@ -191,23 +299,28 @@ public class OrderApplicationService {
     }
 
     @Transactional
-    public void markRefundApplying(Long orderId) {
+    public void markRefundApplying(RefundAppliedEventMessage message) {
+        Long orderId = message.getOrderId();
         orderDomainService.markRefundApplying(orderId);
     }
 
     @Transactional
-    public void markRefunding(Long orderId) {
+    public void markRefunding(RefundApprovedEventMessage message) {
+        Long orderId = message.getOrderId();
         orderDomainService.markRefunding(orderId);
     }
 
     @Transactional
-    public void markRefundRejected(Long orderId) {
+    public void markRefundRejected(RefundRejectedEventMessage message) {
+        Long orderId = message.getOrderId();
         orderDomainService.markRefundRejected(orderId);
     }
 
     /** 退款成功后由订单服务统一中转库存、拼团、履约、券 */
     @Transactional
-    public void handleRefundSucceeded(Long orderId, String refundId) {
+    public void handleRefundSucceeded(RefundSucceededEventMessage message) {
+        Long orderId = message.getOrderId();
+        String refundId = message.getRefundId();
         OrderStateTransition r = orderDomainService.markRefunded(orderId);
         if (!r.isChanged()) {
             return; // 已退款：幂等 no-op，不重复写五类退款 Outbox
@@ -362,5 +475,35 @@ public class OrderApplicationService {
             return sum;
         }
         return o.getQuantity() == null ? 0 : o.getQuantity();
+    }
+
+    private OrderDTO toOrderDTO(Order o) {
+        return OrderDTO.builder()
+                .orderId(o.getId()).orderNo(o.getOrderNo()).requestId(o.getRequestId()).userId(o.getUserId())
+                .orderType(o.getOrderType()).spuId(o.getSpuId()).skuId(o.getSkuId())
+                .activityId(o.getActivityId()).teamId(o.getTeamId()).teamMemberId(o.getTeamMemberId())
+                .quantity(o.getQuantity()).amount(o.getAmount())
+                .payableAmount(o.getPayableAmount()).originalAmount(o.getOriginalAmount())
+                .activityDiscountAmount(o.getActivityDiscountAmount()).couponDiscountAmount(o.getCouponDiscountAmount())
+                .addressId(o.getAddressId())
+                .status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
+                .build();
+    }
+
+    private OrderDTO toOrderDTOWithItems(Order o) {
+        OrderDTO dto = toOrderDTO(o);
+        if (o.getItems() != null) {
+            List<OrderItemDTO> itemDtos = new ArrayList<>();
+            for (OrderItem it : o.getItems()) {
+                itemDtos.add(OrderItemDTO.builder()
+                        .skuId(it.getSkuId()).quantity(it.getQuantity())
+                        .originalUnitPrice(it.getOriginalUnitPrice()).dealUnitPrice(it.getDealUnitPrice())
+                        .originalSubtotal(it.getOriginalSubtotal())
+                        .activityDiscountSubtotal(it.getActivityDiscountSubtotal())
+                        .dealSubtotal(it.getDealSubtotal()).build());
+            }
+            dto.setItems(itemDtos);
+        }
+        return dto;
     }
 }

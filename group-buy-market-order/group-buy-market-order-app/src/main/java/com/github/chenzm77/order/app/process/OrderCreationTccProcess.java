@@ -1,16 +1,14 @@
 package com.github.chenzm77.order.app.process;
 
 import com.alibaba.fastjson.JSON;
-import com.github.chenzm77.common.enums.ErrorCategory;
-import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.app.model.command.CreateOrderCommand;
-import com.github.chenzm77.order.app.model.command.CreateOrderItem;
-import com.github.chenzm77.order.app.model.result.CreateOrderResult;
-import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
+import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
+import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
-import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
+import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
 import com.github.chenzm77.order.domain.acl.InventoryProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
@@ -21,11 +19,13 @@ import com.github.chenzm77.order.domain.pricing.PriceQuoteItem;
 import com.github.chenzm77.order.domain.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import jakarta.annotation.Resource;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.enums.ErrorCategory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import jakarta.annotation.Resource;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -71,7 +71,7 @@ public class OrderCreationTccProcess {
     @Resource
     private List<OrderCreationStrategy> strategies;
 
-    public CreateOrderResult createOrder(CreateOrderCommand request, Long userId) {
+    public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
         NormalizedOrderRequest normalized = NormalizedOrderRequest.normalize(request, userId);
         String fingerprint = fingerprint(normalized);
         long now = Instant.now().getEpochSecond();
@@ -153,7 +153,7 @@ public class OrderCreationTccProcess {
             strategy.validate(normalized, frozen);
 
             List<InventoryProvider.InventoryItem> invItems = new ArrayList<>();
-            for (CreateOrderItem item : normalized.getItems()) {
+            for (CreateOrderItemDTO item : normalized.getItems()) {
                 invItems.add(InventoryProvider.InventoryItem.builder()
                         .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
             }
@@ -222,7 +222,7 @@ public class OrderCreationTccProcess {
                     Instant.now().getEpochSecond());
             log.info("event=order.creation.committed orderId={} userId={}", orderId, userId);
 
-            return CreateOrderResult.builder()
+            return CreateOrderResponseDTO.builder()
                     .orderId(orderId).orderNo(order.getOrderNo()).requestId(normalized.getRequestId())
                     .orderType(normalized.getOrderType()).status(Constants.OrderStatus.CREATED)
                     .build();
@@ -312,7 +312,7 @@ public class OrderCreationTccProcess {
         }
     }
 
-    private CreateOrderResult finishCommitted(OrderCreationProcessState process) {
+    private CreateOrderResponseDTO finishCommitted(OrderCreationProcessState process) {
         Order order;
         try {
             order = orderDomainService.getOrder(process.getOrderId());
@@ -325,7 +325,7 @@ public class OrderCreationTccProcess {
                     ResponseCode.SYSTEM_ERROR.getCategory());
         }
         log.debug("event=order.creation.reused orderId={}", process.getOrderId());
-        return CreateOrderResult.builder()
+        return CreateOrderResponseDTO.builder()
                 .orderId(process.getOrderId()).orderNo(order.getOrderNo()).requestId(process.getRequestId())
                 .orderType(process.getOrderType()).status(order.getStatus())
                 .build();

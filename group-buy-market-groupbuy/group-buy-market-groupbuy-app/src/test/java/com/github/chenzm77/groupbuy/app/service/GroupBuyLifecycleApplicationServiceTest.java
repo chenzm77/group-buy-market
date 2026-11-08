@@ -1,5 +1,6 @@
 package com.github.chenzm77.groupbuy.app.service;
 
+import com.github.chenzm77.groupbuy.app.integration.inbound.command.MarkGroupMemberPaidCommandMessage;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamClosedEvent;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamSucceededEvent;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;
@@ -10,12 +11,11 @@ import com.github.chenzm77.groupbuy.domain.service.model.TeamCloseResult;
 import com.github.chenzm77.groupbuy.domain.team.model.aggregate.GroupTeam;
 import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.types.common.Constants;
+import java.util.Arrays;
+import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.Arrays;
-import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -47,7 +47,7 @@ class GroupBuyLifecycleApplicationServiceTest {
         when(domainService.findMemberByOrderId(11L)).thenReturn(member);
         when(domainService.memberPaid(51L)).thenReturn(null);
 
-        service.memberPaid(11L);
+        service.memberPaid(MarkGroupMemberPaidCommandMessage.builder().orderId(11L).build());
 
         verifyNoInteractions(ranking, activityStats, publisher);
     }
@@ -62,7 +62,7 @@ class GroupBuyLifecycleApplicationServiceTest {
         when(domainService.findMemberByOrderId(11L)).thenReturn(member);
         when(domainService.memberPaid(51L)).thenReturn(success);
 
-        service.memberPaid(11L);
+        service.memberPaid(MarkGroupMemberPaidCommandMessage.builder().orderId(11L).build());
 
         verify(ranking).removeTeam(71L, 41L);
         verify(activityStats).markTeamSuccess(71L, 2);

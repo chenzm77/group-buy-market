@@ -1,14 +1,13 @@
 package com.github.chenzm77.order.trigger.mq;
 
-import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentShippedEventMessage;
+import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.types.common.Constants;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 /**
  * v2.1：fulfillment.event.topic:FulfillmentShipped → 单调推进到 SHIPPED。
@@ -29,6 +28,6 @@ public class FulfillmentShippedEventConsumer implements RocketMQListener<Fulfill
         if (m.getOrderId() == null) {
             throw new IllegalArgumentException("FulfillmentShipped 缺少必填 orderId");
         }
-        orderApplicationService.markShipped(m.getOrderId());
+        orderApplicationService.markShipped(m);
     }
 }
