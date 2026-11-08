@@ -324,7 +324,7 @@ class UserElasticsearchLoggingTest {
         while (root != null && !Files.isDirectory(root.resolve("deploy/nacos"))) root = root.getParent();
         assertThat(root).as("repository root containing deploy/nacos").isNotNull();
         Path configuration = root.resolve("group-buy-market-" + service)
-                .resolve("group-buy-market-" + service + "-app/src/main/resources/logback-spring.xml");
+                .resolve("group-buy-market-" + service + "-trigger/src/main/resources/logback-spring.xml");
         assertThat(configuration).isRegularFile();
         return configuration;
     }

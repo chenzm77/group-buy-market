@@ -53,7 +53,7 @@ class GatewayDeploymentConfigTest {
     void gatewayConfigurationComesFromTheImportedServiceConfig(String service) throws Exception {
         String name = "group-buy-market-" + service;
         Map<String, Object> local = new Yaml().load(Files.readString(root().resolve(
-                name + "/" + name + "-app/src/main/resources/application.yml")));
+                name + "/" + name + "-trigger/src/main/resources/application.yml")));
         Map<String, Object> deploy = new Yaml().load(Files.readString(root().resolve(
                 "deploy/nacos/configs/services/" + name + ".yaml")));
         assertFalse(local.containsKey("gateway-api"));

@@ -192,11 +192,11 @@ User
 
 证据：
 
-- [Goods application.yml](group-buy-market-goods/group-buy-market-goods-app/src/main/resources/application.yml)
-- [Inventory application.yml](group-buy-market-inventory/group-buy-market-inventory-app/src/main/resources/application.yml)
-- [GroupBuy application.yml](group-buy-market-groupbuy/group-buy-market-groupbuy-app/src/main/resources/application.yml)
-- [Marketing application.yml](group-buy-market-marketing/group-buy-market-marketing-app/src/main/resources/application.yml)
-- [User application.yml](group-buy-market-user/group-buy-market-user-app/src/main/resources/application.yml)
+- [Goods application.yml](group-buy-market-goods/group-buy-market-goods-trigger/src/main/resources/application.yml)
+- [Inventory application.yml](group-buy-market-inventory/group-buy-market-inventory-trigger/src/main/resources/application.yml)
+- [GroupBuy application.yml](group-buy-market-groupbuy/group-buy-market-groupbuy-trigger/src/main/resources/application.yml)
+- [Marketing application.yml](group-buy-market-marketing/group-buy-market-marketing-trigger/src/main/resources/application.yml)
+- [User application.yml](group-buy-market-user/group-buy-market-user-trigger/src/main/resources/application.yml)
 
 Goods 和 GroupBuy 都有名为 `mq_outbox` 的表，而且字段并不完全相同。
 

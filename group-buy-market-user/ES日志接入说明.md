@@ -14,7 +14,7 @@ log.info / log.error
 ## 审核入口
 
 - `group-buy-market-user-app/pom.xml`：引入 `com.agido:logback-elasticsearch-appender:4.0.0` 运行时依赖；版本和编码器排除项由根 POM 统一管理。
-- `group-buy-market-user-app/src/main/resources/logback-spring.xml`：唯一的日志装配入口，包含控制台和 ES Appender 配置。
+- `group-buy-market-user-trigger/src/main/resources/logback-spring.xml`：唯一的日志装配入口，包含控制台和 ES Appender 配置。
 - 同目录 `application.yml`：ES 地址、账号、密码、环境名，以及正常退出时关闭日志组件的开关。
 - `deploy/nacos/configs/services/group-buy-market-user.yaml`：同步保存同一组启动配置，不包含实际密码。
 - `group-buy-market-user-trigger/src/test/java/com/github/chenzm77/user/trigger/logging/UserElasticsearchLoggingTest.java`：实际加载 XML，向本机模拟 ES 的 HTTP 端点发送 Bulk 请求的测试。

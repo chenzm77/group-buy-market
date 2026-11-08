@@ -1,4 +1,4 @@
-package com.github.chenzm77.refund.app;
+package com.github.chenzm77.refund.trigger;
 
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;

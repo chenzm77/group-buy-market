@@ -1,6 +1,6 @@
 package com.github.chenzm77.fulfillment.trigger.job;
 
-import com.github.chenzm77.fulfillment.app.Application;
+import com.github.chenzm77.fulfillment.trigger.Application;
 import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.fulfillment.infrastructure.adapter.outbox.OutboxDispatcher;
 import com.github.chenzm77.fulfillment.infrastructure.adapter.outbox.OutboxIntegrationMessagePublisher;

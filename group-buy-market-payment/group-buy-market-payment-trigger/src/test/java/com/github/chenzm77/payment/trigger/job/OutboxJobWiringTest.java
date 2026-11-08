@@ -1,6 +1,6 @@
 package com.github.chenzm77.payment.trigger.job;
 
-import com.github.chenzm77.payment.app.Application;
+import com.github.chenzm77.payment.trigger.Application;
 import com.github.chenzm77.payment.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.payment.infrastructure.adapter.outbox.OutboxDispatcher;
 import com.github.chenzm77.payment.infrastructure.adapter.outbox.OutboxIntegrationMessagePublisher;

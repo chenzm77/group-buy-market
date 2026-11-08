@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 class OrderGatewayApiRegistrationTest {
     @Test
     void orderBootExplicitlyScansThePackageContainingRpcProviders() {
-        var annotation = com.github.chenzm77.order.app.Application.class.getAnnotation(
+        var annotation = com.github.chenzm77.order.trigger.Application.class.getAnnotation(
                 org.apache.dubbo.config.spring.context.annotation.EnableDubbo.class);
         assertArrayEquals(new String[]{"com.github.chenzm77.order.trigger.rpc"}, annotation.scanBasePackages());
     }

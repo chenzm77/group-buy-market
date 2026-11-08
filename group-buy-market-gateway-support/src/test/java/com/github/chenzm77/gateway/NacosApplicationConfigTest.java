@@ -190,7 +190,7 @@ class NacosApplicationConfigTest {
     }
 
     private Path localConfig(String service) {
-        return root().resolve(name(service) + "/" + name(service) + "-app/src/main/resources/application.yml");
+        return root().resolve(name(service) + "/" + name(service) + "-trigger/src/main/resources/application.yml");
     }
 
     private String name(String service) {

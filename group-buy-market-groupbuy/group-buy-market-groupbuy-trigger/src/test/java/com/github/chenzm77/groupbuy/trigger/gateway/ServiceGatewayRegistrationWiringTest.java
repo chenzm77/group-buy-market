@@ -67,7 +67,7 @@ class ServiceGatewayRegistrationWiringTest {
 
     @Test
     void dubboScansTheActualProviderPackage() {
-        EnableDubbo annotation = com.github.chenzm77.groupbuy.app.Application.class.getAnnotation(EnableDubbo.class);
+        EnableDubbo annotation = com.github.chenzm77.groupbuy.trigger.Application.class.getAnnotation(EnableDubbo.class);
         assertArrayEquals(new String[]{"com.github.chenzm77.groupbuy.trigger.rpc"}, annotation.scanBasePackages());
     }
 }

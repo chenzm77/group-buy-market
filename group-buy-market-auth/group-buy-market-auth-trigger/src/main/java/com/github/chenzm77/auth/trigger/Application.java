@@ -1,11 +1,11 @@
-package com.github.chenzm77.user.app;
+package com.github.chenzm77.auth.trigger;
 
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication(scanBasePackages = "com.github.chenzm77.user")
-@EnableDubbo(scanBasePackages = "com.github.chenzm77.user.trigger.rpc")
+@EnableDubbo(scanBasePackages = "com.github.chenzm77.auth.trigger.rpc")
+@SpringBootApplication(scanBasePackages = "com.github.chenzm77.auth")
 public class Application {
 
     public static void main(String[] args) {
@@ -13,5 +13,4 @@ public class Application {
         System.setProperty("dubbo.compact.enable", "false");
         SpringApplication.run(Application.class, args);
     }
-
 }

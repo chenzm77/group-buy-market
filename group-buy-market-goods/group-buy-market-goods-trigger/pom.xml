@@ -87,7 +87,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.github.chenzm77.goods.app.Application</mainClass>
+                    <mainClass>com.github.chenzm77.goods.trigger.Application</mainClass>
                     <layout>JAR</layout>
                 </configuration>
             </plugin>

@@ -66,7 +66,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.github.chenzm77.refund.app.Application</mainClass>
+                    <mainClass>com.github.chenzm77.refund.trigger.Application</mainClass>
                 </configuration>
             </plugin>
         </plugins>

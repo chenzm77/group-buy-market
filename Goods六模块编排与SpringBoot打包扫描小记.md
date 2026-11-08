@@ -98,13 +98,13 @@ src/main/resources
 
 ```text
 src/main/java/
-└── com/github/chenzm77/goods/app/Application.java
+└── com/github/chenzm77/goods/trigger/Application.java
 ```
 
 编译以后变成：
 
 ```text
-com/github/chenzm77/goods/app/Application.class
+com/github/chenzm77/goods/trigger/Application.class
 ```
 
 `src/main/java` 这一层不会进入最终路径。
@@ -148,7 +148,7 @@ mybatis/mapper/**/*.xml
 Goods 最终部署的是：
 
 ```text
-group-buy-market-goods-trigger.jar
+group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
 ```
 
 因为 Spring Boot Maven Plugin 配置在 Trigger 模块中。
@@ -173,18 +173,21 @@ Spring Boot 在 `package` 阶段会把 Trigger 的普通 JAR 重新包装成一�
 Goods 实际打包后的核心结构是：
 
 ```text
-group-buy-market-goods-trigger.jar
+group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
 ├── META-INF/
 │   └── MANIFEST.MF
 ├── BOOT-INF/
 │   ├── classes/
-│   │   └── com/github/chenzm77/goods/trigger/**
+│   │   ├── com/github/chenzm77/goods/trigger/Application.class
+│   │   ├── com/github/chenzm77/goods/trigger/**
+│   │   ├── application.yml
+│   │   └── logback-spring.xml
 │   └── lib/
-│       ├── group-buy-market-goods-api.jar
-│       ├── group-buy-market-goods-types.jar
-│       ├── group-buy-market-goods-domain.jar
-│       ├── group-buy-market-goods-app.jar
-│       ├── group-buy-market-goods-infrastructure.jar
+│       ├── group-buy-market-goods-api-1.0-SNAPSHOT.jar
+│       ├── group-buy-market-goods-types-1.0-SNAPSHOT.jar
+│       ├── group-buy-market-goods-domain-1.0-SNAPSHOT.jar
+│       ├── group-buy-market-goods-app-1.0-SNAPSHOT.jar
+│       ├── group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
 │       └── 第三方依赖 JAR
 └── Spring Boot Loader
 ```
@@ -206,7 +209,7 @@ Maven 中的依赖关系在打包后仍然存在，只是由 Spring Boot Loader 
 例如 Infrastructure 子 JAR 内部仍然是：
 
 ```text
-group-buy-market-goods-infrastructure.jar
+group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
 ├── com/github/chenzm77/goods/infrastructure/
 │   ├── adapter/**
 │   ├── config/MyBatisMapperConfiguration.class
@@ -216,28 +219,20 @@ group-buy-market-goods-infrastructure.jar
 └── mybatis/mapper/*.xml
 ```
 
-App 子 JAR 内部则包含：
+App 子 JAR 内部则包含应用服务、消息模型和功能配置类：
 
 ```text
-group-buy-market-goods-app.jar
-├── com/github/chenzm77/goods/app/Application.class
-├── com/github/chenzm77/goods/app/service/**
-└── application.yml
+group-buy-market-goods-app-1.0-SNAPSHOT.jar
+└── com/github/chenzm77/goods/app/**
 ```
+
+启动类以及 `application.yml`、`logback-spring.xml` 统一放在 Trigger 中，与最终装配和打包职责保持一致。
 
 ### 6.1 为什么启动 Trigger JAR 就能找到 Application
 
-这里还有一个很关键的问题：
+当前 `Application.class` 位于 Trigger 自己的 `BOOT-INF/classes` 中。
 
-```text
-Application.class 明明在 App 子 JAR 中，
-执行 java -jar group-buy-market-goods-trigger.jar 时，
-程序为什么知道应该去哪里找它？
-```
-
-原因不是 Spring Boot 启动以后再到所有类里搜索 `@SpringBootApplication`。
-
-真正的入口在打包阶段就已经确定了。
+执行 `java -jar group-buy-market-goods-trigger-1.0-SNAPSHOT.jar` 时，真正的入口在打包阶段就已经确定了，无需先扫描 `@SpringBootApplication` 才能定位它。
 
 Trigger 的 `pom.xml` 配置了：
 
@@ -246,7 +241,7 @@ Trigger 的 `pom.xml` 配置了：
   <groupId>org.springframework.boot</groupId>
   <artifactId>spring-boot-maven-plugin</artifactId>
   <configuration>
-    <mainClass>com.github.chenzm77.goods.app.Application</mainClass>
+    <mainClass>com.github.chenzm77.goods.trigger.Application</mainClass>
     <layout>JAR</layout>
   </configuration>
 </plugin>
@@ -256,7 +251,7 @@ Trigger 的 `pom.xml` 配置了：
 
 ```text
 当前微服务真正的业务启动类
-= com.github.chenzm77.goods.app.Application
+= com.github.chenzm77.goods.trigger.Application
 ```
 
 插件在重新包装 Trigger JAR 时，会把这个信息写入：
@@ -268,8 +263,8 @@ META-INF/MANIFEST.MF
 Goods 实际生成的 Manifest 中包含：
 
 ```text
-Main-Class: org.springframework.boot.loader.JarLauncher
-Start-Class: com.github.chenzm77.goods.app.Application
+Main-Class: org.springframework.boot.loader.launch.JarLauncher
+Start-Class: com.github.chenzm77.goods.trigger.Application
 ```
 
 这两个入口各自负责不同的事情：
@@ -281,27 +276,26 @@ Main-Class
 
 Start-Class
 → JarLauncher 接下来真正调用的业务启动类
-→ 它就是 App 子 JAR 中的 Application
+→ 它就是 Trigger 中的 Application
 ```
 
 所以完整启动链是：
 
 ```text
-java -jar group-buy-market-goods-trigger.jar
+java -jar group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
 → Java 读取 META-INF/MANIFEST.MF
 → 根据 Main-Class 启动 JarLauncher
 → JarLauncher 将 BOOT-INF/classes 和 BOOT-INF/lib/*.jar 加入 Classpath
-→ 根据 Start-Class 找到 com.github.chenzm77.goods.app.Application
+→ 根据 Start-Class 找到 com.github.chenzm77.goods.trigger.Application
 → 调用 Application.main()
 → Spring Boot 开始创建 ApplicationContext
 ```
 
-因此，Application 不必物理位于 Trigger 模块自己的 `BOOT-INF/classes` 中。
-
-只要满足：
+当前结构中需要满足：
 
 ```text
-App 子 JAR 已经被装入 BOOT-INF/lib
+Application.class 位于 BOOT-INF/classes
+所需依赖 JAR 已经被装入 BOOT-INF/lib
 Trigger POM 正确指定 mainClass
 Manifest 正确记录 Start-Class
 ```
@@ -361,7 +355,7 @@ Java 包
 假设启动类位于：
 
 ```java
-package com.github.chenzm77.goods.app;
+package com.github.chenzm77.goods.trigger;
 
 @SpringBootApplication
 public class Application {
@@ -380,18 +374,18 @@ public class Application {
 因此默认只扫描：
 
 ```text
-com.github.chenzm77.goods.app
-com.github.chenzm77.goods.app.service
-com.github.chenzm77.goods.app.integration
-com.github.chenzm77.goods.app.port
+com.github.chenzm77.goods.trigger
+com.github.chenzm77.goods.trigger.rpc
+com.github.chenzm77.goods.trigger.mq
+com.github.chenzm77.goods.trigger.job
 ```
 
 它不会向上寻找父包，也不会自动扫描平级包：
 
 ```text
+com.github.chenzm77.goods.app
 com.github.chenzm77.goods.domain
 com.github.chenzm77.goods.infrastructure
-com.github.chenzm77.goods.trigger
 ```
 
 需要特别注意：
@@ -486,7 +480,7 @@ Goods 六模块从源码到运行时，可以压缩成下面这条链：
 启动阶段
 → Java 读取 Manifest 并启动 Main-Class 指定的 JarLauncher
 → JarLauncher 建立统一运行时 Classpath
-→ 根据 Start-Class 加载 App 模块中的 Application
+→ 根据 Start-Class 加载 Trigger 模块中的 Application
 → Spring 按 com.github.chenzm77.goods 扫描所有 Goods 分层模块
 → 所有层最终进入同一个 ApplicationContext 和 JVM 进程
 ```

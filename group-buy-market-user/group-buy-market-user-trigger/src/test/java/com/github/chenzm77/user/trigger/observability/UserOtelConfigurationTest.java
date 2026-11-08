@@ -30,7 +30,7 @@ class UserOtelConfigurationTest {
         assertThat(configuration.getProperty("otel.instrumentation.logback-appender.enabled")).isEqualTo("false");
         assertThat(configuration.getProperty("otel.traces.sampler")).isEqualTo("parentbased_always_on");
         assertThat(Files.readString(root.resolve("deploy/observability/prometheus/prometheus.yml")))
-                .contains("127.0.0.1:9464", "metrics_path: /metrics");
+                .contains("job_name: group-buy-market-user", "targets: [\"user:9464\"]", "metrics_path: /metrics");
     }
 
     @ParameterizedTest

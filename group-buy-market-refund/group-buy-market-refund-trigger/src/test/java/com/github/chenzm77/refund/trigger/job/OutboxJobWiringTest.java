@@ -1,6 +1,6 @@
 package com.github.chenzm77.refund.trigger.job;
 
-import com.github.chenzm77.refund.app.Application;
+import com.github.chenzm77.refund.trigger.Application;
 import com.github.chenzm77.refund.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.refund.infrastructure.adapter.outbox.OutboxDispatcher;
 import com.github.chenzm77.refund.infrastructure.adapter.outbox.OutboxIntegrationMessagePublisher;

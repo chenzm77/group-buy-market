@@ -66,7 +66,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.github.chenzm77.payment.app.Application</mainClass>
+                    <mainClass>com.github.chenzm77.payment.trigger.Application</mainClass>
                 </configuration>
             </plugin>
         </plugins>

@@ -1,4 +1,4 @@
-package com.github.chenzm77.marketing.app;
+package com.github.chenzm77.marketing.trigger;
 
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;
