@@ -212,7 +212,7 @@ Maven 中的依赖关系在打包后仍然存在，只是由 Spring Boot Loader 
 group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
 ├── com/github/chenzm77/goods/infrastructure/
 │   ├── adapter/**
-│   ├── config/MyBatisMapperConfiguration.class
+│   ├── config/GoodsSentinelConfiguration.class
 │   └── dao/
 │       ├── mapper/*.class
 │       └── po/*.class
@@ -402,9 +402,13 @@ com.github.chenzm77.goods.infrastructure
 @SpringBootApplication(
     scanBasePackages = "com.github.chenzm77.goods"
 )
+@EnableDubbo(scanBasePackages = "com.github.chenzm77.goods.trigger.rpc")
+@MapperScan("com.github.chenzm77.goods.infrastructure.dao.mapper")
 public class Application {
 }
 ```
+
+启动类集中声明 Spring 组件、Dubbo 服务和 MyBatis Mapper 的扫描范围。其中 `@MapperScan` 负责注册 Mapper 接口对应的代理 Bean。
 
 这时 Spring 会在整个运行时 Classpath 中寻找：
 

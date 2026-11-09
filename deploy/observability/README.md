@@ -96,7 +96,7 @@ Jaeger UI：`http://127.0.0.1:16686`；Prometheus UI：`http://127.0.0.1:9090`�
 1. 启动日志出现 `opentelemetry-javaagent - version: 2.32.0`，没有导出器配置错误。
 2. `http://127.0.0.1:9464/metrics` 返回指标文本，例如 JVM 内存、线程、GC 和 CPU 等 Agent 自动采集的数据。不是 Node/容器全量监控，也不凭空生成用户数等业务指标。
 3. Prometheus Targets 中 `group-buy-market-user` 为 UP，查询 `up{job="group-buy-market-user"}` 为 1；可查看 `jvm_memory_used_bytes` 等基础指标。
-4. 实际经过 Dubbo 网络调用 User 后，在 Jaeger 按服务名查到 RPC SERVER Span。实际数据库/Redis 操作是否产生子 Span，要用对应链路联调确认。
+4. 实际经过 Dubbo 网络调用 User 后，在 Jaeger 按服务名查到 RPC SERVER Span。User 的数据库操作是否产生子 Span，要用对应链路联调确认。
 5. 这次请求执行期间的业务日志应带 traceId/spanId，能与 Jaeger 对上。启动、空闲定时线程等没有当前 Span 的日志没有 ID 是正常的。不要用 `MDC.get()` 是否有值来替代对日志事件的检查。
 
 上游网关还没接入时，User 收不到上游追踪上下文，就只能先形成这段链路的根。以后网关和调用方同样接入 Agent，通过 Dubbo 的标准传播继续同一条 Trace，不需要把 x-gbm-trace-id 加回来。
