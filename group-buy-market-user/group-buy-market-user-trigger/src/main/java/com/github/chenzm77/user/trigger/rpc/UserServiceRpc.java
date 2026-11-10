@@ -7,8 +7,9 @@ import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import jakarta.annotation.Resource;
 import java.util.List;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.user.trigger.Application;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class UserServiceRpc implements IUserService {
 
     @Resource

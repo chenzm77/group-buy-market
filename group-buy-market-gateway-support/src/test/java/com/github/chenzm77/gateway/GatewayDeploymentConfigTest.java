@@ -1,48 +1,30 @@
 package com.github.chenzm77.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.Yaml;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GatewayDeploymentConfigTest {
-    private static final String[] SERVICES = {
-            "auth", "user", "goods", "inventory", "groupbuy", "marketing",
-            "order", "payment", "fulfillment", "refund", "search", "media"
-    };
-
     private Path root() {
         Path current = Path.of(System.getProperty("basedir", ".")).toAbsolutePath();
         return Files.isDirectory(current.resolve("deploy/nacos")) ? current : current.getParent();
     }
 
     @Test
-    void catalogAndTwelveBootstrapFilesAreCompleteAndConsistent() throws Exception {
+    void bootstrapContainsOnlyAnEmptyVersionedCatalog() throws Exception {
         Path gateway = root().resolve("deploy/nacos/configs/gateway");
-        JsonNode catalog = new ObjectMapper().readTree(Files.readString(
+        var catalog = NacosGatewayApiPublisher.decodeCatalog(Files.readString(
                 gateway.resolve("group-buy-market-gateway-catalog.json")));
-        assertEquals(1, catalog.get("schemaVersion").asInt());
-        Set<String> actual = new HashSet<>();
-        for (JsonNode id : catalog.get("dataIds")) assertTrue(actual.add(id.asText()));
-        assertEquals(SERVICES.length, actual.size());
-        for (String service : SERVICES) {
-            String name = "group-buy-market-" + service;
-            String dataId = name + "-gateway-api.json";
-            assertTrue(actual.contains(dataId));
-            GatewayApiManifest bootstrap = NacosGatewayApiPublisher.decode(Files.readString(gateway.resolve(dataId)));
-            assertEquals(name, bootstrap.getServiceName());
-            assertEquals(dataId, bootstrap.dataId());
-            assertEquals(0, bootstrap.getReleaseRevision());
-            assertTrue(bootstrap.getRoutes().isEmpty());
+        assertEquals(2, catalog.getSchemaVersion());
+        assertTrue(catalog.getDataIds().isEmpty());
+        try (var files = Files.list(gateway)) {
+            assertEquals(java.util.List.of("group-buy-market-gateway-catalog.json"),
+                    files.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).sorted().toList());
         }
     }
 
@@ -66,6 +48,6 @@ class GatewayDeploymentConfigTest {
         Map<String, Object> nacos = (Map<String, Object>) config.get("nacos");
         assertEquals("${NACOS_NAMESPACE:group-buy-market-dev}", nacos.get("namespace"));
         assertEquals("${NACOS_GROUP:GROUP_BUY_MARKET}", nacos.get("group"));
-        assertEquals(3, nacos.get("max-attempts"));
+        assertEquals(16, nacos.get("max-attempts"));
     }
 }

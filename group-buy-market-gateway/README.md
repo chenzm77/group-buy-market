@@ -1,5 +1,7 @@
 # Group Buy Market Gateway
 
+> 分阶段改造说明：Java 发布端与部署模板已升级到 schema 2 的版本化契约；本 Go 网关仍实现 schema 1。多版本读取和灰度决策属于下一批，当前不能直接用新版模板启动旧网关。见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
+
 拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
 ## 目录结构

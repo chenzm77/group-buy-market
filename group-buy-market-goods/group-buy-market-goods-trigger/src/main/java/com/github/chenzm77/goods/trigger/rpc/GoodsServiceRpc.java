@@ -9,10 +9,11 @@ import jakarta.annotation.Resource;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.goods.trigger.Application;
 import org.apache.dubbo.rpc.AsyncContext;
 import org.apache.dubbo.rpc.RpcContext;
 
-@DubboService(version = "1.0.0", filter = {"-opentelemetryserver", "goodsServerTracing"})
+@DubboService(version = Application.SERVICE_VERSION, filter = {"-opentelemetryserver", "goodsServerTracing"})
 public class GoodsServiceRpc implements IGoodsService {
 
     @Resource

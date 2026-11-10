@@ -1,12 +1,16 @@
-# 网关接口目录公共设施
+# 网关契约发布公共设施
 
-这是普通 Java JAR，不是需要部署的网关服务。它复用 Order 已验证的 Scanner、Publisher、Configuration 和启动注册流程，不增加新机制。
+普通 Java JAR，负责业务服务启动时发布本版本完整契约并登记发现目录。
 
-- common.gateway：注解、权限枚举、Route 和 Manifest，保持纯 Java 契约。
-- gateway-support：Spring / Dubbo 扫描、Nacos JSON 发布、发布批次比较、CAS、有限重试与启动异常收口。
-- 各服务 trigger.Application：通过 @Import(GatewayApiConfiguration.class) 显式导入公共配置。
-- 各服务 trigger.gateway：本服务名称、发布批次和启动入口。
+- `common.gateway.GatewayApiManifest`：服务名、服务版本和完整路由，schema 2。
+- `common.gateway.GatewayApiCatalog`：已发布版本的 DataId 集合，schema 2，不决定流量。
+- `GatewayApiScanner`：读取真实 Dubbo 导出信息，检查服务版本与每个导出接口一致。
+- `NacosGatewayApiPublisher`：先创建不可变版本契约，再 CAS 合并 catalog；有限重试，不选主。
+- `GatewayApiRegistration`：收口本服务的启动事件与发布结果；只有两个阶段都成功才记录 ready。
+- 各服务 `trigger.Application.SERVICE_VERSION`：唯一发布版本来源，RPC 注解和注册入口共同引用。
 
-每个服务只引用本模块，不引用其他服务的扫描/发布实现。注册失败记录日志、不阻止业务服务启动，不发布部分扫描结果；没有后台重试、选主或退出删除。
+同版本同内容幂等，不同内容拒绝；不同版本分别保存。实例退出不删除配置。发布失败记录日志、不阻止业务服务启动；下一次启动可补登记已发布的契约。
 
-完整接口目录和运行说明见 ../deploy/nacos/GATEWAY-API.md。
+当前完成改造步骤 1—4，十二个服务的 Java 发布端已适配；Go 网关的多版本读取和灰度决策留待下一批。schema 2 不能与旧网关直接组合上线。
+
+配置示例、创建并发语义和分阶段切换步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md)。

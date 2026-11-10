@@ -4,12 +4,13 @@ import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.marketing.trigger.Application;
 import com.github.chenzm77.marketing.trigger.context.RpcUserContext;
 
 import jakarta.annotation.Resource;
 import java.util.List;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class MarketingServiceRpc implements IMarketingService {
 
     @Resource

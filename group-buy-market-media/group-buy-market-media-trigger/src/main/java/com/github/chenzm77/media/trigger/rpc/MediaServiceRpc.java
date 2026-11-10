@@ -12,8 +12,9 @@ import com.github.chenzm77.media.app.asset.MediaApplicationService;
 import com.github.chenzm77.media.trigger.context.RpcMediaContext;
 import jakarta.annotation.Resource;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.media.trigger.Application;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class MediaServiceRpc implements IMediaService {
 
     @Resource

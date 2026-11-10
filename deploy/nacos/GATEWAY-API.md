@@ -1,186 +1,147 @@
-# 网关接口目录：全项目接入说明
+# 服务版本与网关契约发布
 
-十二个业务服务沿用同一套注解、启动扫描、完整快照、发布批次、Nacos CAS 和有限重试机制。Go 网关现已实现这些契约的读取、订阅和内存路由查找，尚未执行鉴权或 RPC 调用；网关启动说明见 `group-buy-market-gateway/README.md`。本文主要说明 Java 端发布契约。
+## 当前阶段
 
-## 1. 公共代码与服务接线
+本批完成版本约定、十二个服务的版本接入、按版本发布完整契约、自动登记 catalog（改造步骤 1—4）。Go 网关仍使用旧协议；多版本加载和灰度决策属于下一批。这批是供代码审查的中间阶段，不能把新 Java 发布端和旧 Go 网关作为完整组合上线。
 
-| 位置 | 职责 |
-| --- | --- |
-| group-buy-market-common / common.gateway | 纯 Java 注解、HTTP 方法、PUBLIC / LOGIN / ADMIN、Route、Manifest |
-| group-buy-market-gateway-support / com.github.chenzm77.gateway | 复用的 Scanner、Publisher、Configuration 和启动流程；普通 JAR，不独立部署 |
-| 各服务 trigger.Application | 启动类通过 @Import(GatewayApiConfiguration.class) 显式导入公共配置 |
-| 各服务 trigger.gateway | 一个注册入口，声明本服务名称和 RELEASE_REVISION，复用公共启动流程 |
-| 各服务 api 接口方法 | 标注供网关调用的方法；内部 RPC 不加注解 |
-| deploy/nacos/configs/gateway | 总目录及十二份版本 0 初始化占位 |
+Java 的契约与 catalog 均升级为 `schemaVersion: 2`。旧网关明确拒绝该格式，不会把多版本配置误当成单版本路由。现有 Nacos 数据没有被本次代码修改自动迁移。
 
-公共运行设施通过各服务 infrastructure 的依赖引入，不进入 Domain/Application，不引用任何业务服务实现。common 保持不依赖 Spring/Dubbo/Nacos。只有 gateway-support 的测试依赖各服务 API，用来检查全项目契约，没有生产依赖。
+## 一个版本来源
 
-Scanner、Publisher 的逻辑来自 Order 已验证的实现，推广时不复制十二份。Route 和 Manifest 仍使用普通 Java class，不使用 record。各服务仍有自己的注册入口和发布批次，修改一个服务的注解只更新这个服务的清单。
+每个服务在 `trigger.Application.SERVICE_VERSION` 中声明本次发布版本。该服务的 `@DubboService` 与 `*GatewayApiRegistration` 都引用这个常量。版本随程序发布，不放入所有副本共享、可热更新的 Nacos 普通配置。
 
-各服务 @EnableDubbo 明确扫描自己的 trigger.rpc 包；Spring 扫描也保持本服务范围。扫描读取 ServiceBean 的接口和真实导出 URL，不扫描代理实现，也不重复手填 Dubbo group/version。
+- 目前 GroupBuy 保持 `2.0.0`，其他服务保持 `1.0.0`，不改变现有内部 RPC 的目标版本。
+- 一个服务导出的所有 RPC 接口使用同一个服务版本。扫描器核对真实导出的 Dubbo URL，内部接口也必须通过版本校验。
+- 内部 `@DubboReference` 指定的是被调用服务的版本，不引用调用方自己的 `SERVICE_VERSION`。
+- 新旧实现需要被分别选中时，必须给出不同的版本，即使它们的接口内容相同。
+- 版本格式为三段数字，可带预发布后缀，例如 `1.0.0`、`1.1.0-rc.1`。版本作为精确身份使用，不比较大小，也不自动选择“最新”。
 
-## 2. 对外边界
+## 每个版本一份完整契约
 
-| 服务 | 路由数 | 访问要求 |
-| --- | --- | --- |
-| auth | 4 | PUBLIC |
-| user | 7 | LOGIN |
-| goods | 14 | PUBLIC / ADMIN |
-| inventory | 0 | 纯内部 RPC，发布正批次空清单 |
-| groupbuy | 0 | 纯内部 RPC，发布正批次空清单 |
-| marketing | 1 | LOGIN |
-| order | 3 | LOGIN |
-| payment | 3 | LOGIN / PUBLIC |
-| fulfillment | 3 | ADMIN |
-| refund | 6 | LOGIN / ADMIN |
-| search | 1 | PUBLIC |
-| media | 4 | LOGIN |
+配置坐标继续使用服务配置里的 Nacos namespace/group；DataId 为：
 
-合计 46 条 HTTP 路由。Inventory 和 Groupbuy 的现有接口分别供 Order、Goods 等内部服务使用，因此接入机制但不开放 HTTP。它们启动后会发布 releaseRevision=1、routes=[] 的有效清单；这不同于版本 0 的未初始化占位。
+```text
+group-buy-market-user-gateway-api-1.0.0.json
+group-buy-market-user-gateway-api-1.1.0.json
+```
 
-以下仍是内部 RPC：Order 创建决策查询；Inventory/Groupbuy/Marketing 的 TCC Try 和预留查询；Goods 索引快照；User 显式 userId/phone 的内部查询和注册；Marketing 券预览、券批量价格及显式 userId 券查询；Payment 的 refundPayment。不能因为方法已有 RPC 就自动暴露为 HTTP。
-
-### 权限含义
-
-- PUBLIC：网关不要求有效登录 Session。商品详情和搜索仍允许携带已验证的可选身份，以返回个人券信息。
-- LOGIN：有效的普通用户或管理员登录，但仍须满足业务数据归属。
-- ADMIN：有效管理员身份。Goods 配置管理、履约操作和退单审核/执行只走管理员入口。
-
-注解只发布要求；后续网关负责实际 Session/角色检查、移除客户端伪造身份 Header、向可信 RpcContext attachment 写入身份。Dubbo 端口只能在可信内部网络开放，注解不能防止绕开网关的直接 RPC 调用。
-
-### 本次接入所需的小适配
-
-User 地址更新/删除/默认设置统一为单 DTO 入口，原有双参数和单 Long 参数的 RPC 签名已删除，不再保留转调重载。更新 DTO 包含 addressId；删除与默认设置使用 AddressIdRequestDTO。RPC 直接委托原 Application/Domain 逻辑，现有地址归属判断不变，不添加网关专用领域规则。
-
-Marketing.draw 不再相信请求 DTO 的 userId，统一以受信 RPC 上下文覆盖领奖身份。显式 userId 的内部券/TCC 接口仍保留原约定。
-
-Payment.queryPayment 增加关联订单的归属校验；查询 paymentNo 时以支付单真实关联的 orderId 校验，不相信额外提交的 orderId。用户身份由 Payment 的只读 Order ACL 转发，调用后恢复客户端 attachment。
-
-Refund 用户申请通过只读 Order ACL 验证订单归属；查询和退货发货由退单聚合 assertOwner 验证归属；审批人的 ID 取可信上下文。系统退款仍使用原内部 apply，不要求交互式登录，不改变 MQ 系统退款链路或退单状态机。
-
-## 3. Nacos 存放位置与格式
-
-Namespace ID：group-buy-market-dev。Group：GROUP_BUY_MARKET。可用原 NACOS_* 环境变量覆盖，密钥不入仓库。
-
-总目录 DataId 固定为 group-buy-market-gateway-catalog.json，包含 schemaVersion 和十二个服务清单的 dataIds。总目录由 deploy 管理，业务实例不修改。
-
-服务清单 DataId：group-buy-market-<service>-gateway-api.json。格式不变：
+User 某个版本的契约结构如下，`routes` 在实际发布时包含该版全部对外接口：
 
 ```json
 {
-  "schemaVersion": 1,
-  "serviceName": "group-buy-market-order",
-  "releaseRevision": 1,
+  "schemaVersion": 2,
+  "serviceName": "group-buy-market-user",
+  "serviceVersion": "1.0.0",
   "routes": [
     {
-      "path": "/api/orders/create",
-      "httpMethod": "POST",
+      "path": "/api/users/profile",
+      "httpMethod": "GET",
       "access": "LOGIN",
-      "interfaceName": "com.github.chenzm77.order.api.IOrderService",
+      "interfaceName": "com.github.chenzm77.user.api.IUserService",
       "dubboGroup": "",
       "dubboVersion": "1.0.0",
-      "methodName": "createOrder",
-      "parameterTypes": ["com.github.chenzm77.order.api.dto.CreateOrderCommandDTO"]
+      "methodName": "getProfile",
+      "parameterTypes": []
     }
   ]
 }
 ```
 
-上例只展示一条路由，Order 实际发布三条。schemaVersion 是 JSON 结构版本；releaseRevision 是清单发布批次；dubboVersion 是 RPC 接口版本。三者互不代替。dubboGroup 也不等于 Nacos 配置 Group。
+`serviceVersion` 必须与每条路由的 `dubboVersion` 相同，`schemaVersion` 仅表示 JSON 格式。旧 `releaseRevision` 已从 Java 模型删除。
 
-服务初始文件都是 schemaVersion=1、releaseRevision=0、routes=[]。现有 init-nacos.sh 递归导入 JSON，先运行初始化器，再启动服务。占位避免首次创建时空 MD5 缺乏条件写保护；发布器不使用无条件覆盖来创建缺失清单。
+同一个服务版本的契约不可变：同内容重复发布幂等成功，不同内容拒绝覆盖。新增版本写入另一个 DataId，旧版本继续保留。同一版本不能靠改变发布顺序覆盖别人。
 
-初始化器默认只创建缺失项，不覆盖已经发布的内容。已有 Nacos 实例推广本次接入时，要先通过 Web 控制台把总目录更新为包含十二个 DataId；不要把已经发布的服务清单覆盖成版本 0。仅重新运行“跳过已有项”的初始化器不会自动更新已有总目录。
+Inventory、GroupBuy 没有对外 HTTP 接口，仍然发布有真实版本、`routes: []` 的完整契约。这是有效发布，不是初始化占位。接口注解范围仍是现有 46 条对外路由；不在清单里复制 DTO 的字段定义或实例地址。
 
-## 4. 发布规则与失败范围
+## catalog 自动登记
 
-服务启动时收到本容器的 ApplicationReadyEvent，扫描实际 ServiceBean，生成整份 Manifest，然后调用 Publisher。每个实例只触发一次，不增加后台定时上报。
+固定入口仍为 `group-buy-market-gateway-catalog.json`：
 
-- 本地批次更低：SKIPPED_NEWER_REVISION，WARN 说明跳过，不覆盖新清单。
-- 批次和内容都相同：ALREADY_CURRENT，不重复写入。
-- 批次相同但内容不同：停止发布，ERROR 提示必须推进批次，不让“最后启动者说了算”。
-- 本地批次更高：基于刚读取内容的 UTF-8 MD5 执行 Nacos CAS，替换完整清单。
-- CAS 冲突或通信异常：重新读取并有限重试。ACK 丢失时通过读取同一清单确认已成功。
+```json
+{
+  "schemaVersion": 2,
+  "dataIds": [
+    "group-buy-market-user-gateway-api-1.0.0.json",
+    "group-buy-market-user-gateway-api-1.1.0.json"
+  ]
+}
+```
 
-默认读取超时 3000ms，最多三次尝试，间隔 200ms。不存在选主、分布式锁或实例时间戳。服务实例退出只释放已创建的客户端，不删除接口清单。
+目录只记录已发布的版本契约。它不记录实例在线状态、默认版本、灰度比例，也不会因为新版本登记就自动给它流量。
 
-扫描/发布/客户端创建失败由注册入口记录 ERROR，不向外传播终止业务服务启动，也不误报 ready。出错时不跳过坏路由后发布部分清单，避免误删原有效路由。失败后修复并重启即可再次注册；没有新增后台无限重试。
+启动发布顺序：
 
-业务服务已启动不代表 HTTP 路由已更新。首次失败可能没有可用路由；更新失败可能仍保留旧清单。请检查日志和 Nacos 内容。Dubbo 注册中心、数据库、Sentinel 等原有启动要求不因本机制改变。
+1. 在本服务的 `ApplicationReadyEvent` 扫描全部 Dubbo 导出信息，校验版本和接口签名。
+2. 创建本版本契约；已存在时比较完整内容，同内容成功，不同内容报错。
+3. 读取 catalog，合并自己的 DataId，排序后 CAS 提交；冲突后重新读取、重新合并。
+4. 契约和目录登记都成功后才记录 `gateway API catalog ready`。
 
-每个服务的 RELEASE_REVISION 当前为 1。接口路径、HTTP 方法、权限、参数签名、RPC group/version 变化时随制品递增；纯内部改动可不递增。回滚也用更高批次发布旧契约，不回退数字。仍按项目约定停止整服务旧版本后启用新版本，不承诺混合版本灰度。
+多个副本重复启动不会增加重复目录项。多个服务同时登记不会用旧目录覆盖别人的新条目。契约已发布但目录登记失败时保留契约；下一次发布仍会补登记目录。每个阶段默认最多尝试 16 次，基础间隔 200 毫秒并加入少量随机抖动，避免十二个服务同时启动时持续争抢目录；耗尽后记录失败；修复后重启服务重新登记，不含持续后台恢复任务。
 
-## 5. 网关读取和特殊路径约定
+实例退出不删除契约或目录项。版本退役要等流量规则不再引用它，再协调清理；只在目录中删除一个仍会重启的版本，服务下次启动会再次登记。版本生命周期管理不属于本批实现。
 
-网关读取固定总目录，再读取并监听每个服务清单。按 HTTP 方法 + 固定路径建内存索引，校验跨服务冲突；每次替换某个服务的整个快照，删除的接口要从索引移除。先校验再原子切换，新内容非法时保留上一份有效清单。Nacos 暂时不可达不主动清空缓存。
+## 首次创建的并发语义
 
-实例发现和负载均衡仍由 Dubbo SDK 完成，清单不保存 IP。泛化调用使用 interfaceName、dubboGroup、dubboVersion、methodName、parameterTypes，不依赖服务 API JAR。
+不再为每个服务版本预建版本 0 占位。初始化模板只有一份 schema 2 的空 catalog；catalog 缺失时发布器也可并发安全地创建它。
 
-第一版仍只支持固定路径、零参数或一个业务 DTO。GET 由 query 参数构造 DTO，其余通用入口由 JSON body 构造 DTO。路径变量和多 RPC 参数不在本版通用绑定范围。参数扫描不要求 Serializable，但实际 RPC 序列化仍按 Dubbo 配置执行。
+发布器使用非空且不可能等于 MD5 的 `__create_only__` 作为首次创建的 CAS 条件。Nacos 2.5.1 的存储实现具有以下行为：
 
-特殊处理不扩展注解字段，留在网关代码中：
+- 配置不存在：尝试 INSERT，由 `(data_id, group_id, tenant_id)` 唯一键决定唯一赢家。
+- 配置已存在：执行带 MD5 条件的 UPDATE，该哨兵值永不匹配，因此不会覆盖。
+- 并发 INSERT 冲突或响应丢失：重新读取，判断是同一契约还是冲突契约。
+- 即使接口返回成功，也必须读回确认契约一致或自己的目录项存在。真实 embedded 并发测试发现，首次创建竞争可能出现返回成功但实际上由其他请求获胜的情况；只检查返回值会遗漏目录项。
+- 修改已有 catalog：使用读取到的原始内容的 MD5，而非重新序列化后的 MD5。
 
-- login / refresh：把 Auth 返回 credential 写为安全 Cookie，不把敏感凭据按普通对象直接暴露；前后处理按 Auth 现有契约实现。
-- refresh：PUBLIC 是“不要求旧 Session 有效”，不是“不验证身份”；网关转发 refresh Cookie，Auth 验证 refreshToken。
-- logout：PUBLIC 允许登录已过期时仍清理 Cookie，转发现有凭据并执行幂等注销。
-- handleAlipayNotify：PUBLIC 允许支付宝回调；网关把表单参数组装到 AlipayNotifyCommandDTO.params，Payment 负责验签。成功响应为支付宝要求的纯文本 success，不套通用 JSON；失败响应也按回调协议处理。
-- 通用成功值/异常仍沿用共享 AppException 和 ErrorCategory，不给 RPC 增加 Result 包装。
+不能用空 MD5 代替此条件；空值可能退化为普通覆盖发布。该创建方式依赖 Nacos 2.5.1 实现，升级服务端时需要重新运行真实 Nacos 验证。客户端升级本身不等于服务端行为已经验证。
 
-PUBLIC / LOGIN / ADMIN 不代替验证码冷却、回调验签、资源归属或敏感字段输出处理。这里不开发 Cookie、表单绑定、统一 HTTP 异常处理或业务限流；它们是未来网关的执行职责。
+源码依据：[ExternalConfigInfoPersistServiceImpl](https://github.com/alibaba/nacos/blob/2.5.1/config/src/main/java/com/alibaba/nacos/config/server/service/repository/extrnal/ExternalConfigInfoPersistServiceImpl.java)、[EmbeddedConfigInfoPersistServiceImpl](https://github.com/alibaba/nacos/blob/2.5.1/config/src/main/java/com/alibaba/nacos/config/server/service/repository/embedded/EmbeddedConfigInfoPersistServiceImpl.java)。
 
-## 6. 完整路由清单
+## 灰度配置约定（下一批实现）
 
-| 服务 | HTTP | 固定路径 | 访问要求 | RPC 方法 |
-| --- | --- | --- | --- | --- |
-| auth | POST | /api/auth/verify-code | PUBLIC | sendVerifyCode |
-| auth | POST | /api/auth/login | PUBLIC | login |
-| auth | POST | /api/auth/refresh | PUBLIC | refresh |
-| auth | POST | /api/auth/logout | PUBLIC | logout |
-| user | GET | /api/users/profile | LOGIN | getProfile |
-| user | PATCH | /api/users/profile | LOGIN | updateProfile |
-| user | GET | /api/users/addresses | LOGIN | listAddresses |
-| user | POST | /api/users/addresses | LOGIN | addAddress |
-| user | PUT | /api/users/addresses/update | LOGIN | updateAddress |
-| user | DELETE | /api/users/addresses/delete | LOGIN | deleteAddress |
-| user | POST | /api/users/addresses/default | LOGIN | setDefaultAddress |
-| goods | GET | /api/goods/detail | PUBLIC | queryProductDetail |
-| goods | POST | /api/admin/goods/spus/create | ADMIN | createSpu |
-| goods | PUT | /api/admin/goods/spus/update | ADMIN | updateSpu |
-| goods | PUT | /api/admin/goods/spus/specs | ADMIN | replaceSpuSpecs |
-| goods | DELETE | /api/admin/goods/spus/delete | ADMIN | deleteSpu |
-| goods | POST | /api/admin/goods/skus/create | ADMIN | createSku |
-| goods | PUT | /api/admin/goods/skus/update | ADMIN | updateSku |
-| goods | DELETE | /api/admin/goods/skus/delete | ADMIN | deleteSku |
-| goods | POST | /api/admin/goods/activities/create | ADMIN | createActivity |
-| goods | PUT | /api/admin/goods/activities/update | ADMIN | updateActivity |
-| goods | DELETE | /api/admin/goods/activities/delete | ADMIN | deleteActivity |
-| goods | POST | /api/admin/goods/activity-items/create | ADMIN | createActivityItem |
-| goods | PUT | /api/admin/goods/activity-items/update | ADMIN | updateActivityItem |
-| goods | DELETE | /api/admin/goods/activity-items/delete | ADMIN | deleteActivityItem |
-| marketing | POST | /api/marketing/draw | LOGIN | draw |
-| order | POST | /api/orders/create | LOGIN | createOrder |
-| order | GET | /api/orders/detail | LOGIN | queryOrder |
-| order | POST | /api/orders/cancel | LOGIN | cancelOrder |
-| payment | POST | /api/payments/create | LOGIN | createPayment |
-| payment | GET | /api/payments/detail | LOGIN | queryPayment |
-| payment | POST | /api/payments/alipay/notify | PUBLIC | handleAlipayNotify |
-| fulfillment | POST | /api/admin/fulfillments/ship | ADMIN | shipFulfillment |
-| fulfillment | POST | /api/admin/fulfillments/arrive | ADMIN | arriveFulfillment |
-| fulfillment | GET | /api/admin/fulfillments/detail | ADMIN | queryFulfillment |
-| refund | POST | /api/refunds/apply | LOGIN | applyForRefundOrder |
-| refund | POST | /api/admin/refunds/approve | ADMIN | approveRefund |
-| refund | POST | /api/admin/refunds/reject | ADMIN | rejectRefund |
-| refund | POST | /api/refunds/ship | LOGIN | shipRefundGoods |
-| refund | POST | /api/admin/refunds/execute | ADMIN | executeRefund |
-| refund | GET | /api/refunds/detail | LOGIN | queryRefund |
-| search | GET | /api/search/products | PUBLIC | searchProducts |
-| media | POST | /api/media/uploads/create | LOGIN | createUpload |
-| media | POST | /api/media/uploads/confirm | LOGIN | confirmUpload |
-| media | POST | /api/media/download-url | LOGIN | createDownloadUrl |
-| media | DELETE | /api/media/assets/delete | LOGIN | deleteAsset |
+建议单独使用 `group-buy-market-gateway-traffic.json`，与发现目录分别维护：
 
-## 7. 验证与运行
+```json
+{
+  "schemaVersion": 1,
+  "services": {
+    "group-buy-market-user": {
+      "defaultVersion": "1.0.0",
+      "canary": {
+        "version": "1.1.0",
+        "userIds": ["10001"],
+        "percentage": 5
+      }
+    }
+  }
+}
+```
 
-根目录运行 mvn clean test，覆盖公共发布器的版本/CAS/重试、十二个真实接口契约、跨服务重复路由、十二个服务的实际配置及注册入口接线、显式关闭、原 Order 的非致命失败收口，以及新增对外入口的身份和归属校验。
+以上是下一批的配置设计，本批没有创建该运行期配置，也没有在 Java 或 Go 中实现规则模型。
 
-本次测试使用 mock Nacos 端点和 mock ServiceBean，不启动数据库、真实 Nacos 或 HTTP 网关。部署时仍需验证初始化导入、实际 Dubbo 导出 URL、启动发布和网关监听。
+- 每个服务明确指定默认版本；缺少规则时不猜测最高版本。
+- 指定可信登录用户优先进入 canary，其余登录用户按服务名和用户 ID 稳定分桶。匿名用户进入默认版本。
+- `percentage` 为 0—100 的用户比例，不承诺精确的请求比例；用户 ID 用字符串，避免编辑器的整数精度问题。
+- 当前设计一个默认版本加一个 canary 版本；目录中可以保留更多已发布版本。
+- 所引用的契约全部加载、校验成功后，策略和契约一起形成新的不可变快照。
+- 选中版本后，使用该版完整契约；缺接口或缺实例时明确失败，不借用其他版本。
+- 回切只改变规则指向，不覆盖版本契约，不撤销已经产生的业务数据。
+
+## 分阶段验证与切换
+
+本批包含模型、并发发布、失败恢复、十二个 Spring 注册入口及真实 Dubbo TCP 泛化调用的测试。另在临时启动的官方 Nacos 2.5.1（embedded 存储）上验证首次创建、十二版本并发登记和同版本契约冲突。外部 MySQL 存储分支已核对源码，尚未实测。真实 Dubbo 测试通过直连隔离验证 version，不代表已经完成 Java/Nacos/Dubbo-go 的服务发现联调。
+
+下一批需要让 Go 网关接入 schema 2 的目录与契约、按服务版本保存路由，以及读取独立的流量规则。随后用两个真实 User 发布版本演练灰度、全量和回切。
+
+旧 Nacos catalog 是 schema 1 时，发布器拒绝覆盖它；初始化脚本也会跳过已有配置。正式切换应在新版网关就绪后，备份旧目录、明确迁移为空的 schema 2 目录，再启动对应版本服务完成登记，并配置默认版本。不能只运行旧初始化脚本就认为已有环境完成迁移。
+
+### 可复现的真实 Nacos 验证
+
+准备独立 Nacos 2.5.1 测试实例后，显式运行：
+
+```bash
+mvn -pl group-buy-market-gateway-support -am \
+  -Dtest=NacosGatewayApiPublisherIT -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dgateway.test.nacos=127.0.0.1:18848 test
+```
+
+该测试使用随机 Group，只清理本次创建的配置，不启动或修改业务服务。普通单元测试不会自动连接 Nacos。

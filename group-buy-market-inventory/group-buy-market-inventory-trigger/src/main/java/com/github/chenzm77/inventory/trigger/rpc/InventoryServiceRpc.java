@@ -4,11 +4,12 @@ import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.*;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.inventory.trigger.Application;
 
 import jakarta.annotation.Resource;
 import java.util.List;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class InventoryServiceRpc implements IInventoryService {
 
     @Resource

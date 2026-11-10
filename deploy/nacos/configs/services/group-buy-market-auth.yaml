@@ -7,7 +7,7 @@ gateway-api:
     username: ${NACOS_USERNAME:}
     password: ${NACOS_PASSWORD:}
     timeout-ms: 3000
-    max-attempts: 3
+    max-attempts: 16
     retry-interval-ms: 200
 
 logging:

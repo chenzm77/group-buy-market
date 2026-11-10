@@ -1,17 +1,4 @@
 {
-  "schemaVersion": 1,
-  "dataIds": [
-    "group-buy-market-auth-gateway-api.json",
-    "group-buy-market-fulfillment-gateway-api.json",
-    "group-buy-market-goods-gateway-api.json",
-    "group-buy-market-groupbuy-gateway-api.json",
-    "group-buy-market-inventory-gateway-api.json",
-    "group-buy-market-marketing-gateway-api.json",
-    "group-buy-market-media-gateway-api.json",
-    "group-buy-market-order-gateway-api.json",
-    "group-buy-market-payment-gateway-api.json",
-    "group-buy-market-refund-gateway-api.json",
-    "group-buy-market-search-gateway-api.json",
-    "group-buy-market-user-gateway-api.json"
-  ]
+  "schemaVersion": 2,
+  "dataIds": []
 }

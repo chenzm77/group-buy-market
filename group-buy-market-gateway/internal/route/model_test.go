@@ -50,25 +50,22 @@ func authManifest(t *testing.T, revision int64) Manifest {
 	return manifest
 }
 
-func TestActualDeploymentCatalogAndPlaceholders(t *testing.T) {
+// Java 发布端先升级；下一批接入多版本前，旧网关必须明确拒绝新部署模板。
+func TestVersionedDeploymentCatalogRequiresGatewayMigration(t *testing.T) {
 	directory := filepath.Join("..", "..", "..", "deploy", "nacos", "configs", "gateway")
 	data, err := os.ReadFile(filepath.Join(directory, catalogDataID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := ParseCatalog(string(data))
-	if err != nil || len(catalog.DataIDs) != 12 {
-		t.Fatalf("catalog: %+v, %v", catalog, err)
+	var deployed struct {
+		SchemaVersion int      `json:"schemaVersion"`
+		DataIDs       []string `json:"dataIds"`
 	}
-	for _, dataID := range catalog.DataIDs {
-		data, err := os.ReadFile(filepath.Join(directory, dataID))
-		if err != nil {
-			t.Fatal(err)
-		}
-		manifest, err := ParseManifest(dataID, string(data))
-		if err != nil || manifest.ReleaseRevision != 0 || len(manifest.Routes) != 0 {
-			t.Fatalf("placeholder %s: %+v, %v", dataID, manifest, err)
-		}
+	if err := json.Unmarshal(data, &deployed); err != nil || deployed.SchemaVersion != 2 || len(deployed.DataIDs) != 0 {
+		t.Fatalf("expected empty schema 2 deployment catalog: %+v, %v", deployed, err)
+	}
+	if _, err := ParseCatalog(string(data)); err == nil {
+		t.Fatal("schema 1 gateway must not silently accept a versioned catalog")
 	}
 }
 

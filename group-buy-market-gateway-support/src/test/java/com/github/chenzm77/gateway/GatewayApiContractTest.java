@@ -46,7 +46,7 @@ class GatewayApiContractTest {
         for (GatewayRoute route : manifest.getRoutes()) {
             assertEquals(interfaceName, route.getInterfaceName());
             assertEquals("resolved-group", route.getDubboGroup());
-            assertEquals("resolved-version", route.getDubboVersion());
+            assertEquals("1.0.0", route.getDubboVersion());
             assertTrue(route.getParameterTypes().size() <= 1);
             for (String parameterType : route.getParameterTypes()) {
                 Class<?> parameterClass = Class.forName(parameterType);
@@ -74,7 +74,7 @@ class GatewayApiContractTest {
         doReturn(Class.forName(interfaceName)).when(config).getInterfaceClass();
         when(config.isExported()).thenReturn(true);
         when(config.getExportedUrls()).thenReturn(List.of(URL.valueOf(
-                "dubbo://127.0.0.1:20880/" + interfaceName + "?group=resolved-group&version=resolved-version")));
-        return new GatewayApiScanner().scan(List.of(config), "group-buy-market-" + service, 1);
+                "dubbo://127.0.0.1:20880/" + interfaceName + "?group=resolved-group&version=1.0.0")));
+        return new GatewayApiScanner().scan(List.of(config), "group-buy-market-" + service, "1.0.0");
     }
 }

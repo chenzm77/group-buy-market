@@ -6,10 +6,11 @@ import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
 import com.github.chenzm77.search.app.service.SearchApplicationService;
 import com.github.chenzm77.search.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.search.trigger.Application;
 
 import jakarta.annotation.Resource;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class SearchServiceRpc implements ISearchService {
 
     @Resource

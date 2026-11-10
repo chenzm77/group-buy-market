@@ -4,10 +4,11 @@ import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.*;
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.groupbuy.trigger.Application;
 
 import jakarta.annotation.Resource;
 
-@DubboService(version = "2.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class GroupBuyServiceRpc implements IGroupBuyService {
 
     @Resource

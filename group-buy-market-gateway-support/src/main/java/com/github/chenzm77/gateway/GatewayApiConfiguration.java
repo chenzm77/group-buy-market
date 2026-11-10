@@ -63,7 +63,7 @@ public class GatewayApiConfiguration {
         private String username = "";
         private String password = "";
         private long timeoutMs = 3000;
-        private int maxAttempts = 3;
+        private int maxAttempts = 16;
         private long retryIntervalMs = 200;
     }
 }

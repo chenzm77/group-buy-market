@@ -22,7 +22,7 @@ deploy/nacos/
     ├── shared/       # 多个服务共同使用的基础设施配置
     ├── services/     # 每个服务独有的启动配置
     ├── extensions/   # 复杂业务或外部平台配置
-    └── gateway/      # 网关目录与服务清单的版本 0 初始化占位
+    └── gateway/      # schema 2 的空网关发现目录
 ```
 
 目录只用于仓库内分类。上传到 Nacos 后，DataId 不包含目录名，所有配置都位于同一个 Namespace 和 Group 下。
@@ -112,7 +112,7 @@ bash ./deploy/nacos/init-nacos.sh
 
 外部平台密钥和密码不会以明文写入这些 YAML。配置中只保存 `${ENV_NAME:default}` 占位符，真实值后续由服务进程的环境变量提供。
 
-例外是 `configs/gateway/` 下的服务接口清单：初始空占位由初始化器导入，随后由服务启动扫描器生成并维护，不在 Web 控制台手改路由或权限。十二个服务均已接入，Inventory 与 Groupbuy 保留纯内部 RPC，发布有效空清单。完整机制、46 条路由和启动步骤见 [网关接口目录说明](GATEWAY-API.md)。已有 Nacos 总目录需同步新增 DataId；默认跳过已有项的初始化不会更新总目录。普通配置与 Sentinel 的运行期管理方式不变。
+`configs/gateway/` 现在只包含 schema 2 的空 catalog。十二个服务启动后自动创建各自版本的完整契约并登记目录，不再维护逐服务占位文件。普通配置与 Sentinel 的管理方式不变。此次仅完成 Java 发布端，Go 网关的多版本接入尚待下一批；已有 schema 1 目录不会被初始化器或新发布器自动覆盖。协议和切换边界见 [网关契约说明](GATEWAY-API.md)。
 
 ## Sentinel：两处本地保护
 

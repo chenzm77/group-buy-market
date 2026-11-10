@@ -20,7 +20,7 @@ class GatewayApiScannerTest {
         ServiceConfig<?> service = exported(IOrderService.class);
         when(service.getGroup()).thenReturn("wrong-unresolved-bean-group");
         when(service.getVersion()).thenReturn("wrong-unresolved-bean-version");
-        GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", 1);
+        GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", "1.0.0");
         assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
                 manifest.getRoutes().stream().map(GatewayRoute::getMethodName).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
@@ -32,7 +32,7 @@ class GatewayApiScannerTest {
 
     @Test
     void supportsPublicAndAdminAndParameterlessMethods() {
-        GatewayApiManifest manifest = scanner.scan(List.of(exported(PermissionApi.class)), "sample", 1);
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(PermissionApi.class)), "sample", "1.0.0");
         assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.PUBLIC),
                 manifest.getRoutes().stream().map(GatewayRoute::getAccess).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getParameterTypes().isEmpty()));
@@ -41,17 +41,17 @@ class GatewayApiScannerTest {
     @Test
     void rejectsDuplicatePathsInTheSameService() {
         assertThrows(IllegalArgumentException.class,
-                () -> scanner.scan(List.of(exported(DuplicateApi.class)), "sample", 1));
+                () -> scanner.scan(List.of(exported(DuplicateApi.class)), "sample", "1.0.0"));
     }
 
     @Test
     void annotatedInterfaceMustBeExportedOverDubbo() {
         ServiceConfig<?> service = exported(IOrderService.class);
         when(service.isExported()).thenReturn(false);
-        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", "1.0.0"));
         when(service.isExported()).thenReturn(true);
         when(service.getExportedUrls()).thenReturn(List.of(URL.valueOf("injvm://127.0.0.1/sample")));
-        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", "1.0.0"));
     }
 
     @Test
@@ -60,26 +60,34 @@ class GatewayApiScannerTest {
         when(service.getExportedUrls()).thenReturn(List.of(
                 URL.valueOf("dubbo://127.0.0.1:20880/sample?version=1"),
                 URL.valueOf("dubbo://127.0.0.1:20881/sample?version=2")));
-        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", 1));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(service), "order", "1.0.0"));
     }
 
     @Test
     void rejectsUnsupportedPrimitiveSignatureAndMissingServiceBeans() {
         assertThrows(IllegalArgumentException.class,
-                () -> scanner.scan(List.of(exported(UnsupportedApi.class)), "sample", 1));
-        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(), "sample", 1));
+                () -> scanner.scan(List.of(exported(UnsupportedApi.class)), "sample", "1.0.0"));
+        assertThrows(IllegalStateException.class, () -> scanner.scan(List.of(), "sample", "1.0.0"));
     }
 
     @Test
-    void removingAllAnnotationsCanPublishAnEmptyPositiveRevision() {
-        GatewayApiManifest manifest = scanner.scan(List.of(exported(InternalApi.class)), "sample", 2);
+    void internalOnlyServicePublishesAnEmptyVersionedContract() {
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(InternalApi.class)), "sample", "1.0.0");
         assertTrue(manifest.getRoutes().isEmpty());
     }
 
     @Test
     void dtoDoesNotNeedToImplementJavaSerializableForMetadataScanning() {
-        GatewayApiManifest manifest = scanner.scan(List.of(exported(PlainDtoApi.class)), "sample", 1);
+        GatewayApiManifest manifest = scanner.scan(List.of(exported(PlainDtoApi.class)), "sample", "1.0.0");
         assertEquals(List.of(PlainDto.class.getName()), manifest.getRoutes().getFirst().getParameterTypes());
+    }
+
+    @Test
+    void rejectsReleaseVersionMismatchEvenForInternalOnlyInterfaces() {
+        assertThrows(IllegalStateException.class,
+                () -> scanner.scan(List.of(exported(InternalApi.class)), "sample", "2.0.0"));
+        assertThrows(IllegalStateException.class,
+                () -> scanner.scan(List.of(exported(IOrderService.class)), "sample", "2.0.0"));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

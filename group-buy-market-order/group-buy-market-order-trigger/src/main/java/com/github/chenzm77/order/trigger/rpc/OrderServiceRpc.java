@@ -18,8 +18,9 @@ import com.github.chenzm77.order.trigger.observability.OrderCreationMetrics;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import jakarta.annotation.Resource;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.order.trigger.Application;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class OrderServiceRpc implements IOrderService {
 
     public static final String CREATE_ORDER_RESOURCE = "order.createOrder";

@@ -17,11 +17,10 @@ import java.util.List;
 public class GatewayApiScanner {
 
     public GatewayApiManifest scan(Collection<? extends ServiceConfig<?>> services,
-                                   String serviceName, long releaseRevision) {
+                                   String serviceName, String serviceVersion) {
         if (services.isEmpty())
             throw new IllegalStateException("没有发现 Dubbo ServiceBean，拒绝发布空扫描结果");
-        if (releaseRevision <= 0)
-            throw new IllegalArgumentException("实际发布批次必须大于 0");
+        GatewayApiManifest.dataId(serviceName, serviceVersion);
         List<GatewayRoute> routes = new ArrayList<>();
         for (ServiceConfig<?> service : services) {
             Class<?> rpcInterface = service.getInterfaceClass();
@@ -30,8 +29,6 @@ public class GatewayApiScanner {
             }
             List<Method> methods = Arrays.stream(rpcInterface.getMethods())
                     .filter(method -> method.isAnnotationPresent(GatewayApi.class)).toList();
-            if (methods.isEmpty())
-                continue; // 内部 RPC 不发布；允许新版本有意移除全部注解。
             if (!service.isExported() || service.isUnexported()) {
                 throw new IllegalStateException("网关接口尚未完成 Dubbo 导出：" + rpcInterface.getName());
             }
@@ -43,6 +40,11 @@ public class GatewayApiScanner {
             URL url = urls.getFirst();
             String group = url.getParameter("group", "");
             String version = url.getParameter("version", "");
+            // 内部 RPC 同样检查：整个服务导出的接口必须属于同一发布版本。
+            if (!serviceVersion.equals(version)) {
+                throw new IllegalStateException("实际导出的 Dubbo version 与服务版本不一致："
+                        + rpcInterface.getName() + ", expected=" + serviceVersion + ", actual=" + version);
+            }
             if (urls.stream().anyMatch(other -> !group.equals(other.getParameter("group", ""))
                     || !version.equals(other.getParameter("version", "")))) {
                 throw new IllegalStateException("同一导出接口存在不一致的 group/version：" + rpcInterface.getName());
@@ -55,7 +57,7 @@ public class GatewayApiScanner {
                         Arrays.stream(method.getParameterTypes()).map(Class::getName).toList()));
             }
         }
-        return new GatewayApiManifest(GatewayApiManifest.SCHEMA_VERSION, serviceName, releaseRevision, routes);
+        return new GatewayApiManifest(GatewayApiManifest.SCHEMA_VERSION, serviceName, serviceVersion, routes);
     }
 
     private void validateSignature(Method method) {

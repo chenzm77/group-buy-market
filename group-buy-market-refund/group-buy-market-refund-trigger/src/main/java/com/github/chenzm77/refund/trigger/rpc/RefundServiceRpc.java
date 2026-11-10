@@ -5,10 +5,11 @@ import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.service.RefundApplicationService;
 import com.github.chenzm77.refund.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
+import com.github.chenzm77.refund.trigger.Application;
 
 import jakarta.annotation.Resource;
 
-@DubboService(version = "1.0.0")
+@DubboService(version = Application.SERVICE_VERSION)
 public class RefundServiceRpc implements IRefundService {
 
     @Resource

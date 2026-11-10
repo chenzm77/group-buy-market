@@ -41,10 +41,11 @@ class OrderGatewayApiRegistrationTest {
     @SuppressWarnings({"rawtypes", "unchecked"})
     void readyEventPublishesThreeRoutesOnceAndNeverPublishesInternalDecisionQuery() throws Exception {
         ConfigService nacos = mock(ConfigService.class);
-        when(nacos.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L))).thenReturn(
-                "{\"schemaVersion\":1,\"serviceName\":\"group-buy-market-order\",\"releaseRevision\":0,\"routes\":[]}");
+        java.util.Map<String, String> remote = new java.util.HashMap<>();
+        when(nacos.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L)))
+                .thenAnswer(call -> remote.get(call.getArgument(0)));
         when(nacos.publishConfigCas(anyString(), anyString(), anyString(), anyString(), eq("json")))
-                .thenReturn(true);
+                .thenAnswer(call -> { remote.put(call.getArgument(0), call.getArgument(2)); return true; });
         ServiceBean service = mock(ServiceBean.class);
         when(service.getInterfaceClass()).thenReturn(IOrderService.class);
         when(service.isExported()).thenReturn(true);
@@ -61,10 +62,10 @@ class OrderGatewayApiRegistrationTest {
             context.publishEvent(event);
             context.publishEvent(event);
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
-            verify(nacos, times(1)).publishConfigCas(eq("group-buy-market-order-gateway-api.json"),
+            verify(nacos, times(1)).publishConfigCas(eq("group-buy-market-order-gateway-api-1.0.0.json"),
                     eq("GROUP_BUY_MARKET"), json.capture(), anyString(), eq("json"));
             GatewayApiManifest manifest = new ObjectMapper().readValue(json.getValue(), GatewayApiManifest.class);
-            assertEquals(1L, manifest.getReleaseRevision());
+            assertEquals("1.0.0", manifest.getServiceVersion());
             assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
                     manifest.getRoutes().stream().map(route -> route.getMethodName()).toList());
             assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN));
@@ -106,8 +107,8 @@ class OrderGatewayApiRegistrationTest {
     void publicationFailureIsLoggedAndReadyEventDoesNotRetryIndefinitely(CapturedOutput output) {
         try (GenericApplicationContext context = new GenericApplicationContext()) {
             GatewayApiScanner scanner = mock(GatewayApiScanner.class);
-            GatewayApiManifest manifest = new GatewayApiManifest(1, "group-buy-market-order", 1, List.of());
-            when(scanner.scan(anyList(), anyString(), anyLong())).thenReturn(manifest);
+            GatewayApiManifest manifest = new GatewayApiManifest(2, "group-buy-market-order", "1.0.0", List.of());
+            when(scanner.scan(anyList(), anyString(), anyString())).thenReturn(manifest);
             NacosGatewayApiPublisher publisher = mock(NacosGatewayApiPublisher.class);
             when(publisher.publish(manifest)).thenThrow(new IllegalStateException("发布重试已耗尽"));
             context.addApplicationListener(new OrderGatewayApiRegistration(context, scanner, publisher));
@@ -124,21 +125,20 @@ class OrderGatewayApiRegistrationTest {
     }
 
     @Test
-    void newerRemoteRevisionIsLoggedAsSkippedNotReady(CapturedOutput output) {
+    void alreadyPublishedContractCanCompleteCatalogRegistration(CapturedOutput output) {
         try (GenericApplicationContext context = new GenericApplicationContext()) {
             GatewayApiScanner scanner = mock(GatewayApiScanner.class);
-            GatewayApiManifest manifest = new GatewayApiManifest(1, "group-buy-market-order", 1, List.of());
-            when(scanner.scan(anyList(), anyString(), anyLong())).thenReturn(manifest);
+            GatewayApiManifest manifest = new GatewayApiManifest(2, "group-buy-market-order", "1.0.0", List.of());
+            when(scanner.scan(anyList(), anyString(), anyString())).thenReturn(manifest);
             NacosGatewayApiPublisher publisher = mock(NacosGatewayApiPublisher.class);
             when(publisher.publish(manifest)).thenReturn(
-                    NacosGatewayApiPublisher.PublicationResult.SKIPPED_NEWER_REVISION);
+                    NacosGatewayApiPublisher.PublicationResult.ALREADY_CURRENT);
             context.addApplicationListener(new OrderGatewayApiRegistration(context, scanner, publisher));
             context.refresh();
             assertDoesNotThrow(() -> context.publishEvent(new ApplicationReadyEvent(new SpringApplication(),
                     new String[0], context, Duration.ZERO)));
             assertTrue(context.isActive());
-            assertTrue(output.getAll().contains("gateway API catalog skipped:"));
-            assertFalse(output.getAll().contains("gateway API catalog ready:"));
+            assertTrue(output.getAll().contains("gateway API catalog ready:"));
         }
     }
 

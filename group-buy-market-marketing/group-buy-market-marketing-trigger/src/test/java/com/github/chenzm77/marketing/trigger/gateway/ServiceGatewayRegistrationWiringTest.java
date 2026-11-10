@@ -26,9 +26,11 @@ class ServiceGatewayRegistrationWiringTest {
     @SuppressWarnings({"rawtypes", "unchecked"})
     void startupImportsPublishOnceWithItsOwnIdentity() throws Exception {
         ConfigService client = mock(ConfigService.class);
-        when(client.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L))).thenReturn(
-                "{\"schemaVersion\":1,\"serviceName\":\"group-buy-market-marketing\",\"releaseRevision\":0,\"routes\":[]}");
-        when(client.publishConfigCas(anyString(), anyString(), anyString(), anyString(), eq("json"))).thenReturn(true);
+        java.util.Map<String, String> remote = new java.util.HashMap<>();
+        when(client.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L)))
+                .thenAnswer(call -> remote.get(call.getArgument(0)));
+        when(client.publishConfigCas(anyString(), anyString(), anyString(), anyString(), eq("json")))
+                .thenAnswer(call -> { remote.put(call.getArgument(0), call.getArgument(2)); return true; });
         ServiceBean service = mock(ServiceBean.class);
         when(service.getInterfaceClass()).thenReturn(IMarketingService.class);
         when(service.isExported()).thenReturn(true);
@@ -44,12 +46,18 @@ class ServiceGatewayRegistrationWiringTest {
             assertDoesNotThrow(() -> context.publishEvent(event));
             context.publishEvent(event);
             ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
-            verify(client, times(1)).publishConfigCas(eq("group-buy-market-marketing-gateway-api.json"),
+            verify(client, times(1)).publishConfigCas(eq("group-buy-market-marketing-gateway-api-1.0.0.json"),
                     eq("GROUP_BUY_MARKET"), content.capture(), anyString(), eq("json"));
             GatewayApiManifest manifest = new ObjectMapper().readValue(content.getValue(), GatewayApiManifest.class);
             assertEquals(MarketingGatewayApiRegistration.SERVICE_NAME, manifest.getServiceName());
-            assertEquals(MarketingGatewayApiRegistration.RELEASE_REVISION, manifest.getReleaseRevision());
+            assertEquals(com.github.chenzm77.marketing.trigger.Application.SERVICE_VERSION, manifest.getServiceVersion());
             assertEquals(1, manifest.getRoutes().size());
+            ArgumentCaptor<String> catalog = ArgumentCaptor.forClass(String.class);
+            verify(client, times(1)).publishConfigCas(eq("group-buy-market-gateway-catalog.json"),
+                    eq("GROUP_BUY_MARKET"), catalog.capture(), anyString(), eq("json"));
+            var registered = new ObjectMapper().readTree(catalog.getValue());
+            assertEquals(2, registered.get("schemaVersion").asInt());
+            assertEquals(manifest.dataId(), registered.get("dataIds").get(0).asText());
         }
         verify(client, never()).removeConfig(anyString(), anyString());
     }
@@ -69,6 +77,13 @@ class ServiceGatewayRegistrationWiringTest {
     void dubboScansTheActualProviderPackage() {
         EnableDubbo annotation = com.github.chenzm77.marketing.trigger.Application.class.getAnnotation(EnableDubbo.class);
         assertArrayEquals(new String[]{"com.github.chenzm77.marketing.trigger.rpc"}, annotation.scanBasePackages());
+    }
+
+    @Test
+    void providerAndManifestUseTheSameReleaseIdentity() {
+        var provider = com.github.chenzm77.marketing.trigger.rpc.MarketingServiceRpc.class.getAnnotation(
+                org.apache.dubbo.config.annotation.DubboService.class);
+        assertEquals(com.github.chenzm77.marketing.trigger.Application.SERVICE_VERSION, provider.version());
     }
 
     private void registerGatewayBeans(AnnotationConfigApplicationContext context) {
