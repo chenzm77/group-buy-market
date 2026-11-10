@@ -1,12 +1,15 @@
 package com.github.chenzm77.media.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.media.trigger.rpc")
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.media")
+@Import(GatewayApiConfiguration.class)
 @MapperScan("com.github.chenzm77.media.infrastructure.dao.mapper")
 public class Application {
     public static void main(String[] args) {

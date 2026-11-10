@@ -1,14 +1,17 @@
 package com.github.chenzm77.marketing.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.marketing.trigger.rpc")
 @EnableScheduling
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.marketing")
+@Import(GatewayApiConfiguration.class)
 @MapperScan("com.github.chenzm77.marketing.infrastructure.dao.mapper")
 public class Application {
     public static void main(String[] args) {

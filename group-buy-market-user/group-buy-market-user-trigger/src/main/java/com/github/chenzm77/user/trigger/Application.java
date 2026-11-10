@@ -1,11 +1,14 @@
 package com.github.chenzm77.user.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.user")
+@Import(GatewayApiConfiguration.class)
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.user.trigger.rpc")
 @MapperScan("com.github.chenzm77.user.infrastructure.dao.mapper")
 public class Application {

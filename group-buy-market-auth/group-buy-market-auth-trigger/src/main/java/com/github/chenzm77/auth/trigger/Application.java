@@ -1,11 +1,14 @@
 package com.github.chenzm77.auth.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.auth.trigger.rpc")
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.auth")
+@Import(GatewayApiConfiguration.class)
 public class Application {
 
     public static void main(String[] args) {

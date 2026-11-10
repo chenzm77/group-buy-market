@@ -1,13 +1,16 @@
 package com.github.chenzm77.payment.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.payment.trigger.rpc")
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.payment")
+@Import(GatewayApiConfiguration.class)
 @EnableScheduling
 @MapperScan("com.github.chenzm77.payment.infrastructure.dao.mapper")
 public class Application {

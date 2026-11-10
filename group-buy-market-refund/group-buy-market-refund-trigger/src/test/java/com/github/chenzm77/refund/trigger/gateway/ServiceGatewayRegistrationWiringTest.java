@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.gateway.NacosGatewayApiPublisher;
 import com.github.chenzm77.refund.api.IRefundService;
-import com.github.chenzm77.refund.infrastructure.gateway.RefundGatewayApiConfiguration;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.spring.ServiceBean;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
@@ -15,6 +14,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Import;
 import java.time.Duration;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 class ServiceGatewayRegistrationWiringTest {
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
-    void actualServiceConfigurationPublishesOnceWithItsOwnIdentity() throws Exception {
+    void startupImportsPublishOnceWithItsOwnIdentity() throws Exception {
         ConfigService client = mock(ConfigService.class);
         when(client.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L))).thenReturn(
                 "{\"schemaVersion\":1,\"serviceName\":\"group-buy-market-refund\",\"releaseRevision\":0,\"routes\":[]}");
@@ -36,7 +36,7 @@ class ServiceGatewayRegistrationWiringTest {
                 "dubbo://127.0.0.1:20880/" + IRefundService.class.getName() + "?version=1.0.0")));
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.getBeanFactory().registerSingleton("serviceBean", service);
-            context.register(RefundGatewayApiConfiguration.class, RefundGatewayApiRegistration.class);
+            registerGatewayBeans(context);
             context.refresh();
             // 配置定义注册完再放入网络端点 mock，避免同名 Bean 定义重置预注册单例。
             context.getBeanFactory().registerSingleton("gatewayApiConfigService", client);
@@ -58,7 +58,7 @@ class ServiceGatewayRegistrationWiringTest {
     void disablingRegistrationRemovesPublisherAndListener() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             TestPropertyValues.of("gateway-api.enabled=false").applyTo(context);
-            context.register(RefundGatewayApiConfiguration.class, RefundGatewayApiRegistration.class);
+            registerGatewayBeans(context);
             context.refresh();
             assertTrue(context.getBeansOfType(NacosGatewayApiPublisher.class).isEmpty());
             assertTrue(context.getBeansOfType(RefundGatewayApiRegistration.class).isEmpty());
@@ -70,4 +70,12 @@ class ServiceGatewayRegistrationWiringTest {
         EnableDubbo annotation = com.github.chenzm77.refund.trigger.Application.class.getAnnotation(EnableDubbo.class);
         assertArrayEquals(new String[]{"com.github.chenzm77.refund.trigger.rpc"}, annotation.scanBasePackages());
     }
+
+    private void registerGatewayBeans(AnnotationConfigApplicationContext context) {
+        Import imports = com.github.chenzm77.refund.trigger.Application.class.getDeclaredAnnotation(Import.class);
+        assertNotNull(imports, "启动类必须显式导入网关公共配置");
+        context.register(imports.value());
+        context.register(RefundGatewayApiRegistration.class);
+    }
+
 }

@@ -1,10 +1,13 @@
 package com.github.chenzm77.search.trigger;
 
+import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 @SpringBootApplication(scanBasePackages = "com.github.chenzm77.search")
+@Import(GatewayApiConfiguration.class)
 @EnableDubbo(scanBasePackages = "com.github.chenzm77.search.trigger.rpc")
 public class Application {
     public static void main(String[] args) {

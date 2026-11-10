@@ -8,14 +8,14 @@
 | --- | --- |
 | group-buy-market-common / common.gateway | 纯 Java 注解、HTTP 方法、PUBLIC / LOGIN / ADMIN、Route、Manifest |
 | group-buy-market-gateway-support / com.github.chenzm77.gateway | 复用的 Scanner、Publisher、Configuration 和启动流程；普通 JAR，不独立部署 |
-| 各服务 infrastructure.gateway | 一个配置类，显式 Import 公共配置 |
+| 各服务 trigger.Application | 启动类通过 @Import(GatewayApiConfiguration.class) 显式导入公共配置 |
 | 各服务 trigger.gateway | 一个注册入口，声明本服务名称和 RELEASE_REVISION，复用公共启动流程 |
 | 各服务 api 接口方法 | 标注供网关调用的方法；内部 RPC 不加注解 |
 | deploy/nacos/configs/gateway | 总目录及十二份版本 0 初始化占位 |
 
 公共运行设施通过各服务 infrastructure 的依赖引入，不进入 Domain/Application，不引用任何业务服务实现。common 保持不依赖 Spring/Dubbo/Nacos。只有 gateway-support 的测试依赖各服务 API，用来检查全项目契约，没有生产依赖。
 
-Scanner、Publisher 的逻辑来自 Order 已验证的实现，推广时不复制十二份。Route 和 Manifest 仍使用普通 Java class，不使用 record。各服务仍有自己的入口、配置和发布批次，修改一个服务的注解只更新这个服务的清单。
+Scanner、Publisher 的逻辑来自 Order 已验证的实现，推广时不复制十二份。Route 和 Manifest 仍使用普通 Java class，不使用 record。各服务仍有自己的注册入口和发布批次，修改一个服务的注解只更新这个服务的清单。
 
 各服务 @EnableDubbo 明确扫描自己的 trigger.rpc 包；Spring 扫描也保持本服务范围。扫描读取 ServiceBean 的接口和真实导出 URL，不扫描代理实现，也不重复手填 Dubbo group/version。
 
