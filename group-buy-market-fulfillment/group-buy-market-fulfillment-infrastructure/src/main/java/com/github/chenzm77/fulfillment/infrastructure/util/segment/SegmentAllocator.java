@@ -32,7 +32,7 @@ public class SegmentAllocator {
         private final AtomicLong cursor;
         private final long maxId;
         private final long threshold;
-        private Range(long start, long maxId) {
+        Range(long start, long maxId) {
             this.cursor = new AtomicLong(start);
             this.maxId = maxId;
             this.threshold = Math.max(1L, (maxId - start + 1) * 20L / 100L);

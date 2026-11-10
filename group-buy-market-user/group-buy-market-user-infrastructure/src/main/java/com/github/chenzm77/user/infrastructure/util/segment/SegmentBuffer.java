@@ -7,4 +7,5 @@ final class SegmentBuffer {
     final Object switchLock = new Object();
     volatile Segment current;
     volatile CompletableFuture<Segment> next;
+    volatile long nextRetryAtNanos;
 }
