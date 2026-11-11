@@ -2,9 +2,9 @@
 
 ## 当前阶段
 
-本批完成版本约定、十二个服务的版本接入、按版本发布完整契约、自动登记 catalog（改造步骤 1—4）。Go 网关仍使用旧协议；多版本加载和灰度决策属于下一批。这批是供代码审查的中间阶段，不能把新 Java 发布端和旧 Go 网关作为完整组合上线。
+Java 发布端与 Go 网关已经接通版本化协议：各版本分别发布完整契约，自动登记 catalog；网关动态加载多个版本，按服务的显式默认版本处理请求。分流算法和灰度机制的设计留到下一任务，本批没有用户白名单、百分比分流或请求 Header 选版能力。
 
-Java 的契约与 catalog 均升级为 `schemaVersion: 2`。旧网关明确拒绝该格式，不会把多版本配置误当成单版本路由。现有 Nacos 数据没有被本次代码修改自动迁移。
+Java 和 Go 的契约与 catalog 均使用 `schemaVersion: 2`，新网关拒绝 schema 1。独立流量配置当前为 schema 1，这三个 JSON 的格式版本不代表服务版本。现有 Nacos 数据没有被本次代码修改自动迁移。
 
 ## 一个版本来源
 
@@ -82,7 +82,7 @@ Inventory、GroupBuy 没有对外 HTTP 接口，仍然发布有真实版本、`r
 
 ## 首次创建的并发语义
 
-不再为每个服务版本预建版本 0 占位。初始化模板只有一份 schema 2 的空 catalog；catalog 缺失时发布器也可并发安全地创建它。
+不再为每个服务版本预建版本 0 占位。初始化模板提供 schema 2 的空 catalog 和 schema 1 的空流量配置；catalog 缺失时发布器也可并发安全地创建它。流量配置由网关使用者维护，业务服务不写它。
 
 发布器使用非空且不可能等于 MD5 的 `__create_only__` 作为首次创建的 CAS 条件。Nacos 2.5.1 的存储实现具有以下行为：
 
@@ -96,41 +96,54 @@ Inventory、GroupBuy 没有对外 HTTP 接口，仍然发布有真实版本、`r
 
 源码依据：[ExternalConfigInfoPersistServiceImpl](https://github.com/alibaba/nacos/blob/2.5.1/config/src/main/java/com/alibaba/nacos/config/server/service/repository/extrnal/ExternalConfigInfoPersistServiceImpl.java)、[EmbeddedConfigInfoPersistServiceImpl](https://github.com/alibaba/nacos/blob/2.5.1/config/src/main/java/com/alibaba/nacos/config/server/service/repository/embedded/EmbeddedConfigInfoPersistServiceImpl.java)。
 
-## 灰度配置约定（下一批实现）
+## 默认版本配置与请求流程
 
-建议单独使用 `group-buy-market-gateway-traffic.json`，与发现目录分别维护：
+`group-buy-market-gateway-traffic.json` 与发现目录分别维护，当前只指定每个服务的默认版本：
 
 ```json
 {
   "schemaVersion": 1,
   "services": {
     "group-buy-market-user": {
-      "defaultVersion": "1.0.0",
-      "canary": {
-        "version": "1.1.0",
-        "userIds": ["10001"],
-        "percentage": 5
-      }
+      "defaultVersion": "1.0.0"
+    },
+    "group-buy-market-auth": {
+      "defaultVersion": "1.0.0"
     }
   }
 }
 ```
 
-以上是下一批的配置设计，本批没有创建该运行期配置，也没有在 Java 或 Go 中实现规则模型。
+以上示例只启用 User 和 Auth；其余需要对外提供接口的服务也要逐个加入 `services`。当前 GroupBuy 为 `2.0.0`，其余十一服务为 `1.0.0`；Inventory 和 GroupBuy 没有对外 HTTP 接口，无需设置默认版本。版本是精确身份，不比较大小，也不自动选择目录中的唯一版本或最高版本。
 
-- 每个服务明确指定默认版本；缺少规则时不猜测最高版本。
-- 指定可信登录用户优先进入 canary，其余登录用户按服务名和用户 ID 稳定分桶。匿名用户进入默认版本。
-- `percentage` 为 0—100 的用户比例，不承诺精确的请求比例；用户 ID 用字符串，避免编辑器的整数精度问题。
-- 当前设计一个默认版本加一个 canary 版本；目录中可以保留更多已发布版本。
-- 所引用的契约全部加载、校验成功后，策略和契约一起形成新的不可变快照。
-- 选中版本后，使用该版完整契约；缺接口或缺实例时明确失败，不借用其他版本。
-- 回切只改变规则指向，不覆盖版本契约，不撤销已经产生的业务数据。
+全新环境的两份配置分别是 `dataIds: []` 和 `services: {}`，允许网关先于业务服务启动。服务启动登记后，网关能加载它的契约，但还不会启用 HTTP 接口；待需要启用的版本登记完成，再填写默认版本。没有默认版本的服务、选中版本没有的接口、未知路径或方法均返回空 **404**。
+
+```text
+HTTP 方法 + 路径
+  → 跨版本的路径归属表：找到服务
+  → 该服务的 defaultVersion：选择版本
+  → 该版本独立路由表：找到完整契约
+  → 按该契约鉴权、转换参数、限流、调用指定 Dubbo version
+```
+
+- 同一服务的不同版本可以声明同一路径，并使用不同的权限、RPC 接口、方法和 DTO 类型；不同服务不能占用相同的 HTTP 方法 + 路径，包括尚未启用的版本。
+- 选中版本后缺接口直接 404，不跨版本寻找接口。没有可用 Dubbo 实例时按原有 RPC 错误映射失败，不改选另一个服务版本。
+- `Watcher` 同时监听 catalog、流量配置及 catalog 中所有版本的契约；先监听再补读，变更通知只触发重新读取，不直接修改生效数据。
+- 全部契约与默认版本引用校验通过后，路径归属、版本路由、默认选择一起形成新快照并原子替换。一个请求只获取一次快照，后续阶段沿用该次查出的契约，进行中的请求不随配置变更改版。
+- 新默认版本尚未登记、契约缺失/非法、同版本内容被修改、跨服务路径冲突等情况都会拒绝整次更新。运行中保留旧快照并每 5 秒重试；首次启动没有旧快照可保留，此类错误会停止启动。
+- 契约不可变检测针对当前已加载的同一 DataId；网关不是历史契约档案，永久的发布约束仍由 Java 发布器和配置维护流程保障。
+- 更新默认版本即可全量切换或回切，不覆盖契约；切换不撤销已产生的业务数据。先把默认版本切走或从 `services` 移除该服务，再从 catalog 移除退役版本，否则更新被拒绝。订阅在新快照生效后才移除。
+- 请求日志和 Trace 记录选中的服务、版本；普通 HTTP 指标仍只使用原有路径等维度。
+
+专用 Auth Cookie、支付宝通知和业务限流适配仍按 RPC 接口名 + 方法名绑定，沿用这些接口已有的 HTTP 语义。普通路由可以独立改变 DTO；若某一版本改变了上述专用接口的凭证、响应字段或媒体格式，还需显式适配该版本的 HTTP 处理，单靠路由 JSON 不会自动生成这种转换。
+
+灰度配置结构、身份分流规则和算法尚未设计或实现，当前解析器拒绝 `canary` 等未支持字段。
 
 ## 分阶段验证与切换
 
 本批包含模型、并发发布、失败恢复、十二个 Spring 注册入口及真实 Dubbo TCP 泛化调用的测试。另在临时启动的官方 Nacos 2.5.1（embedded 存储）上验证首次创建、十二版本并发登记和同版本契约冲突。外部 MySQL 存储分支已核对源码，尚未实测。真实 Dubbo 测试通过直连隔离验证 version，不代表已经完成 Java/Nacos/Dubbo-go 的服务发现联调。
 
-下一批需要让 Go 网关接入 schema 2 的目录与契约、按服务版本保存路由，以及读取独立的流量规则。随后用两个真实 User 发布版本演练灰度、全量和回切。
+Go 测试覆盖 schema 2 校验、版本共存、默认切换与回切、版本独立接口、动态订阅增删、失败保留旧表和恢复、并发请求快照一致性。HTTP 集成测试用真实 Watcher/Store 验证切换后权限与 DTO 契约改变、在途请求继续使用旧版，以及缺失接口不回退；配置源和 RPC 对端使用内存替身。完整 Java/Nacos/Dubbo-go 双版本部署联调仍待完成。下一任务再设计灰度机制和分流算法。
 
 旧 Nacos catalog 是 schema 1 时，发布器拒绝覆盖它；初始化脚本也会跳过已有配置。正式切换应在新版网关就绪后，备份旧目录、明确迁移为空的 schema 2 目录，再启动对应版本服务完成登记，并配置默认版本。不能只运行旧初始化脚本就认为已有环境完成迁移。
 

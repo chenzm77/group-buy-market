@@ -39,7 +39,8 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bootstrap.Nacos.ServerAddr != "nacos:8848" || bootstrap.Nacos.Namespace != "group-buy-market-dev" ||
-		bootstrap.Nacos.Group != "GROUP_BUY_MARKET" || bootstrap.CatalogDataID != "group-buy-market-gateway-catalog.json" {
+		bootstrap.Nacos.Group != "GROUP_BUY_MARKET" || bootstrap.CatalogDataID != "group-buy-market-gateway-catalog.json" ||
+		bootstrap.TrafficDataID != "group-buy-market-gateway-traffic.json" {
 		t.Fatalf("bootstrap coordinates incorrect: %+v", bootstrap)
 	}
 	if len(bootstrap.Imports) != 1 || bootstrap.Imports[0] != "group-buy-market-gateway.yaml" {
@@ -61,6 +62,24 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 	}
 	if settings.Dubbo.ApplicationName != "group-buy-market-gateway" || settings.Dubbo.RegistryGroup != "GROUP_BUY_MARKET" || settings.Dubbo.Timeout != 2*time.Second {
 		t.Fatalf("Dubbo 配置装配失败: %+v", settings.Dubbo)
+	}
+}
+
+func TestBootstrapRequiresSeparateRoutingConfigIDs(t *testing.T) {
+	base := "nacos:\n  server-addr: localhost:8848\n  group: TEST\nimports: [gateway.yaml]\n"
+	for _, ids := range []string{
+		"gateway-catalog-data-id: catalog.json\n",
+		"gateway-traffic-data-id: traffic.json\n",
+		"gateway-catalog-data-id: same.json\ngateway-traffic-data-id: same.json\n",
+		"gateway-catalog-data-id: catalog.json\ngateway-traffic-data-id: ' traffic.json '\n",
+	} {
+		path := filepath.Join(t.TempDir(), "bootstrap.yaml")
+		if err := os.WriteFile(path, []byte(base+ids), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadBootstrap(path); err == nil {
+			t.Fatalf("invalid routing config IDs accepted: %s", ids)
+		}
 	}
 }
 

@@ -8,13 +8,14 @@ import (
 	"testing"
 )
 
-const authDataID = "group-buy-market-auth-gateway-api.json"
+const authDataID = "group-buy-market-auth-gateway-api-1.0.0.json"
 const catalogDataID = "group-buy-market-gateway-catalog.json"
+const trafficDataID = "group-buy-market-gateway-traffic.json"
 
 const authJSON = `{
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "serviceName": "group-buy-market-auth",
-  "releaseRevision": 1,
+  "serviceVersion": "1.0.0",
   "routes": [{
     "path": "/api/auth/login", "httpMethod": "POST", "access": "PUBLIC",
     "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
@@ -40,37 +41,43 @@ func encode(t *testing.T, value any) string {
 	return string(data)
 }
 
-func authManifest(t *testing.T, revision int64) Manifest {
+func authManifest(t *testing.T, version string) Manifest {
 	t.Helper()
 	manifest, err := ParseManifest(authDataID, authJSON)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest.ReleaseRevision = revision
+	manifest.ServiceVersion = version
+	manifest.Routes[0].DubboVersion = version
 	return manifest
 }
 
-// Java 发布端先升级；下一批接入多版本前，旧网关必须明确拒绝新部署模板。
-func TestVersionedDeploymentCatalogRequiresGatewayMigration(t *testing.T) {
+// 全新环境允许空发现目录和空流量配置启动，不会自动启用后来登记的服务。
+func TestDeploymentCatalogAndTraffic(t *testing.T) {
 	directory := filepath.Join("..", "..", "..", "deploy", "nacos", "configs", "gateway")
 	data, err := os.ReadFile(filepath.Join(directory, catalogDataID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var deployed struct {
-		SchemaVersion int      `json:"schemaVersion"`
-		DataIDs       []string `json:"dataIds"`
+	catalog, err := ParseCatalog(string(data))
+	if err != nil || len(catalog.DataIDs) != 0 {
+		t.Fatalf("catalog=%+v err=%v", catalog, err)
 	}
-	if err := json.Unmarshal(data, &deployed); err != nil || deployed.SchemaVersion != 2 || len(deployed.DataIDs) != 0 {
-		t.Fatalf("expected empty schema 2 deployment catalog: %+v, %v", deployed, err)
+	data, err = os.ReadFile(filepath.Join(directory, trafficDataID))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := ParseCatalog(string(data)); err == nil {
-		t.Fatal("schema 1 gateway must not silently accept a versioned catalog")
+	traffic, err := ParseTraffic(string(data))
+	if err != nil || len(traffic.Services) != 0 {
+		t.Fatalf("traffic=%+v err=%v", traffic, err)
+	}
+	if err := NewStore().replace(catalog, map[string]Manifest{}, traffic); err != nil {
+		t.Fatal(err)
 	}
 }
 
 func TestAuthContractAndZeroParameterRoute(t *testing.T) {
-	manifest := authManifest(t, 1)
+	manifest := authManifest(t, "1.0.0")
 	route := manifest.Routes[0]
 	if route.Access != Public || route.MethodName != "login" || route.DubboGroup != "" ||
 		route.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" {
@@ -84,20 +91,23 @@ func TestAuthContractAndZeroParameterRoute(t *testing.T) {
 
 func TestInvalidManifestRejected(t *testing.T) {
 	for name, content := range map[string]string{
-		"schema":                    strings.Replace(authJSON, `"schemaVersion": 1`, `"schemaVersion": 2`, 1),
-		"unknown permission":        strings.Replace(authJSON, "PUBLIC", "UNKNOWN", 1),
-		"missing permission":        strings.Replace(authJSON, `"access": "PUBLIC",`, "", 1),
-		"null permission":           strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": null`, 1),
-		"duplicate permission":      strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": "ADMIN", "access": "PUBLIC"`, 1),
-		"missing group":             strings.Replace(authJSON, `"dubboGroup": "",`, "", 1),
-		"null args":                 strings.Replace(authJSON, `["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]`, "null", 1),
-		"missing revision":          strings.Replace(authJSON, `"releaseRevision": 1,`, "", 1),
-		"zero revision with routes": strings.Replace(authJSON, `"releaseRevision": 1`, `"releaseRevision": 0`, 1),
-		"wrong service":             strings.Replace(authJSON, `"serviceName": "group-buy-market-auth"`, `"serviceName": "group-buy-market-user"`, 1),
-		"trailing json":             authJSON + `{}`,
-		"unknown field":             strings.Replace(authJSON, `"schemaVersion": 1`, `"extra": true, "schemaVersion": 1`, 1),
-		"wildcard path":             strings.Replace(authJSON, "/api/auth/login", "/api/auth/*", 1),
-		"OPTIONS":                   strings.Replace(authJSON, "POST", "OPTIONS", 1),
+		"schema":                   strings.Replace(authJSON, `"schemaVersion": 2`, `"schemaVersion": 1`, 1),
+		"unknown permission":       strings.Replace(authJSON, "PUBLIC", "UNKNOWN", 1),
+		"missing permission":       strings.Replace(authJSON, `"access": "PUBLIC",`, "", 1),
+		"null permission":          strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": null`, 1),
+		"duplicate permission":     strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": "ADMIN", "access": "PUBLIC"`, 1),
+		"missing group":            strings.Replace(authJSON, `"dubboGroup": "",`, "", 1),
+		"null args":                strings.Replace(authJSON, `["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]`, "null", 1),
+		"missing version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0",`, "", 1),
+		"invalid version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "latest"`, 1),
+		"mismatched dubbo version": strings.Replace(authJSON, `"dubboVersion": "1.0.0"`, `"dubboVersion": "2.0.0"`, 1),
+		"empty dubbo version":      strings.Replace(authJSON, `"dubboVersion": "1.0.0"`, `"dubboVersion": ""`, 1),
+		"legacy revision":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "1.0.0", "releaseRevision": 1`, 1),
+		"wrong service":            strings.Replace(authJSON, `"serviceName": "group-buy-market-auth"`, `"serviceName": "group-buy-market-user"`, 1),
+		"trailing json":            authJSON + `{}`,
+		"unknown field":            strings.Replace(authJSON, `"schemaVersion": 2`, `"extra": true, "schemaVersion": 2`, 1),
+		"wildcard path":            strings.Replace(authJSON, "/api/auth/login", "/api/auth/*", 1),
+		"OPTIONS":                  strings.Replace(authJSON, "POST", "OPTIONS", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseManifest(authDataID, content); err == nil {
@@ -105,7 +115,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 			}
 		})
 	}
-	manifest := authManifest(t, 1)
+	manifest := authManifest(t, "1.0.0")
 	manifest.Routes = append(manifest.Routes, manifest.Routes[0])
 	if _, err := ParseManifest(authDataID, encode(t, manifest)); err == nil {
 		t.Fatal("duplicate route accepted")
@@ -119,16 +129,51 @@ func TestInvalidManifestRejected(t *testing.T) {
 
 func TestCatalogValidation(t *testing.T) {
 	for _, content := range []string{
-		`{"schemaVersion":1,"dataIds":null}`,
-		`{"schemaVersion":1,"dataIds":["../secret.yaml"]}`,
-		`{"schemaVersion":1,"dataIds":["auth-gateway-api.json","auth-gateway-api.json"]}`,
-		`{"schemaVersion":2,"dataIds":[]}`,
+		`{"schemaVersion":2,"dataIds":null}`,
+		`{"schemaVersion":2,"dataIds":["../secret.yaml"]}`,
+		`{"schemaVersion":2,"dataIds":["auth-gateway-api-1.0.0.json","auth-gateway-api-1.0.0.json"]}`,
+		`{"schemaVersion":2,"dataIds":["auth-gateway-api.json"]}`,
+		`{"schemaVersion":2,"dataIds":["auth-gateway-api-latest.json"]}`,
+		`{"schemaVersion":1,"dataIds":[]}`,
 	} {
 		if _, err := ParseCatalog(content); err == nil {
 			t.Fatalf("invalid catalog accepted: %s", content)
 		}
 	}
-	if _, err := ParseCatalog(`{"schemaVersion":1,"dataIds":[]}`); err != nil {
-		t.Fatalf("explicit empty catalog must be allowed: %v", err)
+	for _, version := range []string{"1.0.0", "2.1.3-rc.1", "01.2.3", "1.0.0-alpha-beta"} {
+		manifest := authManifest(t, version)
+		dataID := manifestDataID(manifest.ServiceName, version)
+		if _, err := ParseManifest(dataID, encode(t, manifest)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ParseCatalog(encode(t, Catalog{SchemaVersion: 2, DataIDs: []string{dataID}})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ParseCatalog(`{"schemaVersion":2,"dataIds":[]}`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVersionIdentityAndLimits(t *testing.T) {
+	for _, version := range []string{"", "1.0", "v1.0.0", "1.0.0+build", "1.0.0-", "1.0.0-rc..1", "1.0.0 ", "1.0.0-" + strings.Repeat("a", 59)} {
+		manifest := authManifest(t, version)
+		dataID := manifestDataID(manifest.ServiceName, version)
+		if _, err := ParseManifest(dataID, encode(t, manifest)); err == nil {
+			t.Fatalf("accepted version %q", version)
+		}
+	}
+	manifest := authManifest(t, "1.0.0")
+	manifest.ServiceName = strings.Repeat("a", 240)
+	if _, err := ParseManifest(manifestDataID(manifest.ServiceName, manifest.ServiceVersion), encode(t, manifest)); err == nil {
+		t.Fatal("oversize DataId accepted")
+	}
+	manifest = authManifest(t, "1.1.0")
+	if _, err := ParseManifest(authDataID, encode(t, manifest)); err == nil {
+		t.Fatal("DataId version mismatch accepted")
+	}
+	manifest.Routes = []Route{}
+	if _, err := ParseManifest(manifestDataID(manifest.ServiceName, manifest.ServiceVersion), encode(t, manifest)); err != nil {
+		t.Fatal("internal-only version rejected", err)
 	}
 }

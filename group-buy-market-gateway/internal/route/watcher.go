@@ -22,6 +22,7 @@ type Watcher struct {
 	source        Source
 	store         *Store
 	catalogDataID string
+	trafficDataID string
 	logger        *slog.Logger
 	subscriptions map[string]bool    // 已建立监听的 DataId 集合，不是路由数据。
 	changed       chan struct{}      // 配置变化通知通道；只传信号，不传 JSON。
@@ -31,17 +32,22 @@ type Watcher struct {
 
 // StartWatcher 先同步完成第一次读取，再启动后台 goroutine，然后才返回给 main。
 // 返回成功意味着初始路由数据已经检查完，而不是“刚发起一个尚未完成的后台任务”。
-func StartWatcher(parent context.Context, source Source, store *Store, catalogDataID string, logger *slog.Logger) (*Watcher, error) {
+func StartWatcher(parent context.Context, source Source, store *Store, catalogDataID, trafficDataID string, logger *slog.Logger) (*Watcher, error) {
 	// 子 Context 会随 parent 取消，也能通过这里得到的 cancel 单独取消。
 	ctx, cancel := context.WithCancel(parent)
 	// &Watcher{...} 创建对象并取地址。make(chan struct{}, 1) 创建容量为 1 的通知通道。
 	// struct{} 是没有字段的结构体；这里只需要表达“有事件”，不用携带其他数据。
 	w := &Watcher{
-		source: source, store: store, catalogDataID: catalogDataID, logger: logger,
+		source: source, store: store, catalogDataID: catalogDataID, trafficDataID: trafficDataID, logger: logger,
 		subscriptions: make(map[string]bool), changed: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{}),
 	}
 	if err := w.subscribe(catalogDataID); err != nil {
 		cancel()
+		return nil, err
+	}
+	if err := w.subscribe(trafficDataID); err != nil {
+		cancel()
+		w.unsubscribeAll()
 		return nil, err
 	}
 	if err := w.refresh(ctx); err != nil {
@@ -82,7 +88,7 @@ func (w *Watcher) subscribe(dataID string) error {
 	return nil
 }
 
-// refresh 的完整流程：读目录 -> 逐个监听并读取清单 -> 发布新表 -> 移除多余监听。
+// refresh：读目录和默认版本 -> 监听并读取各版契约 -> 发布新表 -> 移除多余监听。
 // 每次取最新内容，不按回调携带的历史内容覆盖；HTTP 请求不走这条流程。
 func (w *Watcher) refresh(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
@@ -96,8 +102,16 @@ func (w *Watcher) refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// desired 是“新目录希望保留哪些订阅”；总目录本身也要一直监听。
-	desired := map[string]bool{w.catalogDataID: true}
+	content, err = w.source.Get(w.trafficDataID)
+	if err != nil {
+		return fmt.Errorf("读取流量配置: %w", err)
+	}
+	traffic, err := ParseTraffic(content)
+	if err != nil {
+		return fmt.Errorf("解析流量配置: %w", err)
+	}
+	// 两份入口配置始终监听，服务版本订阅随目录增删。
+	desired := map[string]bool{w.catalogDataID: true, w.trafficDataID: true}
 	manifests := make(map[string]Manifest)
 	for _, dataID := range catalog.DataIDs {
 		if err := ctx.Err(); err != nil {
@@ -119,7 +133,10 @@ func (w *Watcher) refresh(ctx context.Context) error {
 		manifests[dataID] = manifest
 	}
 	// 此前只是在局部变量中收集数据，到这里才尝试让新路由表生效。
-	if err := w.store.replace(catalog, manifests); err != nil {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := w.store.replace(catalog, manifests, traffic); err != nil {
 		return err
 	}
 	// 新表成功生效后，再撤销目录里已经移除的服务订阅，避免失败更新破坏旧订阅。
@@ -132,11 +149,8 @@ func (w *Watcher) refresh(ctx context.Context) error {
 			delete(w.subscriptions, dataID)
 		}
 	}
-	count, pending := w.store.Summary()
-	w.logger.Info("网关路由快照已加载", "routes", count)
-	if len(pending) > 0 {
-		w.logger.Warn("部分服务尚未发布接口清单，对应接口暂不可用", "services", pending)
-	}
+	versions, routes := w.store.Summary()
+	w.logger.Info("网关路由快照已加载", "versions", versions, "routes", routes, "enabledServices", len(traffic.Services))
 	return nil
 }
 

@@ -21,20 +21,20 @@ const (
 	Admin         Access = "ADMIN"
 )
 
-// Catalog 对应总目录 JSON：列出要读取的各服务 Manifest 的 DataId。
+// Catalog 对应总目录 JSON：列出要读取的各服务版本 Manifest 的 DataId。
 // json 标签把 Go 字段名映射到 Java 发布的 JSON 字段名；不是重新定义一套契约。
 type Catalog struct {
 	SchemaVersion int      `json:"schemaVersion"`
 	DataIDs       []string `json:"dataIds"`
 }
 
-// Manifest 对应一个服务的完整接口快照，不是新增/删除接口的增量消息。
-// SchemaVersion 是 JSON 格式版本；ReleaseRevision 是服务发布批次，不能与 DubboVersion 混用。
+// Manifest 对应一个服务版本的完整契约；同一版本发布后不再修改。
+// SchemaVersion 是 JSON 格式版本；ServiceVersion 同时标识契约和目标 Dubbo 服务版本。
 type Manifest struct {
-	SchemaVersion   int     `json:"schemaVersion"`
-	ServiceName     string  `json:"serviceName"`
-	ReleaseRevision int64   `json:"releaseRevision"`
-	Routes          []Route `json:"routes"`
+	SchemaVersion  int     `json:"schemaVersion"`
+	ServiceName    string  `json:"serviceName"`
+	ServiceVersion string  `json:"serviceVersion"`
+	Routes         []Route `json:"routes"`
 }
 
 // Route 就是一条方法信息的容器，可类比 Java GatewayRoute。
@@ -58,19 +58,37 @@ type Key struct {
 	Path   string
 }
 
-// Entry 是查表结果，比 Route 多带上所属服务名，方便知道“这条路由是谁发布的”。
+// Entry 是查表结果，携带本次选中的服务和版本。
 // 它是本机索引的模型，不要求 Java 在每条 Route 中重复发送 serviceName。
 type Entry struct {
-	ServiceName string
-	Route       Route
+	ServiceName    string
+	ServiceVersion string
+	Route          Route
 }
 
 var (
-	serviceNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	pathPattern        = regexp.MustCompile(`^/api(?:/[A-Za-z0-9_-]+)+$`)
+	serviceNamePattern    = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	serviceVersionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$`)
+	pathPattern           = regexp.MustCompile(`^/api(?:/[A-Za-z0-9_-]+)+$`)
 )
 
-const manifestSuffix = "-gateway-api.json"
+const manifestSeparator = "-gateway-api-"
+
+func manifestDataID(serviceName, serviceVersion string) string {
+	return serviceName + manifestSeparator + serviceVersion + ".json"
+}
+
+// 与 Java GatewayApiManifest 的版本和 DataId 长度约束保持一致。
+func validServiceVersion(serviceName, serviceVersion string) bool {
+	return serviceNamePattern.MatchString(serviceName) && len(serviceVersion) <= 64 &&
+		serviceVersionPattern.MatchString(serviceVersion) && len(manifestDataID(serviceName, serviceVersion)) <= 255
+}
+
+func validManifestDataID(dataID string) bool {
+	name, ok := strings.CutSuffix(dataID, ".json")
+	separator := strings.LastIndex(name, manifestSeparator)
+	return ok && separator > 0 && validServiceVersion(name[:separator], name[separator+len(manifestSeparator):])
+}
 
 // ParseCatalog：总目录 JSON -> Catalog，并检查格式和 DataId。
 // 大写开头可被包外调用；下面 validate/validText 小写开头，只供 route 包内部使用。
@@ -79,37 +97,34 @@ func ParseCatalog(content string) (Catalog, error) {
 	if _, err := decodeObject([]byte(content), &catalog, "schemaVersion", "dataIds"); err != nil {
 		return Catalog{}, err
 	}
-	if catalog.SchemaVersion != 1 {
+	if catalog.SchemaVersion != 2 {
 		return Catalog{}, fmt.Errorf("不支持的接口总目录 schemaVersion: %d", catalog.SchemaVersion)
 	}
 	seen := make(map[string]bool)
 	for _, dataID := range catalog.DataIDs {
-		serviceName, ok := strings.CutSuffix(dataID, manifestSuffix)
-		if !ok || !serviceNamePattern.MatchString(serviceName) || seen[dataID] {
+		if !validManifestDataID(dataID) || seen[dataID] {
 			return Catalog{}, fmt.Errorf("接口总目录包含非法或重复的 DataId: %s", dataID)
 		}
 		seen[dataID] = true
 	}
+	slices.Sort(catalog.DataIDs)
 	return catalog, nil
 }
 
 // ParseManifest：服务清单 JSON -> Manifest；单份清单内部的问题在这里拦住。
-// 不同服务之间的路由冲突、与旧版本的比较，要到 Store 组装全表时才能判断。
+// 跨服务路由冲突、同版本内容是否变化，要到 Store 组装全表时才能判断。
 func ParseManifest(dataID, content string) (Manifest, error) {
 	var manifest Manifest
-	fields, err := decodeObject([]byte(content), &manifest, "schemaVersion", "serviceName", "releaseRevision", "routes")
+	fields, err := decodeObject([]byte(content), &manifest, "schemaVersion", "serviceName", "serviceVersion", "routes")
 	if err != nil {
 		return Manifest{}, err
 	}
 	// 文件名与内容中的服务名必须对应，不能把 User 清单放进 Auth 的 DataId。
-	if manifest.SchemaVersion != 1 || !serviceNamePattern.MatchString(manifest.ServiceName) ||
-		dataID != manifest.ServiceName+manifestSuffix || manifest.ReleaseRevision < 0 {
-		return Manifest{}, fmt.Errorf("清单的格式版本、服务名、DataId 或发布批次不合法: %s", dataID)
+	if manifest.SchemaVersion != 2 || !validServiceVersion(manifest.ServiceName, manifest.ServiceVersion) ||
+		dataID != manifestDataID(manifest.ServiceName, manifest.ServiceVersion) {
+		return Manifest{}, fmt.Errorf("清单的格式版本、服务名、DataId 或服务版本不合法: %s", dataID)
 	}
-	if manifest.ReleaseRevision == 0 && len(manifest.Routes) != 0 {
-		return Manifest{}, fmt.Errorf("版本 0 只允许 routes=[] 的初始化占位")
-	}
-	// group/version 可以是空字符串，但不能缺失；parameterTypes 的 [] 表示零参数。
+	// group 可以为空；version 必须等于服务版本；parameterTypes 的 [] 表示零参数。
 	// RawMessage 保留每条路由的原始 JSON，让我们还能区别“字段没传”和“字段传了空值”。
 	// 仅看已经反序列化的 string 字段，这两种情况都可能变成 ""。
 	var rawRoutes []json.RawMessage
@@ -126,6 +141,9 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 		}
 		if err := route.validate(); err != nil {
 			return Manifest{}, err
+		}
+		if route.DubboVersion != manifest.ServiceVersion {
+			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", route.Path)
 		}
 		key := Key{Method: route.HTTPMethod, Path: route.Path}
 		if seen[key] {

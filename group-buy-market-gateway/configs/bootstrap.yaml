@@ -13,3 +13,4 @@ imports:
   - group-buy-market-gateway.yaml
 
 gateway-catalog-data-id: group-buy-market-gateway-catalog.json
+gateway-traffic-data-id: group-buy-market-gateway-traffic.json

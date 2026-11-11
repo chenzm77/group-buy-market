@@ -31,6 +31,7 @@ type Bootstrap struct {
 	Nacos         Nacos    `yaml:"nacos"`
 	Imports       []string `yaml:"imports"`
 	CatalogDataID string   `yaml:"gateway-catalog-data-id"`
+	TrafficDataID string   `yaml:"gateway-traffic-data-id"`
 }
 
 // Redis 是装配好的连接参数，不是已经建立连接的 Redis 客户端。
@@ -81,8 +82,13 @@ func LoadBootstrap(path string) (Bootstrap, error) {
 	if err := bind(document, &bootstrap); err != nil {
 		return Bootstrap{}, err
 	}
-	if bootstrap.Nacos.ServerAddr == "" || bootstrap.Nacos.Group == "" || bootstrap.CatalogDataID == "" {
-		return Bootstrap{}, fmt.Errorf("启动配置必须指定 Nacos 地址、Group 和接口总目录 DataId")
+	if bootstrap.Nacos.ServerAddr == "" || bootstrap.Nacos.Group == "" {
+		return Bootstrap{}, fmt.Errorf("启动配置必须指定 Nacos 地址和 Group")
+	}
+	if strings.TrimSpace(bootstrap.CatalogDataID) != bootstrap.CatalogDataID || bootstrap.CatalogDataID == "" ||
+		strings.TrimSpace(bootstrap.TrafficDataID) != bootstrap.TrafficDataID || bootstrap.TrafficDataID == "" ||
+		bootstrap.CatalogDataID == bootstrap.TrafficDataID {
+		return Bootstrap{}, fmt.Errorf("必须分别指定不同的接口总目录和流量配置 DataId，且不能包含首尾空格")
 	}
 	if len(bootstrap.Imports) == 0 {
 		return Bootstrap{}, fmt.Errorf("启动配置必须指定 imports")

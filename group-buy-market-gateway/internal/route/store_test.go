@@ -5,117 +5,190 @@ import (
 	"testing"
 )
 
-func TestWholeSnapshotReplacementAndRevisionRules(t *testing.T) {
-	store := NewStore()
-	catalog := Catalog{SchemaVersion: 1, DataIDs: []string{authDataID}}
-	first := authManifest(t, 1)
-	if err := store.replace(catalog, map[string]Manifest{authDataID: first}); err != nil {
-		t.Fatal(err)
+func contracts(manifests ...Manifest) (Catalog, map[string]Manifest) {
+	catalog := Catalog{SchemaVersion: 2, DataIDs: []string{}}
+	incoming := make(map[string]Manifest)
+	for _, manifest := range manifests {
+		dataID := manifestDataID(manifest.ServiceName, manifest.ServiceVersion)
+		catalog.DataIDs = append(catalog.DataIDs, dataID)
+		incoming[dataID] = manifest
 	}
-	second := authManifest(t, 2)
-	second.Routes[0].Path = "/api/auth/new-login"
-	if err := store.replace(catalog, map[string]Manifest{authDataID: second}); err != nil {
+	return catalog, incoming
+}
+
+func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) {
+	store := NewStore()
+	v1, v2 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
+	v1.Routes = append(v1.Routes, v1.Routes[0])
+	v1.Routes[1].Path = "/api/auth/old-only"
+	v2.Routes[0].Access = Login
+	v2.Routes[0].MethodName = "loginV2"
+	v2.Routes[0].ParameterTypes = []string{"example.NewRequest"}
+	v2.Routes = append(v2.Routes, v2.Routes[0])
+	v2.Routes[1].Path = "/api/auth/new-only"
+	catalog, incoming := contracts(v1, v2)
+	for _, version := range []string{"1.0.0", "2.0.0", "1.0.0"} {
+		if err := store.replace(catalog, incoming, defaultTraffic(version)); err != nil {
+			t.Fatal(err)
+		}
+		entry, found := store.Lookup("POST", "/api/auth/login")
+		if !found || entry.ServiceVersion != version || entry.Route.DubboVersion != version {
+			t.Fatalf("wrong selected version: %+v", entry)
+		}
+		_, oldOnly := store.Lookup("POST", "/api/auth/old-only")
+		_, newOnly := store.Lookup("POST", "/api/auth/new-only")
+		if oldOnly != (version == "1.0.0") || newOnly != (version == "2.0.0") {
+			t.Fatal("endpoint leaked across versions")
+		}
+		if version == "2.0.0" && (entry.Route.Access != Login || entry.Route.MethodName != "loginV2" || entry.Route.ParameterTypes[0] != "example.NewRequest") {
+			t.Fatal("selected version reused another contract", entry)
+		}
+		if versions, routes := store.Summary(); versions != 2 || routes != 2 {
+			t.Fatalf("versions=%d routes=%d", versions, routes)
+		}
+	}
+	if _, found := store.Lookup("GET", "/api/auth/login"); found {
+		t.Fatal("method ignored")
+	}
+}
+
+func TestRegistrationDoesNotActivateTrafficAndEmptyVersionIsValid(t *testing.T) {
+	store := NewStore()
+	v1 := authManifest(t, "1.0.0")
+	catalog, incoming := contracts(v1)
+	if err := store.replace(catalog, incoming, noTraffic()); err != nil {
 		t.Fatal(err)
 	}
 	if _, found := store.Lookup("POST", "/api/auth/login"); found {
-		t.Fatal("removed endpoint remains exposed")
+		t.Fatal("registered service automatically enabled")
 	}
-	if err := store.replace(catalog, map[string]Manifest{authDataID: first}); err != nil {
+	v2 := authManifest(t, "2.0.0")
+	v2.Routes = []Route{}
+	catalog, incoming = contracts(v1, v2)
+	if err := store.replace(catalog, incoming, defaultTraffic("2.0.0")); err != nil {
 		t.Fatal(err)
 	}
-	if _, found := store.Lookup("POST", "/api/auth/new-login"); !found {
-		t.Fatal("older revision overwrote newer route")
+	if _, found := store.Lookup("POST", "/api/auth/login"); found {
+		t.Fatal("empty version fell back to old version")
 	}
-	if err := store.replace(catalog, map[string]Manifest{authDataID: second}); err != nil {
-		t.Fatal("identical revision/content should be accepted", err)
-	}
-	conflict := authManifest(t, 2)
-	if err := store.replace(catalog, map[string]Manifest{authDataID: conflict}); err == nil {
-		t.Fatal("same revision with different content accepted")
-	}
-	if _, found := store.Lookup("POST", "/api/auth/new-login"); !found {
-		t.Fatal("rejected update changed the active table")
-	}
-	second.ReleaseRevision = 3
-	second.Routes = []Route{}
-	if err := store.replace(catalog, map[string]Manifest{authDataID: second}); err != nil {
-		t.Fatal(err)
-	}
-	if count, pending := store.Summary(); count != 0 || len(pending) != 0 {
-		t.Fatal("positive revision empty snapshot must remove routes and not be pending")
+	if versions, routes := store.Summary(); versions != 2 || routes != 0 {
+		t.Fatalf("versions=%d routes=%d", versions, routes)
 	}
 }
 
-func TestConflictingServicesAndCatalogRemoval(t *testing.T) {
+func TestRejectedUpdatesPreserveSnapshotAndRemovalRequiresTrafficChange(t *testing.T) {
 	store := NewStore()
-	auth := authManifest(t, 1)
-	user := authManifest(t, 1)
+	v1, v2 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
+	catalog, incoming := contracts(v1, v2)
+	traffic := defaultTraffic("1.0.0")
+	if err := store.replace(catalog, incoming, traffic); err != nil {
+		t.Fatal(err)
+	}
+	mutated := authManifest(t, "1.0.0")
+	mutated.Routes[0].Access = Admin
+	badCatalog, badIncoming := contracts(mutated, v2)
+	if err := store.replace(badCatalog, badIncoming, traffic); err == nil {
+		t.Fatal("same-version mutation accepted")
+	}
+	if err := store.replace(catalog, incoming, defaultTraffic("9.0.0")); err == nil {
+		t.Fatal("unpublished default accepted")
+	}
+	if err := store.replace(catalog, map[string]Manifest{}, traffic); err == nil {
+		t.Fatal("missing contract accepted")
+	}
+	remaining, remainingIncoming := contracts(v2)
+	if err := store.replace(remaining, remainingIncoming, traffic); err == nil {
+		t.Fatal("active version removed")
+	}
+	entry, _ := store.Lookup("POST", "/api/auth/login")
+	if entry.ServiceVersion != "1.0.0" || entry.Route.Access != Public {
+		t.Fatal("failed update changed live routing", entry)
+	}
+	if err := store.replace(remaining, remainingIncoming, defaultTraffic("2.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	entry, _ = store.Lookup("POST", "/api/auth/login")
+	if entry.ServiceVersion != "2.0.0" {
+		t.Fatal("switch/removal not applied together")
+	}
+	empty, none := contracts()
+	if err := store.replace(empty, none, noTraffic()); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := store.Lookup("POST", "/api/auth/login"); found {
+		t.Fatal("removed service remains exposed")
+	}
+}
+
+func TestCrossServicePathConflictIncludesInactiveVersions(t *testing.T) {
+	store := NewStore()
+	auth, user := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
 	user.ServiceName = "group-buy-market-user"
-	userID := user.ServiceName + manifestSuffix
-	catalog := Catalog{SchemaVersion: 1, DataIDs: []string{authDataID}}
-	if err := store.replace(catalog, map[string]Manifest{authDataID: auth}); err != nil {
+	catalog, incoming := contracts(auth)
+	if err := store.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
 		t.Fatal(err)
 	}
-	catalog.DataIDs = append(catalog.DataIDs, userID)
-	if err := store.replace(catalog, map[string]Manifest{authDataID: auth, userID: user}); err == nil {
-		t.Fatal("cross-service duplicate route accepted")
+	catalog, incoming = contracts(auth, user)
+	if err := store.replace(catalog, incoming, defaultTraffic("1.0.0")); err == nil {
+		t.Fatal("ambiguous path owner accepted")
 	}
-	if count, _ := store.Summary(); count != 1 {
-		t.Fatal("failed update destroyed current snapshot")
+	if versions, routes := store.Summary(); versions != 1 || routes != 1 {
+		t.Fatal("rejected update changed snapshot")
 	}
-	if err := store.replace(Catalog{SchemaVersion: 1, DataIDs: []string{}}, map[string]Manifest{}); err != nil {
+	// 不同 HTTP 方法可以有不同归属。
+	user.Routes[0].HTTPMethod = "GET"
+	catalog, incoming = contracts(auth, user)
+	if err := store.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
 		t.Fatal(err)
-	}
-	if count, _ := store.Summary(); count != 0 {
-		t.Fatal("catalog removal did not remove routes")
 	}
 }
 
-func TestPlaceholderAndImmutableSnapshots(t *testing.T) {
+func TestSnapshotDoesNotShareMutableInputOrOutput(t *testing.T) {
 	store := NewStore()
-	catalog := Catalog{SchemaVersion: 1, DataIDs: []string{authDataID}}
-	placeholder := Manifest{SchemaVersion: 1, ServiceName: "group-buy-market-auth", Routes: []Route{}}
-	if err := store.replace(catalog, map[string]Manifest{authDataID: placeholder}); err != nil {
-		t.Fatal(err)
-	}
-	if count, pending := store.Summary(); count != 0 || len(pending) != 1 {
-		t.Fatal("placeholder must be reported as pending")
-	}
-	manifest := authManifest(t, 1)
-	if err := store.replace(catalog, map[string]Manifest{authDataID: manifest}); err != nil {
+	manifest := authManifest(t, "1.0.0")
+	catalog, incoming := contracts(manifest)
+	traffic := defaultTraffic("1.0.0")
+	if err := store.replace(catalog, incoming, traffic); err != nil {
 		t.Fatal(err)
 	}
 	manifest.Routes[0].ParameterTypes[0] = "mutated.input"
+	traffic.Services[manifest.ServiceName] = ServiceTraffic{DefaultVersion: "9.0.0"}
 	entry, _ := store.Lookup("POST", "/api/auth/login")
 	entry.Route.ParameterTypes[0] = "mutated.output"
 	entry, _ = store.Lookup("POST", "/api/auth/login")
-	if entry.Route.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" {
-		t.Fatal("caller changed immutable snapshot")
+	if entry.Route.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" || entry.ServiceVersion != "1.0.0" {
+		t.Fatal("caller mutated snapshot", entry)
 	}
 }
 
-func TestConcurrentLookupsDuringUpdates(t *testing.T) {
+func TestConcurrentLookupsUseOneVersionSnapshot(t *testing.T) {
 	store := NewStore()
-	catalog := Catalog{SchemaVersion: 1, DataIDs: []string{authDataID}}
-	manifest := authManifest(t, 1)
-	if err := store.replace(catalog, map[string]Manifest{authDataID: manifest}); err != nil {
+	v1, v2 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
+	v1.Routes[0].MethodName, v1.Routes[0].ParameterTypes = "1.0.0", []string{"1.0.0"}
+	v2.Routes[0].MethodName, v2.Routes[0].ParameterTypes = "2.0.0", []string{"2.0.0"}
+	v2.Routes[0].Access = Admin
+	catalog, incoming := contracts(v1, v2)
+	if err := store.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
 		t.Fatal(err)
 	}
 	var readers sync.WaitGroup
-	for range 4 {
+	for range 8 {
 		readers.Go(func() {
-			for range 2000 {
+			for range 5000 {
 				entry, found := store.Lookup("POST", "/api/auth/login")
-				if !found || entry.Route.MethodName != "login" {
-					t.Error("reader observed a partial snapshot")
+				if !found || entry.ServiceVersion != entry.Route.DubboVersion || entry.ServiceVersion != entry.Route.MethodName || entry.ServiceVersion != entry.Route.ParameterTypes[0] || (entry.Route.Access == Admin) != (entry.ServiceVersion == "2.0.0") {
+					t.Error("reader observed mixed contracts", entry)
 					return
 				}
 			}
 		})
 	}
-	for revision := int64(2); revision <= 100; revision++ {
-		manifest.ReleaseRevision = revision
-		if err := store.replace(catalog, map[string]Manifest{authDataID: manifest}); err != nil {
+	for index := range 200 {
+		version := "1.0.0"
+		if index%2 == 0 {
+			version = "2.0.0"
+		}
+		if err := store.replace(catalog, incoming, defaultTraffic(version)); err != nil {
 			t.Fatal(err)
 		}
 	}

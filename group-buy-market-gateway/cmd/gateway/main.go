@@ -95,7 +95,7 @@ func run() (runErr error) {
 	// 第四步：routes 是共享的路由存储对象。Watcher 写它，HTTP 处理器读它。
 	// 这种通过参数传入同一个对象的方式，就是显式依赖注入。
 	routes := route.NewStore()
-	watcher, err := route.StartWatcher(ctx, configClient, routes, bootstrap.CatalogDataID, slog.Default())
+	watcher, err := route.StartWatcher(ctx, configClient, routes, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default())
 	if err != nil {
 		return err
 	}

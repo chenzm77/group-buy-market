@@ -16,16 +16,20 @@ class GatewayDeploymentConfigTest {
     }
 
     @Test
-    void bootstrapContainsOnlyAnEmptyVersionedCatalog() throws Exception {
+    void bootstrapContainsEmptyCatalogAndExplicitTrafficConfig() throws Exception {
         Path gateway = root().resolve("deploy/nacos/configs/gateway");
         var catalog = NacosGatewayApiPublisher.decodeCatalog(Files.readString(
                 gateway.resolve("group-buy-market-gateway-catalog.json")));
         assertEquals(2, catalog.getSchemaVersion());
         assertTrue(catalog.getDataIds().isEmpty());
         try (var files = Files.list(gateway)) {
-            assertEquals(java.util.List.of("group-buy-market-gateway-catalog.json"),
+            assertEquals(java.util.List.of("group-buy-market-gateway-catalog.json", "group-buy-market-gateway-traffic.json"),
                     files.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).sorted().toList());
         }
+        Map<String, Object> traffic = new Yaml().load(Files.readString(
+                gateway.resolve("group-buy-market-gateway-traffic.json")));
+        assertEquals(1, traffic.get("schemaVersion"));
+        assertEquals(Map.of(), traffic.get("services"));
     }
 
     @ParameterizedTest

@@ -22,8 +22,9 @@ type fakeSource struct {
 func newFakeSource(t *testing.T) *fakeSource {
 	return &fakeSource{
 		content: map[string]string{
-			catalogDataID: encode(t, Catalog{SchemaVersion: 1, DataIDs: []string{authDataID}}),
+			catalogDataID: encode(t, Catalog{SchemaVersion: 2, DataIDs: []string{authDataID}}),
 			authDataID:    authJSON,
+			trafficDataID: encode(t, defaultTraffic("1.0.0")),
 		},
 		listeners: make(map[string]func()), reads: make(map[string]int), failures: make(map[string]bool),
 	}
@@ -96,118 +97,198 @@ func eventually(t *testing.T, condition func() bool) {
 	}
 }
 
-func TestWatcherUpdatesRetainsLastGoodAndRecovers(t *testing.T) {
-	source := newFakeSource(t)
-	store := NewStore()
-	watcher, err := StartWatcher(context.Background(), source, store, catalogDataID, quietLogger())
+func startTestWatcher(t *testing.T, source *fakeSource, store *Store) *Watcher {
+	t.Helper()
+	watcher, err := StartWatcher(context.Background(), source, store, catalogDataID, trafficDataID, quietLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer watcher.Close()
-	if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.Route.MethodName != "login" {
-		t.Fatal("initial route not loaded")
-	}
-	for _, failure := range []struct {
-		content string
-		network bool
-	}{
-		{"not valid JSON", false},
-		{"", false}, // 删除配置不等于合法的正版本空清单。
-		{authJSON, true},
-	} {
-		before := source.readCount(authDataID)
-		source.set(authDataID, failure.content, failure.network)
-		eventually(t, func() bool { return source.readCount(authDataID) > before })
-		if _, found := store.Lookup("POST", "/api/auth/login"); !found {
-			t.Fatal("bad remote update removed valid route")
-		}
-	}
-	updated := authManifest(t, 2)
-	updated.Routes[0].Path = "/api/auth/new-login"
-	source.set(authDataID, encode(t, updated), false)
-	eventually(t, func() bool {
-		_, found := store.Lookup("POST", "/api/auth/new-login")
-		return found
-	})
-	if _, found := store.Lookup("POST", "/api/auth/login"); found {
-		t.Fatal("whole snapshot replacement left old route behind")
-	}
+	t.Cleanup(watcher.Close)
+	return watcher
 }
 
-func TestWatcherReconcilesCatalogAndClosesSubscriptions(t *testing.T) {
+func TestWatcherLoadsNewVersionThenSwitchesAndRollsBack(t *testing.T) {
 	source := newFakeSource(t)
 	store := NewStore()
-	watcher, err := StartWatcher(context.Background(), source, store, catalogDataID, quietLogger())
-	if err != nil {
-		t.Fatal(err)
+	startTestWatcher(t, source, store)
+	v2 := authManifest(t, "2.0.0")
+	v2.Routes[0].Path = "/api/auth/new-login"
+	v2ID := manifestDataID(v2.ServiceName, v2.ServiceVersion)
+	source.set(v2ID, encode(t, v2), false)
+	catalog, _ := contracts(authManifest(t, "1.0.0"), v2)
+	source.set(catalogDataID, encode(t, catalog), false)
+	eventually(t, func() bool { versions, _ := store.Summary(); return versions == 2 })
+	if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
+		t.Fatal("registration changed traffic")
 	}
-	defer watcher.Close()
-	user := authManifest(t, 1)
-	user.ServiceName = "group-buy-market-user"
-	user.Routes[0].Path = "/api/users/profile"
-	user.Routes[0].Access = Login
-	userID := user.ServiceName + manifestSuffix
-	source.set(userID, encode(t, user), false)
-	source.set(catalogDataID, encode(t, Catalog{SchemaVersion: 1, DataIDs: []string{authDataID, userID}}), false)
-	eventually(t, func() bool { count, _ := store.Summary(); return count == 2 })
-	source.set(catalogDataID, encode(t, Catalog{SchemaVersion: 1, DataIDs: []string{userID}}), false)
+	if _, found := store.Lookup("POST", "/api/auth/new-login"); found {
+		t.Fatal("inactive version exposed endpoint")
+	}
+	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
 	eventually(t, func() bool {
-		source.mu.Lock()
-		defer source.mu.Unlock()
-		_, stillListening := source.listeners[authDataID]
-		return !stillListening
+		entry, found := store.Lookup("POST", "/api/auth/new-login")
+		return found && entry.ServiceVersion == "2.0.0"
 	})
 	if _, found := store.Lookup("POST", "/api/auth/login"); found {
-		t.Fatal("removed service still has active routes")
+		t.Fatal("old version fallback")
 	}
+	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
+	eventually(t, func() bool {
+		entry, found := store.Lookup("POST", "/api/auth/login")
+		return found && entry.ServiceVersion == "1.0.0"
+	})
+}
+
+func TestWatcherRetainsLastGoodOnInvalidContractsAndTraffic(t *testing.T) {
+	source := newFakeSource(t)
+	store := NewStore()
+	startTestWatcher(t, source, store)
+	changed := authManifest(t, "1.0.0")
+	changed.Routes[0].Access = Admin
+	for _, failure := range []struct {
+		dataID, content string
+		network         bool
+	}{
+		{authDataID, "not JSON", false},
+		{authDataID, "", false},
+		{authDataID, authJSON, true},
+		{authDataID, encode(t, changed), false},
+		{trafficDataID, "", false},
+		{trafficDataID, encode(t, defaultTraffic("1.0.0")), true},
+		{trafficDataID, encode(t, defaultTraffic("9.0.0")), false},
+		{catalogDataID, `{"schemaVersion":1,"dataIds":[]}`, false},
+	} {
+		before := source.readCount(failure.dataID)
+		source.set(failure.dataID, failure.content, failure.network)
+		eventually(t, func() bool { return source.readCount(failure.dataID) > before })
+		if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.Route.Access != Public || entry.ServiceVersion != "1.0.0" {
+			t.Fatal("failed refresh changed live route", entry)
+		}
+		// 每轮恢复配置，下一项只验证一个失败来源。
+		source.set(authDataID, authJSON, false)
+		source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
+		source.set(catalogDataID, encode(t, Catalog{SchemaVersion: 2, DataIDs: []string{authDataID}}), false)
+	}
+	// 后续合法的默认版本撤销仍能生效，故障不会卡住更新循环。
+	source.set(trafficDataID, encode(t, noTraffic()), false)
+	eventually(t, func() bool { _, found := store.Lookup("POST", "/api/auth/login"); return !found })
+}
+
+func TestWatcherWaitsForReferencedVersionAndKeepsSubscriptionsOnFailure(t *testing.T) {
+	source := newFakeSource(t)
+	store := NewStore()
+	watcher := startTestWatcher(t, source, store)
+	v2 := authManifest(t, "2.0.0")
+	v2ID := manifestDataID(v2.ServiceName, v2.ServiceVersion)
+	catalog, _ := contracts(v2)
+	// 默认配置先改，目标尚未登记；运行中的旧快照仍然有效。
+	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
+	source.set(catalogDataID, encode(t, catalog), false)
+	eventually(t, func() bool { return source.readCount(v2ID) > 0 })
+	if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
+		t.Fatal("partial configuration activated")
+	}
+	source.mu.Lock()
+	_, oldSubscribed := source.listeners[authDataID]
+	source.mu.Unlock()
+	if !oldSubscribed {
+		t.Fatal("failed update unsubscribed active contract")
+	}
+	source.set(v2ID, encode(t, v2), false)
+	eventually(t, func() bool {
+		entry, found := store.Lookup("POST", "/api/auth/login")
+		return found && entry.ServiceVersion == "2.0.0"
+	})
+	eventually(t, func() bool { source.mu.Lock(); defer source.mu.Unlock(); return source.listeners[authDataID] == nil })
 	watcher.Close()
 	source.mu.Lock()
 	defer source.mu.Unlock()
 	if len(source.listeners) != 0 {
-		t.Fatal("watcher leaked subscriptions")
+		t.Fatal("subscriptions leaked")
 	}
 }
 
-func TestSubscribeBeforeInitialReadDoesNotLoseUpdate(t *testing.T) {
-	source := newFakeSource(t)
-	updated := authManifest(t, 2)
-	updated.Routes[0].Path = "/api/auth/new-login"
-	content := encode(t, updated)
-	source.onListen = func(dataID string) {
-		if dataID == authDataID {
-			source.set(dataID, content, false)
+func TestSubscribeBeforeInitialReadForTrafficAndManifests(t *testing.T) {
+	for _, target := range []string{authDataID, trafficDataID} {
+		t.Run(target, func(t *testing.T) {
+			source := newFakeSource(t)
+			updated := authManifest(t, "1.0.0")
+			updated.Routes[0].Path = "/api/auth/new-login"
+			content := encode(t, updated)
+			if target == trafficDataID {
+				content = encode(t, noTraffic())
+			}
+			source.onListen = func(dataID string) {
+				if dataID == target {
+					source.set(dataID, content, false)
+				}
+			}
+			store := NewStore()
+			startTestWatcher(t, source, store)
+			if target == authDataID {
+				if _, found := store.Lookup("POST", "/api/auth/new-login"); !found {
+					t.Fatal("manifest update lost")
+				}
+			} else if _, found := store.Lookup("POST", "/api/auth/login"); found {
+				t.Fatal("traffic update lost")
+			}
+		})
+	}
+}
+
+func TestInitialFailureCleansUpAndEmptyCatalogCanStart(t *testing.T) {
+	for _, dataID := range []string{catalogDataID, trafficDataID, authDataID} {
+		source := newFakeSource(t)
+		source.content[dataID] = "{}"
+		if _, err := StartWatcher(context.Background(), source, NewStore(), catalogDataID, trafficDataID, quietLogger()); err == nil {
+			t.Fatal("invalid initial config accepted", dataID)
+		}
+		if len(source.listeners) != 0 {
+			t.Fatal("startup failure leaked subscriptions")
 		}
 	}
+	source := newFakeSource(t)
+	catalog, _ := contracts()
+	source.content[catalogDataID] = encode(t, catalog)
+	source.content[trafficDataID] = encode(t, noTraffic())
 	store := NewStore()
-	watcher, err := StartWatcher(context.Background(), source, store, catalogDataID, quietLogger())
-	if err != nil {
-		t.Fatal(err)
+	startTestWatcher(t, source, store)
+	if versions, routes := store.Summary(); versions != 0 || routes != 0 {
+		t.Fatal("empty startup is not empty")
 	}
-	defer watcher.Close()
-	if _, found := store.Lookup("POST", "/api/auth/new-login"); !found {
-		t.Fatal("update during subscription was lost")
+	// 服务后启动登记也能发现，但仍需要明确启用。
+	source.set(catalogDataID, encode(t, Catalog{SchemaVersion: 2, DataIDs: []string{authDataID}}), false)
+	eventually(t, func() bool { versions, _ := store.Summary(); return versions == 1 })
+	if _, found := store.Lookup("POST", "/api/auth/login"); found {
+		t.Fatal("default version guessed")
 	}
+	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
+	eventually(t, func() bool { _, found := store.Lookup("POST", "/api/auth/login"); return found })
 }
 
-func TestInitialFailureCleansUpAndPlaceholderCanStart(t *testing.T) {
+func TestWatcherRetriesFailedRefreshWithoutAnotherNotification(t *testing.T) {
 	source := newFakeSource(t)
-	source.content[authDataID] = "{}"
-	if _, err := StartWatcher(context.Background(), source, NewStore(), catalogDataID, quietLogger()); err == nil {
-		t.Fatal("invalid initial contract accepted")
-	}
-	if len(source.listeners) != 0 {
-		t.Fatal("startup failure leaked subscriptions")
-	}
-	source.content[authDataID] = encode(t, Manifest{
-		SchemaVersion: 1, ServiceName: "group-buy-market-auth", ReleaseRevision: 0, Routes: []Route{},
-	})
 	store := NewStore()
-	watcher, err := StartWatcher(context.Background(), source, store, catalogDataID, quietLogger())
-	if err != nil {
-		t.Fatal("startup should not require all Java services to have published already", err)
-	}
-	defer watcher.Close()
-	if _, pending := store.Summary(); len(pending) != 1 {
-		t.Fatal("placeholder was mistaken for published service")
+	startTestWatcher(t, source, store)
+	before := source.readCount(trafficDataID)
+	source.set(trafficDataID, encode(t, noTraffic()), true)
+	eventually(t, func() bool { return source.readCount(trafficDataID) > before })
+	// 模拟网络恢复：不发送配置变化事件，必须靠既有的 5 秒重试恢复。
+	source.mu.Lock()
+	source.failures[trafficDataID] = false
+	source.mu.Unlock()
+	deadline := time.NewTimer(8 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, found := store.Lookup("POST", "/api/auth/login"); !found {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline.C:
+			t.Fatal("failed refresh did not retry")
+		}
 	}
 }

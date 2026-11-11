@@ -42,6 +42,7 @@ func NewHandler(routes RouteLookup, invoker Invoker, identities *auth.Authentica
 func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	started := time.Now()
 	status, size, path := http.StatusInternalServerError, 0, "unmatched"
+	var serviceName, serviceVersion string
 	// 一次请求只记一条完成摘要。不记录 RawQuery、Cookie、Header、参数或响应体。
 	defer func() {
 		level := slog.LevelInfo
@@ -52,6 +53,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		}
 		slog.Log(request.Context(), level, "网关请求处理完成", "event", "gateway.request.completed",
 			"httpMethod", request.Method, "path", path, "status", status,
+			"targetService", serviceName, "targetVersion", serviceVersion,
 			"durationMs", float64(time.Since(started).Microseconds())/1000, "responseBytes", size)
 	}()
 	entry, found := h.routes.Lookup(request.Method, request.URL.Path)
@@ -61,10 +63,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 	path = entry.Route.Path
+	serviceName, serviceVersion = entry.ServiceName, entry.ServiceVersion
 	// 只使用已注册的固定路径作为维度，不把任意 URL/用户 ID 变成指标标签。
 	span := trace.SpanFromContext(request.Context())
 	span.SetName(request.Method + " " + path)
-	span.SetAttributes(attribute.String("http.route", path))
+	span.SetAttributes(attribute.String("http.route", path),
+		attribute.String("gateway.target.service", serviceName), attribute.String("gateway.target.version", serviceVersion))
 	if labeler, ok := otelhttp.LabelerFromContext(request.Context()); ok {
 		labeler.Add(attribute.String("http.route", path))
 	}

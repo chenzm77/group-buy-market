@@ -22,7 +22,7 @@ deploy/nacos/
     ├── shared/       # 多个服务共同使用的基础设施配置
     ├── services/     # 每个服务独有的启动配置
     ├── extensions/   # 复杂业务或外部平台配置
-    └── gateway/      # schema 2 的空网关发现目录
+    └── gateway/      # 空发现目录与默认版本配置
 ```
 
 目录只用于仓库内分类。上传到 Nacos 后，DataId 不包含目录名，所有配置都位于同一个 Namespace 和 Group 下。
@@ -112,7 +112,7 @@ bash ./deploy/nacos/init-nacos.sh
 
 外部平台密钥和密码不会以明文写入这些 YAML。配置中只保存 `${ENV_NAME:default}` 占位符，真实值后续由服务进程的环境变量提供。
 
-`configs/gateway/` 现在只包含 schema 2 的空 catalog。十二个服务启动后自动创建各自版本的完整契约并登记目录，不再维护逐服务占位文件。普通配置与 Sentinel 的管理方式不变。此次仅完成 Java 发布端，Go 网关的多版本接入尚待下一批；已有 schema 1 目录不会被初始化器或新发布器自动覆盖。协议和切换边界见 [网关契约说明](GATEWAY-API.md)。
+`configs/gateway/` 包含 schema 2 的空 catalog 和 schema 1 的空 traffic。十二个服务启动后自动创建各自版本的完整契约并登记目录，不再维护逐服务占位文件。普通配置与 Sentinel 的管理方式不变。Go 网关动态加载各版本，traffic 的 `services` 显式指定每个服务的 `defaultVersion` 后才启用相应 HTTP 接口；初始化不自动选择版本；已有 schema 1 目录不会被初始化器或新发布器自动覆盖。协议和切换边界见 [网关契约说明](GATEWAY-API.md)。
 
 ## Sentinel：两处本地保护
 
