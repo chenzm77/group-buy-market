@@ -14,12 +14,12 @@ import (
 
 type testRoutes struct{}
 
-func (testRoutes) Lookup(method, path string) (route.Entry, bool) {
-	return route.Entry{ServiceName: "group-buy-market-auth", Route: route.Route{
+func (testRoutes) Match(method, path string) (route.Match, bool) {
+	return oneRoute{route.Entry{ServiceName: "group-buy-market-auth", Route: route.Route{
 		Path: "/api/auth/login", HTTPMethod: http.MethodPost, Access: route.Public,
 		InterfaceName: "com.github.chenzm77.auth.api.IAuthService", MethodName: "login",
 		ParameterTypes: []string{"com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"},
-	}}, method == http.MethodPost && path == "/api/auth/login"
+	}}}, method == http.MethodPost && path == "/api/auth/login"
 }
 
 func TestHandlerRejectsInvalidAndUnknownAuthRequests(t *testing.T) {

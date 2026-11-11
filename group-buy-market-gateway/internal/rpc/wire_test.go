@@ -43,8 +43,8 @@ func (wireSessions) Find(_ context.Context, id string) (*auth.Session, error) {
 	return &auth.Session{SessionID: id, UserID: 9007199254740993, Role: "USER", Phone: "13800000000"}, nil
 }
 
-func (r wireRoutes) Lookup(method, path string) (route.Entry, bool) {
-	return r.entry, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
+func (r wireRoutes) Match(method, path string) (route.Match, bool) {
+	return r, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
 }
 
 // 只在测试中实现一个很小的 Dubbo 对端：验证真实 SDK 发出的报文，而不是模拟 Invoke。
@@ -278,7 +278,26 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			t.Fatal("no authenticated wire request captured")
 		}
 	})
-
+	// 灰度会交替使用同一接口的两个引用；验证真实 SDK 的报文也保持版本隔离。
+	t.Run("coexisting-version-references", func(t *testing.T) {
+		for _, version := range []string{"1.0.0", "2.0.0", "1.0.0", "2.0.0"} {
+			selected := entry
+			selected.ServiceVersion, selected.Route.DubboVersion = version, version
+			selected.Route.ParameterTypes = []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}
+			if _, err := c.Invoke(ctx, selected, []any{map[string]any{"spuId": "42"}}); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case fields := <-received:
+				types := reflect.ValueOf(fields[6])
+				if fields[2] != version || types.Len() != 1 || types.Index(0).Interface() != selected.Route.ParameterTypes[0] {
+					t.Fatalf("version or DTO crossed references: version=%v types=%v", fields[2], fields[6])
+				}
+			case <-time.After(time.Second):
+				t.Fatal("no versioned request captured")
+			}
+		}
+	})
 }
 
 func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
@@ -329,3 +348,6 @@ func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
 		}
 	}
 }
+
+func (r wireRoutes) NeedsIdentity() bool              { return false }
+func (r wireRoutes) Select(int64) (route.Entry, bool) { return r.entry, true }

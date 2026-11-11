@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-> 已接入 schema 2 的版本化契约：多版本共存、动态订阅、显式默认版本切换与回切。分流算法和灰度机制留到下一任务。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
+> 已接入 schema 2 的版本化契约：多版本共存、动态订阅、显式默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
 
 拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
@@ -58,45 +58,47 @@ group-buy-market-gateway/
 
 支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。网关与 Auth 必须连接同一个 Redis database；启动时创建共享连接池并 PING，失败则停止启动。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
 
-普通配置只在启动时读取，修改后重启网关。接口目录、各版契约和默认版本动态监听，与普通配置生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
+普通配置只在启动时读取，修改后重启网关。接口目录、各版契约和默认/灰度规则动态监听，与普通配置生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
 
 ## 路由是怎么形成的
 
 ```text
 Catalog → 各服务版本的 Manifest → 路径归属表 + 各版本独立路由表
-Traffic → 每个服务的默认版本
-请求：HTTP 方法 + 路径 → 服务 → 默认版本 → 该版完整 Route
+Traffic → 每个服务的默认版本、可选灰度规则
+请求：HTTP 方法 + 路径 → 固定服务快照 → 按需识别用户 → 选版本 → 该版完整 Route
 ```
 
-`route/model.go` 对齐 Java 的 schema 2 契约，`serviceVersion` 同时标识服务与契约，且必须等于每条 Route 的 `dubboVersion`。`route/traffic.go` 只表达默认版本选择，不包含灰度算法。Nacos Group 与路由内的 Dubbo group 不是一回事。
+`route/model.go` 对齐 Java 的 schema 2 契约，`serviceVersion` 同时标识服务与契约，且必须等于每条 Route 的 `dubboVersion`。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 与路由内的 Dubbo group 不是一回事。
 
 `Watcher` 对 catalog、traffic 和版本契约先监听再读取；回调只发变化通知，单个更新流程重新读取当前配置。请求只查本机 Map，不访问 Nacos。
 
 - 同一服务的不同版本允许路径重复，分别保存完整契约；不同服务占用相同 HTTP 方法 + 路径则拒绝更新。
 - catalog 登记仅使版本可被发现，不自动启用流量。未设置默认版本的服务不暴露接口；不猜最高版本。
 - 选中版本缺接口返回 404，不借用另一版的权限、参数或调用信息。同版本内容变化拒绝，改接口需发布新版本。
-- 全部契约、路径归属和默认版本引用校验成功后，一次性切换只读快照。请求只取一次快照；后续鉴权、参数绑定和 RPC 都沿用选中的 Route。
-- 默认版本指向未加载契约、读取失败、配置非法或冲突时，整次更新不生效，保留旧快照并每 5 秒重试。首次加载无旧表可保留则停止启动。
+- 全部契约、路径归属和默认/灰度版本引用校验成功后，一次性切换只读快照。`Store.Match` 固定本次服务和规则，查询身份后再调用 `Select(userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
+- 默认或灰度版本指向未加载契约、读取失败、配置非法或冲突时，整次更新不生效，保留旧快照并每 5 秒重试。首次加载无旧表可保留则停止启动。
 - `dataIds: []` 与 `services: {}` 是合法的初始空配置，允许业务服务稍后登记；已经登记也仍需显式设置默认版本。删除配置或空文本不是清空命令。
-- 默认版本切换可热更新，回切同理；删除版本前先撤销对它的默认引用。新表生效后才取消移除版本的订阅。
+- 默认版本切换可热更新，回切同理；删除版本前先撤销对它的默认和灰度引用。新表生效后才取消移除版本的订阅。
 - SDK 的普通磁盘快照回退仍关闭；退出取消监听并关闭客户端。请求日志与 Trace 带选中的服务名、服务版本。
 
-默认配置示例及已有 Nacos 迁移步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md#默认版本配置与请求流程)。
+默认/灰度配置示例、分桶协议、启用和回切步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md#默认版本灰度配置与请求流程)。现有仅 defaultVersion 的 traffic schema 1 保持有效；先升级所有网关实例，再添加 canary。
 
 实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。专用前后处理均按 RPC 接口名/方法名识别，换 HTTP 路径不会失效。
 
 ## 身份与权限前处理
 
-主线：`查 Route/处理方案 → authenticate → 专用凭证提取 → 参数转换 → 业务限流 → RPC → 准备响应 → 统一写回`。`server/preprocess.go` 负责通用身份前处理；`server/auth.go` 提供 Auth 专用凭证提取；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
+主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → 专用凭证提取 → 参数转换 → 业务限流 → RPC → 准备响应 → 统一写回`。`server/preprocess.go` 负责通用身份前处理；`server/auth.go` 提供 Auth 专用凭证提取；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
 
 | access | 身份处理 |
 | --- | --- |
-| PUBLIC | 不查询 Session，不构建用户身份 |
+| PUBLIC | 鉴权不要求身份，业务 RPC 不携带已识别身份；有生效的灰度规则时可为选版查询 Session |
 | OPTIONAL_LOGIN | 无凭证或已过期按匿名；有效 Session 则透传身份 |
 | LOGIN | 必须有有效 Session，否则 401；USER、ADMIN 均可 |
 | ADMIN | 必须登录，且 role=ADMIN；未登录 401，角色不符 403 |
 
 认证只读取 Cookie `sessionId`，对应 Redis key `session:<sessionId>`。查询结果中取 `sessionId/userId/phone/role`，先保存为有类型的 Caller，进入 RPC 时再写成 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-phone`、`x-gbm-role` 的 Dubbo attachment；不相信 HTTP 自报的身份 Header。每请求创建独立 Map，不把用户身份放进共享 GenericService。没有本地 Session 缓存，不修改或续期 Redis TTL。连接池上限 32，查询期限 1 秒，不额外重试。
+
+`requestIdentity` 为每个请求复用一次 Session 查询的结果，选入灰度也必须满足该版本的 LOGIN/ADMIN 权限。有生效灰度时，缺失或过期 Session 使用默认版本；100% 只覆盖有效登录用户，全量发布需要修改 defaultVersion。灰度响应禁止缓存并标记 Vary: Cookie。
 
 Session 已过期与基础设施故障分开：Redis 查询失败、JSON 损坏、身份字段缺失/不匹配均返回 **503**，包括 OPTIONAL_LOGIN，不悄悄变成匿名访问。同名凭证 Cookie 或超长凭证返回 **400**。不记录 Cookie、Session JSON 或刷新令牌。
 
@@ -231,12 +233,12 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 ## 本地验证
 
-`go test ./...` 不需要启动 Nacos、外部 Redis 或 Java 服务。除原有配置/路由、RPC 引用与 GET/JSON 测试，还覆盖四种身份策略、过期/故障区分、伪造身份拒绝、特殊凭证提取、重复 Cookie、并发请求身份隔离。限流测试使用仅供测试的 miniredis，在本进程内启动临时 Redis 协议服务并执行实际 Lua 脚本，验证多客户端并发额度、同毫秒记录、滑动窗口边界、TTL 清理、拒绝不续期、脚本缓存重载、Redis 故障及 HTTP 429/503；不等于真实 Redis 部署联调。Session 测试还用真实客户端的命令 Hook 检查 GET 坐标和 JSON 解码；Auth 的 Java 单测执行实际 Redisson codec，验证普通 JSON 编码、Long 精度、读写删除和 TTL。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、参数、可信身份 attachments 及返回值，不只是检查内存 Map。
+`go test ./...` 不需要启动 Nacos、外部 Redis 或 Java 服务。除原有配置/路由、RPC 引用与 GET/JSON 测试，还覆盖四种身份策略、过期/故障区分、伪造身份拒绝、特殊凭证提取、重复 Cookie、并发请求身份隔离。限流测试使用仅供测试的 miniredis，在本进程内启动临时 Redis 协议服务并执行实际 Lua 脚本，验证多客户端并发额度、同毫秒记录、滑动窗口边界、TTL 清理、拒绝不续期、脚本缓存重载、Redis 故障及 HTTP 429/503；不等于真实 Redis 部署联调。Session 测试还用真实客户端的命令 Hook 检查 GET 坐标和 JSON 解码；Auth 的 Java 单测执行实际 Redisson codec，验证普通 JSON 编码、Long 精度、读写删除和 TTL。`rpc/wire_test.go` 使用真实 Dubbo-go SDK 连接本机测试对端，检查 Dubbo + Hessian2 报文里的 `$invoke`、参数、可信身份 attachments 及返回值，还交替调用同一接口的两个版本，验证报文版本和 DTO 类型隔离，不只是检查内存 Map。
 
 多版本测试额外覆盖完整契约隔离、默认切换和回切、动态目录与订阅、错误配置保留旧表、并发更新一致性，以及 HTTP 请求在途时更新版本仍沿用原契约。
 
 支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 应用级发现、Java DTO 转换与序列化安全配置、异步商品详情返回值、网络重连仍需部署联调；本地报文测试不等于这些已验证。
 
-已知并发检查问题：Go 1.26.5 下，`TestGenericInvocationOnDubboHessianWire` 关闭连接时可触发 `dubbo-getty v1.4.10` 内部的数据竞争（`session.ReadTimeout/stop` 与 `handleTCPPackage`）。已在本次多版本改造前的代码中复现同一调用栈；因此全量 `-race` 尚未通过，不能把普通测试通过理解为 SDK 已无并发问题。当前路由、配置和 HTTP 模块的并发检查通过；本批没有升级或修改第三方 SDK。
+已知并发检查问题：Go 1.26.5 下，`TestGenericInvocationOnDubboHessianWire` 关闭连接时可触发 `dubbo-getty v1.4.10` 内部的数据竞争（`session.ReadTimeout/stop` 与 `handleTCPPackage`）。已在本次多版本改造前的代码中复现同一调用栈；因此全量 `-race` 尚未通过，不能把普通测试通过理解为 SDK 已无并发问题。当前路由、配置和 HTTP 模块的并发检查通过；可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 检查其余测试。该 SDK 报文测试继续参加普通全量测试，第三方竞争问题另行处理。
 
 架构回归额外覆盖：仅新增一个处理方案即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查 Caller 到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。

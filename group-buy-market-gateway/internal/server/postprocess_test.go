@@ -168,14 +168,14 @@ func TestLogoutClearsCookiesOnlyAfterSuccessfulVoidRPC(t *testing.T) {
 
 type authFlowRoutes struct{}
 
-func (authFlowRoutes) Lookup(method, path string) (route.Entry, bool) {
+func (authFlowRoutes) Match(method, path string) (route.Match, bool) {
 	for _, operation := range []string{"login", "refresh", "logout"} {
 		entry := authResponseRoute(operation)
 		if method == entry.Route.HTTPMethod && path == entry.Route.Path {
-			return entry, true
+			return oneRoute{entry}, true
 		}
 	}
-	return route.Entry{}, false
+	return nil, false
 }
 
 func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {

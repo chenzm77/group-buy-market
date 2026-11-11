@@ -8,34 +8,66 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// authenticate 只执行 Route 声明的通用身份要求。
-// 返回明确的身份字段，供限流和 RPC 使用；不拼装 attachment，也不写 HTTP 响应。
-func authenticate(request *http.Request, access route.Access, identities *auth.Authenticator) (auth.Caller, *requestFailure) {
-	var sessionID string
-	if access != route.Public {
-		var failure *requestFailure
-		sessionID, failure = credentialCookie(request, "sessionId")
-		if failure != nil {
-			return auth.Caller{}, failure
-		}
+// requestIdentity 只属于当前请求，缓存一次身份识别的结果（包括匿名和失败）。
+// 灰度选版与后续鉴权共用它；不会跨请求缓存 Session。
+type requestIdentity struct {
+	request    *http.Request
+	identities *auth.Authenticator
+	loaded     bool
+	session    *auth.Session
+	failure    *requestFailure
+}
+
+func (i *requestIdentity) identify() (*auth.Session, *requestFailure) {
+	if i.loaded {
+		return i.session, i.failure
 	}
-	session, err := identities.Authenticate(request.Context(), access, sessionID)
+	i.loaded = true
+	sessionID, failure := credentialCookie(i.request, "sessionId")
+	if failure != nil {
+		i.failure = failure
+		return nil, failure
+	}
+	session, err := i.identities.Authenticate(i.request.Context(), route.OptionalLogin, sessionID)
+	i.session, i.failure = session, identityFailure(err)
+	return i.session, i.failure
+}
+
+func (i *requestIdentity) authorize(access route.Access) (auth.Caller, *requestFailure) {
+	switch access {
+	case route.Public:
+		return auth.Caller{}, nil
+	case route.OptionalLogin, route.Login, route.Admin:
+	default:
+		return auth.Caller{}, identityFailure(auth.ErrInvalidAccess)
+	}
+	session, failure := i.identify()
+	if failure != nil {
+		return auth.Caller{}, failure
+	}
+	session, err := auth.Authorize(access, session)
 	if err != nil {
-		switch {
-		case errors.Is(err, auth.ErrUnauthenticated):
-			return auth.Caller{}, fail(401, "UNAUTHENTICATED", "未登录或登录已过期")
-		case errors.Is(err, auth.ErrForbidden):
-			return auth.Caller{}, fail(403, "FORBIDDEN", "需要管理员身份")
-		case errors.Is(err, auth.ErrInvalidAccess):
-			return auth.Caller{}, fail(503, "INVALID_ACCESS_POLICY", "接口访问配置不可用")
-		default:
-			return auth.Caller{}, fail(503, "IDENTITY_UNAVAILABLE", "身份服务暂不可用")
-		}
+		return auth.Caller{}, identityFailure(err)
 	}
 	if session == nil {
 		return auth.Caller{}, nil
 	}
 	return auth.Caller{UserID: session.UserID, Role: session.Role, Phone: session.Phone, SessionID: session.SessionID}, nil
+}
+
+func identityFailure(err error) *requestFailure {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return fail(401, "UNAUTHENTICATED", "未登录或登录已过期")
+	case errors.Is(err, auth.ErrForbidden):
+		return fail(403, "FORBIDDEN", "需要管理员身份")
+	case errors.Is(err, auth.ErrInvalidAccess):
+		return fail(503, "INVALID_ACCESS_POLICY", "接口访问配置不可用")
+	default:
+		return fail(503, "IDENTITY_UNAVAILABLE", "身份服务暂不可用")
+	}
 }
 
 func credentialCookie(request *http.Request, name string) (string, *requestFailure) {

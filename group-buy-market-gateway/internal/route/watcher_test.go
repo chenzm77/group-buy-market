@@ -118,23 +118,23 @@ func TestWatcherLoadsNewVersionThenSwitchesAndRollsBack(t *testing.T) {
 	catalog, _ := contracts(authManifest(t, "1.0.0"), v2)
 	source.set(catalogDataID, encode(t, catalog), false)
 	eventually(t, func() bool { versions, _ := store.Summary(); return versions == 2 })
-	if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
+	if entry, found := lookup(store, "POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
 		t.Fatal("registration changed traffic")
 	}
-	if _, found := store.Lookup("POST", "/api/auth/new-login"); found {
+	if _, found := lookup(store, "POST", "/api/auth/new-login"); found {
 		t.Fatal("inactive version exposed endpoint")
 	}
 	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
 	eventually(t, func() bool {
-		entry, found := store.Lookup("POST", "/api/auth/new-login")
+		entry, found := lookup(store, "POST", "/api/auth/new-login")
 		return found && entry.ServiceVersion == "2.0.0"
 	})
-	if _, found := store.Lookup("POST", "/api/auth/login"); found {
+	if _, found := lookup(store, "POST", "/api/auth/login"); found {
 		t.Fatal("old version fallback")
 	}
 	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
 	eventually(t, func() bool {
-		entry, found := store.Lookup("POST", "/api/auth/login")
+		entry, found := lookup(store, "POST", "/api/auth/login")
 		return found && entry.ServiceVersion == "1.0.0"
 	})
 }
@@ -161,7 +161,7 @@ func TestWatcherRetainsLastGoodOnInvalidContractsAndTraffic(t *testing.T) {
 		before := source.readCount(failure.dataID)
 		source.set(failure.dataID, failure.content, failure.network)
 		eventually(t, func() bool { return source.readCount(failure.dataID) > before })
-		if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.Route.Access != Public || entry.ServiceVersion != "1.0.0" {
+		if entry, found := lookup(store, "POST", "/api/auth/login"); !found || entry.Route.Access != Public || entry.ServiceVersion != "1.0.0" {
 			t.Fatal("failed refresh changed live route", entry)
 		}
 		// 每轮恢复配置，下一项只验证一个失败来源。
@@ -171,7 +171,7 @@ func TestWatcherRetainsLastGoodOnInvalidContractsAndTraffic(t *testing.T) {
 	}
 	// 后续合法的默认版本撤销仍能生效，故障不会卡住更新循环。
 	source.set(trafficDataID, encode(t, noTraffic()), false)
-	eventually(t, func() bool { _, found := store.Lookup("POST", "/api/auth/login"); return !found })
+	eventually(t, func() bool { _, found := lookup(store, "POST", "/api/auth/login"); return !found })
 }
 
 func TestWatcherWaitsForReferencedVersionAndKeepsSubscriptionsOnFailure(t *testing.T) {
@@ -185,7 +185,7 @@ func TestWatcherWaitsForReferencedVersionAndKeepsSubscriptionsOnFailure(t *testi
 	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
 	source.set(catalogDataID, encode(t, catalog), false)
 	eventually(t, func() bool { return source.readCount(v2ID) > 0 })
-	if entry, found := store.Lookup("POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
+	if entry, found := lookup(store, "POST", "/api/auth/login"); !found || entry.ServiceVersion != "1.0.0" {
 		t.Fatal("partial configuration activated")
 	}
 	source.mu.Lock()
@@ -196,7 +196,7 @@ func TestWatcherWaitsForReferencedVersionAndKeepsSubscriptionsOnFailure(t *testi
 	}
 	source.set(v2ID, encode(t, v2), false)
 	eventually(t, func() bool {
-		entry, found := store.Lookup("POST", "/api/auth/login")
+		entry, found := lookup(store, "POST", "/api/auth/login")
 		return found && entry.ServiceVersion == "2.0.0"
 	})
 	eventually(t, func() bool { source.mu.Lock(); defer source.mu.Unlock(); return source.listeners[authDataID] == nil })
@@ -226,10 +226,10 @@ func TestSubscribeBeforeInitialReadForTrafficAndManifests(t *testing.T) {
 			store := NewStore()
 			startTestWatcher(t, source, store)
 			if target == authDataID {
-				if _, found := store.Lookup("POST", "/api/auth/new-login"); !found {
+				if _, found := lookup(store, "POST", "/api/auth/new-login"); !found {
 					t.Fatal("manifest update lost")
 				}
-			} else if _, found := store.Lookup("POST", "/api/auth/login"); found {
+			} else if _, found := lookup(store, "POST", "/api/auth/login"); found {
 				t.Fatal("traffic update lost")
 			}
 		})
@@ -259,11 +259,11 @@ func TestInitialFailureCleansUpAndEmptyCatalogCanStart(t *testing.T) {
 	// 服务后启动登记也能发现，但仍需要明确启用。
 	source.set(catalogDataID, encode(t, Catalog{SchemaVersion: 2, DataIDs: []string{authDataID}}), false)
 	eventually(t, func() bool { versions, _ := store.Summary(); return versions == 1 })
-	if _, found := store.Lookup("POST", "/api/auth/login"); found {
+	if _, found := lookup(store, "POST", "/api/auth/login"); found {
 		t.Fatal("default version guessed")
 	}
 	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
-	eventually(t, func() bool { _, found := store.Lookup("POST", "/api/auth/login"); return found })
+	eventually(t, func() bool { _, found := lookup(store, "POST", "/api/auth/login"); return found })
 }
 
 func TestWatcherRetriesFailedRefreshWithoutAnotherNotification(t *testing.T) {
@@ -282,7 +282,7 @@ func TestWatcherRetriesFailedRefreshWithoutAnotherNotification(t *testing.T) {
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if _, found := store.Lookup("POST", "/api/auth/login"); !found {
+		if _, found := lookup(store, "POST", "/api/auth/login"); !found {
 			return
 		}
 		select {
@@ -291,4 +291,43 @@ func TestWatcherRetriesFailedRefreshWithoutAnotherNotification(t *testing.T) {
 			t.Fatal("failed refresh did not retry")
 		}
 	}
+}
+
+func TestWatcherCanaryActivationWithdrawalAndPromotion(t *testing.T) {
+	source := newFakeSource(t)
+	v2 := authManifest(t, "2.0.0")
+	v2ID := manifestDataID(v2.ServiceName, v2.ServiceVersion)
+	catalog, _ := contracts(authManifest(t, "1.0.0"), v2)
+	source.content[catalogDataID] = encode(t, catalog)
+	source.content[v2ID] = encode(t, v2)
+	store := NewStore()
+	startTestWatcher(t, source, store)
+	version := func(user int64) string {
+		matched, found := store.Match("POST", "/api/auth/login")
+		if !found {
+			return ""
+		}
+		entry, _ := matched.Select(user)
+		return entry.ServiceVersion
+	}
+	source.set(trafficDataID, encode(t, canaryTraffic("2.0.0", 0, "1")), false)
+	eventually(t, func() bool { return version(1) == "2.0.0" })
+	if version(0) != "1.0.0" || version(2) != "1.0.0" {
+		t.Fatal("allowlist split failed")
+	}
+	before := source.readCount(trafficDataID)
+	source.set(trafficDataID, encode(t, canaryTraffic("9.0.0", 100)), false)
+	eventually(t, func() bool { return source.readCount(trafficDataID) > before })
+	if version(1) != "2.0.0" || version(2) != "1.0.0" {
+		t.Fatal("invalid gray rule replaced working snapshot")
+	}
+	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
+	eventually(t, func() bool { return version(1) == "1.0.0" })
+	source.set(trafficDataID, encode(t, canaryTraffic("2.0.0", 100)), false)
+	eventually(t, func() bool { return version(2) == "2.0.0" })
+	if version(0) != "1.0.0" {
+		t.Fatal("anonymous included in percentage")
+	}
+	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
+	eventually(t, func() bool { return version(0) == "2.0.0" })
 }

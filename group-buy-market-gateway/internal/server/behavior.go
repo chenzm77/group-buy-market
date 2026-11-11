@@ -13,7 +13,7 @@ const authInterface = "com.github.chenzm77.auth.api.IAuthService"
 
 // rpcMethod 不是另一张 URL 路由表：Route 先决定调用谁，再用此键选 HTTP 适配方案。
 // 沿用“接口名 + 方法名”的绑定约定，URL 别名共享行为和额度。
-// 目前各 group/version 共享同一 HTTP 契约；将来出现不兼容版本时，要显式扩展此键。
+// 各版本路由契约独立；专用 Cookie/表单语义若变化，需要显式扩展绑定和适配。
 type rpcMethod struct {
 	interfaceName string
 	methodName    string

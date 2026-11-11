@@ -62,6 +62,19 @@ func (a *Authenticator) Authenticate(ctx context.Context, access route.Access, s
 			return nil, ErrUnavailable
 		}
 	}
+	return Authorize(access, session)
+}
+
+// Authorize 根据已识别的 Session 执行选中版本的权限要求，不再次读取 Redis。
+// PUBLIC 不向下游传递身份；用户被选入灰度也不意味着获得访问权限。
+func Authorize(access route.Access, session *Session) (*Session, error) {
+	switch access {
+	case route.Public:
+		return nil, nil
+	case route.OptionalLogin, route.Login, route.Admin:
+	default:
+		return nil, ErrInvalidAccess
+	}
 	if session == nil {
 		if access == route.OptionalLogin {
 			return nil, nil // 匿名调用不携带任何用户身份字段。

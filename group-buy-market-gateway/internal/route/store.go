@@ -8,16 +8,17 @@ import (
 	"sync/atomic"
 )
 
-// snapshot 同时保存发现结果、路径归属和默认版本。发布后所有 Map 都只读。
+// snapshot 同时保存发现结果、路径归属和流量规则。发布后所有 Map 都只读。
 // 每次请求只取一次指针，避免一次调用混用新旧配置。
 type snapshot struct {
 	manifests map[string]Manifest      // DataId -> 完整契约，用于检测同版本内容被修改
 	owners    map[Key]string           // HTTP 方法 + 路径 -> 服务名，合并该服务所有版本的路径
-	services  map[string]serviceRoutes // 服务名 -> 默认版本和各版本独立的路由表
+	services  map[string]serviceRoutes // 服务名 -> 默认/灰度规则和各版本独立的路由表
 }
 
 type serviceRoutes struct {
 	defaultVersion string
+	canary         *Canary
 	versions       map[string]map[Key]Route
 }
 
@@ -41,24 +42,51 @@ func NewStore() *Store {
 	return store
 }
 
-// Lookup：确定所属服务 -> 选择默认版本 -> 查该版完整契约。
-// 未配置默认版本表示尚未启用；该版缺接口也直接未命中，不借用其他版本。
-func (s *Store) Lookup(method, path string) (Entry, bool) {
+// Match 是一次请求匹配到的服务及其版本选择能力。它固定同一份快照，
+// 在身份查询期间发生热更新，也不会把新规则和旧路由混用。
+// 通过只读方法提供能力，不把内部 Map 暴露给 HTTP 层。
+type Match interface {
+	NeedsIdentity() bool
+	Select(userID int64) (Entry, bool)
+}
+
+type serviceMatch struct {
+	serviceName string
+	key         Key
+	service     serviceRoutes
+}
+
+// Match 根据方法和路径定位服务；没有配置默认版本的服务尚未启用。
+func (s *Store) Match(method, path string) (Match, bool) {
 	current := s.current.Load()
 	key := Key{Method: method, Path: path}
-	serviceName := current.owners[key]
+	serviceName, found := current.owners[key]
 	service := current.services[serviceName]
-	route, found := service.versions[service.defaultVersion][key]
-	if !found {
-		return Entry{}, false
+	if !found || service.defaultVersion == "" {
+		return nil, false
 	}
-	// 切片需要单独复制，调用方不能通过返回值修改共享快照。
-	route.ParameterTypes = slices.Clone(route.ParameterTypes)
-	return Entry{ServiceName: serviceName, ServiceVersion: service.defaultVersion, Route: route}, true
+	return serviceMatch{serviceName: serviceName, key: key, service: service}, true
+}
+
+func (m serviceMatch) NeedsIdentity() bool {
+	return m.service.canary.needsIdentity()
+}
+
+// Select 先决定版本，再查该版完整路由；缺少接口直接返回未命中。
+// userID=0 表示匿名。身份由调用方从可信 Session 获得。
+func (m serviceMatch) Select(userID int64) (Entry, bool) {
+	version := m.service.defaultVersion
+	if m.service.canary.matches(m.serviceName, userID) {
+		version = m.service.canary.Version
+	}
+	versionRoutes := m.service.versions[version]
+	selectedRoute, found := versionRoutes[m.key]
+	selectedRoute.ParameterTypes = slices.Clone(selectedRoute.ParameterTypes)
+	return Entry{ServiceName: m.serviceName, ServiceVersion: version, Route: selectedRoute}, found
 }
 
 // replace 只接收已解析的数据；构建与跨文件校验全部完成后一次性生效。
-// catalog 移除仍被默认配置引用的版本会失败，应先切换或撤掉默认版本。
+// catalog 移除仍被默认或灰度配置引用的版本会失败，应先移除对应引用。
 func (s *Store) replace(catalog Catalog, incoming map[string]Manifest, traffic Traffic) error {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
@@ -95,7 +123,13 @@ func (s *Store) replace(catalog Catalog, incoming map[string]Manifest, traffic T
 		if _, found := service.versions[selection.DefaultVersion]; !found {
 			return fmt.Errorf("服务 %s 的默认版本 %s 未登记或未加载", serviceName, selection.DefaultVersion)
 		}
+		if selection.Canary != nil {
+			if _, found := service.versions[selection.Canary.Version]; !found {
+				return fmt.Errorf("服务 %s 的灰度版本 %s 未登记或未加载", serviceName, selection.Canary.Version)
+			}
+		}
 		service.defaultVersion = selection.DefaultVersion
+		service.canary = cloneCanary(selection.Canary)
 		next.services[serviceName] = service
 	}
 	// 唯一生效点，之前任何失败都不影响当前服务中的快照。

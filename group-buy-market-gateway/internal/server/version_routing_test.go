@@ -127,7 +127,8 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 	source.set("traffic.json", `{"schemaVersion":1,"services":{"demo":{"defaultVersion":"2.0.0"}}}`)
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		entry, _ := store.Lookup("POST", "/api/demo/run")
+		matched, _ := store.Match("POST", "/api/demo/run")
+		entry, _ := matched.Select(0)
 		if entry.ServiceVersion == "2.0.0" {
 			break
 		}

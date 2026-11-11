@@ -14,8 +14,8 @@ import (
 
 type oneRoute struct{ entry route.Entry }
 
-func (r oneRoute) Lookup(method, path string) (route.Entry, bool) {
-	return r.entry, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
+func (r oneRoute) Match(method, path string) (route.Match, bool) {
+	return r, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
 }
 
 type invokeFunc func(context.Context, route.Entry, []any) (any, error)
@@ -141,3 +141,6 @@ func TestJSONNormalizationRejectsCyclesWithoutPreparingResponse(t *testing.T) {
 		t.Fatal("prepared incomplete response")
 	}
 }
+
+func (r oneRoute) NeedsIdentity() bool              { return false }
+func (r oneRoute) Select(int64) (route.Entry, bool) { return r.entry, true }

@@ -150,7 +150,7 @@ func (w *Watcher) refresh(ctx context.Context) error {
 		}
 	}
 	versions, routes := w.store.Summary()
-	w.logger.Info("网关路由快照已加载", "versions", versions, "routes", routes, "enabledServices", len(traffic.Services))
+	w.logger.Info("网关路由快照已加载", "versions", versions, "defaultRoutes", routes, "enabledServices", len(traffic.Services))
 	return nil
 }
 

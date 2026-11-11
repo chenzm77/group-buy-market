@@ -117,7 +117,7 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 				t.Fatal("PUBLIC auth routes must not require a valid Session")
 				return nil, nil
 			}))
-			caller, failure := authenticate(request, entry.Route.Access, identities)
+			caller, failure := (&requestIdentity{request: request, identities: identities}).authorize(entry.Route.Access)
 			behavior := (&handler{behaviors: specialBehaviors(false)}).behaviorFor(entry)
 			if failure == nil && behavior.prepare != nil {
 				failure = behavior.prepare(request, &caller)
@@ -151,7 +151,7 @@ func TestIdentityCookieAmbiguityAndMissingStore(t *testing.T) {
 		entry.Route.Access = route.Login
 		request := httptest.NewRequest("GET", entry.Route.Path, nil)
 		request.Header.Set("Cookie", test.cookie)
-		_, failure := authenticate(request, entry.Route.Access, nil)
+		_, failure := (&requestIdentity{request: request}).authorize(entry.Route.Access)
 		if failure == nil || failure.status != test.status {
 			t.Fatalf("failure=%+v", failure)
 		}

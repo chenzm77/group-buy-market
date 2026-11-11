@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
+	"strings"
 )
 
 // 路由决定公网暴露和权限，缺失/null/重复字段都不能被 Go 零值悄悄掩盖。
@@ -30,6 +32,18 @@ func decodeObject(data []byte, target any, required ...string) (map[string]json.
 		value, found := fields[name]
 		if !found || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			return nil, fmt.Errorf("JSON 必须提供非 null 的 %s", name)
+		}
+	}
+	// encoding/json 默认也接受大小写不同的字段名；契约要求使用准确的 JSON 名称。
+	allowed := make(map[string]bool)
+	targetType := reflect.TypeOf(target).Elem()
+	for index := 0; index < targetType.NumField(); index++ {
+		name, _, _ := strings.Cut(targetType.Field(index).Tag.Get("json"), ",")
+		allowed[name] = true
+	}
+	for name := range fields {
+		if !allowed[name] {
+			return nil, fmt.Errorf("未知 JSON 字段: %s", name)
 		}
 	}
 	// 最后才填充具体结构体；未知字段也拒绝，避免字段拼错后悄悄变成零值。
