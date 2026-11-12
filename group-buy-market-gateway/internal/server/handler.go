@@ -126,7 +126,7 @@ func (h *handler) execute(request *http.Request, entry route.Entry, behavior rou
 	caller, failure := identity.authorize(entry.Route.Access)
 	if failure != nil {
 		if failure.status >= 500 {
-			slog.WarnContext(ctx, "网关身份前处理不可用", "path", entry.Route.Path, "code", failure.code)
+			slog.WarnContext(ctx, "网关身份前处理不可用", "path", entry.Route.Path, "errorCode", failure.code)
 		}
 		return behavior.reject(ctx, failure)
 	}

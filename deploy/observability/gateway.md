@@ -52,9 +52,13 @@ Prometheus 已加入 `gateway:9464`。这些容器需要处于可互访的内网
 
 统一 `@timestamp/serviceName/environment/level/message`，有效 Context 时增加顶层 `traceId/spanId`。请求内使用 `InfoContext/WarnContext/ErrorContext`；启动和后台配置监听没有 Trace 很正常。异步入队前已固定 ID，不在发送 goroutine 中寻找“当前 Span”。
 
-每次请求一条完成摘要：已注册路径、HTTP 方法、状态、耗时和响应字节数；未知路径记 `unmatched`。正常完成 INFO，客户端拒绝 DEBUG，5xx WARN；响应编码失败 ERROR。保留必要诊断日志，不记录请求/响应体、查询串、Cookie、Token、手机号、Session、Redis key、完整 RPC 参数或原始 SDK 错误；`error` 只输出 `errorType`。
+项目业务日志采用扁平字段，不使用 `Logger.WithGroup` 或 `slog.Group`。`Logger.With` 可以预先绑定约定字段，`contextHandler.WithAttrs` 立即派生底层 Handler；每条日志的链路 ID 通过克隆并追加到当前 Record 写入，不再临时派生 JSONHandler 或重放操作。`WithGroup` 仅保留 slog 标准转发语义，调用它也会把 Record 中的链路字段放入分组，不属于本项目的扁平日志约定。
 
-Java/Go 共用 UTC 每日索引 `gbm-app-logs-yyyy.MM.dd` 及七天保留策略。ES 模板增加 `event/httpMethod/path/status/durationMs/responseBytes/errorType`，不伪造 goroutine ID。首次初始化使用新模板即可；**已有 ES 的初始化脚本会跳过已有模板**，升级时需显式 PUT 更新模板，并为已有当天索引 PUT 新增 mapping；重跑初始化脚本不会自动迁移已有资源。
+每次请求一条完成摘要：已注册路径、HTTP 方法、状态、耗时、响应体字节数、选中的目标服务和版本；未知路径记 `unmatched`。`targetVersion` 来自路由选版结果，表示选中的后端服务版本，不表示该请求一定已经发起或成功完成 RPC。正常完成 INFO，客户端拒绝 DEBUG，5xx WARN；响应编码失败 ERROR。保留必要诊断日志，不记录请求/响应体、查询串、Cookie、Token、手机号、Session、Redis key、完整 RPC 参数或原始 SDK 错误；`error` 只输出 `errorType`。结构化错误字段使用 `errorCode/errorCategory/rpcMethod`，配置定位使用 `dataId`。
+
+Java/Go 共用 UTC 每日索引 `gbm-app-logs-yyyy.MM.dd` 及七天保留策略，不伪造 goroutine ID。模板声明可检索字段，不要求每条日志填满。模板版本 3 新增 `targetService/targetVersion/errorCode/errorCategory/rpcMethod/dataId`，均为 `keyword`；沿用原有公共字段及其类型。启动地址、路由数量等辅助字段保留在 `_source`，不自动建立 mapping；新增检索需求时再显式添加。
+
+首次初始化使用新模板即可；**已有 ES 的初始化脚本会跳过已有模板**，升级时需显式 PUT 更新模板，并为已有日志索引 PUT 新增 mapping；重跑初始化脚本不会自动迁移已有资源。新增 mapping 不会自动为旧文档补建这些字段的索引，需要查询历史字段时应另行重建历史数据。
 
 第三方 SDK 自有的 Zap/文件日志不会自动变成 slog 请求日志，本轮不改它们的日志系统。
 

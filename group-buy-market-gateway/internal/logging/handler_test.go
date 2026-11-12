@@ -5,10 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -27,8 +29,8 @@ func logContext() context.Context {
 func TestJSONTraceCorrelationAndRedaction(t *testing.T) {
 	var output bytes.Buffer
 	l := newLogger(config.Logging{Level: slog.LevelInfo}, config.OTel{ServiceName: "gateway", Environment: "test"}, &output, io.Discard)
-	l.Logger.With("component", "http").WithGroup("operation").InfoContext(logContext(), "请求完成",
-		"status", 200, "refreshToken", "secret", "phone", "13800000000")
+	l.Logger.With("targetService", "user").With("targetVersion", "1.1.0").InfoContext(logContext(), "请求完成",
+		"status", 200, "refreshToken", "secret", "phone", "13800000000", "error", errors.New("upstream-secret"))
 	var event map[string]any
 	if err := json.Unmarshal(output.Bytes(), &event); err != nil {
 		t.Fatal(err)
@@ -39,8 +41,8 @@ func TestJSONTraceCorrelationAndRedaction(t *testing.T) {
 	if strings.Contains(output.String(), "secret") || strings.Contains(output.String(), "13800000000") {
 		t.Fatal("credentials leaked")
 	}
-	if event["operation"].(map[string]any)["status"] != float64(200) {
-		t.Fatal("group lost")
+	if event["status"] != float64(200) || event["targetService"] != "user" || event["targetVersion"] != "1.1.0" || event["errorType"] != "*errors.errorString" {
+		t.Fatalf("missing flat request fields: %s", output.Bytes())
 	}
 	output.Reset()
 	l.Logger.DebugContext(logContext(), "不应输出")
@@ -52,6 +54,82 @@ func TestJSONTraceCorrelationAndRedaction(t *testing.T) {
 	_ = json.Unmarshal(output.Bytes(), &event)
 	if event["traceId"] != nil || event["spanId"] != nil {
 		t.Fatal("startup log inherited another request")
+	}
+	if event["targetService"] != nil || event["targetVersion"] != nil {
+		t.Fatal("derived logger changed the original logger")
+	}
+}
+
+func TestFlatLogsMatchElasticsearchTemplate(t *testing.T) {
+	data, err := os.ReadFile("../../../deploy/elasticsearch/templates/application-log-template.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var template struct {
+		Template struct {
+			Mappings struct {
+				Properties map[string]struct{ Type string }
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &template); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		ctx  context.Context
+		args []any
+	}{
+		{"startup", context.Background(), nil},
+		{"request", logContext(), []any{
+			"event", "gateway.request.completed", "httpMethod", "POST", "path", "/api/orders/create",
+			"status", 200, "durationMs", 1.25, "responseBytes", 128,
+			"targetService", "group-buy-market-order", "targetVersion", "1.1.0",
+		}},
+		{"rpc-error", logContext(), []any{
+			"path", "/api/orders/create", "rpcMethod", "createOrder", "errorCode", "STOCK_NOT_ENOUGH",
+			"errorCategory", "CONFLICT", "error", errors.New("upstream-secret"),
+		}},
+		{"configuration", context.Background(), []any{"dataId", "group-buy-market-order-gateway-api-1.1.0.json"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var output bytes.Buffer
+			logger := newLogger(config.Logging{}, config.OTel{ServiceName: "gateway", Environment: "test"}, &output, io.Discard)
+			logger.Logger.InfoContext(test.ctx, test.name, test.args...)
+			var event map[string]any
+			decoder := json.NewDecoder(&output)
+			decoder.UseNumber()
+			if err := decoder.Decode(&event); err != nil {
+				t.Fatal(err)
+			}
+			for key, value := range event {
+				mapping, found := template.Template.Mappings.Properties[key]
+				if !found {
+					t.Errorf("log field %q has no ES mapping", key)
+					continue
+				}
+				var valid bool
+				switch mapping.Type {
+				case "keyword", "text":
+					_, valid = value.(string)
+				case "date":
+					if timestamp, ok := value.(string); ok {
+						_, err := time.Parse(time.RFC3339Nano, timestamp)
+						valid = err == nil
+					}
+				case "integer", "long":
+					if number, ok := value.(json.Number); ok {
+						_, err := number.Int64()
+						valid = err == nil
+					}
+				case "double":
+					_, valid = value.(json.Number)
+				}
+				if !valid {
+					t.Errorf("log field %q (%T) does not match ES type %q", key, value, mapping.Type)
+				}
+			}
+		})
 	}
 }
 
@@ -108,12 +186,13 @@ func TestESQueueIsBoundedAndCopiesRecord(t *testing.T) {
 func TestConcurrentRequestContextsDoNotMix(t *testing.T) {
 	var output bytes.Buffer // JSONHandler 自己串行化写入；读取发生在所有写入结束后。
 	l := newLogger(config.Logging{Level: slog.LevelInfo}, config.OTel{ServiceName: "gateway"}, &output, io.Discard)
+	logger := l.Logger.With("targetService", "user")
 	var tasks sync.WaitGroup
 	for i := byte(1); i <= 20; i++ {
 		tasks.Go(func() {
 			span := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{i}, SpanID: trace.SpanID{i}})
 			ctx := trace.ContextWithSpanContext(context.Background(), span)
-			l.Logger.InfoContext(ctx, "并发请求", "expectedTrace", span.TraceID().String())
+			logger.InfoContext(ctx, "并发请求", "expectedTrace", span.TraceID().String())
 		})
 	}
 	tasks.Wait()

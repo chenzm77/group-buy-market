@@ -46,7 +46,11 @@ gbm-app-logs-2026.10.15
 - `serviceName`、`environment`、`level`、`logger_name`、`thread_name`：精确筛选字段。
 - `message`：全文搜索；`stack_trace`：保留原文，但不建立搜索索引。
 - `traceId`、`spanId`、`requestId`、`orderId`、`userId`：精确筛选字段，ID 在日志中按标识字符串处理。
+- `event`、`httpMethod`、`path`：网关请求事件与接口；`status` 为整数，`durationMs` 为浮点毫秒数，`responseBytes` 为响应体字节数。
+- `targetService`、`targetVersion`：网关选中的后端服务及版本；`errorType`、`errorCode`、`errorCategory`、`rpcMethod`、`dataId`：错误与配置定位字段，均按 `keyword` 精确筛选。
 - `@version` 和 `level_value`：兼容 Logstash Logback Encoder 的常见默认字段。
+
+项目结构化日志采用顶层扁平字段，每条日志只输出适用的信息，无需填满模板。模板版本 3 仅新增 `targetService/targetVersion/errorCode/errorCategory/rpcMethod/dataId` 六个字段，Java 服务现有字段与类型保持兼容。已有环境升级需更新远端模板，并为已有日志索引增加对应 mapping；修改模板仅影响后续新建索引，新增 mapping 不会自动为旧文档补建字段索引。
 
 `dynamic: false` 表示其他字段仍保留在 `_source` 中，但不自动建立搜索字段，不会因为新字段拒收整条日志，也不会无限膨胀 Mapping。需要检索的新字段以后再显式添加。
 

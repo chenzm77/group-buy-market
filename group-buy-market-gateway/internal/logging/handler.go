@@ -68,16 +68,10 @@ func (l *Logger) Close(ctx context.Context) error {
 	return nil
 }
 
-// Context 不由 slog 自动解析：在日志进入异步队列前，提取并固定 traceId/spanId。
-// 记录 With/WithGroup 的装配顺序，让链路字段始终位于 JSON 顶层，不被业务分组包进去。
-type handlerOperation struct {
-	attrs []slog.Attr
-	group string
-}
-
+// contextHandler 在日志进入异步队列前，将当前 Context 的链路信息写入本条 Record。
+// 项目日志使用扁平字段；固定字段通过 WithAttrs 提前绑定到底层 Handler。
 type contextHandler struct {
 	base slog.Handler
-	ops  []handlerOperation
 }
 
 func (h *contextHandler) Enabled(ctx context.Context, level slog.Level) bool {
@@ -85,37 +79,26 @@ func (h *contextHandler) Enabled(ctx context.Context, level slog.Level) bool {
 }
 
 func (h *contextHandler) Handle(ctx context.Context, record slog.Record) error {
-	next := h.base
 	span := trace.SpanContextFromContext(ctx)
 	if span.IsValid() {
-		next = next.WithAttrs([]slog.Attr{
+		record = record.Clone()
+		record.AddAttrs(
 			slog.String("traceId", span.TraceID().String()), slog.String("spanId", span.SpanID().String()),
-		})
+		)
 	}
-	for _, op := range h.ops {
-		if op.group != "" {
-			next = next.WithGroup(op.group)
-		} else {
-			next = next.WithAttrs(op.attrs)
-		}
-	}
-	return next.Handle(ctx, record)
+	return h.base.Handle(ctx, record)
 }
 
 func (h *contextHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return h.append(handlerOperation{attrs: append([]slog.Attr(nil), attrs...)})
+	return &contextHandler{base: h.base.WithAttrs(attrs)}
 }
 
+// 保留 slog 的标准分组语义；项目业务日志不使用分组，分组也会作用于 Record 中的链路字段。
 func (h *contextHandler) WithGroup(name string) slog.Handler {
 	if name == "" {
 		return h
 	}
-	return h.append(handlerOperation{group: name})
-}
-
-func (h *contextHandler) append(op handlerOperation) *contextHandler {
-	ops := append([]handlerOperation(nil), h.ops...)
-	return &contextHandler{base: h.base, ops: append(ops, op)}
+	return &contextHandler{base: h.base.WithGroup(name)}
 }
 
 // 与 Java 的每日索引一致，按事件发生时间（不是补发时间）选择 UTC 日期。

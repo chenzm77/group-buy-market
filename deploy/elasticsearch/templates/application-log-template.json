@@ -1,7 +1,7 @@
 {
   "index_patterns": ["gbm-app-logs-*"],
   "priority": 100,
-  "version": 2,
+  "version": 3,
   "_meta": {
     "description": "Shared daily application logs, not a data stream; single-node development settings."
   },
@@ -32,7 +32,13 @@
         "status": { "type": "integer" },
         "durationMs": { "type": "double" },
         "responseBytes": { "type": "long" },
+        "targetService": { "type": "keyword" },
+        "targetVersion": { "type": "keyword" },
         "errorType": { "type": "keyword" },
+        "errorCode": { "type": "keyword" },
+        "errorCategory": { "type": "keyword" },
+        "rpcMethod": { "type": "keyword" },
+        "dataId": { "type": "keyword" },
         "requestId": { "type": "keyword" },
         "orderId": { "type": "keyword" },
         "userId": { "type": "keyword" }
