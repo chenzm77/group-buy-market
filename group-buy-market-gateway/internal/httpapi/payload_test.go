@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -12,29 +12,29 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-type oneRoute struct{ entry route.Entry }
+type oneRoute struct{ resolvedRoute route.ResolvedRoute }
 
-func (r oneRoute) Match(method, path string) (route.Match, bool) {
-	return r, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
+func (r oneRoute) Match(method, path string) (route.VersionSelector, bool) {
+	return r, method == r.resolvedRoute.Route.HTTPMethod && path == r.resolvedRoute.Route.Path
 }
 
-type invokeFunc func(context.Context, route.Entry, []any) (any, error)
+type invokeFunc func(context.Context, route.ResolvedRoute, []any) (any, error)
 
-func (f invokeFunc) Invoke(ctx context.Context, entry route.Entry, args []any) (any, error) {
-	return f(ctx, entry, args)
+func (f invokeFunc) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any) (any, error) {
+	return f(ctx, resolvedRoute, args)
 }
 
-func publicQuery() route.Entry {
-	return route.Entry{ServiceName: "goods", Route: route.Route{
+func publicQuery() route.ResolvedRoute {
+	return route.ResolvedRoute{ServiceName: "goods", Route: route.Route{
 		Path: "/api/goods/detail", HTTPMethod: "GET", Access: route.Public,
 		InterfaceName: "example.GoodsService", MethodName: "detail", ParameterTypes: []string{"example.Request"},
 	}}
 }
 
 func TestPublicGETInvokesRouteAndNormalizesResult(t *testing.T) {
-	entry := publicQuery()
-	invoker := invokeFunc(func(_ context.Context, got route.Entry, args []any) (any, error) {
-		if !reflect.DeepEqual(got, entry) {
+	resolvedRoute := publicQuery()
+	rpcClient := invokeFunc(func(_ context.Context, got route.ResolvedRoute, args []any) (any, error) {
+		if !reflect.DeepEqual(got, resolvedRoute) {
 			t.Errorf("entry = %v", got)
 		}
 		want := []any{map[string]any{"spuId": "9007199254740993", "keyword": "拼团"}}
@@ -47,7 +47,7 @@ func TestPublicGETInvokesRouteAndNormalizesResult(t *testing.T) {
 		}, nil
 	})
 	response := httptest.NewRecorder()
-	NewHandler(oneRoute{entry}, invoker, nil, nil, false).ServeHTTP(response,
+	NewHandler(oneRoute{resolvedRoute}, rpcClient, nil, nil, false).ServeHTTP(response,
 		httptest.NewRequest("GET", "/api/goods/detail?spuId=9007199254740993&keyword=%E6%8B%BC%E5%9B%A2", nil))
 	if response.Code != 200 || response.Body.String() != `{"items":[{"name":"商品"}],"spuId":9007199254740993}` {
 		t.Fatalf("response = %d %s", response.Code, response.Body.String())
@@ -65,13 +65,13 @@ func TestProtectedRoutesRejectMissingIdentityBeforeParsingArguments(t *testing.T
 		{"GET", route.Login}, {"GET", route.Admin}, {"POST", route.Login},
 		{"PUT", route.Admin}, {"PATCH", route.Login}, {"DELETE", route.Admin},
 	} {
-		entry := publicQuery()
-		entry.Route.HTTPMethod, entry.Route.Access = test.method, test.access
+		resolvedRoute := publicQuery()
+		resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Access = test.method, test.access
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			t.Fatal("unimplemented security/special route reached RPC")
 			return nil, nil
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest(test.method, entry.Route.Path, nil))
+		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest(test.method, resolvedRoute.Route.Path, nil))
 		if response.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d", response.Code)
 		}
@@ -115,14 +115,14 @@ func TestHTTPFailuresAreSafeAndNeverSuccess(t *testing.T) {
 		{"bad-result", "", map[any]any{42: "x"}, nil, 502, "INVALID_RPC_RESPONSE"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			entry := publicQuery()
+			resolvedRoute := publicQuery()
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				if test.status == 400 {
 					t.Fatal("invalid query reached RPC")
 				}
 				return test.value, test.err
-			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path+test.query, nil))
+			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path+test.query, nil))
 			if response.Code != test.status || !strings.Contains(response.Body.String(), test.code) || strings.Contains(response.Body.String(), "SECRET") {
 				t.Fatalf("response = %d %s", response.Code, response.Body.String())
 			}
@@ -142,5 +142,5 @@ func TestJSONNormalizationRejectsCyclesWithoutPreparingResponse(t *testing.T) {
 	}
 }
 
-func (r oneRoute) NeedsIdentity() bool              { return false }
-func (r oneRoute) Select(int64) (route.Entry, bool) { return r.entry, true }
+func (r oneRoute) NeedsIdentity() bool                      { return false }
+func (r oneRoute) Select(int64) (route.ResolvedRoute, bool) { return r.resolvedRoute, true }

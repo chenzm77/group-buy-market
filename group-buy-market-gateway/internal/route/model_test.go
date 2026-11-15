@@ -71,7 +71,7 @@ func TestDeploymentCatalogAndTraffic(t *testing.T) {
 	if err != nil || len(traffic.Services) != 0 {
 		t.Fatalf("traffic=%+v err=%v", traffic, err)
 	}
-	if err := NewStore().replace(catalog, map[string]Manifest{}, traffic); err != nil {
+	if err := NewRouter().replace(catalog, map[string]Manifest{}, traffic); err != nil {
 		t.Fatal(err)
 	}
 }

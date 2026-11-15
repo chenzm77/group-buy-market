@@ -57,7 +57,7 @@ func newLogger(settings config.Logging, resource config.OTel, console, diagnosti
 		slog.String("serviceName", resource.ServiceName), slog.String("environment", resource.Environment),
 		slog.String("logger_name", "gateway"),
 	})
-	result.Logger = slog.New(&contextHandler{base: jsonHandler})
+	result.Logger = slog.New(&traceHandler{base: jsonHandler})
 	return result
 }
 
@@ -68,17 +68,17 @@ func (l *Logger) Close(ctx context.Context) error {
 	return nil
 }
 
-// contextHandler 在日志进入异步队列前，将当前 Context 的链路信息写入本条 Record。
+// traceHandler 在日志进入异步队列前，将当前 Context 的链路信息写入本条 Record。
 // 项目日志使用扁平字段；固定字段通过 WithAttrs 提前绑定到底层 Handler。
-type contextHandler struct {
+type traceHandler struct {
 	base slog.Handler
 }
 
-func (h *contextHandler) Enabled(ctx context.Context, level slog.Level) bool {
+func (h *traceHandler) Enabled(ctx context.Context, level slog.Level) bool {
 	return h.base.Enabled(ctx, level)
 }
 
-func (h *contextHandler) Handle(ctx context.Context, record slog.Record) error {
+func (h *traceHandler) Handle(ctx context.Context, record slog.Record) error {
 	span := trace.SpanContextFromContext(ctx)
 	if span.IsValid() {
 		record = record.Clone()
@@ -89,16 +89,16 @@ func (h *contextHandler) Handle(ctx context.Context, record slog.Record) error {
 	return h.base.Handle(ctx, record)
 }
 
-func (h *contextHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &contextHandler{base: h.base.WithAttrs(attrs)}
+func (h *traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &traceHandler{base: h.base.WithAttrs(attrs)}
 }
 
 // 保留 slog 的标准分组语义；项目业务日志不使用分组，分组也会作用于 Record 中的链路字段。
-func (h *contextHandler) WithGroup(name string) slog.Handler {
+func (h *traceHandler) WithGroup(name string) slog.Handler {
 	if name == "" {
 		return h
 	}
-	return &contextHandler{base: h.base.WithGroup(name)}
+	return &traceHandler{base: h.base.WithGroup(name)}
 }
 
 // 与 Java 的每日索引一致，按事件发生时间（不是补发时间）选择 UTC 日期。

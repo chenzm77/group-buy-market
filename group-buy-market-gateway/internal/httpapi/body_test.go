@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -20,10 +20,10 @@ func jsonRequest(method, path, body string) *http.Request {
 func TestNonGETMethodsBuildNestedDTOAndInvoke(t *testing.T) {
 	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 		t.Run(method, func(t *testing.T) {
-			entry := publicQuery()
-			entry.Route.HTTPMethod = method
+			resolvedRoute := publicQuery()
+			resolvedRoute.Route.HTTPMethod = method
 			called := false
-			invoker := invokeFunc(func(_ context.Context, got route.Entry, args []any) (any, error) {
+			rpcClient := invokeFunc(func(_ context.Context, got route.ResolvedRoute, args []any) (any, error) {
 				called = true
 				want := []any{map[string]any{
 					"spuId": int64(9007199254740993), "enabled": true, "remark": nil,
@@ -33,13 +33,13 @@ func TestNonGETMethodsBuildNestedDTOAndInvoke(t *testing.T) {
 					"items": []any{map[string]any{"skuId": int64(42), "tags": []any{"拼团", "新品"}}, nil},
 					"empty": map[string]any{}, "list": []any{},
 				}}
-				if !reflect.DeepEqual(got, entry) || !reflect.DeepEqual(args, want) {
+				if !reflect.DeepEqual(got, resolvedRoute) || !reflect.DeepEqual(args, want) {
 					t.Fatalf("entry=%#v args=%#v", got, args)
 				}
 				return map[string]any{"accepted": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invoker, nil, nil, false).ServeHTTP(response, jsonRequest(method, entry.Route.Path, `{
+			NewHandler(oneRoute{resolvedRoute}, rpcClient, nil, nil, false).ServeHTTP(response, jsonRequest(method, resolvedRoute.Route.Path, `{
 				"spuId":9007199254740993,"enabled":true,"remark":null,
 				"amount":1234567890.12345678901234567890,
 				"min":-9223372036854775808,"max":9223372036854775807,
@@ -80,14 +80,14 @@ func TestBodyArgumentValidation(t *testing.T) {
 		{"too-large", `{"a":"` + strings.Repeat("x", maxRequestBodyBytes) + `"}`, "application/json", "", 413},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			entry := publicQuery()
-			entry.Route.HTTPMethod = "POST"
-			request := jsonRequest("POST", entry.Route.Path+test.query, test.body)
+			resolvedRoute := publicQuery()
+			resolvedRoute.Route.HTTPMethod = "POST"
+			request := jsonRequest("POST", resolvedRoute.Route.Path+test.query, test.body)
 			request.Header.Set("Content-Type", test.contentType)
 			// 不依赖 Content-Length 判断大小，流式/chunked 请求同样受限。
 			request.ContentLength = -1
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				t.Fatal("invalid payload reached RPC")
 				return nil, nil
 			}), nil, nil, false).ServeHTTP(response, request)
@@ -100,17 +100,17 @@ func TestBodyArgumentValidation(t *testing.T) {
 
 func TestZeroArgumentAndEmptyDTOBodies(t *testing.T) {
 	for _, body := range []string{"", " \n ", "{}", " {} \n"} {
-		entry := publicQuery()
-		entry.Route.HTTPMethod, entry.Route.ParameterTypes = "POST", nil
+		resolvedRoute := publicQuery()
+		resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.ParameterTypes = "POST", nil
 		called := false
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, invokeFunc(func(_ context.Context, _ route.Entry, args []any) (any, error) {
+		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 			called = true
 			if len(args) != 0 {
 				t.Fatalf("zero-arg method received %#v", args)
 			}
 			return nil, nil
-		}), nil, nil, false).ServeHTTP(response, jsonRequest("POST", entry.Route.Path, body))
+		}), nil, nil, false).ServeHTTP(response, jsonRequest("POST", resolvedRoute.Route.Path, body))
 		if !called || response.Code != 200 || response.Body.String() != "null" {
 			t.Fatalf("body=%q response=%d %s", body, response.Code, response.Body.String())
 		}

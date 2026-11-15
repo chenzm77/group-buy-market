@@ -14,13 +14,13 @@ import (
 // 不启用 Dubbo-go 3.3.2 自带的 OTel Filter：其 carrier 写入 []string，
 // 这里明确使用字符串 attachment，对齐 Java Agent/Dubbo 的文本传播契约。
 // 只记录接口/方法，不记录 DTO、用户凭证或远程异常原文。
-func startRPCSpan(ctx context.Context, entry route.Entry, attachments map[string]any) (context.Context, trace.Span) {
+func startRPCSpan(ctx context.Context, resolvedRoute route.ResolvedRoute, attachments map[string]any) (context.Context, trace.Span) {
 	ctx, span := otel.Tracer("group-buy-market/gateway/rpc").Start(ctx,
-		entry.Route.InterfaceName+"/"+entry.Route.MethodName,
+		resolvedRoute.Route.InterfaceName+"/"+resolvedRoute.Route.MethodName,
 		trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
 			attribute.String("rpc.system", "apache_dubbo"),
-			attribute.String("rpc.service", entry.Route.InterfaceName),
-			attribute.String("rpc.method", entry.Route.MethodName),
+			attribute.String("rpc.service", resolvedRoute.Route.InterfaceName),
+			attribute.String("rpc.method", resolvedRoute.Route.MethodName),
 		))
 	carrier := propagation.MapCarrier{}
 	otel.GetTextMapPropagator().Inject(ctx, carrier)

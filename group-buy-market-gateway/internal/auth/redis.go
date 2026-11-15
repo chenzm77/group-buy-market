@@ -12,20 +12,20 @@ import (
 const sessionPrefix = "session:" // 与 Auth Constants.RedisKey.SESSION_PREFIX 一致。
 const sessionTimeout = time.Second
 
-// RedisStore 是 Session 存取的包装，不创建 Redis 客户端或连接池。
+// RedisSessionStore 是 Session 存取的包装，不创建 Redis 客户端或连接池。
 // 内部持有 main 传入的共享 Client，与限流包复用同一套连接。
-type RedisStore struct {
+type RedisSessionStore struct {
 	client *redis.Client
 }
 
-// NewRedisStore 只保存指针，不建立连接、不执行 PING，因此不返回网络错误。
+// NewRedisSessionStore 只保存指针，不建立连接、不执行 PING，因此不返回网络错误。
 // Client 的创建、连通性检查和关闭都由 cmd/gateway 负责；本包不提供 Close，
 // 避免释放 Session 包装时把限流仍在使用的共享连接也关掉。
-func NewRedisStore(client *redis.Client) *RedisStore {
-	return &RedisStore{client: client}
+func NewRedisSessionStore(client *redis.Client) *RedisSessionStore {
+	return &RedisSessionStore{client: client}
 }
 
-func (s *RedisStore) Find(ctx context.Context, sessionID string) (*Session, error) {
+func (s *RedisSessionStore) Find(ctx context.Context, sessionID string) (*Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, sessionTimeout)
 	defer cancel()
 	content, err := s.client.Get(ctx, sessionPrefix+sessionID).Bytes()

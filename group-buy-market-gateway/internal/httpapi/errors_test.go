@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -23,11 +23,11 @@ func TestAppExceptionHTTPMapping(t *testing.T) {
 			err := fmt.Errorf("RPC wrapper: %w", &apperror.AppException{
 				Code: "200", Info: "业务提示：\"库存\"不足", Category: &apperror.ErrorCategory{Name: category},
 			})
-			entry := publicQuery()
+			resolvedRoute := publicQuery()
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				return map[string]any{"secret": "not a successful value"}, err
-			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil))
+			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 			var body map[string]string
 			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)
@@ -52,10 +52,10 @@ func TestInvalidAppExceptionsNeverBecomeSuccessOrLeakMessages(t *testing.T) {
 		{Code: "TEST", Info: " ", Category: &apperror.ErrorCategory{Name: "CONFLICT"}},
 	} {
 		response := httptest.NewRecorder()
-		entry := publicQuery()
-		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+		resolvedRoute := publicQuery()
+		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			return nil, e
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil))
+		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 		if response.Code != 502 || !strings.Contains(response.Body.String(), "INVALID_RPC_ERROR") || strings.Contains(response.Body.String(), "SECRET") {
 			t.Fatalf("response = %d %s", response.Code, response.Body.String())
 		}
@@ -73,10 +73,10 @@ func TestRPCErrorCancellationDoesNotWriteResponse(t *testing.T) {
 		{context.Background(), fmt.Errorf("wrapped: %w", context.Canceled)},
 	} {
 		response := httptest.NewRecorder()
-		entry := publicQuery()
-		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) {
+		resolvedRoute := publicQuery()
+		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			return nil, test.err
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", entry.Route.Path, nil).WithContext(test.ctx))
+		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil).WithContext(test.ctx))
 		if response.Body.Len() != 0 || len(response.Header()) != 0 {
 			t.Fatal("canceled request wrote response")
 		}

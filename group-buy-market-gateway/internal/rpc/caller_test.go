@@ -51,7 +51,7 @@ func TestCallerBecomesFreshTrustedAttachmentsAtRPCBoundary(t *testing.T) {
 				})
 				parent := context.WithValue(context.Background(), constant.AttachmentKey, original)
 				ctx := auth.WithCaller(parent, test.caller)
-				if _, err := c.Invoke(ctx, testEntry(), []any{map[string]any{}}); err != nil || !called {
+				if _, err := c.Invoke(ctx, testResolvedRoute(), []any{map[string]any{}}); err != nil || !called {
 					t.Fatalf("called=%v err=%v", called, err)
 				}
 				if auth.CallerFromContext(ctx) != test.caller || reflect.ValueOf(original).Len() != 4 {

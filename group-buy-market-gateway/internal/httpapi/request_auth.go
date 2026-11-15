@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"errors"
@@ -8,43 +8,46 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// requestIdentity 只属于当前请求，缓存一次身份识别的结果（包括匿名和失败）。
-// 灰度选版与后续鉴权共用它；不会跨请求缓存 Session。
-type requestIdentity struct {
-	request    *http.Request
-	identities *auth.Authenticator
-	loaded     bool
-	session    *auth.Session
-	failure    *requestFailure
+// requestAuth 负责一次 HTTP 请求的身份识别和访问权限检查。
+// 缓存本次识别结果（包括匿名和失败），供灰度选版与后续鉴权复用；不会跨请求缓存 Session。
+type requestAuth struct {
+	request       *http.Request
+	authenticator *auth.Authenticator
+	loaded        bool
+	session       *auth.Session
+	failure       *requestFailure
 }
 
-func (i *requestIdentity) identify() (*auth.Session, *requestFailure) {
-	if i.loaded {
-		return i.session, i.failure
+func (a *requestAuth) identify() (*auth.Session, *requestFailure) {
+	if a.loaded {
+		return a.session, a.failure
 	}
-	i.loaded = true
-	sessionID, failure := credentialCookie(i.request, "sessionId")
+	a.loaded = true
+	sessionID, failure := credentialCookie(a.request, "sessionId")
 	if failure != nil {
-		i.failure = failure
+		a.failure = failure
 		return nil, failure
 	}
-	session, err := i.identities.Authenticate(i.request.Context(), route.OptionalLogin, sessionID)
-	i.session, i.failure = session, identityFailure(err)
-	return i.session, i.failure
+	session, err := a.authenticator.Authenticate(a.request.Context(), route.OptionalLogin, sessionID)
+	a.session, a.failure = session, identityFailure(err)
+	return a.session, a.failure
 }
 
-func (i *requestIdentity) authorize(access route.Access) (auth.Caller, *requestFailure) {
+func (a *requestAuth) authorize(access route.Access) (auth.Caller, *requestFailure) {
 	switch access {
 	case route.Public:
 		return auth.Caller{}, nil
 	case route.OptionalLogin, route.Login, route.Admin:
+
 	default:
 		return auth.Caller{}, identityFailure(auth.ErrInvalidAccess)
 	}
-	session, failure := i.identify()
+
+	session, failure := a.identify()
 	if failure != nil {
 		return auth.Caller{}, failure
 	}
+
 	session, err := auth.Authorize(access, session)
 	if err != nil {
 		return auth.Caller{}, identityFailure(err)
@@ -52,6 +55,7 @@ func (i *requestIdentity) authorize(access route.Access) (auth.Caller, *requestF
 	if session == nil {
 		return auth.Caller{}, nil
 	}
+
 	return auth.Caller{UserID: session.UserID, Role: session.Role, Phone: session.Phone, SessionID: session.SessionID}, nil
 }
 

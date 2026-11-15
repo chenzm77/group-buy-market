@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -20,15 +20,15 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-func authResponseRoute(method string) route.Entry {
-	entry := publicQuery()
-	entry.Route.Path, entry.Route.HTTPMethod = "/api/auth/"+method, "POST"
-	entry.Route.InterfaceName, entry.Route.MethodName = authInterface, method
-	entry.Route.ParameterTypes = nil
+func authResponseRoute(method string) route.ResolvedRoute {
+	resolvedRoute := publicQuery()
+	resolvedRoute.Route.Path, resolvedRoute.Route.HTTPMethod = "/api/auth/"+method, "POST"
+	resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = authInterface, method
+	resolvedRoute.Route.ParameterTypes = nil
 	if method == "login" {
-		entry.Route.ParameterTypes = []string{"example.LoginRequest"}
+		resolvedRoute.Route.ParameterTypes = []string{"example.LoginRequest"}
 	}
-	return entry
+	return resolvedRoute
 }
 
 func authTokenResult() map[any]any {
@@ -51,19 +51,19 @@ func TestLoginAndRefreshWriteOnlyPublicUserAndCookies(t *testing.T) {
 	for _, method := range []string{"login", "refresh"} {
 		for _, secure := range []bool{false, true} {
 			t.Run(method+fmt.Sprint(secure), func(t *testing.T) {
-				entry := authResponseRoute(method)
-				entry.Route.Path = "/api/custom-auth-alias" // 专用处理不能依赖原始 URL。
+				resolvedRoute := authResponseRoute(method)
+				resolvedRoute.Route.Path = "/api/custom-auth-alias" // 专用处理不能依赖原始 URL。
 				body := ""
 				if method == "login" {
 					body = `{"phone":"13800000000","code":"1234"}`
 				}
-				request := jsonRequest("POST", entry.Route.Path, body)
+				request := jsonRequest("POST", resolvedRoute.Route.Path, body)
 				request.AddCookie(&http.Cookie{Name: "refreshToken", Value: "old-refresh"})
 				// 不根据客户端可伪造的转发头改变 Secure 策略。
 				request.Header.Set("X-Forwarded-Proto", "https")
 				calls := 0
 				response := httptest.NewRecorder()
-				NewHandler(oneRoute{entry}, invokeFunc(func(_ context.Context, _ route.Entry, args []any) (any, error) {
+				NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 					calls++
 					if (method == "login" && len(args) != 1) || (method == "refresh" && len(args) != 0) {
 						t.Fatal("wrong arguments")
@@ -122,10 +122,10 @@ func TestInvalidAuthResultNeverSetsPartialCookies(t *testing.T) {
 				credential["refreshTokenTtlSeconds"] = float64(604800)
 			}
 			response := httptest.NewRecorder()
-			entry := authResponseRoute("refresh")
-			request := httptest.NewRequest("POST", entry.Route.Path, nil)
+			resolvedRoute := authResponseRoute("refresh")
+			request := httptest.NewRequest("POST", resolvedRoute.Route.Path, nil)
 			request.AddCookie(&http.Cookie{Name: "refreshToken", Value: "existing"})
-			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) { return value, nil }), nil, nil, false).ServeHTTP(response, request)
+			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) { return value, nil }), nil, nil, false).ServeHTTP(response, request)
 			if response.Code != 502 || len(response.Header().Values("Set-Cookie")) != 0 || strings.Contains(response.Body.String(), "SECRET") {
 				t.Fatalf("partial/unsafe response = %d %s %v", response.Code, response.Body.String(), response.Header())
 			}
@@ -141,10 +141,10 @@ func TestLogoutClearsCookiesOnlyAfterSuccessfulVoidRPC(t *testing.T) {
 	}{
 		{nil, nil, 200}, {nil, errors.New("SECRET backend failure"), 502}, {"unexpected", nil, 502},
 	} {
-		entry := authResponseRoute("logout")
+		resolvedRoute := authResponseRoute("logout")
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) { return test.value, test.err }), nil, nil, true).
-			ServeHTTP(response, httptest.NewRequest("POST", entry.Route.Path, nil))
+		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) { return test.value, test.err }), nil, nil, true).
+			ServeHTTP(response, httptest.NewRequest("POST", resolvedRoute.Route.Path, nil))
 		if response.Code != test.status || strings.Contains(response.Body.String(), "SECRET") {
 			t.Fatalf("response = %d %s", response.Code, response.Body.String())
 		}
@@ -168,11 +168,11 @@ func TestLogoutClearsCookiesOnlyAfterSuccessfulVoidRPC(t *testing.T) {
 
 type authFlowRoutes struct{}
 
-func (authFlowRoutes) Match(method, path string) (route.Match, bool) {
+func (authFlowRoutes) Match(method, path string) (route.VersionSelector, bool) {
 	for _, operation := range []string{"login", "refresh", "logout"} {
-		entry := authResponseRoute(operation)
-		if method == entry.Route.HTTPMethod && path == entry.Route.Path {
-			return oneRoute{entry}, true
+		resolvedRoute := authResponseRoute(operation)
+		if method == resolvedRoute.Route.HTTPMethod && path == resolvedRoute.Route.Path {
+			return oneRoute{resolvedRoute}, true
 		}
 	}
 	return nil, false
@@ -180,16 +180,16 @@ func (authFlowRoutes) Match(method, path string) (route.Match, bool) {
 
 func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	var calls atomic.Int32
-	handler := NewHandler(authFlowRoutes{}, invokeFunc(func(ctx context.Context, entry route.Entry, _ []any) (any, error) {
+	handler := NewHandler(authFlowRoutes{}, invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, _ []any) (any, error) {
 		calls.Add(1)
 		caller := auth.CallerFromContext(ctx)
-		if entry.Route.MethodName == "refresh" || entry.Route.MethodName == "logout" {
+		if resolvedRoute.Route.MethodName == "refresh" || resolvedRoute.Route.MethodName == "logout" {
 			if caller.RefreshToken != "SECRET-refresh" {
 				t.Error("refresh cookie did not reach Auth")
 				return nil, errors.New("missing refresh")
 			}
 		}
-		if entry.Route.MethodName == "logout" {
+		if resolvedRoute.Route.MethodName == "logout" {
 			if caller.SessionID != "SECRET-session" {
 				t.Error("session cookie did not reach logout")
 				return nil, errors.New("missing session")
@@ -246,11 +246,11 @@ func TestAlipayFailuresArePlainTextAndNeverAcknowledge(t *testing.T) {
 		{"business-error", "sign=x", nil, &apperror.AppException{Code: "PAY_BAD_SIGN", Info: "SECRET error", Category: &apperror.ErrorCategory{Name: "INVALID_ARGUMENT"}}, 400},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			entry := alipayNotifyRoute()
+			resolvedRoute := alipayNotifyRoute()
 			response := httptest.NewRecorder()
 			calls := 0
-			NewHandler(oneRoute{entry}, invokeFunc(func(context.Context, route.Entry, []any) (any, error) { calls++; return test.value, test.err }), nil, nil, false).
-				ServeHTTP(response, alipayFormRequest(entry.Route.Path, test.form))
+			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) { calls++; return test.value, test.err }), nil, nil, false).
+				ServeHTTP(response, alipayFormRequest(resolvedRoute.Route.Path, test.form))
 			if response.Code != test.status || response.Body.String() != "failure" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") || len(response.Result().Cookies()) != 0 {
 				t.Fatalf("response = %d %s %v", response.Code, response.Body.String(), response.Header())
 			}

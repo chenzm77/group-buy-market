@@ -17,8 +17,8 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-func testEntry() route.Entry {
-	return route.Entry{ServiceName: "goods", Route: route.Route{
+func testResolvedRoute() route.ResolvedRoute {
+	return route.ResolvedRoute{ServiceName: "goods", Route: route.Route{
 		InterfaceName: "example.GoodsService", MethodName: "detail",
 		ParameterTypes: []string{"example.DetailRequest"},
 	}}
@@ -40,7 +40,7 @@ func TestConcurrentRequestsShareOneReference(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 32 {
 		workers.Go(func() {
-			value, err := c.Invoke(context.Background(), testEntry(), []any{map[string]any{"spuId": "42"}})
+			value, err := c.Invoke(context.Background(), testResolvedRoute(), []any{map[string]any{"spuId": "42"}})
 			if err != nil || value != "ok" {
 				t.Errorf("Invoke = %v, %v", value, err)
 			}
@@ -66,30 +66,30 @@ func TestReferenceIdentityAndFailedCreationRetry(t *testing.T) {
 			return nil, nil
 		}}, nil
 	})
-	entry := testEntry()
-	if _, err := c.Invoke(context.Background(), entry, []any{nil}); !errors.Is(err, failure) {
+	resolvedRoute := testResolvedRoute()
+	if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}); !errors.Is(err, failure) {
 		t.Fatalf("creation error = %v", err)
 	}
 	call := func() {
 		t.Helper()
-		if _, err := c.Invoke(context.Background(), entry, []any{nil}); err != nil {
+		if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	call() // 失败后重新创建。
-	entry.Route.MethodName = "anotherMethod"
-	entry.Route.Path = "/api/another"
+	resolvedRoute.Route.MethodName = "anotherMethod"
+	resolvedRoute.Route.Path = "/api/another"
 	call() // 同一接口的另一方法不创建新引用。
 	if len(keys) != 2 {
 		t.Fatalf("same interface created %d references", len(keys))
 	}
-	entry.Route.DubboGroup = "other"
+	resolvedRoute.Route.DubboGroup = "other"
 	call()
-	entry.Route.DubboVersion = "2"
+	resolvedRoute.Route.DubboVersion = "2"
 	call()
-	entry.ServiceName = "other-app"
+	resolvedRoute.ServiceName = "other-app"
 	call()
-	entry.Route.InterfaceName = "example.OtherService"
+	resolvedRoute.Route.InterfaceName = "example.OtherService"
 	call()
 	if len(keys) != 6 {
 		t.Fatalf("distinct identities: %v", keys)
@@ -118,13 +118,13 @@ func TestReferenceWaitCanBeCancelled(t *testing.T) {
 }
 
 func TestInvokePreservesArgumentsAndCopiesAttachments(t *testing.T) {
-	entry := testEntry()
+	resolvedRoute := testResolvedRoute()
 	original := map[string]any{"trusted-user": "42"}
 	arguments := []any{map[string]any{"spuId": "9007199254740993"}}
 	failure := errors.New("provider error")
 	c := newClient(time.Second, func(referenceKey) (*generic.GenericService, error) {
 		return &generic.GenericService{Invoke: func(ctx context.Context, method string, types []string, args []hessian.Object) (any, error) {
-			if method != entry.Route.MethodName || !reflect.DeepEqual(types, entry.Route.ParameterTypes) || !reflect.DeepEqual(args[0], arguments[0]) {
+			if method != resolvedRoute.Route.MethodName || !reflect.DeepEqual(types, resolvedRoute.Route.ParameterTypes) || !reflect.DeepEqual(args[0], arguments[0]) {
 				t.Errorf("call = %s %v %v", method, types, args)
 			}
 			attachments := ctx.Value(constant.AttachmentKey).(map[string]any)
@@ -140,7 +140,7 @@ func TestInvokePreservesArgumentsAndCopiesAttachments(t *testing.T) {
 		}}, nil
 	})
 	ctx := context.WithValue(context.Background(), constant.AttachmentKey, original)
-	if _, err := c.Invoke(ctx, entry, arguments); !errors.Is(err, failure) {
+	if _, err := c.Invoke(ctx, resolvedRoute, arguments); !errors.Is(err, failure) {
 		t.Fatalf("error = %v", err)
 	}
 	if len(original) != 1 {
@@ -153,12 +153,12 @@ func TestInvalidOrCancelledCallDoesNotCreateReference(t *testing.T) {
 		t.Fatal("unexpected reference creation")
 		return nil, nil
 	})
-	if _, err := c.Invoke(context.Background(), testEntry(), nil); err == nil {
+	if _, err := c.Invoke(context.Background(), testResolvedRoute(), nil); err == nil {
 		t.Fatal("accepted wrong argument count")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := c.Invoke(ctx, testEntry(), []any{nil}); !errors.Is(err, context.Canceled) {
+	if _, err := c.Invoke(ctx, testResolvedRoute(), []any{nil}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

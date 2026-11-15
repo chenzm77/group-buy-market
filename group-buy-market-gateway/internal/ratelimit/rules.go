@@ -21,7 +21,7 @@ const (
 )
 
 // Rule 只描述规则，不认识 HTTP 路由或 Dubbo 接口。
-// 哪个接口使用哪条规则，统一在 server/behavior.go 中装配。
+// 哪个接口使用哪条规则，统一在 httpapi/behavior.go 中装配。
 type Rule struct {
 	Name      string        // 稳定业务名；参与 Redis key，URL 改名不影响额度。
 	Subject   Subject       // 手机号来自已解析 DTO，用户 ID 来自已认证身份。

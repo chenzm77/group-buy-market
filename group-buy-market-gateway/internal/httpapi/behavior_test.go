@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -34,14 +34,14 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var steps []string
-			entry := publicQuery()
-			entry.Route.HTTPMethod, entry.Route.Access = "POST", route.Login
-			entry.Route.InterfaceName, entry.Route.MethodName = "example.NewCallback", "receive"
-			identities := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
+			resolvedRoute := publicQuery()
+			resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Access = "POST", route.Login
+			resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = "example.NewCallback", "receive"
+			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				steps = append(steps, "identity")
 				return &auth.Session{SessionID: "sid", UserID: 99, Role: "USER"}, nil
 			}))
-			limits := ratelimit.New(quotaFunc(func(_ context.Context, key string, _ ratelimit.Algorithm, _ int, _ time.Duration) (ratelimit.Decision, error) {
+			limiter := ratelimit.New(quotaFunc(func(_ context.Context, key string, _ ratelimit.Algorithm, _ int, _ time.Duration) (ratelimit.Decision, error) {
 				steps = append(steps, "limit")
 				if key != "gbm:gateway:ratelimit:new-callback:user:99" {
 					t.Fatalf("limit did not use typed trusted identity: %s", key)
@@ -54,7 +54,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				}
 				return ratelimit.Decision{Allowed: true}, nil
 			}))
-			h := NewHandler(oneRoute{entry}, invokeFunc(func(ctx context.Context, _ route.Entry, _ []any) (any, error) {
+			h := NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
 				steps = append(steps, "rpc")
 				caller := auth.CallerFromContext(ctx)
 				if caller.UserID != 99 || caller.SessionID != "sid" {
@@ -64,32 +64,32 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 					return nil, errors.New("SECRET rpc failure")
 				}
 				return "ok", nil
-			}), identities, limits, false).(*handler)
+			}), authenticator, limiter, false).(*handler)
 			// 装配只发生在开始处理请求之前，运行期间不修改共享表。
-			h.behaviors[rpcMethod{entry.Route.InterfaceName, entry.Route.MethodName}] = routeBehavior{
-				prepare: func(_ *http.Request, _ *auth.Caller) *requestFailure {
+			h.behaviors[rpcMethodKey{resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName}] = routeBehavior{
+				prepareCaller: func(_ *http.Request, _ *auth.Caller) *requestFailure {
 					steps = append(steps, "prepare")
 					if test.name == "credentials" {
 						return fail(400, "BAD_CREDENTIAL", "凭证错误")
 					}
 					return nil
 				},
-				arguments: func(request *http.Request, types []string) ([]any, error) {
+				parseArguments: func(request *http.Request, types []string) ([]any, error) {
 					steps = append(steps, "arguments")
 					if test.name == "media-type" {
 						return nil, &contentTypeError{message: "需要 application/xml"}
 					}
 					return requestArguments(request, types)
 				},
-				limit: &ratelimit.Rule{Name: "new-callback", Subject: ratelimit.User, Algorithm: ratelimit.Cooldown, Window: time.Minute, Limit: 1},
-				success: func(any) (response, error) {
+				rateLimitRule: &ratelimit.Rule{Name: "new-callback", Subject: ratelimit.User, Algorithm: ratelimit.Cooldown, Window: time.Minute, Limit: 1},
+				buildSuccessResponse: func(any) (response, error) {
 					steps = append(steps, "success")
 					if test.name == "response" {
 						return response{headers: http.Header{"Set-Cookie": {"must-not-leak=1"}}}, errors.New("invalid result")
 					}
 					return response{status: 200, body: []byte("accepted")}, nil
 				},
-				failure: func(failure *requestFailure) response {
+				buildFailureResponse: func(failure *requestFailure) response {
 					return response{status: failure.status, headers: http.Header{"Content-Type": {"text/plain"}}, body: []byte("rejected")}
 				},
 				noStore: true,
@@ -98,7 +98,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 			if test.name == "arguments" {
 				body = `broken json`
 			}
-			request := jsonRequest("POST", entry.Route.Path, body)
+			request := jsonRequest("POST", resolvedRoute.Route.Path, body)
 			if test.name != "identity" {
 				request.AddCookie(&http.Cookie{Name: "sessionId", Value: "sid"})
 			}

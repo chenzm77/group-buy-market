@@ -13,15 +13,15 @@ import (
 	"github.com/nacos-group/nacos-sdk-go/v2/vo"
 )
 
-// Client 保存官方 SDK 对象，以及本项目统一使用的配置 Group。
+// ConfigClient 保存官方 SDK 对象，以及本项目统一使用的配置 Group。
 // 字段小写开头，只允许 nacos 包内部访问；外部通过下面的公开方法使用它。
-type Client struct {
+type ConfigClient struct {
 	sdk   config_client.IConfigClient
 	group string
 }
 
-// New 是普通工厂函数，返回 *Client（对象指针）和 error；不是 Go 的特殊构造方法。
-func New(settings config.Nacos) (*Client, error) {
+// NewConfigClient 是普通工厂函数，返回 *ConfigClient（对象指针）和 error；不是 Go 的特殊构造方法。
+func NewConfigClient(settings config.Nacos) (*ConfigClient, error) {
 	host, portText, err := net.SplitHostPort(settings.ServerAddr)
 	if err != nil || host == "" {
 		return nil, fmt.Errorf("Nacos server-addr 必须是 host:port")
@@ -48,19 +48,19 @@ func New(settings config.Nacos) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("创建 Nacos 配置客户端: %w", err)
 	}
-	// &Client{...} 表示创建并取地址；调用方持有这个包装对象，不直接操作 SDK 字段。
-	return &Client{sdk: sdk, group: settings.Group}, nil
+	// &ConfigClient{...} 表示创建并取地址；调用方持有这个包装对象，不直接操作 SDK 字段。
+	return &ConfigClient{sdk: sdk, group: settings.Group}, nil
 }
 
-// (c *Client) 是方法接收者：Get 属于 Client，c 类似 Java 实例方法中的 this。
+// (c *ConfigClient) 是方法接收者：Get 属于 ConfigClient，c 类似 Java 实例方法中的 this。
 // 返回的是原始配置文本；该文本是 YAML 还是 JSON，由上层决定如何解析。
-func (c *Client) Get(dataID string) (string, error) {
+func (c *ConfigClient) Get(dataID string) (string, error) {
 	return c.sdk.GetConfig(vo.ConfigParam{DataId: dataID, Group: c.group})
 }
 
 // onChange func() 表示“参数本身是一个无参、无返回值的函数”，可以类比 Runnable。
 // 注册时不会一直堵在这里；后续由 SDK 在配置变化时调用这个函数。
-func (c *Client) Listen(dataID string, onChange func()) error {
+func (c *ConfigClient) Listen(dataID string, onChange func()) error {
 	return c.sdk.ListenConfig(vo.ConfigParam{
 		DataId: dataID, Group: c.group,
 		// SDK 原本提供 Namespace、Group、DataId、内容四个回调参数。
@@ -73,11 +73,11 @@ func (c *Client) Listen(dataID string, onChange func()) error {
 }
 
 // CancelListen 只撤销指定配置的监听，不删除 Nacos 中的配置。
-func (c *Client) CancelListen(dataID string) error {
+func (c *ConfigClient) CancelListen(dataID string) error {
 	return c.sdk.CancelListenConfig(vo.ConfigParam{DataId: dataID, Group: c.group})
 }
 
 // Close 释放 SDK 连接和后台工作；由 main 在退出时调用。
-func (c *Client) Close() {
+func (c *ConfigClient) Close() {
 	c.sdk.CloseClient()
 }

@@ -52,7 +52,7 @@ Prometheus 已加入 `gateway:9464`。这些容器需要处于可互访的内网
 
 统一 `@timestamp/serviceName/environment/level/message`，有效 Context 时增加顶层 `traceId/spanId`。请求内使用 `InfoContext/WarnContext/ErrorContext`；启动和后台配置监听没有 Trace 很正常。异步入队前已固定 ID，不在发送 goroutine 中寻找“当前 Span”。
 
-项目业务日志采用扁平字段，不使用 `Logger.WithGroup` 或 `slog.Group`。`Logger.With` 可以预先绑定约定字段，`contextHandler.WithAttrs` 立即派生底层 Handler；每条日志的链路 ID 通过克隆并追加到当前 Record 写入，不再临时派生 JSONHandler 或重放操作。`WithGroup` 仅保留 slog 标准转发语义，调用它也会把 Record 中的链路字段放入分组，不属于本项目的扁平日志约定。
+项目业务日志采用扁平字段，不使用 `Logger.WithGroup` 或 `slog.Group`。`Logger.With` 可以预先绑定约定字段，`traceHandler.WithAttrs` 立即派生底层 Handler；每条日志的链路 ID 通过克隆并追加到当前 Record 写入，不再临时派生 JSONHandler 或重放操作。`WithGroup` 仅保留 slog 标准转发语义，调用它也会把 Record 中的链路字段放入分组，不属于本项目的扁平日志约定。
 
 每次请求一条完成摘要：已注册路径、HTTP 方法、状态、耗时、响应体字节数、选中的目标服务和版本；未知路径记 `unmatched`。`targetVersion` 来自路由选版结果，表示选中的后端服务版本，不表示该请求一定已经发起或成功完成 RPC。正常完成 INFO，客户端拒绝 DEBUG，5xx WARN；响应编码失败 ERROR。保留必要诊断日志，不记录请求/响应体、查询串、Cookie、Token、手机号、Session、Redis key、完整 RPC 参数或原始 SDK 错误；`error` 只输出 `errorType`。结构化错误字段使用 `errorCode/errorCategory/rpcMethod`，配置定位使用 `dataId`。
 

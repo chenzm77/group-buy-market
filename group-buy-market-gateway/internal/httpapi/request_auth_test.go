@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -48,16 +48,16 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			reads, calls := 0, 0
-			identities := auth.New(sessionFinder(func(_ context.Context, id string) (*auth.Session, error) {
+			authenticator := auth.New(sessionFinder(func(_ context.Context, id string) (*auth.Session, error) {
 				reads++
 				if test.storeErr != nil || test.role == "" {
 					return nil, test.storeErr
 				}
 				return &auth.Session{SessionID: id, UserID: 9007199254740993, Phone: "13800000000", Role: test.role}, nil
 			}))
-			entry := publicQuery()
-			entry.Route.Access = test.access
-			request := httptest.NewRequest("GET", entry.Route.Path, nil)
+			resolvedRoute := publicQuery()
+			resolvedRoute.Route.Access = test.access
+			request := httptest.NewRequest("GET", resolvedRoute.Route.Path, nil)
 			if test.cookie != "" {
 				request.AddCookie(&http.Cookie{Name: "sessionId", Value: test.cookie})
 			}
@@ -67,7 +67,7 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 			// 模拟已有传播上下文：保留追踪字段，但旧身份不能污染本次认证结果。
 			previous := map[string]any{"traceparent": "test-trace", "x-gbm-user-id": "forged", "x-gbm-refresh-token": "forged"}
 			request = request.WithContext(context.WithValue(request.Context(), constant.AttachmentKey, previous))
-			invoker := invokeFunc(func(ctx context.Context, _ route.Entry, _ []any) (any, error) {
+			rpcClient := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
 				calls++
 				caller := auth.CallerFromContext(ctx)
 				if caller.RefreshToken != "" {
@@ -83,7 +83,7 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 				return map[string]any{"ok": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{entry}, invoker, identities, nil, false).ServeHTTP(response, request)
+			NewHandler(oneRoute{resolvedRoute}, rpcClient, authenticator, nil, false).ServeHTTP(response, request)
 			if response.Code != test.status || reads != test.reads || (calls == 1) != (test.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
 			}
@@ -108,19 +108,19 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 		{"logout", "", 0, "", ""},
 	} {
 		t.Run(test.method+test.cookies, func(t *testing.T) {
-			entry := publicQuery()
-			entry.Route.InterfaceName, entry.Route.MethodName = authInterface, test.method
+			resolvedRoute := publicQuery()
+			resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = authInterface, test.method
 			request := httptest.NewRequest("POST", "/api/alias", nil)
 			request.Header.Set("Cookie", test.cookies)
 			request.Header.Set("x-gbm-refresh-token", "forged")
-			identities := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
+			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				t.Fatal("PUBLIC auth routes must not require a valid Session")
 				return nil, nil
 			}))
-			caller, failure := (&requestIdentity{request: request, identities: identities}).authorize(entry.Route.Access)
-			behavior := (&handler{behaviors: specialBehaviors(false)}).behaviorFor(entry)
-			if failure == nil && behavior.prepare != nil {
-				failure = behavior.prepare(request, &caller)
+			caller, failure := (&requestAuth{request: request, authenticator: authenticator}).authorize(resolvedRoute.Route.Access)
+			behavior := specialBehaviors(false).forRoute(resolvedRoute)
+			if failure == nil && behavior.prepareCaller != nil {
+				failure = behavior.prepareCaller(request, &caller)
 			}
 			if test.status != 0 {
 				if failure == nil || failure.status != test.status {
@@ -147,11 +147,11 @@ func TestIdentityCookieAmbiguityAndMissingStore(t *testing.T) {
 		{"sessionId=" + strings.Repeat("a", 257), 400},
 		{"sessionId=a", 503},
 	} {
-		entry := publicQuery()
-		entry.Route.Access = route.Login
-		request := httptest.NewRequest("GET", entry.Route.Path, nil)
+		resolvedRoute := publicQuery()
+		resolvedRoute.Route.Access = route.Login
+		request := httptest.NewRequest("GET", resolvedRoute.Route.Path, nil)
 		request.Header.Set("Cookie", test.cookie)
-		_, failure := (&requestIdentity{request: request}).authorize(entry.Route.Access)
+		_, failure := (&requestAuth{request: request}).authorize(resolvedRoute.Route.Access)
 		if failure == nil || failure.status != test.status {
 			t.Fatalf("failure=%+v", failure)
 		}
@@ -159,24 +159,24 @@ func TestIdentityCookieAmbiguityAndMissingStore(t *testing.T) {
 }
 
 func TestConcurrentRequestsNeverShareIdentityAttachments(t *testing.T) {
-	entry := publicQuery()
-	entry.Route.Access = route.Login
-	identities := auth.New(sessionFinder(func(_ context.Context, id string) (*auth.Session, error) {
+	resolvedRoute := publicQuery()
+	resolvedRoute.Route.Access = route.Login
+	authenticator := auth.New(sessionFinder(func(_ context.Context, id string) (*auth.Session, error) {
 		userID, _ := strconv.ParseInt(id, 10, 64)
 		return &auth.Session{SessionID: id, UserID: userID, Role: "USER"}, nil
 	}))
-	handler := NewHandler(oneRoute{entry}, invokeFunc(func(ctx context.Context, _ route.Entry, args []any) (any, error) {
+	handler := NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 		caller := auth.CallerFromContext(ctx)
 		if strconv.FormatInt(caller.UserID, 10) != args[0].(map[string]any)["expected"] {
 			t.Error("cross-request identity contamination")
 		}
 		return nil, nil
-	}), identities, nil, false)
+	}), authenticator, nil, false)
 	var workers sync.WaitGroup
 	for i := 1; i <= 50; i++ {
 		workers.Go(func() {
 			id := strconv.Itoa(i)
-			request := httptest.NewRequest("GET", entry.Route.Path+"?expected="+id, nil)
+			request := httptest.NewRequest("GET", resolvedRoute.Route.Path+"?expected="+id, nil)
 			request.AddCookie(&http.Cookie{Name: "sessionId", Value: id})
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)

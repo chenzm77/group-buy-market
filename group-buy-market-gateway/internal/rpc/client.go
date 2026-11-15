@@ -25,7 +25,8 @@ type referenceKey struct {
 	Version       string
 }
 
-type reference struct {
+// referenceState 保存一次引用创建的完成信号、结果和错误；并发请求共享这份状态。
+type referenceState struct {
 	ready   chan struct{} // 关闭表示创建结束；并发首次访问等待同一次创建。
 	service *generic.GenericService
 	err     error
@@ -37,27 +38,27 @@ type referenceFactory func(referenceKey) (*generic.GenericService, error)
 // 实例上下线由 Dubbo-go 处理；引用保留到网关退出，路由删除后不会再被 HTTP 层调用。
 type Client struct {
 	mu         sync.Mutex
-	references map[referenceKey]*reference
+	references map[referenceKey]*referenceState
 	create     referenceFactory
 	timeout    time.Duration
 }
 
 func newClient(timeout time.Duration, create referenceFactory) *Client {
-	return &Client{references: make(map[referenceKey]*reference), create: create, timeout: timeout}
+	return &Client{references: make(map[referenceKey]*referenceState), create: create, timeout: timeout}
 }
 
 // Invoke 的输入来自已经命中的可信 Route；HTTP 客户端不能自行指定接口名或 Java 类型。
 // ctx 一直向 SDK 传递，后续身份 attachment 和 OTel 都可以沿这条调用链接入。
-func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any) (any, error) {
+func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(arguments) != len(entry.Route.ParameterTypes) {
+	if len(arguments) != len(resolvedRoute.Route.ParameterTypes) {
 		return nil, errors.New("RPC 参数数量与路由契约不一致")
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	key := referenceKey{entry.ServiceName, entry.Route.InterfaceName, entry.Route.DubboGroup, entry.Route.DubboVersion}
+	key := referenceKey{resolvedRoute.ServiceName, resolvedRoute.Route.InterfaceName, resolvedRoute.Route.DubboGroup, resolvedRoute.Route.DubboVersion}
 	service, err := c.getReference(ctx, key)
 	if err != nil {
 		return nil, err
@@ -73,19 +74,28 @@ func (c *Client) Invoke(ctx context.Context, entry route.Entry, arguments []any)
 	if remaining < time.Millisecond {
 		return nil, context.DeadlineExceeded
 	}
+
 	attachments := callerAttachments(ctx)
-	ctx, span := startRPCSpan(ctx, entry, attachments)
+
+	ctx, span := startRPCSpan(ctx, resolvedRoute, attachments)
 	defer span.End() // 同步 SDK 在收到结果或超时后返回；覆盖真正的整段 RPC 等待。
+
 	attachments[constant.TimeoutKey] = remaining.String()
+
 	ctx = context.WithValue(ctx, constant.AttachmentKey, attachments)
+
 	args := make([]hessian.Object, len(arguments))
 	for index, argument := range arguments {
 		args[index] = argument
 	}
+
 	// 零参数也传非 nil 的空类型列表，在线上表达 String[0] 而不是 null。
-	parameterTypes := make([]string, len(entry.Route.ParameterTypes))
-	copy(parameterTypes, entry.Route.ParameterTypes)
-	value, err := service.Invoke(ctx, entry.Route.MethodName, parameterTypes, args)
+	parameterTypes := make([]string, len(resolvedRoute.Route.ParameterTypes))
+
+	copy(parameterTypes, resolvedRoute.Route.ParameterTypes)
+
+	value, err := service.Invoke(ctx, resolvedRoute.Route.MethodName, parameterTypes, args)
+
 	if err != nil || ctx.Err() != nil {
 		span.SetStatus(codes.Error, "RPC 调用失败")
 	}
@@ -108,10 +118,9 @@ func (c *Client) getReference(ctx context.Context, key referenceKey) (*generic.G
 			return nil, ctx.Err()
 		}
 	}
-	pending := &reference{ready: make(chan struct{})}
+	pending := &referenceState{ready: make(chan struct{})}
 	c.references[key] = pending
 	c.mu.Unlock()
-
 	// 网络初始化不持有缓存锁：另一个接口的已缓存引用可以照常被调用。
 	pending.service, pending.err = c.create(key)
 	c.mu.Lock()

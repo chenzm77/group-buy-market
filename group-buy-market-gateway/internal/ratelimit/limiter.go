@@ -16,7 +16,7 @@ var (
 	phonePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 )
 
-// Decision 是一次准入结果。RetryAfter 仅在拒绝时有效，HTTP 表达由 server 负责。
+// Decision 是一次准入结果。RetryAfter 仅在拒绝时有效，HTTP 表达由 httpapi 负责。
 type Decision struct {
 	Allowed    bool
 	RetryAfter time.Duration
@@ -32,7 +32,9 @@ type Limiter struct {
 	store Store
 }
 
-func New(store Store) *Limiter { return &Limiter{store: store} }
+func New(store Store) *Limiter {
+	return &Limiter{store: store}
+}
 
 // Allow 复用已解析的 DTO Map 和前处理确认的 userId，不读取 Body、不查询 Session。
 // PUBLIC 也可能有规则：验证码和登录按请求中的手机号计数，不要求用户已登录。

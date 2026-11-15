@@ -23,8 +23,8 @@ import (
 	"dubbo.apache.org/dubbo-go/v3/graceful_shutdown"
 	hessian "github.com/apache/dubbo-go-hessian2"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/server"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -32,7 +32,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-type wireRoutes struct{ entry route.Entry }
+type wireRoutes struct{ resolvedRoute route.ResolvedRoute }
 
 type wireSessions struct{}
 
@@ -43,8 +43,8 @@ func (wireSessions) Find(_ context.Context, id string) (*auth.Session, error) {
 	return &auth.Session{SessionID: id, UserID: 9007199254740993, Role: "USER", Phone: "13800000000"}, nil
 }
 
-func (r wireRoutes) Match(method, path string) (route.Match, bool) {
-	return r, method == r.entry.Route.HTTPMethod && path == r.entry.Route.Path
+func (r wireRoutes) Match(method, path string) (route.VersionSelector, bool) {
+	return r, method == r.resolvedRoute.Route.HTTPMethod && path == r.resolvedRoute.Route.Path
 }
 
 // 只在测试中实现一个很小的 Dubbo 对端：验证真实 SDK 发出的报文，而不是模拟 Invoke。
@@ -114,10 +114,10 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			client.WithURL("dubbo://"+listener.Addr().String()),
 			client.WithGroup(key.Group), client.WithVersion(key.Version))
 	})
-	entry := testEntry()
-	entry.Route.DubboGroup, entry.Route.DubboVersion = "test-group", "1.0"
+	resolvedRoute := testResolvedRoute()
+	resolvedRoute.Route.DubboGroup, resolvedRoute.Route.DubboVersion = "test-group", "1.0"
 	ctx := context.WithValue(parentContext, constant.AttachmentKey, map[string]any{"test-header": "from-context"})
-	value, err := c.Invoke(ctx, entry, []any{map[string]any{"spuId": "9007199254740993"}})
+	value, err := c.Invoke(ctx, resolvedRoute, []any{map[string]any{"spuId": "9007199254740993"}})
 	if err != nil {
 		select {
 		case peerErr := <-peerErrors:
@@ -142,7 +142,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	select {
 	case fields := <-received:
 		// Dubbo body：协议版本、接口、版本、$invoke、参数描述，再是泛化调用三个参数和 attachments。
-		if fields[1] != entry.Route.InterfaceName || fields[2] != "1.0" || fields[3] != "$invoke" || fields[5] != entry.Route.MethodName {
+		if fields[1] != resolvedRoute.Route.InterfaceName || fields[2] != "1.0" || fields[3] != "$invoke" || fields[5] != resolvedRoute.Route.MethodName {
 			t.Fatalf("wrong invocation identity: %#v", fields)
 		}
 		if fields[4] != "Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/Object;" {
@@ -189,17 +189,17 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	// 不只测 JSON 解码，还要确认嵌套容器和数字经过 SDK 后仍能正确传递。
 	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 		t.Run(method+"-nested-JSON", func(t *testing.T) {
-			httpEntry := entry
-			httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/save", method, route.Public
-			httpEntry.Route.MethodName = "save"
-			request := httptest.NewRequest(method, httpEntry.Route.Path, strings.NewReader(`{
+			httpResolvedRoute := resolvedRoute
+			httpResolvedRoute.Route.Path, httpResolvedRoute.Route.HTTPMethod, httpResolvedRoute.Route.Access = "/api/test/save", method, route.Public
+			httpResolvedRoute.Route.MethodName = "save"
+			request := httptest.NewRequest(method, httpResolvedRoute.Route.Path, strings.NewReader(`{
 				"spuId":9007199254740993,"amount":1234567890.12345678901234567890,
 				"enabled":true,"remark":null,"empty":{},"ids":[1,9007199254740993],
 				"items":[{"skuId":42,"labels":["拼团"]}]
 			}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
-			server.NewHandler(wireRoutes{httpEntry}, c, nil, nil, false).ServeHTTP(response, request)
+			httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, nil, nil, false).ServeHTTP(response, request)
 			if response.Code != 200 || response.Body.String() != `{"spuId":9007199254740993}` {
 				t.Fatalf("HTTP response = %d %s", response.Code, response.Body.String())
 			}
@@ -234,11 +234,11 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	}
 
 	t.Run("POST-zero-arguments", func(t *testing.T) {
-		httpEntry := entry
-		httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/reset", "POST", route.Public
-		httpEntry.Route.MethodName, httpEntry.Route.ParameterTypes = "reset", nil
+		httpResolvedRoute := resolvedRoute
+		httpResolvedRoute.Route.Path, httpResolvedRoute.Route.HTTPMethod, httpResolvedRoute.Route.Access = "/api/test/reset", "POST", route.Public
+		httpResolvedRoute.Route.MethodName, httpResolvedRoute.Route.ParameterTypes = "reset", nil
 		response := httptest.NewRecorder()
-		server.NewHandler(wireRoutes{httpEntry}, c, nil, nil, false).ServeHTTP(response, httptest.NewRequest("POST", httpEntry.Route.Path, nil))
+		httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, nil, nil, false).ServeHTTP(response, httptest.NewRequest("POST", httpResolvedRoute.Route.Path, nil))
 		if response.Code != 200 {
 			t.Fatalf("zero-arg HTTP response = %d %s", response.Code, response.Body.String())
 		}
@@ -254,15 +254,15 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	})
 
 	t.Run("authenticated-identity-on-wire", func(t *testing.T) {
-		httpEntry := entry
-		httpEntry.Route.Path, httpEntry.Route.HTTPMethod, httpEntry.Route.Access = "/api/test/identity", "GET", route.Login
-		request := httptest.NewRequest("GET", httpEntry.Route.Path, nil)
+		httpResolvedRoute := resolvedRoute
+		httpResolvedRoute.Route.Path, httpResolvedRoute.Route.HTTPMethod, httpResolvedRoute.Route.Access = "/api/test/identity", "GET", route.Login
+		request := httptest.NewRequest("GET", httpResolvedRoute.Route.Path, nil)
 		request.AddCookie(&http.Cookie{Name: "sessionId", Value: "wire-session"})
 		request.AddCookie(&http.Cookie{Name: "refreshToken", Value: "not-for-this-route"})
 		request.Header.Set("x-gbm-user-id", "forged")
 		request.Header.Set("x-gbm-role", "ADMIN")
 		response := httptest.NewRecorder()
-		server.NewHandler(wireRoutes{httpEntry}, c, auth.New(wireSessions{}), nil, false).ServeHTTP(response, request)
+		httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, auth.New(wireSessions{}), nil, false).ServeHTTP(response, request)
 		if response.Code != 200 {
 			t.Fatalf("HTTP response=%d %s", response.Code, response.Body.String())
 		}
@@ -281,7 +281,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	// 灰度会交替使用同一接口的两个引用；验证真实 SDK 的报文也保持版本隔离。
 	t.Run("coexisting-version-references", func(t *testing.T) {
 		for _, version := range []string{"1.0.0", "2.0.0", "1.0.0", "2.0.0"} {
-			selected := entry
+			selected := resolvedRoute
 			selected.ServiceVersion, selected.Route.DubboVersion = version, version
 			selected.Route.ParameterTypes = []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}
 			if _, err := c.Invoke(ctx, selected, []any{map[string]any{"spuId": "42"}}); err != nil {
@@ -349,5 +349,5 @@ func serveDubboTestPeer(conn net.Conn, received chan<- []any) error {
 	}
 }
 
-func (r wireRoutes) NeedsIdentity() bool              { return false }
-func (r wireRoutes) Select(int64) (route.Entry, bool) { return r.entry, true }
+func (r wireRoutes) NeedsIdentity() bool                      { return false }
+func (r wireRoutes) Select(int64) (route.ResolvedRoute, bool) { return r.resolvedRoute, true }

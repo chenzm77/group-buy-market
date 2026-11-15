@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// 用实际 Watcher/Store 接入 HTTP 主流程，配置源和 RPC 对端留在内存中。
+// 用实际 Synchronizer/Router 接入 HTTP 主流程，配置源和 RPC 对端留在内存中。
 type routingConfigSource struct {
 	mu        sync.Mutex
 	values    map[string]string
@@ -80,18 +80,18 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 		"demo-gateway-api-1.0.0.json": encode(old),
 		"demo-gateway-api-2.0.0.json": encode(manifest("2.0.0", route.Login)),
 	}, listeners: make(map[string]func())}
-	store := route.NewStore()
-	watcher, err := route.StartWatcher(context.Background(), source, store, "catalog.json", "traffic.json", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	router := route.NewRouter()
+	synchronizer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer watcher.Close()
+	defer synchronizer.Close()
 	started, release := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
 	defer unblock()
 	var calls atomic.Int32
-	invoker := invokeFunc(func(ctx context.Context, entry route.Entry, args []any) (any, error) {
+	rpcClient := invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any) (any, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 			<-release
@@ -99,15 +99,15 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 		if len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
 			t.Error("selected contract arguments not propagated", args)
 		}
-		if entry.ServiceVersion != entry.Route.DubboVersion {
-			t.Error("mixed version", entry)
+		if resolvedRoute.ServiceVersion != resolvedRoute.Route.DubboVersion {
+			t.Error("mixed version", resolvedRoute)
 		}
-		return map[string]any{"version": entry.ServiceVersion, "parameterType": entry.Route.ParameterTypes[0]}, nil
+		return map[string]any{"version": resolvedRoute.ServiceVersion, "parameterType": resolvedRoute.Route.ParameterTypes[0]}, nil
 	})
-	identities := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
+	authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 		return &auth.Session{SessionID: "valid", UserID: 1, Role: "USER"}, nil
 	}))
-	handler := NewHandler(store, invoker, identities, nil, false)
+	handler := NewHandler(router, rpcClient, authenticator, nil, false)
 	request := func(path string, loggedIn bool) *http.Request {
 		r := httptest.NewRequest("POST", path, strings.NewReader(`{"value":"hello"}`))
 		r.Header.Set("Content-Type", "application/json")
@@ -127,9 +127,9 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 	source.set("traffic.json", `{"schemaVersion":1,"services":{"demo":{"defaultVersion":"2.0.0"}}}`)
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		matched, _ := store.Match("POST", "/api/demo/run")
-		entry, _ := matched.Select(0)
-		if entry.ServiceVersion == "2.0.0" {
+		selector, _ := router.Match("POST", "/api/demo/run")
+		resolvedRoute, _ := selector.Select(0)
+		if resolvedRoute.ServiceVersion == "2.0.0" {
 			break
 		}
 		if time.Now().After(deadline) {

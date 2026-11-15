@@ -30,7 +30,9 @@ type RedisStore struct {
 }
 
 // 客户端由 main 创建并关闭，Session 和限流复用同一个有界连接池。
-func NewRedisStore(client *redis.Client) *RedisStore { return &RedisStore{client: client} }
+func NewRedisStore(client *redis.Client) *RedisStore {
+	return &RedisStore{client: client}
+}
 
 // Take 的主线：检查规则 → 按算法选择脚本 → 原子申请名额 → 解析准入结果。
 // 调用方已经决定策略，本层只负责执行，不根据次数猜测业务意图。

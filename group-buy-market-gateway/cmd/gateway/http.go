@@ -1,5 +1,4 @@
-// Package server 提供 HTTP 接入、路由查找、身份前处理和 RPC 转发。
-package server
+package main
 
 import (
 	"context"
@@ -10,9 +9,9 @@ import (
 	"time"
 )
 
-// Serve 接管监听器，由 net/http 负责 accept、连接 goroutine 和 HTTP 协议处理。
+// serveHTTP 接管监听器，由 net/http 负责 accept、连接 goroutine 和 HTTP 协议处理。
 // ctx 取消时停止接入新连接，并等待正在处理的请求结束；退出时关闭监听器。
-func Serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
+func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler) error {
 	// http.Server 是标准库提供的服务器；我们给它监听器和处理器，不手写 HTTP 解码。
 	httpServer := &http.Server{
 		Handler:           handler,

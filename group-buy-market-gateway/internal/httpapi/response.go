@@ -1,7 +1,6 @@
-package server
+package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -26,21 +25,6 @@ func writeResponse(w http.ResponseWriter, result response) {
 	if len(result.body) != 0 {
 		_, _ = w.Write(result.body)
 	}
-}
-
-// reject 为所有阶段共用的失败出口：接口决定格式，阶段只补充 Retry-After 等信息。
-func (b routeBehavior) reject(ctx context.Context, failure *requestFailure) *response {
-	if failure == nil || ctx.Err() != nil {
-		return nil
-	}
-	result := b.failure(failure)
-	if result.headers == nil {
-		result.headers = make(http.Header)
-	}
-	for name, values := range failure.headers {
-		result.headers[name] = append([]string(nil), values...)
-	}
-	return &result
 }
 
 // jsonResponse 成功直接输出业务数据，不增加 Result 包装。

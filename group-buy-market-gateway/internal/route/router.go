@@ -18,12 +18,13 @@ type snapshot struct {
 
 type serviceRoutes struct {
 	defaultVersion string
-	canary         *Canary
+	canary         *CanaryRule
 	versions       map[string]map[Key]Route
 }
 
-// Store 是 Watcher 和 HTTP 处理器共享的容器，读请求不获取更新锁。
-type Store struct {
+// Router 持有当前路由快照，为请求匹配服务并提供版本选择入口。
+// Synchronizer 更新快照，HTTP 处理器查询路由；读请求不获取更新锁。
+type Router struct {
 	updateMu sync.Mutex
 	current  atomic.Pointer[snapshot]
 }
@@ -36,45 +37,46 @@ func emptySnapshot() *snapshot {
 	}
 }
 
-func NewStore() *Store {
-	store := &Store{}
-	store.current.Store(emptySnapshot())
-	return store
+func NewRouter() *Router {
+	router := &Router{}
+	router.current.Store(emptySnapshot())
+	return router
 }
 
-// Match 是一次请求匹配到的服务及其版本选择能力。它固定同一份快照，
+// VersionSelector 根据用户身份选择服务版本，再返回该版本的完整路由。
+// 它在匹配到服务时固定同一份快照，
 // 在身份查询期间发生热更新，也不会把新规则和旧路由混用。
 // 通过只读方法提供能力，不把内部 Map 暴露给 HTTP 层。
-type Match interface {
+type VersionSelector interface {
 	NeedsIdentity() bool
-	Select(userID int64) (Entry, bool)
+	Select(userID int64) (ResolvedRoute, bool)
 }
 
-type serviceMatch struct {
+type serviceVersionSelector struct {
 	serviceName string
 	key         Key
 	service     serviceRoutes
 }
 
 // Match 根据方法和路径定位服务；没有配置默认版本的服务尚未启用。
-func (s *Store) Match(method, path string) (Match, bool) {
-	current := s.current.Load()
+func (r *Router) Match(method, path string) (VersionSelector, bool) {
+	current := r.current.Load()
 	key := Key{Method: method, Path: path}
 	serviceName, found := current.owners[key]
 	service := current.services[serviceName]
 	if !found || service.defaultVersion == "" {
 		return nil, false
 	}
-	return serviceMatch{serviceName: serviceName, key: key, service: service}, true
+	return serviceVersionSelector{serviceName: serviceName, key: key, service: service}, true
 }
 
-func (m serviceMatch) NeedsIdentity() bool {
+func (m serviceVersionSelector) NeedsIdentity() bool {
 	return m.service.canary.needsIdentity()
 }
 
 // Select 先决定版本，再查该版完整路由；缺少接口直接返回未命中。
 // userID=0 表示匿名。身份由调用方从可信 Session 获得。
-func (m serviceMatch) Select(userID int64) (Entry, bool) {
+func (m serviceVersionSelector) Select(userID int64) (ResolvedRoute, bool) {
 	version := m.service.defaultVersion
 	if m.service.canary.matches(m.serviceName, userID) {
 		version = m.service.canary.Version
@@ -82,15 +84,15 @@ func (m serviceMatch) Select(userID int64) (Entry, bool) {
 	versionRoutes := m.service.versions[version]
 	selectedRoute, found := versionRoutes[m.key]
 	selectedRoute.ParameterTypes = slices.Clone(selectedRoute.ParameterTypes)
-	return Entry{ServiceName: m.serviceName, ServiceVersion: version, Route: selectedRoute}, found
+	return ResolvedRoute{ServiceName: m.serviceName, ServiceVersion: version, Route: selectedRoute}, found
 }
 
 // replace 只接收已解析的数据；构建与跨文件校验全部完成后一次性生效。
 // catalog 移除仍被默认或灰度配置引用的版本会失败，应先移除对应引用。
-func (s *Store) replace(catalog Catalog, incoming map[string]Manifest, traffic Traffic) error {
-	s.updateMu.Lock()
-	defer s.updateMu.Unlock()
-	previous := s.current.Load()
+func (r *Router) replace(catalog Catalog, incoming map[string]Manifest, traffic Traffic) error {
+	r.updateMu.Lock()
+	defer r.updateMu.Unlock()
+	previous := r.current.Load()
 	next := emptySnapshot()
 	for _, dataID := range catalog.DataIDs {
 		manifest, found := incoming[dataID]
@@ -129,11 +131,11 @@ func (s *Store) replace(catalog Catalog, incoming map[string]Manifest, traffic T
 			}
 		}
 		service.defaultVersion = selection.DefaultVersion
-		service.canary = cloneCanary(selection.Canary)
+		service.canary = cloneCanaryRule(selection.Canary)
 		next.services[serviceName] = service
 	}
 	// 唯一生效点，之前任何失败都不影响当前服务中的快照。
-	s.current.Store(next)
+	r.current.Store(next)
 	return nil
 }
 
@@ -146,8 +148,8 @@ func cloneManifest(manifest Manifest) Manifest {
 }
 
 // Summary 分别报告已加载版本数、默认版本实际对外提供的路由数。
-func (s *Store) Summary() (versions, routes int) {
-	current := s.current.Load()
+func (r *Router) Summary() (versions, routes int) {
+	current := r.current.Load()
 	for _, service := range current.services {
 		routes += len(service.versions[service.defaultVersion])
 	}

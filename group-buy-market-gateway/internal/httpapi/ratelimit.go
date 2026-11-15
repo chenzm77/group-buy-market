@@ -1,4 +1,4 @@
-package server
+package httpapi
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 
 // checkBusinessLimit 只判断是否准入，不读 Cookie、Body 或 Dubbo attachment，不写响应。
 // userID 来自认证结果，arguments 复用参数阶段的解析结果；规则由接口处理方案提供。
-func checkBusinessLimit(ctx context.Context, entry route.Entry, rule *ratelimit.Rule, userID int64, arguments []any, limits *ratelimit.Limiter) *requestFailure {
-	decision, err := limits.Allow(ctx, rule, userID, arguments)
+func checkBusinessLimit(ctx context.Context, resolvedRoute route.ResolvedRoute, rule *ratelimit.Rule, userID int64, arguments []any, limiter *ratelimit.Limiter) *requestFailure {
+	decision, err := limiter.Allow(ctx, rule, userID, arguments)
 	if err != nil {
 		switch {
 		case errors.Is(err, ratelimit.ErrInvalidPhone):
@@ -23,7 +23,7 @@ func checkBusinessLimit(ctx context.Context, entry route.Entry, rule *ratelimit.
 		case errors.Is(err, ratelimit.ErrMissingIdentity):
 			return fail(http.StatusUnauthorized, "UNAUTHENTICATED", "未登录或登录已过期")
 		default:
-			slog.WarnContext(ctx, "网关业务限流不可用", "path", entry.Route.Path)
+			slog.WarnContext(ctx, "网关业务限流不可用", "path", resolvedRoute.Route.Path)
 			return fail(http.StatusServiceUnavailable, "RATE_LIMIT_UNAVAILABLE", "服务暂不可用，请稍后重试")
 		}
 	}

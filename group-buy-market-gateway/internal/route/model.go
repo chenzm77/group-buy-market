@@ -58,9 +58,9 @@ type Key struct {
 	Path   string
 }
 
-// Entry 是查表结果，携带本次选中的服务和版本。
+// ResolvedRoute 是选版后的路由解析结果，包含服务名、服务版本和具体路由。
 // 它是本机索引的模型，不要求 Java 在每条 Route 中重复发送 serviceName。
-type Entry struct {
+type ResolvedRoute struct {
 	ServiceName    string
 	ServiceVersion string
 	Route          Route
@@ -112,7 +112,7 @@ func ParseCatalog(content string) (Catalog, error) {
 }
 
 // ParseManifest：服务清单 JSON -> Manifest；单份清单内部的问题在这里拦住。
-// 跨服务路由冲突、同版本内容是否变化，要到 Store 组装全表时才能判断。
+// 跨服务路由冲突、同版本内容是否变化，要到 Router 组装全表时才能判断。
 func ParseManifest(dataID, content string) (Manifest, error) {
 	var manifest Manifest
 	fields, err := decodeObject([]byte(content), &manifest, "schemaVersion", "serviceName", "serviceVersion", "routes")

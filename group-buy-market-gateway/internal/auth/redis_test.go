@@ -57,7 +57,7 @@ func TestRedisSessionContract(t *testing.T) {
 			client := redis.NewClient(&redis.Options{})
 			defer client.Close()
 			client.AddHook(readHook{t, test.content, test.redisErr})
-			store := NewRedisStore(client)
+			store := NewRedisSessionStore(client)
 			if store.client != client {
 				t.Fatal("Session store must reuse the provided Redis client")
 			}

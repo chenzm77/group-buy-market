@@ -6,13 +6,13 @@ import (
 )
 
 func defaultTraffic(version string) Traffic {
-	return Traffic{SchemaVersion: 1, Services: map[string]ServiceTraffic{
+	return Traffic{SchemaVersion: 1, Services: map[string]ServiceTrafficPolicy{
 		"group-buy-market-auth": {DefaultVersion: version},
 	}}
 }
 
 func noTraffic() Traffic {
-	return Traffic{SchemaVersion: 1, Services: map[string]ServiceTraffic{}}
+	return Traffic{SchemaVersion: 1, Services: map[string]ServiceTrafficPolicy{}}
 }
 
 func TestTrafficStrictValidation(t *testing.T) {
@@ -49,8 +49,8 @@ func canaryTraffic(version string, percentage int, users ...string) Traffic {
 	if users == nil {
 		users = []string{}
 	}
-	traffic.Services["group-buy-market-auth"] = ServiceTraffic{
-		DefaultVersion: "1.0.0", Canary: &Canary{Version: version, UserIDs: users, Percentage: percentage},
+	traffic.Services["group-buy-market-auth"] = ServiceTrafficPolicy{
+		DefaultVersion: "1.0.0", Canary: &CanaryRule{Version: version, UserIDs: users, Percentage: percentage},
 	}
 	return traffic
 }
@@ -99,7 +99,7 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 		{"group-buy-market-order", 10001, 49},
 		{"group-buy-market-user", 9007199254740993, 53},
 	} {
-		c := &Canary{Percentage: vector.threshold - 1}
+		c := &CanaryRule{Percentage: vector.threshold - 1}
 		if c.matches(vector.service, vector.userID) {
 			t.Fatal("bucket changed below threshold", vector)
 		}
@@ -108,7 +108,7 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 			t.Fatal("bucket changed above threshold", vector)
 		}
 	}
-	five, ten := &Canary{Percentage: 5}, &Canary{Percentage: 10}
+	five, ten := &CanaryRule{Percentage: 5}, &CanaryRule{Percentage: 10}
 	var selected int
 	for id := int64(1); id <= 10000; id++ {
 		if five.matches("user", id) {
@@ -121,7 +121,7 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 	if selected < 400 || selected > 600 {
 		t.Fatalf("unexpected 5%% distribution: %d / 10000", selected)
 	}
-	c := cloneCanary(&Canary{UserIDs: []string{"9007199254740993", "1"}})
+	c := cloneCanaryRule(&CanaryRule{UserIDs: []string{"9007199254740993", "1"}})
 	if !c.matches("user", 9007199254740993) || c.matches("user", 2) {
 		t.Fatal("allowlist at zero percent failed")
 	}

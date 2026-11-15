@@ -35,7 +35,7 @@ func (s *sdkStub) CloseClient() { s.closed = true }
 
 func TestSDKCoordinatesCallbacksAndClose(t *testing.T) {
 	sdk := &sdkStub{}
-	client := &Client{sdk: sdk, group: "GROUP_BUY_MARKET"}
+	client := &ConfigClient{sdk: sdk, group: "GROUP_BUY_MARKET"}
 	dataID := "group-buy-market-auth-gateway-api.json"
 	content, err := client.Get(dataID)
 	if err != nil || content != "configuration text" || sdk.getParam.DataId != dataID || sdk.getParam.Group != client.group {
@@ -60,7 +60,7 @@ func TestSDKCoordinatesCallbacksAndClose(t *testing.T) {
 
 func TestInvalidAddressRejectedBeforeConnecting(t *testing.T) {
 	for _, address := range []string{"", "nacos", ":8848", "nacos:0", "nacos:70000", "http://nacos:8848"} {
-		if _, err := New(config.Nacos{ServerAddr: address}); err == nil {
+		if _, err := NewConfigClient(config.Nacos{ServerAddr: address}); err == nil {
 			t.Fatalf("invalid address accepted: %s", address)
 		}
 	}

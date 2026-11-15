@@ -61,7 +61,7 @@ type Dubbo struct {
 
 // Source 只描述配置装配需要的读取能力，测试不需要真实 Nacos。
 // Go 不写 implements：一个类型具有这个 Get 方法，就满足 Source 接口。
-// 因此这里既能接收 *nacos.Client，也能接收测试中的内存配置源。
+// 因此这里既能接收 *nacos.ConfigClient，也能接收测试中的内存配置源。
 type Source interface {
 	Get(dataID string) (string, error)
 }

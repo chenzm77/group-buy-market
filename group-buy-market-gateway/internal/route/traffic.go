@@ -12,28 +12,29 @@ import (
 // Traffic 与发现目录分开：catalog 登记已发布版本，这份配置选择接收请求的版本。
 // canary 可省略；现有仅含 defaultVersion 的 schema 1 配置继续有效。
 type Traffic struct {
-	SchemaVersion int                       `json:"schemaVersion"`
-	Services      map[string]ServiceTraffic `json:"services"`
+	SchemaVersion int                             `json:"schemaVersion"`
+	Services      map[string]ServiceTrafficPolicy `json:"services"`
 }
 
-type ServiceTraffic struct {
-	DefaultVersion string  `json:"defaultVersion"`
-	Canary         *Canary `json:"canary,omitempty"`
+// ServiceTrafficPolicy 指定一个服务的默认版本和可选灰度规则。
+type ServiceTrafficPolicy struct {
+	DefaultVersion string      `json:"defaultVersion"`
+	Canary         *CanaryRule `json:"canary,omitempty"`
 }
 
-// Canary 表达一个服务的灰度目标、指定用户和已登录用户比例。
+// CanaryRule 表达一个服务的灰度目标、指定用户和已登录用户比例。
 // 用户 ID 使用十进制字符串，避免 JSON 编辑器丢失 int64 精度。
-type Canary struct {
+type CanaryRule struct {
 	Version    string   `json:"version"`
 	UserIDs    []string `json:"userIds"`
 	Percentage int      `json:"percentage"`
 }
 
-func (c *Canary) needsIdentity() bool {
+func (c *CanaryRule) needsIdentity() bool {
 	return c != nil && (c.Percentage > 0 || len(c.UserIDs) > 0)
 }
 
-func (c *Canary) matches(serviceName string, userID int64) bool {
+func (c *CanaryRule) matches(serviceName string, userID int64) bool {
 	if !c.needsIdentity() || userID <= 0 {
 		return false
 	}
@@ -47,7 +48,7 @@ func (c *Canary) matches(serviceName string, userID int64) bool {
 	return bucket < uint64(c.Percentage)*100
 }
 
-func cloneCanary(c *Canary) *Canary {
+func cloneCanaryRule(c *CanaryRule) *CanaryRule {
 	if c == nil {
 		return nil
 	}
@@ -71,7 +72,7 @@ func ParseTraffic(content string) (Traffic, error) {
 		return Traffic{}, err
 	}
 	for serviceName, raw := range services {
-		var selection ServiceTraffic
+		var selection ServiceTrafficPolicy
 		fields, err := decodeObject(raw, &selection, "defaultVersion")
 		if err != nil {
 			return Traffic{}, fmt.Errorf("服务 %s 的流量配置: %w", serviceName, err)
@@ -80,7 +81,7 @@ func ParseTraffic(content string) (Traffic, error) {
 			return Traffic{}, fmt.Errorf("服务名或默认版本不合法: %s / %s", serviceName, selection.DefaultVersion)
 		}
 		if rawCanary, exists := fields["canary"]; exists {
-			var canary Canary
+			var canary CanaryRule
 			if _, err := decodeObject(rawCanary, &canary, "version", "userIds", "percentage"); err != nil {
 				return Traffic{}, fmt.Errorf("服务 %s 的灰度配置: %w", serviceName, err)
 			}
@@ -96,7 +97,7 @@ func ParseTraffic(content string) (Traffic, error) {
 				}
 				seen[id] = true
 			}
-			selection.Canary = cloneCanary(&canary)
+			selection.Canary = cloneCanaryRule(&canary)
 		}
 		traffic.Services[serviceName] = selection
 	}

@@ -15,7 +15,7 @@ type Caller struct {
 
 type callerKey struct{}
 
-// WithCaller 在进入 RPC 时传递本请求的身份，保持 Invoker 原有的 Context 接口。
+// WithCaller 在进入 RPC 时传递本请求的身份，保持 RPCInvoker 原有的 Context 接口。
 // 值复制存入 Context，后续不会修改；不把 HTTP Request 或一袋无类型数据塞进 Context。
 func WithCaller(ctx context.Context, caller Caller) context.Context {
 	return context.WithValue(ctx, callerKey{}, caller)

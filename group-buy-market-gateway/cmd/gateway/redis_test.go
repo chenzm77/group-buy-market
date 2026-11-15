@@ -27,7 +27,7 @@ func TestSessionAndQuotaShareBoundedRedisClient(t *testing.T) {
 	if err := client.Set(context.Background(), "session:sid", `{"sessionId":"sid","userId":42,"role":"USER"}`, time.Minute).Err(); err != nil {
 		t.Fatal(err)
 	}
-	session, err := auth.NewRedisStore(client).Find(context.Background(), "sid")
+	session, err := auth.NewRedisSessionStore(client).Find(context.Background(), "sid")
 	if err != nil || session == nil || session.UserID != 42 {
 		t.Fatalf("Session lookup failed: %+v %v", session, err)
 	}
