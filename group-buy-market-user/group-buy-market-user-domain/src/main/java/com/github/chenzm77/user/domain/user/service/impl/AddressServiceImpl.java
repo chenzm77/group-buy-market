@@ -41,13 +41,7 @@ public class AddressServiceImpl implements IAddressService {
 
     @Override
     public AddressEntity addAddress(Long userId, AddressEntity address) {
-        UserEntity user = userRepository.queryUserById(userId);
-        if (user == null) {
-            throw new AppException(
-                    ResponseCode.USER_NOT_FOUND.getCode(),
-                    ResponseCode.USER_NOT_FOUND.getInfo(),
-                    ResponseCode.USER_NOT_FOUND.getCategory());
-        }
+        lockUser(userId);
         address.setUserId(userId);
         List<AddressEntity> existing = addressRepository.queryByUserId(userId);
         if (existing == null || existing.isEmpty()) {
@@ -61,12 +55,15 @@ public class AddressServiceImpl implements IAddressService {
                     userId, address.getId(), address.getIsDefault());
         } else {
             log.warn("event=user.address.create_no_rows userId={} addressId={}", userId, address.getId());
+            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
         }
         return address;
     }
 
     @Override
     public void updateAddress(Long userId, Long addressId, AddressEntity address) {
+        lockUser(userId);
         AddressEntity exist = addressRepository.queryById(addressId);
         if (exist == null || !exist.getUserId().equals(userId)) {
             throw new AppException(
@@ -76,17 +73,19 @@ public class AddressServiceImpl implements IAddressService {
         }
         address.setId(addressId);
         address.setUserId(userId);
-        address.setIsDefault(exist.getIsDefault());
         boolean updated = addressRepository.update(address);
         if (updated) {
             log.info("event=user.address.updated userId={} addressId={}", userId, addressId);
         } else {
             log.warn("event=user.address.update_no_rows userId={} addressId={}", userId, addressId);
+            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 
     @Override
     public void deleteAddress(Long userId, Long addressId) {
+        lockUser(userId);
         AddressEntity exist = addressRepository.queryById(addressId);
         if (exist == null || !exist.getUserId().equals(userId)) {
             throw new AppException(
@@ -99,11 +98,14 @@ public class AddressServiceImpl implements IAddressService {
             log.info("event=user.address.deleted userId={} addressId={}", userId, addressId);
         } else {
             log.warn("event=user.address.delete_no_rows userId={} addressId={}", userId, addressId);
+            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 
     @Override
     public void setDefaultAddress(Long userId, Long addressId) {
+        lockUser(userId);
         AddressEntity exist = addressRepository.queryById(addressId);
         if (exist == null || !exist.getUserId().equals(userId)) {
             throw new AppException(
@@ -117,6 +119,17 @@ public class AddressServiceImpl implements IAddressService {
             log.info("event=user.address.default_set userId={} addressId={}", userId, addressId);
         } else {
             log.warn("event=user.address.default_no_rows userId={} addressId={}", userId, addressId);
+            // 清除旧默认地址也必须回滚，不能把未生效的切换当作成功。
+            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
+        }
+    }
+
+    private void lockUser(Long userId) {
+        // 所有地址写入口先锁同一条用户记录，包括还没有地址的情况。
+        if (userRepository.queryUserByIdForUpdate(userId) == null) {
+            throw new AppException(ResponseCode.USER_NOT_FOUND.getCode(),
+                    ResponseCode.USER_NOT_FOUND.getInfo(), ResponseCode.USER_NOT_FOUND.getCategory());
         }
     }
 }

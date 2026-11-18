@@ -19,6 +19,11 @@
         FROM t_user WHERE id = #{id}
     </select>
 
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT id, public_user_id, phone, nickname, avatar, role, status, create_time, update_time
+        FROM t_user WHERE id = #{id} FOR UPDATE
+    </select>
+
     <select id="selectByPublicUserId" resultMap="BaseResultMap">
         SELECT id, public_user_id, phone, nickname, avatar, role, status, create_time, update_time
         FROM t_user WHERE public_user_id = #{publicUserId}
@@ -42,14 +47,11 @@
         VALUES (#{id}, #{publicUserId}, #{phone}, #{nickname}, #{avatar}, #{role}, #{status}, NOW(), NOW())
     </insert>
 
-    <update id="updateById" parameterType="com.github.chenzm77.user.infrastructure.dao.po.User">
+    <update id="updateProfile" parameterType="com.github.chenzm77.user.infrastructure.dao.po.User">
         UPDATE t_user
         <set>
-            <if test="phone != null">phone = #{phone},</if>
             <if test="nickname != null">nickname = #{nickname},</if>
             <if test="avatar != null">avatar = #{avatar},</if>
-            <if test="role != null">role = #{role},</if>
-            <if test="status != null">status = #{status},</if>
             update_time = NOW()
         </set>
         WHERE id = #{id}

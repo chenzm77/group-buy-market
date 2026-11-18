@@ -129,8 +129,8 @@ class UserBusinessLoggingTest {
 
     @Test
     void profileAndAddressWritesLogIdentifiersButNotTheirContents() {
-        when(userRepository.queryUserById(USER_ID)).thenReturn(user());
-        when(userRepository.updateUser(any())).thenReturn(true);
+        when(userRepository.queryUserByIdForUpdate(USER_ID)).thenReturn(user());
+        when(userRepository.updateProfile(any())).thenReturn(true);
         when(addressRepository.queryByUserId(USER_ID)).thenReturn(List.of());
         when(addressRepository.queryById(ADDRESS_ID)).thenReturn(address());
         when(addressRepository.save(any())).thenAnswer(invocation -> {
@@ -181,9 +181,9 @@ class UserBusinessLoggingTest {
 
     @Test
     void failedWriteDoesNotEmitSuccessOrSwallowTheException() {
-        when(userRepository.queryUserById(USER_ID)).thenReturn(user());
+        when(userRepository.queryUserByIdForUpdate(USER_ID)).thenReturn(user());
         IllegalStateException failure = new IllegalStateException("simulated database failure");
-        when(userRepository.updateUser(any())).thenThrow(failure);
+        when(userRepository.updateProfile(any())).thenThrow(failure);
 
         assertThatThrownBy(() -> userService.updateProfile(USER_ID, PRIVATE_NAME, PRIVATE_AVATAR))
                 .isSameAs(failure);
@@ -193,18 +193,23 @@ class UserBusinessLoggingTest {
     }
 
     @Test
-    void zeroAffectedRowsWarnWithoutClaimingSuccessOrChangingExistingReturnBehavior() {
-        when(userRepository.queryUserById(USER_ID)).thenReturn(user());
+    void zeroAffectedRowsWarnAndFailRatherThanReturningSuccess() {
+        when(userRepository.queryUserByIdForUpdate(USER_ID)).thenReturn(user());
         when(addressRepository.queryById(ADDRESS_ID)).thenReturn(address());
 
-        UserEntity created = userService.createUserByPhone(PHONE, PRIVATE_AVATAR);
-        userService.updateProfile(USER_ID, PRIVATE_NAME, PRIVATE_AVATAR);
-        addressService.addAddress(USER_ID, address());
-        addressService.updateAddress(USER_ID, ADDRESS_ID, address());
-        addressService.deleteAddress(USER_ID, ADDRESS_ID);
-        addressService.setDefaultAddress(USER_ID, ADDRESS_ID);
+        assertThatThrownBy(() -> userService.createUserByPhone(PHONE, PRIVATE_AVATAR))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> userService.updateProfile(USER_ID, PRIVATE_NAME, PRIVATE_AVATAR))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> addressService.addAddress(USER_ID, address()))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> addressService.updateAddress(USER_ID, ADDRESS_ID, address()))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> addressService.deleteAddress(USER_ID, ADDRESS_ID))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> addressService.setDefaultAddress(USER_ID, ADDRESS_ID))
+                .isInstanceOf(AppException.class);
 
-        assertThat(created).isNotNull();
         assertThat(events.list).hasSize(6).allMatch(event -> event.getLevel() == Level.WARN);
         assertEvent(Level.WARN, "event=user.profile.update_no_rows userId=101");
         assertEvent(Level.WARN, "event=user.address.delete_no_rows userId=101 addressId=201");

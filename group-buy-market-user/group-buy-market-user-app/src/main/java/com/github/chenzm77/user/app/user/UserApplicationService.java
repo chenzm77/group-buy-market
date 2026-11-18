@@ -10,6 +10,7 @@ import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 用户用例入口：接收 RPC DTO，调用领域服务，并组装公开或内部响应。 */
 @Service
@@ -45,6 +46,7 @@ public class UserApplicationService {
         return toUserDTO(userService.createUserByPhone(phone, userProfileProperties.getDefaultAvatarUrl()));
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void updateProfile(Long userId, UpdateProfileRequestDTO request) {
         userService.updateProfile(userId, request.getNickname(), request.getAvatar());
     }
@@ -53,6 +55,7 @@ public class UserApplicationService {
         return addressService.listAddresses(userId).stream().map(this::toAddressDTO).collect(Collectors.toList());
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public AddressResponseDTO addAddress(Long userId, AddAddressRequestDTO request) {
         AddressEntity entity = new AddressEntity();
         entity.setReceiverName(request.getReceiverName());
@@ -64,6 +67,7 @@ public class UserApplicationService {
         return toAddressDTO(addressService.addAddress(userId, entity));
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void updateAddress(Long userId, UpdateAddressRequestDTO request) {
         AddressEntity entity = new AddressEntity();
         entity.setReceiverName(request.getReceiverName());
@@ -75,10 +79,12 @@ public class UserApplicationService {
         addressService.updateAddress(userId, request.getAddressId(), entity);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void deleteAddress(Long userId, AddressIdRequestDTO request) {
         addressService.deleteAddress(userId, request.getAddressId());
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void setDefaultAddress(Long userId, AddressIdRequestDTO request) {
         addressService.setDefaultAddress(userId, request.getAddressId());
     }

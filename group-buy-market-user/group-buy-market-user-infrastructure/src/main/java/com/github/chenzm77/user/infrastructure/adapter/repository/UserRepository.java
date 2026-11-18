@@ -30,6 +30,11 @@ public class UserRepository implements IUserRepository {
     }
 
     @Override
+    public UserEntity queryUserByIdForUpdate(Long userId) {
+        return toEntity(userDao.selectByIdForUpdate(userId));
+    }
+
+    @Override
     public UserEntity queryUserByPublicId(String publicUserId) {
         return toEntity(userDao.selectByPublicUserId(publicUserId));
     }
@@ -54,10 +59,10 @@ public class UserRepository implements IUserRepository {
     }
 
     @Override
-    public boolean updateUser(UserEntity userEntity) {
+    public boolean updateProfile(UserEntity userEntity) {
         User user = new User();
         BeanUtils.copyProperties(userEntity, user);
-        return userDao.updateById(user) > 0;
+        return userDao.updateProfile(user) > 0;
     }
 
     @Override

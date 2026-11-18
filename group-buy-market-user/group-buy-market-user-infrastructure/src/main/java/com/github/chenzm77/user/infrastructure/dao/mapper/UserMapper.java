@@ -9,13 +9,15 @@ public interface UserMapper {
 
     User selectById(Long id);
 
+    User selectByIdForUpdate(Long id);
+
     User selectByPublicUserId(String publicUserId);
 
     User selectByPhone(String phone);
 
     int insert(User user);
 
-    int updateById(User user);
+    int updateProfile(User user);
 
     List<User> selectByIds(@Param("ids") List<Long> ids);
 }

@@ -38,7 +38,6 @@
             <if test="city != null">city = #{city},</if>
             <if test="district != null">district = #{district},</if>
             <if test="detailAddress != null">detail_address = #{detailAddress},</if>
-            <if test="isDefault != null">is_default = #{isDefault},</if>
             update_time = NOW()
         </set>
         WHERE id = #{id} AND user_id = #{userId}

@@ -90,6 +90,8 @@ public class UserServiceImpl implements IUserService {
                 log.info("event=user.created userId={}", user.getId());
             } else {
                 log.warn("event=user.create.no_rows userId={}", user.getId());
+                throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                        ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
             }
             return user;
         } catch (DuplicateKeyException e) {
@@ -109,7 +111,7 @@ public class UserServiceImpl implements IUserService {
 
     @Override
     public void updateProfile(Long userId, String nickname, String avatar) {
-        UserEntity user = userRepository.queryUserById(userId);
+        UserEntity user = userRepository.queryUserByIdForUpdate(userId);
         if (user == null) {
             throw new AppException(
                     ResponseCode.USER_NOT_FOUND.getCode(),
@@ -117,11 +119,13 @@ public class UserServiceImpl implements IUserService {
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
         user.updateProfile(nickname, avatar);
-        boolean updated = userRepository.updateUser(user);
+        boolean updated = userRepository.updateProfile(user);
         if (updated) {
             log.info("event=user.profile.updated userId={}", userId);
         } else {
             log.warn("event=user.profile.update_no_rows userId={}", userId);
+            throw new AppException(ResponseCode.SYSTEM_ERROR.getCode(),
+                    ResponseCode.SYSTEM_ERROR.getInfo(), ResponseCode.SYSTEM_ERROR.getCategory());
         }
     }
 
