@@ -41,7 +41,7 @@ class NacosGatewayApiPublisherIT {
             var publisher = new NacosGatewayApiPublisher(client, group, 3000, 16, 200);
             List<GatewayApiManifest> manifests = new ArrayList<>();
             for (int i = 0; i < count; i++) {
-                var manifest = new GatewayApiManifest(2, "group-buy-market-user", "1.0." + i, List.of());
+                var manifest = new GatewayApiManifest(3, "group-buy-market-user", "1.0." + i, List.of());
                 manifests.add(manifest);
                 cleanup.add(manifest.dataId());
             }
@@ -58,8 +58,8 @@ class NacosGatewayApiPublisherIT {
                 assertEquals(NacosGatewayApiPublisher.PublicationResult.ALREADY_CURRENT, publisher.publish(manifest));
             }
             // 同一个版本同时提交两份不同契约，必须只有一份被接受，且之后不能被改写。
-            var first = new GatewayApiManifest(2, "group-buy-market-race", "1.0.0", List.of());
-            var second = new GatewayApiManifest(2, "group-buy-market-race", "1.0.0", List.of(
+            var first = new GatewayApiManifest(3, "group-buy-market-race", "1.0.0", List.of());
+            var second = new GatewayApiManifest(3, "group-buy-market-race", "1.0.0", List.of(
                     new com.github.chenzm77.common.gateway.GatewayRoute("/api/race/read",
                             com.github.chenzm77.common.gateway.GatewayHttpMethod.GET,
                             com.github.chenzm77.common.gateway.GatewayAccess.PUBLIC,

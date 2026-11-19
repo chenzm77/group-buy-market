@@ -9,7 +9,7 @@ import java.util.Set;
 
 /** 一个服务版本的完整、不可变契约；不同版本分别发布，不比较版本大小。 */
 public final class GatewayApiManifest {
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
     private static final String SERVICE_PATTERN = "[a-z][a-z0-9-]*";
     private static final String VERSION_PATTERN = "[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?";
 
@@ -31,7 +31,7 @@ public final class GatewayApiManifest {
                         .thenComparing(route -> route.getHttpMethod().name())).toList();
         Set<String> keys = new HashSet<>();
         for (GatewayRoute route : routes) {
-            if (!serviceVersion.equals(route.getDubboVersion())) {
+            if (route.getBackend().dubbo() != null && !serviceVersion.equals(route.getBackend().dubbo().dubboVersion())) {
                 throw new IllegalArgumentException("路由 Dubbo version 与服务版本不一致：" + route.routeKey());
             }
             if (!keys.add(route.routeKey())) {

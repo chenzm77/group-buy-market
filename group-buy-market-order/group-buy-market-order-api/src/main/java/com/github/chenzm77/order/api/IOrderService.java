@@ -2,6 +2,7 @@ package com.github.chenzm77.order.api;
 
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayPlugin;
 import com.github.chenzm77.common.gateway.GatewayAccess;
 import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
@@ -12,7 +13,8 @@ public interface IOrderService {
 
     @GatewayApi(path = "/api/orders/create",
             method = GatewayHttpMethod.POST,
-            access = GatewayAccess.LOGIN)
+            access = GatewayAccess.LOGIN,
+            beforeInvoke = {@GatewayPlugin(name = "rate-limit.v1", config = "{\"name\":\"order-create\",\"subject\":\"user\",\"algorithm\":\"sliding-window\",\"windowMs\":10000,\"limit\":3}")})
     CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request) throws AppException;
 
     @GatewayApi(path = "/api/orders/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -36,7 +37,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 			var steps []string
 			resolvedRoute := publicQuery()
 			resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Access = "POST", route.Login
-			resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = "example.NewCallback", "receive"
+			resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.MethodName = "example.NewCallback", "receive"
 			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				steps = append(steps, "identity")
 				return &auth.Session{SessionID: "sid", UserID: 99, Role: "USER"}, nil
@@ -54,7 +55,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				}
 				return ratelimit.Decision{Allowed: true}, nil
 			}))
-			h := NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+			rpcClient := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
 				steps = append(steps, "rpc")
 				caller := auth.CallerFromContext(ctx)
 				if caller.UserID != 99 || caller.SessionID != "sid" {
@@ -64,36 +65,37 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 					return nil, errors.New("SECRET rpc failure")
 				}
 				return "ok", nil
-			}), authenticator, limiter, false).(*handler)
-			// 装配只发生在开始处理请求之前，运行期间不修改共享表。
-			h.behaviors[rpcMethodKey{resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName}] = routeBehavior{
-				prepareCaller: func(_ *http.Request, _ *auth.Caller) *requestFailure {
+			})
+			registry := NewRegistry(false, limiter, rpcClient, nil)
+
+			resolvedRoute.Route.Behavior = route.Behavior{RequestAdapter: "test-request.v1", ResponseAdapter: "test-response.v1", ErrorAdapter: "test-error.v1", Access: []route.Component{component("test-prepare.v1", `{}`)}, BeforeInvoke: []route.Component{component("rate-limit.v1", `{"name":"new-callback","subject":"user","algorithm":"cooldown","windowMs":60000,"limit":1}`)}, Response: []route.Component{component("response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)}}
+			registry.access["test-prepare.v1"] = func(json.RawMessage, route.Route) (requestStep, error) {
+				return func(*call) *requestFailure {
 					steps = append(steps, "prepare")
 					if test.name == "credentials" {
 						return fail(400, "BAD_CREDENTIAL", "凭证错误")
 					}
 					return nil
-				},
-				parseArguments: func(request *http.Request, types []string) ([]any, error) {
-					steps = append(steps, "arguments")
-					if test.name == "media-type" {
-						return nil, &contentTypeError{message: "需要 application/xml"}
-					}
-					return requestArguments(request, types)
-				},
-				rateLimitRule: &ratelimit.Rule{Name: "new-callback", Subject: ratelimit.User, Algorithm: ratelimit.Cooldown, Window: time.Minute, Limit: 1},
-				buildSuccessResponse: func(any) (response, error) {
-					steps = append(steps, "success")
-					if test.name == "response" {
-						return response{headers: http.Header{"Set-Cookie": {"must-not-leak=1"}}}, errors.New("invalid result")
-					}
-					return response{status: 200, body: []byte("accepted")}, nil
-				},
-				buildFailureResponse: func(failure *requestFailure) response {
-					return response{status: failure.status, headers: http.Header{"Content-Type": {"text/plain"}}, body: []byte("rejected")}
-				},
-				noStore: true,
+				}, nil
 			}
+			registry.requests["test-request.v1"] = func(request *http.Request, types []string) ([]any, error) {
+				steps = append(steps, "arguments")
+				if test.name == "media-type" {
+					return nil, &contentTypeError{message: "需要 application/xml"}
+				}
+				return requestArguments(request, types)
+			}
+			registry.responses["test-response.v1"] = func(any) (response, error) {
+				steps = append(steps, "success")
+				if test.name == "response" {
+					return response{headers: http.Header{"Set-Cookie": {"must-not-leak=1"}}}, errors.New("invalid result")
+				}
+				return response{status: 200, body: []byte("accepted")}, nil
+			}
+			registry.errors["test-error.v1"] = func(failure *requestFailure) response {
+				return response{status: failure.status, headers: http.Header{"Content-Type": {"text/plain"}}, body: []byte("rejected")}
+			}
+
 			body := `{}`
 			if test.name == "arguments" {
 				body = `broken json`
@@ -103,7 +105,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				request.AddCookie(&http.Cookie{Name: "sessionId", Value: "sid"})
 			}
 			out := httptest.NewRecorder()
-			h.ServeHTTP(out, request)
+			newSingleRouteHandler(t, resolvedRoute, authenticator, registry).ServeHTTP(out, request)
 			wantBody := "rejected"
 			if test.name == "ok" {
 				wantBody = "accepted"

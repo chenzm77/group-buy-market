@@ -41,8 +41,8 @@ class DubboVersionIsolationTest {
             assertNotEquals(first.dataId(), second.dataId());
             int port = oldService.getExportedUrls().getFirst().getPort();
             assertEquals(port, newService.getExportedUrls().getFirst().getPort());
-            oldReference = reference(bootstrap, port, first.getRoutes().getFirst().getDubboVersion());
-            newReference = reference(bootstrap, port, second.getRoutes().getFirst().getDubboVersion());
+            oldReference = reference(bootstrap, port, first.getRoutes().getFirst().getBackend().dubbo().dubboVersion());
+            newReference = reference(bootstrap, port, second.getRoutes().getFirst().getBackend().dubbo().dubboVersion());
             assertEquals("1.0.0", invoke(oldReference));
             assertEquals("1.1.0", invoke(newReference));
             missingReference = reference(bootstrap, port, "9.0.0");

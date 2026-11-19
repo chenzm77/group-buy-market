@@ -53,12 +53,12 @@ func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(arguments) != len(resolvedRoute.Route.ParameterTypes) {
+	if len(arguments) != len(resolvedRoute.Route.Backend.Dubbo.ParameterTypes) {
 		return nil, errors.New("RPC 参数数量与路由契约不一致")
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	key := referenceKey{resolvedRoute.ServiceName, resolvedRoute.Route.InterfaceName, resolvedRoute.Route.DubboGroup, resolvedRoute.Route.DubboVersion}
+	key := referenceKey{resolvedRoute.ServiceName, resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.DubboGroup, resolvedRoute.Route.Backend.Dubbo.DubboVersion}
 	service, err := c.getReference(ctx, key)
 	if err != nil {
 		return nil, err
@@ -90,11 +90,11 @@ func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, 
 	}
 
 	// 零参数也传非 nil 的空类型列表，在线上表达 String[0] 而不是 null。
-	parameterTypes := make([]string, len(resolvedRoute.Route.ParameterTypes))
+	parameterTypes := make([]string, len(resolvedRoute.Route.Backend.Dubbo.ParameterTypes))
 
-	copy(parameterTypes, resolvedRoute.Route.ParameterTypes)
+	copy(parameterTypes, resolvedRoute.Route.Backend.Dubbo.ParameterTypes)
 
-	value, err := service.Invoke(ctx, resolvedRoute.Route.MethodName, parameterTypes, args)
+	value, err := service.Invoke(ctx, resolvedRoute.Route.Backend.Dubbo.MethodName, parameterTypes, args)
 
 	if err != nil || ctx.Err() != nil {
 		span.SetStatus(codes.Error, "RPC 调用失败")

@@ -5,20 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-type testRoutes struct{}
-
-func (testRoutes) Match(method, path string) (route.VersionSelector, bool) {
-	return oneRoute{route.ResolvedRoute{ServiceName: "group-buy-market-auth", Route: route.Route{
-		Path: "/api/auth/login", HTTPMethod: http.MethodPost, Access: route.Public,
-		InterfaceName: "com.github.chenzm77.auth.api.IAuthService", MethodName: "login",
-		ParameterTypes: []string{"com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"},
-	}}}, method == http.MethodPost && path == "/api/auth/login"
-}
-
 func TestHandlerRejectsInvalidAndUnknownAuthRequests(t *testing.T) {
+	registry := NewRegistry(false, nil, nil, nil)
+	handler := newSingleRouteHandler(t, authResponseRoute("login"), nil, registry)
 	for _, test := range []struct {
 		method string
 		path   string
@@ -33,7 +26,7 @@ func TestHandlerRejectsInvalidAndUnknownAuthRequests(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
 			response := httptest.NewRecorder()
 
-			NewHandler(testRoutes{}, nil, nil, nil, false).ServeHTTP(response, request)
+			handler.ServeHTTP(response, request)
 
 			if response.Code != test.status {
 				t.Fatalf("status = %d, want %d", response.Code, test.status)
@@ -43,4 +36,14 @@ func TestHandlerRejectsInvalidAndUnknownAuthRequests(t *testing.T) {
 			}
 		})
 	}
+}
+
+func newSingleRouteHandler(t *testing.T, resolved route.ResolvedRoute, authenticator *auth.Authenticator, registry *Registry) *handler {
+	t.Helper()
+	plan, err := registry.Compile(resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Handler = plan
+	return NewHandler(oneRoute{resolved}, authenticator)
 }

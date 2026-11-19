@@ -65,10 +65,9 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 		return string(data)
 	}
 	manifest := func(version string, access route.Access) route.Manifest {
-		return route.Manifest{SchemaVersion: 2, ServiceName: "demo", ServiceVersion: version, Routes: []route.Route{{
-			Path: "/api/demo/run", HTTPMethod: "POST", Access: access,
-			InterfaceName: "example.Demo", DubboGroup: "", DubboVersion: version, MethodName: "run",
-			ParameterTypes: []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")},
+		return route.Manifest{SchemaVersion: 3, ServiceName: "demo", ServiceVersion: version, Routes: []route.Route{{
+			Path: "/api/demo/run", HTTPMethod: "POST", Access: access, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "example.Demo", DubboGroup: "", DubboVersion: version, MethodName: "run",
+				ParameterTypes: []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}}}, Behavior: route.DefaultBehavior(),
 		}}}
 	}
 	old := manifest("1.0.0", route.Public)
@@ -80,16 +79,9 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 		"demo-gateway-api-1.0.0.json": encode(old),
 		"demo-gateway-api-2.0.0.json": encode(manifest("2.0.0", route.Login)),
 	}, listeners: make(map[string]func())}
-	router := route.NewRouter()
-	synchronizer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer synchronizer.Close()
 	started, release := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
-	defer unblock()
 	var calls atomic.Int32
 	rpcClient := invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any) (any, error) {
 		if calls.Add(1) == 1 {
@@ -99,15 +91,24 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 		if len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
 			t.Error("selected contract arguments not propagated", args)
 		}
-		if resolvedRoute.ServiceVersion != resolvedRoute.Route.DubboVersion {
+		if resolvedRoute.ServiceVersion != resolvedRoute.Route.Backend.Dubbo.DubboVersion {
 			t.Error("mixed version", resolvedRoute)
 		}
-		return map[string]any{"version": resolvedRoute.ServiceVersion, "parameterType": resolvedRoute.Route.ParameterTypes[0]}, nil
+		return map[string]any{"version": resolvedRoute.ServiceVersion, "parameterType": resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0]}, nil
 	})
 	authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 		return &auth.Session{SessionID: "valid", UserID: 1, Role: "USER"}, nil
 	}))
-	handler := NewHandler(router, rpcClient, authenticator, nil, false)
+	router := route.NewRouter()
+	registry := NewRegistry(false, nil, rpcClient, nil)
+	router.SetCompiler(registry.Compile)
+	synchronizer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer synchronizer.Close()
+	defer unblock()
+	handler := NewHandler(router, authenticator)
 	request := func(path string, loggedIn bool) *http.Request {
 		r := httptest.NewRequest("POST", path, strings.NewReader(`{"value":"hello"}`))
 		r.Header.Set("Content-Type", "application/json")

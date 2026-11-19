@@ -22,9 +22,7 @@ public class NacosGatewayApiPublisher {
     static final String CREATE_ONLY_MD5 = "__create_only__";
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
-            .enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private final ConfigService client;
     private final String group;

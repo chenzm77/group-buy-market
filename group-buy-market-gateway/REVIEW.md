@@ -1,0 +1,153 @@
+# 网关通用化改造：审查入口
+
+这轮保留现有路由选版、Session 鉴权、Dubbo 泛化调用和业务 HTTP 语义，把「某个方法必须怎么处理」从网关的绑定表移到了版本路由契约中。同时接入普通 HTTP、流式 HTTP/SSE、WebSocket。gRPC、任意脚本执行、路径模板匹配不在本轮实现范围。
+
+## 1. 先看契约，确定服务到底在声明什么
+
+从 `internal/route/model.go`、`backend.go`、`behavior.go` 开始。对应的 Java 模型在 `group-buy-market-common/common.gateway`。
+
+- Manifest 升级到 **schema 3**；Catalog 仍是 schema 2，Traffic 仍是 schema 1。
+- Route 的公共信息是 `path / httpMethod / access`。
+- `backend` 是带类型标记的配置，只能选择 `dubbo` 或 `http` 中的一项。
+- `behavior` 指定请求适配器、成功响应适配器、失败响应适配器，以及三个阶段的有序组件列表。
+- 每版服务仍发布独立完整契约。组件名和配置也属于这份不可变契约，修改后需要新 `serviceVersion`。
+
+`testdata/contracts/schema3-auth.json` 是真实 Auth 注解对应的完整样例，Java 和 Go 测试共同读取它；`schema3-http.json` 展示 HTTP + Nacos 发现。
+
+Dubbo 后端保留接口名、方法名、参数类型、group、version；HTTP 后端声明目标路径、执行模式和超时，服务名和版本取自路由所在的 Manifest。不能为了统一外形把两者都塞进一个 RPC 参数模型。
+
+## 2. 再看配置如何变成可执行方案
+
+阅读 `route/router.go` 的 `replace`，然后看 `httpapi/registry.go` 的 `Compile`。
+
+```text
+Catalog + 各版 Manifest + Traffic
+  → 解析、校验版本引用和路径归属
+  → 为每条路由查注册表、校验组件参数、编译执行方案
+  → 全部成功后原子替换快照
+```
+
+未知组件、拼错参数、阶段不匹配、HTTP 后端使用 Dubbo DTO 适配器等都在这里拒绝。首次加载失败则不监听 HTTP；运行中失败保留旧快照。每个请求选到的执行方案与路由、版本来自同一份快照。
+
+注册表只存可复用实现，不存「login 方法绑定某组函数」这样的业务路由表。Auth、支付宝的适配实现仍在 `auth.go / alipay.go`；它们有业务语义，但由契约显式选用。**新增已支持能力的组合不需要网关发版；新增一种组件实现仍需要网关发版。**
+
+现有 schema 2 的方法名推断被限制在 `route/legacy.go`，仅用于读取旧契约；schema 3 不走它。
+
+## 3. 请求主流程怎么划分
+
+阅读 `handler.go → execution_plan.go → dubbo.go / http_proxy.go`。
+
+```text
+匹配目标服务 → 按需识别灰度身份 → 选择版本与执行方案 → 通用鉴权
+  → access 组件
+  → 选定协议处理器
+      Dubbo：请求适配 → beforeInvoke 组件 → RPC → 成功适配 → response 组件 → 写回
+      HTTP：beforeInvoke 组件 → HTTP 代理 → response 组件 → 传输响应
+  失败：errorAdapter → response 组件 → 写回
+```
+
+| 位置 | 目的 | 可以访问的数据 |
+|---|---|---|
+| 通用鉴权 | 执行选定路由的 PUBLIC / OPTIONAL_LOGIN / LOGIN / ADMIN 要求 | HTTP 请求、可信 Session |
+| `access` | 调用前无需解析 Body 的检查或凭证补充 | 请求、已认证 Caller、路由 |
+| `requestAdapter` | Dubbo 的 HTTP 参数转换 | 请求、契约中的参数类型 |
+| `beforeInvoke` | 参数准备完成后的调用前策略 | Caller、路由；Dubbo 还有 arguments |
+| `responseAdapter` | Dubbo 返回值转换；HTTP 使用透传 | RPC 返回值 |
+| `errorAdapter` | 把网关各阶段失败转换成接口要求的响应 | requestFailure |
+| `response` | 对正常与失败响应应用响应头策略 | 响应头 |
+
+阶段内部按声明顺序执行，遇到失败停止后续调用。路由不能通过重排配置跳过通用鉴权。`call` 保存单次请求数据；编译后的方案只读。HTTP 上游返回的非 2xx 是已有 HTTP 响应，保留状态和 Body，不再当成 RPC 异常重包装。
+
+协议处理器也通过 `registry.protocols` 注册；共用入口不再写 Dubbo/HTTP 分支。新增协议需要提供协议配置、编译校验和处理器，不能仅加一个协议名称就宣称支持。
+
+## 4. 当前有哪些组件
+
+| 声明位置 | 名称 | 行为 |
+|---|---|---|
+| requestAdapter | `single-dto.v1` | 原有 GET 平铺参数 / 非 GET 单 JSON DTO |
+| requestAdapter | `alipay-form.v1` | 支付表单封装进 DTO 的 params |
+| responseAdapter | `json.v1` | RPC 结果转 JSON |
+| responseAdapter | `auth-cookies.v1` | 公开用户信息 + 签发两个 Cookie |
+| responseAdapter | `logout-cookies.v1` | 成功后清理两个 Cookie |
+| responseAdapter | `alipay-text.v1` | 校验并输出 success |
+| request/responseAdapter | `http-forward.v1` | HTTP 原始请求、响应传输 |
+| errorAdapter | `json-error.v1` / `alipay-error.v1` | JSON 错误 / 支付 failure 文本 |
+| access、beforeInvoke | `refresh-credential.v1` / `logout-credentials.v1` | Dubbo 调用所需的专用 Cookie 提取，配置 `{}` |
+| access、beforeInvoke | `rate-limit.v1` | Redis 限流；access 只允许 user，beforeInvoke 可使用 Dubbo DTO 的 phone |
+| response | `response-headers.v1` | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
+
+限流参数为 `name / subject / algorithm / windowMs / limit`。`subject` 为 `user` 或 `phone`；`algorithm` 为 `cooldown` 或 `sliding-window`；cooldown 必须 limit=1。user 限流要求路由为 LOGIN/ADMIN。现有 Redis key 和额度语义不变。
+
+响应头组件参数示例：`{"set":{"Cache-Control":"no-store","X-API-Revision":"2"}}`。灰度要求的禁止缓存不允许被组件或上游响应覆盖。
+
+## 5. HTTP、流式与 WebSocket 的边界
+
+阅读 `http_proxy.go`、`response_writer.go`、`nacos/http_discovery.go`。
+
+| mode | 传输方式 | timeoutMs 含义 |
+|---|---|---|
+| `request` | 原始 HTTP 转发，不读取整包做 JSON 转换 | 从选择实例开始到整个响应传输结束 |
+| `stream` | 持续转发并及时 Flush，适用于 SSE/流式下载 | 等待上游响应头的期限 |
+| `websocket` | HTTP/1.1 GET Upgrade 后双向传输 | 等待握手响应的期限；拒绝握手时覆盖拒绝响应传输 |
+
+超时范围为 1–300000 ms，不包括此前的 Session 读取和 access 组件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
+
+HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID/role/phone；PUBLIC 不注入身份。原始业务 Cookie 仍转发。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
+
+网关根据入口路径和方法找到服务，再按 Traffic 选版本。HTTP 转发使用选中的服务名和版本。同一服务的所有接口共用一次 Nacos 实例订阅。服务扩缩容时，Nacos 推送更新本地实例列表，路由契约继续有效。
+
+HTTP 服务把 HTTP 监听端口注册在网关配置的 `nacos.http-registry-group` 中（环境变量 `NACOS_HTTP_GROUP`，默认 `GROUP_BUY_MARKET_HTTP`），注册名与 Manifest 的 `serviceName` 一致。实例元数据 `serviceVersion` 必填，HTTPS 端口另设 `scheme=https`，省略时使用 HTTP。使用独立的 HTTP 注册分组可以区分同名服务的 HTTP 端口和 Dubbo 端口。
+
+请求通过本地快照选择健康、启用、权重大于零且版本精确匹配的节点。目标版本暂无可用实例时响应 503，后续实例上线后即可接收请求。
+
+HTTP 长连接在退出时主动取消，WebSocket 两端断开；普通在途请求按现有 HTTP Server 的 5 秒退出窗口处理。WebSocket 透传不解析帧，完成日志记录握手状态/连接持续时间，`responseBytes` 不代表 WebSocket 帧流量。
+
+入口仍限制 5 秒读取请求头、15 秒读取完整请求、60 秒空闲连接。因此这里支持流式响应与 WebSocket，不承诺无限时长的流式上传。路由仍使用 `/api/...` 固定路径，不支持通配符、路径参数。HTTP 实例订阅与 Dubbo 引用暂保留到进程退出，没有按退役版本及时回收。
+
+## 6. Java 服务怎么发布
+
+原有十二个服务继续扫描 `@GatewayApi`，普通路由使用默认适配器；Auth、Order、Payment 显式声明它们需要的组件。例如：
+
+```java
+@GatewayApi(path = "/api/auth/refresh", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
+    responseAdapter = "auth-cookies.v1",
+    accessPlugins = @GatewayPlugin(name = "refresh-credential.v1"),
+    responsePlugins = @GatewayPlugin(name = "response-headers.v1",
+        config = "{\"set\":{\"Cache-Control\":\"no-store\"}}"))
+AuthTokenIssueResultDTO refresh();
+```
+
+Java HTTP 服务可以提供一个 `GatewayRouteContributor` Bean 返回显式 HTTP 路由，并沿用 `GatewayApiRegistration` 的 ApplicationReadyEvent 发布及 Catalog CAS 登记。它不会自动创建 HTTP Server 或注册 Nacos 实例；由 HTTP 服务自己的框架负责这两件事。只有 HTTP 路由贡献者时可以不导出 Dubbo 接口。重复路径仍由最终 Manifest 拒绝。
+
+```java
+@Bean
+GatewayRouteContributor httpRoutes() {
+    return version -> List.of(new GatewayRoute("/api/demo/stream", GatewayHttpMethod.GET,
+        GatewayAccess.PUBLIC,
+        new GatewayBackend("http", null, new GatewayBackend.Http("/events", "stream", 5000)),
+        new GatewayBehavior("http-forward.v1", "http-forward.v1", "json-error.v1",
+            List.of(), List.of(), List.of())));
+}
+```
+
+配置类还需装配本服务名称、版本的 `GatewayApiRegistration`，与现有业务服务入口相同。其他语言可按同一 JSON 契约发布；本轮没有新增其他语言的自动发布 SDK。开发试验可直接发布示例 JSON 并将 DataId 加入 Catalog，仍需配置 Traffic 才会启用。
+
+## 7. 已有环境如何升级
+
+1. 先升级全部网关，让它们具备 schema 2 兼容读取和 schema 3 编译能力。Catalog/Traffic 不改格式，不清空现有目录。
+2. 已发布 schema 2 的服务，升级注解/发布器时使用**新的服务版本**；同时检查需要调用新版的内部 `@DubboReference`。不能沿用原版本覆盖其 DataId。
+3. 服务发布 schema 3 契约，确认 Catalog 登记成功、网关编译成功；新增组件实现必须已安装到所有网关。
+4. 再修改 Traffic 指向新版或启用灰度。撤回时将 Traffic 改回仍在运行的旧版本。
+5. 新旧版本退出的生命周期仍由维护者控制。没有修改正在运行的 Nacos 配置，也没有自动更改十二服务的版本常量或内部 RPC 引用。
+
+schema 3 生效后回退网关二进制到只认识 schema 2 的版本，会导致目录加载失败。需要先协调路由契约/目录的回退，不能只回退程序。
+
+## 8. 验证记录
+
+- 普通全量 Go 回归：参数/错误/Cookie/限流、灰度和动态路由、Dubbo 实际报文测试。
+- 新增本机 HTTP 集成：原始请求响应、可信身份头、超时、SSE 首段及时发送及退出取消、WebSocket 帧双向传输与退出关闭、目标版本发现不回退。
+- 新增配置测试：嵌套契约严格校验、共享 Java/Go 样例、未知组件/参数/阶段拒绝、组件有序执行、编译失败保留快照和在途方案。
+- Java 公共契约与 gateway-support 验证包含十二个真实 API 的路由扫描、声明、序列化和发布；HTTP 贡献者启动发布另有测试。
+- 全量 `-race` 仍会命中仓库已记录的 `dubbo-getty v1.4.10` 连接关闭竞争；不能宣称全量并发检查通过。其余测试可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 验证。
+- 仓库基线缺失 `group-buy-market-user/pom.xml`；Java 验证在临时副本补齐该父 POM 后执行，没有改工作区这一状态。
+- 未启动完整 Java + Nacos + Redis + Go 部署验证，也没有性能压测；本地测试不能代替这两项。

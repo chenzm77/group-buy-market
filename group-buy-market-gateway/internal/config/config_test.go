@@ -23,6 +23,7 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 	t.Setenv("NACOS_SERVER_ADDR", "nacos:8848")
 	t.Setenv("NACOS_NAMESPACE", "group-buy-market-dev")
 	t.Setenv("NACOS_GROUP", "GROUP_BUY_MARKET")
+	t.Setenv("NACOS_HTTP_GROUP", "TEST_HTTP")
 	t.Setenv("NACOS_USERNAME", "gateway")
 	t.Setenv("NACOS_PASSWORD", "secret")
 	t.Setenv("REDIS_HOST", "redis")
@@ -39,7 +40,7 @@ func TestLoadRepositoryBootstrapAndNacosFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bootstrap.Nacos.ServerAddr != "nacos:8848" || bootstrap.Nacos.Namespace != "group-buy-market-dev" ||
-		bootstrap.Nacos.Group != "GROUP_BUY_MARKET" || bootstrap.CatalogDataID != "group-buy-market-gateway-catalog.json" ||
+		bootstrap.Nacos.HTTPRegistryGroup != "TEST_HTTP" || bootstrap.Nacos.Group != "GROUP_BUY_MARKET" || bootstrap.CatalogDataID != "group-buy-market-gateway-catalog.json" ||
 		bootstrap.TrafficDataID != "group-buy-market-gateway-traffic.json" {
 		t.Fatalf("bootstrap coordinates incorrect: %+v", bootstrap)
 	}

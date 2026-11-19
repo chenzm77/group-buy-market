@@ -27,7 +27,7 @@ class NacosGatewayApiPublisherTest {
     private final NacosGatewayApiPublisher publisher = new NacosGatewayApiPublisher(client, GROUP, 3000, 3, 0);
 
     private GatewayApiManifest manifest(String version) {
-        return new GatewayApiManifest(2, "group-buy-market-user", version, List.of(new GatewayRoute(
+        return new GatewayApiManifest(3, "group-buy-market-user", version, List.of(new GatewayRoute(
                 "/api/users/profile", GatewayHttpMethod.GET, GatewayAccess.LOGIN, "sample.UserService",
                 "", version, "getProfile", List.of())));
     }
@@ -91,7 +91,7 @@ class NacosGatewayApiPublisherTest {
     void differentContentForTheSameVersionNeverOverwritesOrRegisters() throws Exception {
         var stored = storage();
         var local = manifest("1.0.0");
-        var other = new GatewayApiManifest(2, local.getServiceName(), "1.0.0", List.of());
+        var other = new GatewayApiManifest(3, local.getServiceName(), "1.0.0", List.of());
         stored.put(local.dataId(), NacosGatewayApiPublisher.encode(other));
         assertThrows(IllegalStateException.class, () -> publisher.publish(local));
         assertFalse(stored.containsKey(CATALOG));
@@ -153,7 +153,7 @@ class NacosGatewayApiPublisherTest {
     @Test
     void rejectedFirstCreateRereadsAndDetectsConflictingWinner() throws Exception {
         var local = manifest("1.0.0");
-        var other = new GatewayApiManifest(2, local.getServiceName(), "1.0.0", List.of());
+        var other = new GatewayApiManifest(3, local.getServiceName(), "1.0.0", List.of());
         when(client.getConfig(local.dataId(), GROUP, 3000)).thenReturn(null, NacosGatewayApiPublisher.encode(other));
         assertThrows(IllegalStateException.class, () -> publisher.publish(local));
         verify(client, times(1)).publishConfigCas(eq(local.dataId()), anyString(), anyString(),
@@ -164,7 +164,7 @@ class NacosGatewayApiPublisherTest {
     @Test
     void successfulCreateResponseStillRequiresMatchingReadback() throws Exception {
         var local = manifest("1.0.0");
-        var winner = new GatewayApiManifest(2, local.getServiceName(), "1.0.0", List.of());
+        var winner = new GatewayApiManifest(3, local.getServiceName(), "1.0.0", List.of());
         when(client.getConfig(local.dataId(), GROUP, 3000)).thenReturn(null, NacosGatewayApiPublisher.encode(winner));
         when(client.publishConfigCas(eq(local.dataId()), anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         assertThrows(IllegalStateException.class, () -> publisher.publish(local));

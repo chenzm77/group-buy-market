@@ -102,11 +102,6 @@ func run() (runErr error) {
 	// 第四步：创建路由器。Synchronizer 更新路由快照，HTTP 处理器通过它匹配路由。
 	// 这种通过参数传入同一个对象的方式，就是显式依赖注入。
 	router := route.NewRouter()
-	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default())
-	if err != nil {
-		return err
-	}
-	defer synchronizer.Close()
 
 	// Session 由 Auth 写入、网关只读；限流写自己的 key。两者共用一个 Redis 连接池。
 	redisClient, err := newRedisClient(ctx, settings.Redis)
@@ -132,6 +127,24 @@ func run() (runErr error) {
 		}
 	}()
 
+	discovery, err := nacos.NewHTTPDiscovery(bootstrap.Nacos)
+	if err != nil {
+		return err
+	}
+	defer discovery.Close()
+
+	proxy := httpapi.NewHTTPProxy(discovery)
+	defer proxy.Close()
+
+	registry := httpapi.NewRegistry(settings.CookieSecure, limiter, rpcClient, proxy)
+	router.SetCompiler(registry.Compile)
+
+	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default())
+	if err != nil {
+		return err
+	}
+	defer synchronizer.Close()
+
 	// 第五步：必要配置及第一份路由表准备好之后，才开始接受 HTTP 连接。
 	listener, err := net.Listen("tcp", settings.ListenAddress)
 	if err != nil {
@@ -143,9 +156,9 @@ func run() (runErr error) {
 	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
 	// serveHTTP 在这里等待服务结束；退出时先停 Synchronizer，再关闭它依赖的 Nacos 客户端。
 
-	handler := telemetry.HTTP(httpapi.NewHandler(router, rpcClient, authenticator, limiter, settings.CookieSecure))
+	handler := telemetry.HTTP(httpapi.NewHandler(router, authenticator))
 
-	if err := serveHTTP(ctx, listener, handler); err != nil {
+	if err := serveHTTP(ctx, listener, handler, proxy.Close); err != nil {
 		return err
 	}
 	slog.Info("网关已停止")

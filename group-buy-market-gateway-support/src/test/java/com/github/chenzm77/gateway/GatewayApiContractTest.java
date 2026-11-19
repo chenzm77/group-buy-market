@@ -39,16 +39,16 @@ class GatewayApiContractTest {
     void scansExactlyThePublicContractAndSerializesIt(String service, String interfaceName, List<String> expected) throws Exception {
         GatewayApiManifest manifest = scan(service, interfaceName);
         List<String> actual = manifest.getRoutes().stream().map(route ->
-                route.getHttpMethod() + " " + route.getPath() + " " + route.getAccess() + " " + route.getMethodName())
+                route.getHttpMethod() + " " + route.getPath() + " " + route.getAccess() + " " + route.getBackend().dubbo().methodName())
                 .sorted().toList();
         assertEquals(expected.stream().sorted().toList(), actual);
         assertEquals(manifest, NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest)));
         for (GatewayRoute route : manifest.getRoutes()) {
-            assertEquals(interfaceName, route.getInterfaceName());
-            assertEquals("resolved-group", route.getDubboGroup());
-            assertEquals("1.0.0", route.getDubboVersion());
-            assertTrue(route.getParameterTypes().size() <= 1);
-            for (String parameterType : route.getParameterTypes()) {
+            assertEquals(interfaceName, route.getBackend().dubbo().interfaceName());
+            assertEquals("resolved-group", route.getBackend().dubbo().dubboGroup());
+            assertEquals("1.0.0", route.getBackend().dubbo().dubboVersion());
+            assertTrue(route.getBackend().dubbo().parameterTypes().size() <= 1);
+            for (String parameterType : route.getBackend().dubbo().parameterTypes()) {
                 Class<?> parameterClass = Class.forName(parameterType);
                 assertTrue(parameterClass.getPackageName().endsWith(".api.dto"), parameterType);
                 assertTrue(parameterClass.getSimpleName().endsWith("DTO"), parameterType);

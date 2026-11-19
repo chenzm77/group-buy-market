@@ -4,7 +4,7 @@
 
 Java 发布端与 Go 网关已经接通版本化协议：各版本分别发布完整契约，自动登记 catalog；网关动态加载多个版本，支持默认版本、指定用户灰度和稳定比例灰度。规则仍由维护者在 Nacos 的 traffic 中调整；按可信 Session 中的用户身份选版，不接受请求 Header 自报版本或用户身份。
 
-Java 和 Go 的契约与 catalog 均使用 `schemaVersion: 2`，新网关拒绝 schema 1。独立流量配置当前为 schema 1，这三个 JSON 的格式版本不代表服务版本。现有 Nacos 数据没有被本次代码修改自动迁移。
+Java 新发布契约使用 `schemaVersion: 3`，Go 兼容读取 schema 2/3；catalog 仍是 schema 2，新网关拒绝 schema 1。独立流量配置当前为 schema 1，这三个 JSON 的格式版本不代表服务版本。现有 Nacos 数据没有被本次代码修改自动迁移。
 
 ## 一个版本来源
 
@@ -29,25 +29,38 @@ User 某个版本的契约结构如下，`routes` 在实际发布时包含该版
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "serviceName": "group-buy-market-user",
-  "serviceVersion": "1.0.0",
+  "serviceVersion": "1.1.0",
   "routes": [
     {
       "path": "/api/users/profile",
       "httpMethod": "GET",
       "access": "LOGIN",
-      "interfaceName": "com.github.chenzm77.user.api.IUserService",
-      "dubboGroup": "",
-      "dubboVersion": "1.0.0",
-      "methodName": "getProfile",
-      "parameterTypes": []
+      "backend": {
+        "type": "dubbo",
+        "dubbo": {
+          "interfaceName": "com.github.chenzm77.user.api.IUserService",
+          "dubboGroup": "",
+          "dubboVersion": "1.1.0",
+          "methodName": "getProfile",
+          "parameterTypes": []
+        }
+      },
+      "behavior": {
+        "requestAdapter": "single-dto.v1",
+        "responseAdapter": "json.v1",
+        "errorAdapter": "json-error.v1",
+        "access": [],
+        "beforeInvoke": [],
+        "response": []
+      }
     }
   ]
 }
 ```
 
-`serviceVersion` 必须与每条路由的 `dubboVersion` 相同，`schemaVersion` 仅表示 JSON 格式。旧 `releaseRevision` 已从 Java 模型删除。
+`serviceVersion` 必须与每条 Dubbo 后端的 `backend.dubbo.dubboVersion` 相同，`schemaVersion` 仅表示 JSON 格式。旧 `releaseRevision` 已从 Java 模型删除。
 
 同一个服务版本的契约不可变：同内容重复发布幂等成功，不同内容拒绝覆盖。新增版本写入另一个 DataId，旧版本继续保留。同一版本不能靠改变发布顺序覆盖别人。
 
@@ -136,13 +149,13 @@ HTTP 方法 + 路径
 - 同一服务的不同版本可以声明同一路径，并使用不同的权限、RPC 接口、方法和 DTO 类型；不同服务不能占用相同的 HTTP 方法 + 路径，包括尚未启用的版本。
 - 选中版本后缺接口直接 404，不跨版本寻找接口。没有可用 Dubbo 实例时按原有 RPC 错误映射失败，不改选另一个服务版本。
 - `Synchronizer` 同时监听 catalog、流量配置及 catalog 中所有版本的契约；先监听再补读，变更通知只触发重新读取，不直接修改生效数据。
-- 全部契约与默认/灰度版本引用校验通过后，路径归属、版本路由、流量规则一起形成新快照并原子替换。`Router.Match` 固定同一份服务数据，身份查询期间发生配置变更，也继续使用该次匹配的规则和路由；选定后的契约贯穿后续阶段。
+- 全部契约、组件编译与默认/灰度版本引用校验通过后，路径归属、版本路由、流量规则一起形成新快照并原子替换。`Router.Match` 固定同一份服务数据，身份查询期间发生配置变更，也继续使用该次匹配的规则和路由；选定后的契约贯穿后续阶段。
 - 默认或灰度版本尚未登记、契约缺失/非法、同版本内容被修改、跨服务路径冲突等情况都会拒绝整次更新。运行中保留旧快照并每 5 秒重试；首次启动没有旧快照可保留，此类错误会停止启动。
 - 契约不可变检测针对当前已加载的同一 DataId；网关不是历史契约档案，永久的发布约束仍由 Java 发布器和配置维护流程保障。
 - 更新默认版本即可全量切换或回切，不覆盖契约；切换不撤销已产生的业务数据。先移除退役版本的默认和灰度引用，再从 catalog 移除退役版本，否则更新被拒绝。订阅在新快照生效后才移除。
 - 请求日志和 Trace 记录选中的服务、版本；普通 HTTP 指标仍只使用原有路径等维度。
 
-专用 Auth Cookie、支付宝通知和业务限流适配仍按 RPC 接口名 + 方法名绑定，沿用这些接口已有的 HTTP 语义。普通路由可以独立改变 DTO；若某一版本改变了上述专用接口的凭证、响应字段或媒体格式，还需显式适配该版本的 HTTP 处理，单靠路由 JSON 不会自动生成这种转换。
+schema 3 的 Auth Cookie、支付宝通知和限流由 behavior 显式声明，旧 schema 2 才在兼容入口按方法名补齐。各版本可选择不同的已安装适配器和组件；JSON 不能生成新的可执行实现。HTTP 后端可透传普通、流式或 WebSocket 响应，详细字段见 [通用化说明](../../group-buy-market-gateway/REVIEW.md)。
 
 ### 灰度规则的精确含义
 
@@ -187,3 +200,9 @@ mvn -pl group-buy-market-gateway-support -am \
 ```
 
 该测试使用随机 Group，只清理本次创建的配置，不启动或修改业务服务。普通单元测试不会自动连接 Nacos。
+
+## schema 2 升级到 schema 3
+
+先升级全部网关，保留当前 Catalog 和 Traffic。已发布旧契约的服务使用新的 SERVICE_VERSION 发布新契约，再用 Traffic 切换；同时审查内部 Dubbo 调用方的目标版本。不要删除或覆盖仍在使用的旧版本契约。新环境可直接发布 schema 3。新组件必须先安装到所有网关，再发布引用它的路由。
+
+HTTP 示例位于 `group-buy-market-gateway/testdata/contracts/schema3-http.json`，不会由初始化脚本导入；按实际服务名称、版本与实例注册元数据配置后再登记。HTTP 路由只声明目标路径、转发模式和超时。HTTP 服务使用 Manifest 的服务名在网关配置的 `NACOS_HTTP_GROUP`（默认 `GROUP_BUY_MARKET_HTTP`）注册 HTTP 监听端口，实例元数据填写 `serviceVersion`；HTTPS 实例同时填写 `scheme=https`。扩缩容只需更新注册中心中的实例。

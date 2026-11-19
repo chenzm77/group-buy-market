@@ -48,7 +48,7 @@ func authManifest(t *testing.T, version string) Manifest {
 		t.Fatal(err)
 	}
 	manifest.ServiceVersion = version
-	manifest.Routes[0].DubboVersion = version
+	manifest.Routes[0].Backend.Dubbo.DubboVersion = version
 	return manifest
 }
 
@@ -79,11 +79,11 @@ func TestDeploymentCatalogAndTraffic(t *testing.T) {
 func TestAuthContractAndZeroParameterRoute(t *testing.T) {
 	manifest := authManifest(t, "1.0.0")
 	route := manifest.Routes[0]
-	if route.Access != Public || route.MethodName != "login" || route.DubboGroup != "" ||
-		route.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" {
+	if route.Access != Public || route.Backend.Dubbo.MethodName != "login" || route.Backend.Dubbo.DubboGroup != "" ||
+		route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" {
 		t.Fatalf("unexpected contract: %+v", route)
 	}
-	manifest.Routes[0].ParameterTypes = []string{}
+	manifest.Routes[0].Backend.Dubbo.ParameterTypes = []string{}
 	if _, err := ParseManifest(authDataID, encode(t, manifest)); err != nil {
 		t.Fatalf("zero parameter route rejected: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 		"trailing json":            authJSON + `{}`,
 		"unknown field":            strings.Replace(authJSON, `"schemaVersion": 2`, `"extra": true, "schemaVersion": 2`, 1),
 		"wildcard path":            strings.Replace(authJSON, "/api/auth/login", "/api/auth/*", 1),
-		"OPTIONS":                  strings.Replace(authJSON, "POST", "OPTIONS", 1),
+		"TRACE":                    strings.Replace(authJSON, "POST", "TRACE", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseManifest(authDataID, content); err == nil {
@@ -121,7 +121,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 		t.Fatal("duplicate route accepted")
 	}
 	manifest.Routes = manifest.Routes[:1]
-	manifest.Routes[0].ParameterTypes = []string{"example.First", "example.Second"}
+	manifest.Routes[0].Backend.Dubbo.ParameterTypes = []string{"example.First", "example.Second"}
 	if _, err := ParseManifest(authDataID, encode(t, manifest)); err == nil {
 		t.Fatal("multiple RPC parameters accepted")
 	}

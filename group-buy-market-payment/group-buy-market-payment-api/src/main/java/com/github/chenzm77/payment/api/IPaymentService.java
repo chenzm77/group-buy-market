@@ -2,6 +2,7 @@ package com.github.chenzm77.payment.api;
 
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayPlugin;
 import com.github.chenzm77.common.gateway.GatewayAccess;
 import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
@@ -25,6 +26,9 @@ public interface IPaymentService {
     PaymentDTO queryPayment(QueryPaymentRequestDTO request) throws AppException;
 
     /** 支付宝异步回调 RPC 入口。网关将 HTTP 参数转为 AlipayNotifyCommandDTO 后通过 Dubbo 调用 */
-    @GatewayApi(path = "/api/payments/alipay/notify", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC)
+    @GatewayApi(path = "/api/payments/alipay/notify", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
+            requestAdapter = "alipay-form.v1",
+            responseAdapter = "alipay-text.v1",
+            errorAdapter = "alipay-error.v1")
     String handleAlipayNotify(AlipayNotifyCommandDTO request) throws AppException;
 }

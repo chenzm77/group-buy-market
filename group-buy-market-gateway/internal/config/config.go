@@ -12,17 +12,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Nacos 对应本地 YAML 的 nacos 节点，只描述“如何连接配置中心”。
+// Nacos 对应本地 YAML 的 nacos 节点，描述配置中心和 HTTP 注册中心的连接与分组。
 // struct 是数据结构；大写开头的字段可被其他包访问，也能由 YAML 库填充。
 // 字段后的反引号内容是标签：例如 ServerAddr 对应 YAML 键 server-addr。
 type Nacos struct {
-	ServerAddr string `yaml:"server-addr"`
-	Namespace  string `yaml:"namespace"`
-	Group      string `yaml:"group"`
-	Username   string `yaml:"username"`
-	Password   string `yaml:"password"`
-	CacheDir   string `yaml:"cache-dir"`
-	LogDir     string `yaml:"log-dir"`
+	ServerAddr        string `yaml:"server-addr"`
+	Namespace         string `yaml:"namespace"`
+	Group             string `yaml:"group"`
+	HTTPRegistryGroup string `yaml:"http-registry-group"`
+	Username          string `yaml:"username"`
+	Password          string `yaml:"password"`
+	CacheDir          string `yaml:"cache-dir"`
+	LogDir            string `yaml:"log-dir"`
 }
 
 // Bootstrap 是第一阶段配置：Nacos 坐标 + 要读取的配置清单。
@@ -84,6 +85,12 @@ func LoadBootstrap(path string) (Bootstrap, error) {
 	}
 	if bootstrap.Nacos.ServerAddr == "" || bootstrap.Nacos.Group == "" {
 		return Bootstrap{}, fmt.Errorf("启动配置必须指定 Nacos 地址和 Group")
+	}
+	if bootstrap.Nacos.HTTPRegistryGroup == "" {
+		bootstrap.Nacos.HTTPRegistryGroup = "GROUP_BUY_MARKET_HTTP"
+	}
+	if strings.TrimSpace(bootstrap.Nacos.HTTPRegistryGroup) != bootstrap.Nacos.HTTPRegistryGroup {
+		return Bootstrap{}, fmt.Errorf("HTTP 注册分组不能包含首尾空格")
 	}
 	if strings.TrimSpace(bootstrap.CatalogDataID) != bootstrap.CatalogDataID || bootstrap.CatalogDataID == "" ||
 		strings.TrimSpace(bootstrap.TrafficDataID) != bootstrap.TrafficDataID || bootstrap.TrafficDataID == "" ||

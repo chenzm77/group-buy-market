@@ -67,7 +67,7 @@ class OrderGatewayApiRegistrationTest {
             GatewayApiManifest manifest = new ObjectMapper().readValue(json.getValue(), GatewayApiManifest.class);
             assertEquals("1.0.0", manifest.getServiceVersion());
             assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
-                    manifest.getRoutes().stream().map(route -> route.getMethodName()).toList());
+                    manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
             assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN));
             assertFalse(json.getValue().contains("queryOrderCreationDecision"));
         }
@@ -107,7 +107,7 @@ class OrderGatewayApiRegistrationTest {
     void publicationFailureIsLoggedAndReadyEventDoesNotRetryIndefinitely(CapturedOutput output) {
         try (GenericApplicationContext context = new GenericApplicationContext()) {
             GatewayApiScanner scanner = mock(GatewayApiScanner.class);
-            GatewayApiManifest manifest = new GatewayApiManifest(2, "group-buy-market-order", "1.0.0", List.of());
+            GatewayApiManifest manifest = new GatewayApiManifest(3, "group-buy-market-order", "1.0.0", List.of());
             when(scanner.scan(anyList(), anyString(), anyString())).thenReturn(manifest);
             NacosGatewayApiPublisher publisher = mock(NacosGatewayApiPublisher.class);
             when(publisher.publish(manifest)).thenThrow(new IllegalStateException("发布重试已耗尽"));
@@ -128,7 +128,7 @@ class OrderGatewayApiRegistrationTest {
     void alreadyPublishedContractCanCompleteCatalogRegistration(CapturedOutput output) {
         try (GenericApplicationContext context = new GenericApplicationContext()) {
             GatewayApiScanner scanner = mock(GatewayApiScanner.class);
-            GatewayApiManifest manifest = new GatewayApiManifest(2, "group-buy-market-order", "1.0.0", List.of());
+            GatewayApiManifest manifest = new GatewayApiManifest(3, "group-buy-market-order", "1.0.0", List.of());
             when(scanner.scan(anyList(), anyString(), anyString())).thenReturn(manifest);
             NacosGatewayApiPublisher publisher = mock(NacosGatewayApiPublisher.class);
             when(publisher.publish(manifest)).thenReturn(

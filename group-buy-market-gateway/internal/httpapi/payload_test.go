@@ -26,8 +26,7 @@ func (f invokeFunc) Invoke(ctx context.Context, resolvedRoute route.ResolvedRout
 
 func publicQuery() route.ResolvedRoute {
 	return route.ResolvedRoute{ServiceName: "goods", Route: route.Route{
-		Path: "/api/goods/detail", HTTPMethod: "GET", Access: route.Public,
-		InterfaceName: "example.GoodsService", MethodName: "detail", ParameterTypes: []string{"example.Request"},
+		Path: "/api/goods/detail", HTTPMethod: "GET", Access: route.Public, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "example.GoodsService", MethodName: "detail", ParameterTypes: []string{"example.Request"}}}, Behavior: route.DefaultBehavior(),
 	}}
 }
 
@@ -47,7 +46,7 @@ func TestPublicGETInvokesRouteAndNormalizesResult(t *testing.T) {
 		}, nil
 	})
 	response := httptest.NewRecorder()
-	NewHandler(oneRoute{resolvedRoute}, rpcClient, nil, nil, false).ServeHTTP(response,
+	newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, rpcClient, nil)).ServeHTTP(response,
 		httptest.NewRequest("GET", "/api/goods/detail?spuId=9007199254740993&keyword=%E6%8B%BC%E5%9B%A2", nil))
 	if response.Code != 200 || response.Body.String() != `{"items":[{"name":"商品"}],"spuId":9007199254740993}` {
 		t.Fatalf("response = %d %s", response.Code, response.Body.String())
@@ -68,10 +67,11 @@ func TestProtectedRoutesRejectMissingIdentityBeforeParsingArguments(t *testing.T
 		resolvedRoute := publicQuery()
 		resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Access = test.method, test.access
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+		newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			t.Fatal("unimplemented security/special route reached RPC")
 			return nil, nil
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest(test.method, resolvedRoute.Route.Path, nil))
+		}), nil)).
+			ServeHTTP(response, httptest.NewRequest(test.method, resolvedRoute.Route.Path, nil))
 		if response.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d", response.Code)
 		}
@@ -117,12 +117,13 @@ func TestHTTPFailuresAreSafeAndNeverSuccess(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			resolvedRoute := publicQuery()
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+			newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				if test.status == 400 {
 					t.Fatal("invalid query reached RPC")
 				}
 				return test.value, test.err
-			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path+test.query, nil))
+			}), nil)).
+				ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path+test.query, nil))
 			if response.Code != test.status || !strings.Contains(response.Body.String(), test.code) || strings.Contains(response.Body.String(), "SECRET") {
 				t.Fatalf("response = %d %s", response.Code, response.Body.String())
 			}

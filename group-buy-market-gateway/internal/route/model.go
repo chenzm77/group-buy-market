@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ type Catalog struct {
 }
 
 // Manifest 对应一个服务版本的完整契约；同一版本发布后不再修改。
-// SchemaVersion 是 JSON 格式版本；ServiceVersion 同时标识契约和目标 Dubbo 服务版本。
+// SchemaVersion 是 JSON 格式版本；ServiceVersion 同时标识契约和目标服务版本。
 type Manifest struct {
 	SchemaVersion  int     `json:"schemaVersion"`
 	ServiceName    string  `json:"serviceName"`
@@ -37,18 +38,13 @@ type Manifest struct {
 	Routes         []Route `json:"routes"`
 }
 
-// Route 就是一条方法信息的容器，可类比 Java GatewayRoute。
-// Path/HTTPMethod 用于查表，Access 用于后续鉴权，剩余字段用于后续 Dubbo 泛化调用。
-// ParameterTypes 保存 Java 全类名字符串；Go 网关无需因此定义对应的业务 DTO 结构体。
+// Route 对应 Java GatewayRoute：公共入口、目标后端与处理声明分别表达。
 type Route struct {
-	Path           string   `json:"path"`
-	HTTPMethod     string   `json:"httpMethod"`
-	Access         Access   `json:"access"`
-	InterfaceName  string   `json:"interfaceName"`
-	DubboGroup     string   `json:"dubboGroup"`
-	DubboVersion   string   `json:"dubboVersion"`
-	MethodName     string   `json:"methodName"`
-	ParameterTypes []string `json:"parameterTypes"`
+	Path       string   `json:"path"`
+	HTTPMethod string   `json:"httpMethod"`
+	Access     Access   `json:"access"`
+	Backend    Backend  `json:"backend"`
+	Behavior   Behavior `json:"behavior"`
 }
 
 // Key 是本机 Map 的键：同一路径的 GET 和 POST 是两条不同路由。
@@ -61,6 +57,7 @@ type Key struct {
 // ResolvedRoute 是选版后的路由解析结果，包含服务名、服务版本和具体路由。
 // 它是本机索引的模型，不要求 Java 在每条 Route 中重复发送 serviceName。
 type ResolvedRoute struct {
+	Handler        http.Handler `json:"-"`
 	ServiceName    string
 	ServiceVersion string
 	Route          Route
@@ -114,62 +111,59 @@ func ParseCatalog(content string) (Catalog, error) {
 // ParseManifest：服务清单 JSON -> Manifest；单份清单内部的问题在这里拦住。
 // 跨服务路由冲突、同版本内容是否变化，要到 Router 组装全表时才能判断。
 func ParseManifest(dataID, content string) (Manifest, error) {
-	var manifest Manifest
-	fields, err := decodeObject([]byte(content), &manifest, "schemaVersion", "serviceName", "serviceVersion", "routes")
-	if err != nil {
+	var raw struct {
+		SchemaVersion  int               `json:"schemaVersion"`
+		ServiceName    string            `json:"serviceName"`
+		ServiceVersion string            `json:"serviceVersion"`
+		Routes         []json.RawMessage `json:"routes"`
+	}
+	if _, err := decodeObject([]byte(content), &raw, "schemaVersion", "serviceName", "serviceVersion", "routes"); err != nil {
 		return Manifest{}, err
 	}
-	// 文件名与内容中的服务名必须对应，不能把 User 清单放进 Auth 的 DataId。
-	if manifest.SchemaVersion != 2 || !validServiceVersion(manifest.ServiceName, manifest.ServiceVersion) ||
-		dataID != manifestDataID(manifest.ServiceName, manifest.ServiceVersion) {
+	if (raw.SchemaVersion != 2 && raw.SchemaVersion != 3) || !validServiceVersion(raw.ServiceName, raw.ServiceVersion) || dataID != manifestDataID(raw.ServiceName, raw.ServiceVersion) {
 		return Manifest{}, fmt.Errorf("清单的格式版本、服务名、DataId 或服务版本不合法: %s", dataID)
 	}
-	// group 可以为空；version 必须等于服务版本；parameterTypes 的 [] 表示零参数。
-	// RawMessage 保留每条路由的原始 JSON，让我们还能区别“字段没传”和“字段传了空值”。
-	// 仅看已经反序列化的 string 字段，这两种情况都可能变成 ""。
-	var rawRoutes []json.RawMessage
-	if err := json.Unmarshal(fields["routes"], &rawRoutes); err != nil {
-		return Manifest{}, err
-	}
+	manifest := Manifest{SchemaVersion: 3, ServiceName: raw.ServiceName, ServiceVersion: raw.ServiceVersion, Routes: make([]Route, 0, len(raw.Routes))}
 	seen := make(map[Key]bool)
-	for index := range manifest.Routes {
-		// 取切片中该元素的地址，解码结果直接写进 manifest.Routes[index]。
-		route := &manifest.Routes[index]
-		if _, err := decodeObject(rawRoutes[index], route, "path", "httpMethod", "access", "interfaceName",
-			"dubboGroup", "dubboVersion", "methodName", "parameterTypes"); err != nil {
+	for index, data := range raw.Routes {
+		var r Route
+		var err error
+		if raw.SchemaVersion == 2 {
+			r, err = decodeLegacyRoute(data)
+		} else {
+			_, err = decodeObject(data, &r, "path", "httpMethod", "access", "backend", "behavior")
+		}
+		if err != nil {
 			return Manifest{}, fmt.Errorf("第 %d 条路由: %w", index+1, err)
 		}
-		if err := route.validate(); err != nil {
+		if err := r.validate(); err != nil {
 			return Manifest{}, err
 		}
-		if route.DubboVersion != manifest.ServiceVersion {
-			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", route.Path)
+		if r.Backend.Dubbo != nil && r.Backend.Dubbo.DubboVersion != manifest.ServiceVersion {
+			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", r.Path)
 		}
-		key := Key{Method: route.HTTPMethod, Path: route.Path}
+		key := Key{r.HTTPMethod, r.Path}
 		if seen[key] {
 			return Manifest{}, fmt.Errorf("服务内路由重复: %s %s", key.Method, key.Path)
 		}
 		seen[key] = true
+		manifest.Routes = append(manifest.Routes, r)
 	}
-	// 与 Java Manifest 的排序一致，避免同内容不同排列被误判成版本冲突。
-	// func(a, b Route) int 是匿名比较函数，作用类似 Java Comparator。
 	slices.SortFunc(manifest.Routes, func(a, b Route) int {
-		if order := cmp.Compare(a.Path, b.Path); order != 0 {
-			return order
+		if n := cmp.Compare(a.Path, b.Path); n != 0 {
+			return n
 		}
 		return cmp.Compare(a.HTTPMethod, b.HTTPMethod)
 	})
 	return manifest, nil
 }
 
-// 这是 Route 的实例方法，r 是接收者；没有 *，所以这里接收的是结构体值的副本。
-// 本方法只读取字段，不修改对象，检查失败通过 error 返回给调用方。
 func (r Route) validate() error {
 	if !pathPattern.MatchString(r.Path) {
 		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", r.Path)
 	}
 	switch r.HTTPMethod {
-	case "GET", "POST", "PUT", "PATCH", "DELETE":
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
 	default:
 		return fmt.Errorf("不支持的 HTTP 方法: %s", r.HTTPMethod)
 	}
@@ -178,20 +172,13 @@ func (r Route) validate() error {
 	default:
 		return fmt.Errorf("未知权限不能默认放行: %s", r.Access)
 	}
-	if !validText(r.InterfaceName) || !validText(r.MethodName) || len(r.ParameterTypes) > 1 {
-		return fmt.Errorf("RPC 接口名、方法名无效，或参数不是零参数/单 DTO: %s", r.Path)
+	if err := r.Backend.validate(); err != nil {
+		return err
 	}
-	if strings.Contains(r.DubboGroup, "${") || strings.Contains(r.DubboVersion, "${") {
-		return fmt.Errorf("Dubbo group/version 不能包含未解析占位符: %s", r.Path)
-	}
-	for _, parameterType := range r.ParameterTypes {
-		if !validText(parameterType) {
-			return fmt.Errorf("参数类型不能为空或带首尾空格: %s", r.Path)
-		}
+	if !validText(r.Behavior.RequestAdapter) || !validText(r.Behavior.ResponseAdapter) || !validText(r.Behavior.ErrorAdapter) {
+		return fmt.Errorf("必须声明请求、响应和错误适配器")
 	}
 	return nil
 }
 
-func validText(value string) bool {
-	return value != "" && strings.TrimSpace(value) == value
-}
+func validText(value string) bool { return value != "" && strings.TrimSpace(value) == value }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 )
 
 // response 是已经准备好的 HTTP 响应，不是发给客户端的 JSON 包装。
@@ -15,11 +16,15 @@ type response struct {
 	body    []byte
 }
 
-// writeResponse 是整个网关主链路唯一接触 ResponseWriter 的写回函数。
-// 参数解析、鉴权、限流、RPC 分类及特殊接口适配都不直接提交响应。
+// writeResponse 提交已构建的完整响应；HTTP 代理和长连接由协议处理器直接传输。
 func writeResponse(w http.ResponseWriter, result response) {
+	private := strings.Contains(w.Header().Get("Cache-Control"), "private")
 	for name, values := range result.headers {
 		w.Header()[name] = append([]string(nil), values...)
+	}
+	if private {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Add("Vary", "Cookie")
 	}
 	w.WriteHeader(result.status)
 	if len(result.body) != 0 {

@@ -1,7 +1,14 @@
 package com.github.chenzm77.gateway;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.common.gateway.GatewayApi;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
+import com.github.chenzm77.common.gateway.GatewayBackend;
+import com.github.chenzm77.common.gateway.GatewayBehavior;
+import com.github.chenzm77.common.gateway.GatewayPlugin;
 import com.github.chenzm77.common.gateway.GatewayRoute;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.ServiceConfig;
@@ -12,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /** 从 Dubbo 的 ServiceBean 导出信息扫描接口，避免代理类和重复填写 RPC 坐标的问题。 */
 public class GatewayApiScanner {
@@ -35,7 +43,7 @@ public class GatewayApiScanner {
             List<URL> urls = service.getExportedUrls().stream()
                     .filter(url -> "dubbo".equals(url.getProtocol())).toList();
             if (urls.isEmpty()) {
-                throw new IllegalStateException("第一版网关只支持已导出的 dubbo 协议：" + rpcInterface.getName());
+                throw new IllegalStateException("Dubbo 扫描器只支持已导出的 dubbo 协议：" + rpcInterface.getName());
             }
             URL url = urls.getFirst();
             String group = url.getParameter("group", "");
@@ -53,11 +61,27 @@ public class GatewayApiScanner {
                 validateSignature(method);
                 GatewayApi annotation = method.getAnnotation(GatewayApi.class);
                 routes.add(new GatewayRoute(annotation.path(), annotation.method(), annotation.access(),
-                        rpcInterface.getName(), group, version, method.getName(),
-                        Arrays.stream(method.getParameterTypes()).map(Class::getName).toList()));
+                        new GatewayBackend("dubbo", new GatewayBackend.Dubbo(rpcInterface.getName(), group, version,
+                                method.getName(), Arrays.stream(method.getParameterTypes()).map(Class::getName).toList()), null),
+                        new GatewayBehavior(annotation.requestAdapter(), annotation.responseAdapter(), annotation.errorAdapter(),
+                                components(annotation.accessPlugins()), components(annotation.beforeInvoke()),
+                                components(annotation.responsePlugins()))));
             }
         }
         return new GatewayApiManifest(GatewayApiManifest.SCHEMA_VERSION, serviceName, serviceVersion, routes);
+    }
+
+    private static final ObjectMapper JSON = new ObjectMapper().enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private List<GatewayBehavior.Component> components(GatewayPlugin[] plugins) {
+        return Arrays.stream(plugins).map(plugin -> {
+            try {
+                Map<String, Object> config = JSON.readValue(plugin.config(), new TypeReference<Map<String, Object>>() {});
+                return new GatewayBehavior.Component(plugin.name(), config);
+            } catch (Exception error) {
+                throw new IllegalArgumentException("组件参数必须是合法 JSON 对象: " + plugin.name(), error);
+            }
+        }).toList();
     }
 
     private void validateSignature(Method method) {

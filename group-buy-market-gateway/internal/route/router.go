@@ -2,6 +2,7 @@ package route
 
 import (
 	"fmt"
+	"net/http"
 	"reflect"
 	"slices"
 	"sync"
@@ -19,12 +20,16 @@ type snapshot struct {
 type serviceRoutes struct {
 	defaultVersion string
 	canary         *CanaryRule
+	handlers       map[string]map[Key]http.Handler
 	versions       map[string]map[Key]Route
 }
 
 // Router 持有当前路由快照，为请求匹配服务并提供版本选择入口。
 // Synchronizer 更新快照，HTTP 处理器查询路由；读请求不获取更新锁。
+type Compiler func(ResolvedRoute) (http.Handler, error)
+
 type Router struct {
+	compiler Compiler
 	updateMu sync.Mutex
 	current  atomic.Pointer[snapshot]
 }
@@ -58,6 +63,11 @@ type serviceVersionSelector struct {
 	service     serviceRoutes
 }
 
+// SetCompiler 必须在启动同步器前调用；配置不兼容时整份快照不生效。
+func (r *Router) SetCompiler(compiler Compiler) {
+	r.compiler = compiler
+}
+
 // Match 根据方法和路径定位服务；没有配置默认版本的服务尚未启用。
 func (r *Router) Match(method, path string) (VersionSelector, bool) {
 	current := r.current.Load()
@@ -83,8 +93,8 @@ func (m serviceVersionSelector) Select(userID int64) (ResolvedRoute, bool) {
 	}
 	versionRoutes := m.service.versions[version]
 	selectedRoute, found := versionRoutes[m.key]
-	selectedRoute.ParameterTypes = slices.Clone(selectedRoute.ParameterTypes)
-	return ResolvedRoute{ServiceName: m.serviceName, ServiceVersion: version, Route: selectedRoute}, found
+	selectedRoute = CloneRoute(selectedRoute)
+	return ResolvedRoute{ServiceName: m.serviceName, ServiceVersion: version, Route: selectedRoute, Handler: m.service.handlers[version][m.key]}, found
 }
 
 // replace 只接收已解析的数据；构建与跨文件校验全部完成后一次性生效。
@@ -107,8 +117,10 @@ func (r *Router) replace(catalog Catalog, incoming map[string]Manifest, traffic 
 		service, exists := next.services[manifest.ServiceName]
 		if !exists {
 			service.versions = make(map[string]map[Key]Route)
+			service.handlers = make(map[string]map[Key]http.Handler)
 		}
 		routes := make(map[Key]Route)
+		handlers := make(map[Key]http.Handler)
 		for _, route := range manifest.Routes {
 			key := Key{Method: route.HTTPMethod, Path: route.Path}
 			if owner, exists := next.owners[key]; exists && owner != manifest.ServiceName {
@@ -116,8 +128,16 @@ func (r *Router) replace(catalog Catalog, incoming map[string]Manifest, traffic 
 			}
 			next.owners[key] = manifest.ServiceName
 			routes[key] = route
+			if r.compiler != nil {
+				prepared, err := r.compiler(ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: CloneRoute(route)})
+				if err != nil {
+					return fmt.Errorf("装配 %s %s: %w", key.Method, key.Path, err)
+				}
+				handlers[key] = prepared
+			}
 		}
 		service.versions[manifest.ServiceVersion] = routes
+		service.handlers[manifest.ServiceVersion] = handlers
 		next.services[manifest.ServiceName] = service
 	}
 	for serviceName, selection := range traffic.Services {
@@ -142,7 +162,7 @@ func (r *Router) replace(catalog Catalog, incoming map[string]Manifest, traffic 
 func cloneManifest(manifest Manifest) Manifest {
 	manifest.Routes = slices.Clone(manifest.Routes)
 	for index := range manifest.Routes {
-		manifest.Routes[index].ParameterTypes = slices.Clone(manifest.Routes[index].ParameterTypes)
+		manifest.Routes[index] = CloneRoute(manifest.Routes[index])
 	}
 	return manifest
 }

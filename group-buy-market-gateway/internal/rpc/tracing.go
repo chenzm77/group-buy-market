@@ -16,11 +16,11 @@ import (
 // 只记录接口/方法，不记录 DTO、用户凭证或远程异常原文。
 func startRPCSpan(ctx context.Context, resolvedRoute route.ResolvedRoute, attachments map[string]any) (context.Context, trace.Span) {
 	ctx, span := otel.Tracer("group-buy-market/gateway/rpc").Start(ctx,
-		resolvedRoute.Route.InterfaceName+"/"+resolvedRoute.Route.MethodName,
+		resolvedRoute.Route.Backend.Dubbo.InterfaceName+"/"+resolvedRoute.Route.Backend.Dubbo.MethodName,
 		trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
 			attribute.String("rpc.system", "apache_dubbo"),
-			attribute.String("rpc.service", resolvedRoute.Route.InterfaceName),
-			attribute.String("rpc.method", resolvedRoute.Route.MethodName),
+			attribute.String("rpc.service", resolvedRoute.Route.Backend.Dubbo.InterfaceName),
+			attribute.String("rpc.method", resolvedRoute.Route.Backend.Dubbo.MethodName),
 		))
 	carrier := propagation.MapCarrier{}
 	otel.GetTextMapPropagator().Inject(ctx, carrier)

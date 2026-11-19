@@ -25,9 +25,10 @@ func TestAppExceptionHTTPMapping(t *testing.T) {
 			})
 			resolvedRoute := publicQuery()
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+			newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				return map[string]any{"secret": "not a successful value"}, err
-			}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
+			}), nil)).
+				ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 			var body map[string]string
 			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)
@@ -53,9 +54,10 @@ func TestInvalidAppExceptionsNeverBecomeSuccessOrLeakMessages(t *testing.T) {
 	} {
 		response := httptest.NewRecorder()
 		resolvedRoute := publicQuery()
-		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+		newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			return nil, e
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
+		}), nil)).
+			ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 		if response.Code != 502 || !strings.Contains(response.Body.String(), "INVALID_RPC_ERROR") || strings.Contains(response.Body.String(), "SECRET") {
 			t.Fatalf("response = %d %s", response.Code, response.Body.String())
 		}
@@ -74,9 +76,10 @@ func TestRPCErrorCancellationDoesNotWriteResponse(t *testing.T) {
 	} {
 		response := httptest.NewRecorder()
 		resolvedRoute := publicQuery()
-		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+		newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 			return nil, test.err
-		}), nil, nil, false).ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil).WithContext(test.ctx))
+		}), nil)).
+			ServeHTTP(response, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil).WithContext(test.ctx))
 		if response.Body.Len() != 0 || len(response.Header()) != 0 {
 			t.Fatal("canceled request wrote response")
 		}

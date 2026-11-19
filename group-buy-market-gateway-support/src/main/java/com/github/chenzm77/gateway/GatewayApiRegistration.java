@@ -9,6 +9,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 
 import java.util.List;
+import java.util.ArrayList;
+import com.github.chenzm77.common.gateway.GatewayRoute;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 启动完成后扫描并发布本服务完整清单；注册失败只记录日志，不终止业务服务。 */
@@ -38,7 +40,14 @@ public class GatewayApiRegistration implements ApplicationListener<ApplicationRe
         try {
             List<ServiceConfig<?>> services = context.getBeansOfType(ServiceBean.class).values().stream()
                     .<ServiceConfig<?>>map(service -> service).toList();
-            GatewayApiManifest manifest = scanner.scan(services, serviceName, serviceVersion);
+            var contributors = context.getBeansOfType(GatewayRouteContributor.class).values();
+            List<GatewayRoute> routes = new ArrayList<>();
+            // 仅显式 HTTP 贡献者可跳过 Dubbo 扫描；完全未声明时仍由扫描器拒绝空发布。
+            if (!services.isEmpty() || contributors.isEmpty())
+                routes.addAll(scanner.scan(services, serviceName, serviceVersion).getRoutes());
+            contributors.forEach(contributor -> routes.addAll(contributor.routes(serviceVersion)));
+            GatewayApiManifest manifest = new GatewayApiManifest(GatewayApiManifest.SCHEMA_VERSION,
+                    serviceName, serviceVersion, routes);
             NacosGatewayApiPublisher.PublicationResult result = publisher.publish(manifest);
             log.info("gateway API catalog ready: dataId={}, serviceVersion={}, routes={}, result={}",
                     manifest.dataId(), manifest.getServiceVersion(), manifest.getRoutes().size(), result);

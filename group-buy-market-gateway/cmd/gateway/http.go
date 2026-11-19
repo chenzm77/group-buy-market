@@ -11,7 +11,7 @@ import (
 
 // serveHTTP 接管监听器，由 net/http 负责 accept、连接 goroutine 和 HTTP 协议处理。
 // ctx 取消时停止接入新连接，并等待正在处理的请求结束；退出时关闭监听器。
-func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler) error {
+func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler, closeLongConnections ...func()) error {
 	// http.Server 是标准库提供的服务器；我们给它监听器和处理器，不手写 HTTP 解码。
 	httpServer := &http.Server{
 		Handler:           handler,
@@ -36,6 +36,9 @@ func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler)
 	}
 
 	// 原 ctx 已取消，不能直接拿它等待优雅关闭，否则关闭等待会立刻结束。
+	for _, closeConnections := range closeLongConnections {
+		closeConnections()
+	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {

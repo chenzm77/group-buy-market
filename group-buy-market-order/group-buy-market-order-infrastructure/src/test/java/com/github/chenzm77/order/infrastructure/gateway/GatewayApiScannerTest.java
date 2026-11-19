@@ -22,11 +22,11 @@ class GatewayApiScannerTest {
         when(service.getVersion()).thenReturn("wrong-unresolved-bean-version");
         GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", "1.0.0");
         assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
-                manifest.getRoutes().stream().map(GatewayRoute::getMethodName).toList());
+                manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
-                && route.getDubboGroup().equals("resolved-group") && route.getDubboVersion().equals("1.0.0")));
+                && route.getBackend().dubbo().dubboGroup().equals("resolved-group") && route.getBackend().dubbo().dubboVersion().equals("1.0.0")));
         assertEquals("com.github.chenzm77.order.api.dto.CreateOrderCommandDTO",
-                manifest.getRoutes().get(1).getParameterTypes().getFirst());
+                manifest.getRoutes().get(1).getBackend().dubbo().parameterTypes().getFirst());
         verify(service, never()).getRef(); // 不读取目标实例或代理类，所以不会漏掉接口注解。
     }
 
@@ -35,7 +35,7 @@ class GatewayApiScannerTest {
         GatewayApiManifest manifest = scanner.scan(List.of(exported(PermissionApi.class)), "sample", "1.0.0");
         assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.PUBLIC),
                 manifest.getRoutes().stream().map(GatewayRoute::getAccess).toList());
-        assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getParameterTypes().isEmpty()));
+        assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getBackend().dubbo().parameterTypes().isEmpty()));
     }
 
     @Test
@@ -79,7 +79,7 @@ class GatewayApiScannerTest {
     @Test
     void dtoDoesNotNeedToImplementJavaSerializableForMetadataScanning() {
         GatewayApiManifest manifest = scanner.scan(List.of(exported(PlainDtoApi.class)), "sample", "1.0.0");
-        assertEquals(List.of(PlainDto.class.getName()), manifest.getRoutes().getFirst().getParameterTypes());
+        assertEquals(List.of(PlainDto.class.getName()), manifest.getRoutes().getFirst().getBackend().dubbo().parameterTypes());
     }
 
     @Test

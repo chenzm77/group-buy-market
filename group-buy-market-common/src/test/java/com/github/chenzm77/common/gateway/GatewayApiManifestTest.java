@@ -16,9 +16,9 @@ class GatewayApiManifestTest {
         GatewayRoute second = route("/api/orders/detail", GatewayHttpMethod.GET);
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
-        GatewayApiManifest left = new GatewayApiManifest(2, "order", "1.0.0", List.of(first));
-        GatewayApiManifest right = new GatewayApiManifest(2, "order", "1.0.0", List.of(second));
-        assertEquals(2, left.getSchemaVersion());
+        GatewayApiManifest left = new GatewayApiManifest(3, "order", "1.0.0", List.of(first));
+        GatewayApiManifest right = new GatewayApiManifest(3, "order", "1.0.0", List.of(second));
+        assertEquals(3, left.getSchemaVersion());
         assertEquals("order", left.getServiceName());
         assertEquals("1.0.0", left.getServiceVersion());
         assertEquals(left, right);
@@ -35,7 +35,7 @@ class GatewayApiManifestTest {
         List<GatewayRoute> input = new ArrayList<>(List.of(
                 route("/api/orders/detail", GatewayHttpMethod.GET),
                 route("/api/orders/create", GatewayHttpMethod.POST)));
-        GatewayApiManifest manifest = new GatewayApiManifest(2, "group-buy-market-order", "1.0.0", input);
+        GatewayApiManifest manifest = new GatewayApiManifest(3, "group-buy-market-order", "1.0.0", input);
         input.clear();
         assertEquals(2, manifest.getRoutes().size());
         assertEquals("/api/orders/create", manifest.getRoutes().getFirst().getPath());
@@ -47,16 +47,16 @@ class GatewayApiManifestTest {
     void duplicateMethodAndPathAreRejectedButDifferentHttpMethodsAreDistinct() {
         GatewayRoute get = route("/api/orders/detail", GatewayHttpMethod.GET);
         assertThrows(IllegalArgumentException.class,
-                () -> new GatewayApiManifest(2, "order", "1.0.0", List.of(get, get)));
-        assertEquals(2, new GatewayApiManifest(2, "order", "1.0.0",
+                () -> new GatewayApiManifest(3, "order", "1.0.0", List.of(get, get)));
+        assertEquals(2, new GatewayApiManifest(3, "order", "1.0.0",
                 List.of(get, route("/api/orders/detail", GatewayHttpMethod.POST))).getRoutes().size());
     }
 
     @Test
     void independentVersionsCanHaveIdenticalRoutesOrNoPublicRoutes() {
-        assertEquals("order-gateway-api-1.0.0.json", new GatewayApiManifest(2, "order", "1.0.0", List.of()).dataId());
-        assertEquals("order-gateway-api-2.0.0.json", new GatewayApiManifest(2, "order", "2.0.0", List.of()).dataId());
-        assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(2, "order", "2.0.0",
+        assertEquals("order-gateway-api-1.0.0.json", new GatewayApiManifest(3, "order", "1.0.0", List.of()).dataId());
+        assertEquals("order-gateway-api-2.0.0.json", new GatewayApiManifest(3, "order", "2.0.0", List.of()).dataId());
+        assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(3, "order", "2.0.0",
                 List.of(route("/api/orders/detail", GatewayHttpMethod.GET))));
     }
 
@@ -64,9 +64,9 @@ class GatewayApiManifestTest {
     void rejectsUnsupportedSchemaAndInvalidIdentity() {
         assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(1, "order", "1.0.0", List.of()));
         for (String version : List.of("", "*", "${version}", "1", "../1.0.0", " 1.0.0", "1.0.0+build")) {
-            assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(2, "order", version, List.of()));
+            assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(3, "order", version, List.of()));
         }
-        assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(2, "../order", "1.0.0", List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(3, "../order", "1.0.0", List.of()));
         assertTrue(GatewayApiManifest.isVersionedDataId("user-gateway-api-1.1.0-rc.1.json"));
         assertFalse(GatewayApiManifest.isVersionedDataId("user-gateway-api.json"));
     }

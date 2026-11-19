@@ -17,9 +17,8 @@ import (
 
 func alipayNotifyRoute() route.ResolvedRoute {
 	return route.ResolvedRoute{ServiceName: "group-buy-market-payment", Route: route.Route{
-		Path: "/api/payments/alipay/notify", HTTPMethod: http.MethodPost, Access: route.Public,
-		InterfaceName: "com.github.chenzm77.payment.api.IPaymentService", MethodName: "handleAlipayNotify",
-		ParameterTypes: []string{"com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO"},
+		Path: "/api/payments/alipay/notify", HTTPMethod: http.MethodPost, Access: route.Public, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "com.github.chenzm77.payment.api.IPaymentService", MethodName: "handleAlipayNotify",
+			ParameterTypes: []string{"com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO"}}}, Behavior: alipayBehavior(),
 	}}
 }
 
@@ -85,7 +84,7 @@ func TestAlipayArgumentsRejectInvalidForm(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			resolvedRoute := alipayNotifyRoute()
 			if test.parameterTypes != nil {
-				resolvedRoute.Route.ParameterTypes = test.parameterTypes
+				resolvedRoute.Route.Backend.Dubbo.ParameterTypes = test.parameterTypes
 			}
 			request := alipayFormRequest(resolvedRoute.Route.Path+test.query, test.body)
 			if test.method != "" {
@@ -140,8 +139,9 @@ func TestFormSupportDoesNotExpandToOtherRPCMethods(t *testing.T) {
 		{"com.github.chenzm77.payment.api.IPaymentService", "createPayment"},
 	} {
 		t.Run(test.interfaceName+"."+test.methodName, func(t *testing.T) {
-			resolvedRoute := alipayNotifyRoute() // 保持相同 HTTP 路径，只改变 RPC 身份。
-			resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = test.interfaceName, test.methodName
+			resolvedRoute := alipayNotifyRoute()
+			resolvedRoute.Route.Behavior = route.DefaultBehavior() // 普通方案由声明选择，不靠接口名推断。
+			resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.MethodName = test.interfaceName, test.methodName
 			if _, err := routeArgumentsForTest(alipayFormRequest(resolvedRoute.Route.Path, "a=1"), resolvedRoute); !errors.Is(err, errJSONContentType) {
 				t.Fatalf("ordinary RPC accepted form or returned wrong error: %v", err)
 			}
@@ -159,7 +159,7 @@ func TestAlipayCallbackWritesPlainSuccess(t *testing.T) {
 	response := httptest.NewRecorder()
 	request := alipayFormRequest(resolvedRoute.Route.Path, "out_trade_no=P123&sign=test")
 	calls := 0
-	NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
+	newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 		calls++
 		params := args[0].(map[string]any)["params"].(map[string]any)
 		if params["out_trade_no"] != "P123" || params["sign"] != "test" {
@@ -167,7 +167,8 @@ func TestAlipayCallbackWritesPlainSuccess(t *testing.T) {
 		}
 		value := "success"
 		return &value, nil
-	}), nil, nil, false).ServeHTTP(response, request)
+	}), nil)).
+		ServeHTTP(response, request)
 	if calls != 1 || response.Code != http.StatusOK || response.Body.String() != "success" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
 		t.Fatalf("response = %d %s", response.Code, response.Body.String())
 	}
@@ -175,6 +176,10 @@ func TestAlipayCallbackWritesPlainSuccess(t *testing.T) {
 
 // 验证参数解析确实经过装配表，而不是测试直接绕过普通/特殊方案的选择。
 func routeArgumentsForTest(request *http.Request, resolvedRoute route.ResolvedRoute) ([]any, error) {
-	behavior := specialBehaviors(false).forRoute(resolvedRoute)
-	return behavior.parseArguments(request, resolvedRoute.Route.ParameterTypes)
+	registry := NewRegistry(false, nil, nil, nil)
+	compiled, err := registry.Compile(resolvedRoute)
+	if err != nil {
+		return nil, err
+	}
+	return compiled.(*executionPlan).behavior.parseArguments(request, resolvedRoute.Route.Backend.Dubbo.ParameterTypes)
 }

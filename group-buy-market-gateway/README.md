@@ -1,8 +1,8 @@
 # Group Buy Market Gateway
 
-> 已接入 schema 2 的版本化契约：多版本共存、动态订阅、显式默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
+> 已接入 schema 3 的协议后端与声明式处理契约，兼容读取 schema 2：多版本共存、动态订阅、显式默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
 
-拼团电商系统的 Go 网关项目。当前实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
+拼团电商系统的 Go 网关项目。当前支持 Dubbo 转换、普通 HTTP 代理、流式 HTTP/SSE 和 WebSocket。实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
 ## 目录结构
 
@@ -24,28 +24,18 @@ group-buy-market-gateway/
 └── README.md
 ```
 
-## 先从哪里读代码
+## 本轮审查入口
 
-1. `httpapi/handler.go`：请求主流程。查一次路由、选一次处理方案，然后顺序执行鉴权、专用前处理、参数解析、限流、RPC、响应准备。没有可任意重排的 Filter 链。
-2. `httpapi/behavior.go`：处理方案的定义、装配、查找与失败出口。某个 RPC 方法需要什么前处理、参数解析、成功/失败响应、限流规则和缓存策略，都在这里看。
-3. `httpapi/request_auth.go`、`request.go`、`ratelimit.go`：通用阶段；不再各自识别 Auth 或支付宝方法。
-4. `httpapi/auth.go`、`alipay.go`：按特殊接口聚拢的 HTTP 适配，不负责挑选自己。Auth 的凭证提取与 Cookie 响应放在一起；支付宝的表单解析与纯文本响应放在一起。
-5. `httpapi/errors.go`、`response.go`：前者分类失败，后者准备普通 JSON 并统一写回。阶段返回 `requestFailure`，成功适配返回 `response`；它们只是网关内部的数据，不改变 RPC 返回类型，也不会作为 Result 包装发给前端。
-6. `cmd/gateway/http.go`：仅 HTTP 服务启动、等待和优雅退出，不包含业务流程。
+先阅读 [通用化改造与审查说明](REVIEW.md)：按契约、编译、请求流程、组件、HTTP 通道和升级步骤分块说明。
 
-### 新增接口怎么扩展
+1. `route/model.go / backend.go / behavior.go`：公共入口、协议后端、处理声明。
+2. `route/router.go`：编译完整快照并原子切换，保持灰度和在途请求一致性。
+3. `httpapi/handler.go / registry.go / behavior.go`：通用入口、注册表、阶段编排。
+4. `httpapi/dubbo.go / http_proxy.go`：Dubbo 完整响应转换与 HTTP/流式/升级传输。
+5. `httpapi/auth.go / alipay.go`：路由显式选用的业务适配器。
+6. `cmd/gateway/main.go / http.go`：装配、监听与退出。
 
-- **普通接口**：继续通过 Java 注解发布路由，不需要在 Go 的装配表登记。
-- **特殊接口**：在 `httpapi` 包增加适配函数，在 `specialBehaviors` 中显式登记完整的参数解析、成功响应和失败响应函数；沿用普通处理时也写明 `requestArguments`、`jsonResponse` 或 `jsonFailureResponse`。凭证补充和限流规则可省略，不配置限流就不查询限流 Redis。方案表的 `forRoute` 直接返回已登记方案，未登记的普通接口统一使用默认方案。
-- **新增限流绑定**：在同一处理方案中填写 `ratelimit.Rule`，额度主体用 `Phone` / `User` 明确表达，算法和次数独立。规则名和 Redis key 格式沿用旧值，本次架构整理不重置额度。
-- **新增媒体格式**：参数函数仍返回 `[]any`；媒体类型不符可返回 `contentTypeError`，由通用分类器映射 415，不需要再修改主流程。
-- 所有阶段的失败都走所选方案的失败响应函数，`Retry-After` 等头由统一出口合并。即使以后给纯文本回调加限流，也不会突然变成 JSON 错误。
-- 处理方案按 RPC 接口名 + 方法名绑定，与 URL 别名无关，各版本路由契约独立；专用 Cookie、表单和限流适配仍假定对应 RPC 方法维持现有 HTTP 语义。如果某版改变专用接口的凭证、响应字段或媒体格式，应显式扩展绑定身份和适配函数。
-- 装配表在 Handler 创建时构造，运行期间只读。适配函数为每次请求创建自己的结果和响应头，不能把用户数据、Cookie 或可变响应缓存在共享方案中。
-
-`auth.Caller` 在主流程中是普通结构体，限流直接读取其整数 UserID。进入 RPC 时通过类型安全的 Context 值传递，`rpc/caller.go` 才把它转换成 Dubbo attachment；HTTP 业务流程不依赖 SDK 的 Context key 或字符串字段。SessionID/RefreshToken 可以是待撤销的原始凭证，不能据此认定用户已登录。
-
-以上扩展范围仍是“单次 HTTP 请求 -> 单次 Dubbo 调用 -> 完整 HTTP 响应”。不在这套流程里强行支持文件流、SSE、WebSocket 或多协议调用平台。
+新增接口组合已有组件时，只需发布新版本契约并调整流量，不需要修改网关绑定表。新增组件实现需注册并重新发布网关。主流程固定阶段顺序，配置不能跳过通用鉴权。`requestFailure / response` 保留为完整响应通道的内部模型；HTTP 代理直接传输上游响应。
 
 ## 配置从哪里来
 
@@ -76,7 +66,7 @@ group-buy-market-gateway/
 | `auth.SessionStore` | `auth.RedisSessionStore` | 读取登录 Session |
 | `ratelimit.Store` | `ratelimit.RedisStore` | 原子申请限流名额 |
 
-HTTP 处理器分别用 `router`、`rpcClient`、`authenticator`、`limiter` 保存这些共享组件，持有的 `routeBehaviors` 方案表自行负责查找与默认方案。特殊接口的处理方案使用 `prepareCaller`、`parseArguments`、`buildSuccessResponse`、`buildFailureResponse` 表达阶段动作，`rateLimitRule` 保存限流规则。
+HTTP 处理器持有共享依赖和能力注册表；限流器由组件工厂捕获。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 call 中。
 
 ```text
 Catalog → 各服务版本的 Manifest → 路径归属表 + 各版本独立路由表
@@ -84,7 +74,7 @@ Traffic → 每个服务的默认版本、可选灰度规则
 请求：HTTP 方法 + 路径 → 固定服务快照 → 按需识别用户 → 选版本 → 该版完整 Route
 ```
 
-`route/model.go` 对齐 Java 的 schema 2 契约，`serviceVersion` 同时标识服务与契约，且必须等于每条 Route 的 `dubboVersion`。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 与路由内的 Dubbo group 不是一回事。
+`route/model.go` 对齐 Java 的 schema 3 契约，`serviceVersion` 同时标识服务与契约，Dubbo 后端必须等于 `backend.dubbo.dubboVersion`，HTTP Nacos 实例按 `metadata.serviceVersion` 过滤。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 与路由内的 Dubbo group 不是一回事。
 
 `Synchronizer` 对 catalog、traffic 和版本契约先监听再读取；回调只发变化通知，单个更新流程重新读取当前配置。请求只查本机 Map，不访问 Nacos。
 
@@ -99,7 +89,7 @@ Traffic → 每个服务的默认版本、可选灰度规则
 
 默认/灰度配置示例、分桶协议、启用和回切步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md#默认版本灰度配置与请求流程)。现有仅 defaultVersion 的 traffic schema 1 保持有效；先升级所有网关实例，再添加 canary。
 
-实例发现与负载均衡交给 Dubbo-go；这些 JSON 不保存实例 IP。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。专用前后处理均按 RPC 接口名/方法名识别，换 HTTP 路径不会失效。
+Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务名和版本，从 Nacos 订阅的健康 HTTP 实例中选择节点。节点上下线时由注册中心更新实例列表。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。schema 3 专用处理由 behavior 声明，独立于接口名和方法名。
 
 ## 身份与权限前处理
 
@@ -118,7 +108,7 @@ Traffic → 每个服务的默认版本、可选灰度规则
 
 Session 已过期与基础设施故障分开：Redis 查询失败、JSON 损坏、身份字段缺失/不匹配均返回 **503**，包括 OPTIONAL_LOGIN，不悄悄变成匿名访问。同名凭证 Cookie 或超长凭证返回 **400**。不记录 Cookie、Session JSON 或刷新令牌。
 
-专用前处理与 access 独立，按 RPC 接口名/方法名选择：
+专用前处理与 access 独立，由 access / beforeInvoke 组件声明选择：
 
 - login：没有额外身份前处理，手机号/验证码仍由 JSON 参数转换交给 Auth。
 - refresh：只提取 `refreshToken` Cookie 放入 `x-gbm-refresh-token`，不要求 Session 有效；凭证有效性由 Auth 校验。
@@ -141,7 +131,7 @@ Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonC
 | IAuthService.login | DTO 的 phone | SlidingWindow | 任意 60 秒最多获准 5 次 |
 | IOrderService.createOrder | Session 确认的 userId | SlidingWindow | 任意 10 秒最多获准 3 次 |
 
-按 RPC 接口名 + 方法名选择规则，不按 HTTP 路径创建独立额度；同一操作换 URL 别名、不同网关实例、同一用户换 Session，都不能多领一份额度。不同操作、手机号或 userId 相互独立。未匹配规则的接口不查询限流 Redis。
+按路由声明中的规则 name 和 subject 共用额度，不按 HTTP 路径创建独立额度；同一操作换 URL 别名、不同网关实例、同一用户换 Session，都不能多领一份额度。不同操作、手机号或 userId 相互独立。未匹配规则的接口不查询限流 Redis。
 
 - `limiter.go` 复用解析好的参数 Map，手机号严格对齐 Auth 的 11 位大陆手机号字符串格式；不重复读取 Body，不把手机号存在当作已认证身份。下单只能用前处理建立的可信 userId，不信任请求体/Header 自报身份，不再次查询 Session。
 - `cooldown.lua` 用 `SET NX PX` 原子设置冷却标记，同时返回拒绝时的剩余 TTL；拒绝不会延长冷却时间。
@@ -176,7 +166,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 - 引用背后的实例列表、连接复用和随机负载均衡由 SDK 管理。关闭自动调用重试（failfast / retries=0），不把引用创建重试误当作业务请求重试。
 - 路由变化后按新契约调用；不再使用的旧引用暂时保留到进程退出，不自行销毁可能仍有在途调用的 SDK 对象。本阶段未做长期版本迭代的引用回收。
 
-`httpapi/behavior.go` 选择参数解析函数；普通解析在 `httpapi/request.go`，支付宝专用解析在 `httpapi/alipay.go`，最终都返回 Dubbo 参数列表：
+`httpapi/registry.go` 编译声明并选择参数解析函数；普通解析在 `httpapi/request_arguments.go`，支付宝专用解析在 `httpapi/alipay.go`，最终都返回 Dubbo 参数列表：
 
 - `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
 - `bodyArguments` 处理普通 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，普通接口仍不支持表单或文件上传。
@@ -192,17 +182,17 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 - `apperror/error.go` 只定义公共错误契约：`AppException` 的 `Code/Info/Category`；`ErrorCategory.Name` 承接 Java 枚举名称。
 - `rpc/errors.go` 在首次响应解码前注册两个 Java 全类名的 Hessian 映射。只对齐公共异常，不引入服务 API 包，不逐个注册业务 DTO。承接类型只实现 Go `error`，不嵌入 SDK 的 `Throwable`，避免被再次收拢为通用异常而丢字段。
-- `server/errors.go` 用 `errors.As` 读取具体错误类型并分类，由统一响应出口处理。普通接口的有效公共异常输出 `{code,info}`；不解析 `err.Error()` 字符串，不从业务 code 猜 HTTP 状态码，正常返回对象保持原样。
+- `httpapi/errors.go` 用 `errors.As` 读取具体错误类型并分类，由统一响应出口处理。普通接口的有效公共异常输出 `{code,info}`；不解析 `err.Error()` 字符串，不从业务 code 猜 HTTP 状态码，正常返回对象保持原样。
 - category 映射：`INVALID_ARGUMENT→400`、`UNAUTHENTICATED→401`、`FORBIDDEN→403`、`NOT_FOUND→404`、`CONFLICT→409`、`INTERNAL→500`、`UNAVAILABLE→503`。
 - 公共异常缺字段、分类未知或分类为 `SUCCESS`：返回 `502 / INVALID_RPC_ERROR`；未识别的异常、网络/发现故障：返回 `502 / RPC_FAILED`。可识别的请求超时继续返回 `504 / RPC_TIMEOUT`。不会将异常伪装成 200。
 
 **项目配置：** 各 Java 服务的 `Application.main` 已在 Spring/Dubbo 初始化前设置 `dubbo.compact.enable=false`，避免旧版泛化兼容路径将公共异常包装成丢失业务字段的 `GenericException`。这是已有的项目约定，不需要新增错误 attachment 或改成 `Result<T>`；Go 端通过 Hessian 类型映射接收原始公共异常，普通泛化 DTO 仍使用 Map。
 
-完整 HTTP 分类映射由 `server/errors_test.go` 覆盖；真实 Java 服务到 Go 网关的异常传递仍需部署联调。先前的离线 Java 样本目录已移除，普通 RPC wire 测试保留。
+完整 HTTP 分类映射由 `httpapi/errors_test.go` 覆盖；真实 Java 服务到 Go 网关的异常传递仍需部署联调。先前的离线 Java 样本目录已移除，普通 RPC wire 测试保留。
 
 ### 特殊接口的后处理
 
-`httpapi/behavior.go` 为接口装配成功/失败响应函数，Auth 的实现位于 `httpapi/auth.go`，支付宝的实现位于 `httpapi/alipay.go`。普通接口使用 `httpapi/response.go` 的 `jsonResponse`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
+`httpapi/registry.go` 按路由声明装配成功/失败响应函数，Auth 的实现位于 `httpapi/auth.go`，支付宝的实现位于 `httpapi/alipay.go`。普通接口使用 `httpapi/response.go` 的 `jsonResponse`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
 
 - login/refresh：校验 Auth 返回的 `user + credential`，JSON 只输出 `{user: ...}`（AuthUserDTO 的五个公开字段）；将 `sessionId`、`refreshTokenId` 分别写为 `sessionId`、`refreshToken` Cookie，Max-Age 使用 Auth 返回的两个 TTL。先完成全部校验和 JSON 编码再写 Header，结果缺字段/凭证非法时返回安全 502，不设置半套 Cookie。
 - logout：Auth 的 void RPC 成功后清除两个 Cookie，返回 `200 + null`；RPC 失败不清除 Cookie，保留重试撤销的机会。登录/刷新失败也不改写已有 Cookie。
@@ -243,7 +233,7 @@ curl.exe -i http://127.0.0.1:8080/api/not-implemented
 # 404：未注册的接口。
 ```
 
-按 `Ctrl+C` 关闭：先停止接受新连接，再等待当前请求结束，最多等待 5 秒；超时后关闭剩余连接。随后关闭 Dubbo 客户端设施、路由监听及配置客户端。请求头读取期限为 5 秒，整个请求（含 Body）读取期限为 15 秒，空闲连接期限为 60 秒。
+按 `Ctrl+C` 关闭：先取消 HTTP 长连接（包括 WebSocket），再停止接受新连接，再等待当前请求结束，最多等待 5 秒；超时后关闭剩余连接。随后关闭 Dubbo 客户端设施、路由监听及配置客户端。请求头读取期限为 5 秒，整个请求（含 Body）读取期限为 15 秒，空闲连接期限为 60 秒。
 
 SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACOS_LOG_DIR`、`NACOS_CACHE_DIR` 改路径。不要记录或提交运行时缓存，其中可能包含配置内容。
 
@@ -257,4 +247,4 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 已知并发检查问题：Go 1.26.5 下，`TestGenericInvocationOnDubboHessianWire` 关闭连接时可触发 `dubbo-getty v1.4.10` 内部的数据竞争（`session.ReadTimeout/stop` 与 `handleTCPPackage`）。已在本次多版本改造前的代码中复现同一调用栈；因此全量 `-race` 尚未通过，不能把普通测试通过理解为 SDK 已无并发问题。当前路由、配置和 HTTP 模块的并发检查通过；可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 检查其余测试。该 SDK 报文测试继续参加普通全量测试，第三方竞争问题另行处理。
 
-架构回归额外覆盖：仅新增一个处理方案即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查 Caller 到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。
+架构回归额外覆盖：仅通过路由组合已注册组件即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查 Caller 到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。

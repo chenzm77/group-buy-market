@@ -1,6 +1,10 @@
 package route
 
 import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 )
@@ -22,8 +26,8 @@ func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) 
 	v1.Routes = append(v1.Routes, v1.Routes[0])
 	v1.Routes[1].Path = "/api/auth/old-only"
 	v2.Routes[0].Access = Login
-	v2.Routes[0].MethodName = "loginV2"
-	v2.Routes[0].ParameterTypes = []string{"example.NewRequest"}
+	v2.Routes[0].Backend.Dubbo.MethodName = "loginV2"
+	v2.Routes[0].Backend.Dubbo.ParameterTypes = []string{"example.NewRequest"}
 	v2.Routes = append(v2.Routes, v2.Routes[0])
 	v2.Routes[1].Path = "/api/auth/new-only"
 	catalog, incoming := contracts(v1, v2)
@@ -32,7 +36,7 @@ func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) 
 			t.Fatal(err)
 		}
 		resolvedRoute, found := lookup(router, "POST", "/api/auth/login")
-		if !found || resolvedRoute.ServiceVersion != version || resolvedRoute.Route.DubboVersion != version {
+		if !found || resolvedRoute.ServiceVersion != version || resolvedRoute.Route.Backend.Dubbo.DubboVersion != version {
 			t.Fatalf("wrong selected version: %+v", resolvedRoute)
 		}
 		_, oldOnly := lookup(router, "POST", "/api/auth/old-only")
@@ -40,7 +44,7 @@ func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) 
 		if oldOnly != (version == "1.0.0") || newOnly != (version == "2.0.0") {
 			t.Fatal("endpoint leaked across versions")
 		}
-		if version == "2.0.0" && (resolvedRoute.Route.Access != Login || resolvedRoute.Route.MethodName != "loginV2" || resolvedRoute.Route.ParameterTypes[0] != "example.NewRequest") {
+		if version == "2.0.0" && (resolvedRoute.Route.Access != Login || resolvedRoute.Route.Backend.Dubbo.MethodName != "loginV2" || resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "example.NewRequest") {
 			t.Fatal("selected version reused another contract", resolvedRoute)
 		}
 		if versions, routes := router.Summary(); versions != 2 || routes != 2 {
@@ -151,12 +155,12 @@ func TestSnapshotDoesNotShareMutableInputOrOutput(t *testing.T) {
 	if err := router.replace(catalog, incoming, traffic); err != nil {
 		t.Fatal(err)
 	}
-	manifest.Routes[0].ParameterTypes[0] = "mutated.input"
+	manifest.Routes[0].Backend.Dubbo.ParameterTypes[0] = "mutated.input"
 	traffic.Services[manifest.ServiceName] = ServiceTrafficPolicy{DefaultVersion: "9.0.0"}
 	resolvedRoute, _ := lookup(router, "POST", "/api/auth/login")
-	resolvedRoute.Route.ParameterTypes[0] = "mutated.output"
+	resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] = "mutated.output"
 	resolvedRoute, _ = lookup(router, "POST", "/api/auth/login")
-	if resolvedRoute.Route.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
+	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
 		t.Fatal("caller mutated snapshot", resolvedRoute)
 	}
 }
@@ -164,8 +168,8 @@ func TestSnapshotDoesNotShareMutableInputOrOutput(t *testing.T) {
 func TestConcurrentLookupsUseOneVersionSnapshot(t *testing.T) {
 	router := NewRouter()
 	v1, v2 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
-	v1.Routes[0].MethodName, v1.Routes[0].ParameterTypes = "1.0.0", []string{"1.0.0"}
-	v2.Routes[0].MethodName, v2.Routes[0].ParameterTypes = "2.0.0", []string{"2.0.0"}
+	v1.Routes[0].Backend.Dubbo.MethodName, v1.Routes[0].Backend.Dubbo.ParameterTypes = "1.0.0", []string{"1.0.0"}
+	v2.Routes[0].Backend.Dubbo.MethodName, v2.Routes[0].Backend.Dubbo.ParameterTypes = "2.0.0", []string{"2.0.0"}
 	v2.Routes[0].Access = Admin
 	catalog, incoming := contracts(v1, v2)
 	if err := router.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
@@ -176,7 +180,7 @@ func TestConcurrentLookupsUseOneVersionSnapshot(t *testing.T) {
 		readers.Go(func() {
 			for range 5000 {
 				resolvedRoute, found := lookup(router, "POST", "/api/auth/login")
-				if !found || resolvedRoute.ServiceVersion != resolvedRoute.Route.DubboVersion || resolvedRoute.ServiceVersion != resolvedRoute.Route.MethodName || resolvedRoute.ServiceVersion != resolvedRoute.Route.ParameterTypes[0] || (resolvedRoute.Route.Access == Admin) != (resolvedRoute.ServiceVersion == "2.0.0") {
+				if !found || resolvedRoute.ServiceVersion != resolvedRoute.Route.Backend.Dubbo.DubboVersion || resolvedRoute.ServiceVersion != resolvedRoute.Route.Backend.Dubbo.MethodName || resolvedRoute.ServiceVersion != resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] || (resolvedRoute.Route.Access == Admin) != (resolvedRoute.ServiceVersion == "2.0.0") {
 					t.Error("reader observed mixed contracts", resolvedRoute)
 					return
 				}
@@ -207,7 +211,7 @@ func TestCanaryReferencesAndPinnedMatch(t *testing.T) {
 	router := NewRouter()
 	v1, v2 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
 	v2.Routes[0].Access = Admin
-	v2.Routes[0].ParameterTypes = []string{"example.NewRequest"}
+	v2.Routes[0].Backend.Dubbo.ParameterTypes = []string{"example.NewRequest"}
 	catalog, incoming := contracts(v1, v2)
 	traffic := canaryTraffic("2.0.0", 0, "1")
 	if err := router.replace(catalog, incoming, traffic); err != nil {
@@ -224,9 +228,9 @@ func TestCanaryReferencesAndPinnedMatch(t *testing.T) {
 	if !found || resolvedRoute.ServiceVersion != "2.0.0" || resolvedRoute.Route.Access != Admin {
 		t.Fatal("rule mutated", resolvedRoute)
 	}
-	resolvedRoute.Route.ParameterTypes[0] = "mutated"
+	resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] = "mutated"
 	resolvedRoute, _ = pinned.Select(1)
-	if resolvedRoute.Route.ParameterTypes[0] != "example.NewRequest" {
+	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "example.NewRequest" {
 		t.Fatal("result mutated snapshot")
 	}
 	if err := router.replace(catalog, incoming, canaryTraffic("9.0.0", 5)); err == nil {
@@ -281,8 +285,8 @@ func TestCanaryMissingEndpointDoesNotFallback(t *testing.T) {
 func TestConcurrentCanaryChangesKeepRuleAndContractTogether(t *testing.T) {
 	router := NewRouter()
 	v1, v2, v3 := authManifest(t, "1.0.0"), authManifest(t, "2.0.0"), authManifest(t, "3.0.0")
-	v2.Routes[0].MethodName = "second"
-	v3.Routes[0].MethodName = "third"
+	v2.Routes[0].Backend.Dubbo.MethodName = "second"
+	v3.Routes[0].Backend.Dubbo.MethodName = "third"
 	catalog, incoming := contracts(v1, v2, v3)
 	if err := router.replace(catalog, incoming, canaryTraffic("2.0.0", 0, "1")); err != nil {
 		t.Fatal(err)
@@ -298,8 +302,8 @@ func TestConcurrentCanaryChangesKeepRuleAndContractTogether(t *testing.T) {
 				}
 				a, _ := selector.Select(1)
 				b, _ := selector.Select(2)
-				if !((a.ServiceVersion == "2.0.0" && a.Route.MethodName == "second" && b.ServiceVersion == "1.0.0") ||
-					(a.ServiceVersion == "1.0.0" && b.ServiceVersion == "3.0.0" && b.Route.MethodName == "third")) {
+				if !((a.ServiceVersion == "2.0.0" && a.Route.Backend.Dubbo.MethodName == "second" && b.ServiceVersion == "1.0.0") ||
+					(a.ServiceVersion == "1.0.0" && b.ServiceVersion == "3.0.0" && b.Route.Backend.Dubbo.MethodName == "third")) {
 					t.Error("mixed selection snapshot", a, b)
 					return
 				}
@@ -316,4 +320,46 @@ func TestConcurrentCanaryChangesKeepRuleAndContractTogether(t *testing.T) {
 		}
 	}
 	readers.Wait()
+}
+
+func TestCompilationFailureKeepsPublishedPlanAndPinnedSelector(t *testing.T) {
+	router := NewRouter()
+	router.SetCompiler(func(resolved ResolvedRoute) (http.Handler, error) {
+		if resolved.Route.Behavior.RequestAdapter == "unknown.v1" {
+			return nil, fmt.Errorf("unknown adapter")
+		}
+		version := resolved.ServiceVersion
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, version) }), nil
+	})
+	first := authManifest(t, "1.0.0")
+	catalog, incoming := contracts(first)
+	if err := router.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	pinned, _ := router.Match("POST", "/api/auth/login")
+	bad := authManifest(t, "2.0.0")
+	bad.Routes[0].Behavior.RequestAdapter = "unknown.v1"
+	catalog, incoming = contracts(first, bad)
+	if err := router.replace(catalog, incoming, defaultTraffic("2.0.0")); err == nil {
+		t.Fatal("invalid compiled snapshot accepted")
+	}
+	resolved, _ := lookup(router, "POST", "/api/auth/login")
+	if resolved.ServiceVersion != "1.0.0" {
+		t.Fatal("old snapshot discarded")
+	}
+	good := authManifest(t, "2.0.0")
+	catalog, incoming = contracts(first, good)
+	if err := router.replace(catalog, incoming, defaultTraffic("2.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	old, _ := pinned.Select(0)
+	out := httptest.NewRecorder()
+	old.Handler.ServeHTTP(out, httptest.NewRequest("POST", "/api/auth/login", nil))
+	if out.Body.String() != "1.0.0" {
+		t.Fatal("in-flight request changed plan")
+	}
+	fresh, _ := lookup(router, "POST", "/api/auth/login")
+	if fresh.ServiceVersion != "2.0.0" {
+		t.Fatal("new snapshot not published")
+	}
 }

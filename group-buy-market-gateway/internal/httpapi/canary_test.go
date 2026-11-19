@@ -34,21 +34,23 @@ func demoTraffic(canary *route.CanaryRule, defaultVersion string) route.Traffic 
 }
 
 func demoRoute(access route.Access) route.Route {
-	return route.Route{Path: "/api/demo/run", HTTPMethod: "POST", Access: access,
-		InterfaceName: "example.Demo", MethodName: "run", ParameterTypes: []string{"example.Request"}}
+	return route.Route{Path: "/api/demo/run", HTTPMethod: "POST", Access: access, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "example.Demo", MethodName: "run", ParameterTypes: []string{"example.Request"}}}, Behavior: route.DefaultBehavior()}
 }
 
-func newCanaryRoutes(t *testing.T, stable, next route.Route, canary *route.CanaryRule) (*route.Router, *routingConfigSource) {
+func newCanaryRoutes(t *testing.T, stable, next route.Route, canary *route.CanaryRule, rpcClient RPCInvoker) (*route.Router, *routingConfigSource) {
 	t.Helper()
-	stable.DubboVersion, next.DubboVersion = "1.0.0", "2.0.0"
-	stable.ParameterTypes, next.ParameterTypes = []string{"example.RequestV1"}, []string{"example.RequestV2"}
+	stable, next = route.CloneRoute(stable), route.CloneRoute(next)
+	stable.Backend.Dubbo.DubboVersion, next.Backend.Dubbo.DubboVersion = "1.0.0", "2.0.0"
+	stable.Backend.Dubbo.ParameterTypes, next.Backend.Dubbo.ParameterTypes = []string{"example.RequestV1"}, []string{"example.RequestV2"}
 	source := &routingConfigSource{values: map[string]string{
 		"catalog.json":                canaryJSON(t, route.Catalog{SchemaVersion: 2, DataIDs: []string{"demo-gateway-api-1.0.0.json", "demo-gateway-api-2.0.0.json"}}),
 		"traffic.json":                canaryJSON(t, demoTraffic(canary, "1.0.0")),
-		"demo-gateway-api-1.0.0.json": canaryJSON(t, route.Manifest{SchemaVersion: 2, ServiceName: "demo", ServiceVersion: "1.0.0", Routes: []route.Route{stable}}),
-		"demo-gateway-api-2.0.0.json": canaryJSON(t, route.Manifest{SchemaVersion: 2, ServiceName: "demo", ServiceVersion: "2.0.0", Routes: []route.Route{next}}),
+		"demo-gateway-api-1.0.0.json": canaryJSON(t, route.Manifest{SchemaVersion: 3, ServiceName: "demo", ServiceVersion: "1.0.0", Routes: []route.Route{stable}}),
+		"demo-gateway-api-2.0.0.json": canaryJSON(t, route.Manifest{SchemaVersion: 3, ServiceName: "demo", ServiceVersion: "2.0.0", Routes: []route.Route{next}}),
 	}, listeners: make(map[string]func())}
 	router := route.NewRouter()
+	registry := NewRegistry(false, nil, rpcClient, nil)
+	router.SetCompiler(registry.Compile)
 	synchronizer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +98,6 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 		{"duplicate-cookie", all, route.Public, route.Public, "sessionId=a; sessionId=b", "USER", false, false, 400, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			router, _ := newCanaryRoutes(t, demoRoute(tc.stable), demoRoute(tc.next), tc.rule)
 			reads, calls := 0, 0
 			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				reads++
@@ -110,14 +111,14 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 			}))
 			rpcClient := invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any) (any, error) {
 				calls++
-				if resolvedRoute.ServiceVersion != tc.version || resolvedRoute.Route.DubboVersion != tc.version {
+				if resolvedRoute.ServiceVersion != tc.version || resolvedRoute.Route.Backend.Dubbo.DubboVersion != tc.version {
 					t.Error("wrong version", resolvedRoute)
 				}
 				wantType := "example.RequestV1"
 				if tc.version == "2.0.0" {
 					wantType = "example.RequestV2"
 				}
-				if resolvedRoute.Route.ParameterTypes[0] != wantType || len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
+				if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != wantType || len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
 					t.Error("mixed request contract", resolvedRoute, args)
 				}
 				caller := auth.CallerFromContext(ctx)
@@ -130,8 +131,9 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 				}
 				return map[string]string{"version": resolvedRoute.ServiceVersion}, nil
 			})
+			router, _ := newCanaryRoutes(t, demoRoute(tc.stable), demoRoute(tc.next), tc.rule, rpcClient)
 			response := httptest.NewRecorder()
-			NewHandler(router, rpcClient, authenticator, nil, false).ServeHTTP(response, demoRequest(tc.cookie))
+			NewHandler(router, authenticator).ServeHTTP(response, demoRequest(tc.cookie))
 			if response.Code != tc.status || reads != tc.reads || (calls == 1) != (tc.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
 			}
@@ -150,16 +152,18 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 func TestCanaryMissingRouteAndUnknownPath(t *testing.T) {
 	stable, next := demoRoute(route.Public), demoRoute(route.Login)
 	next.Path = "/api/demo/new-only"
-	router, _ := newCanaryRoutes(t, stable, next, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100})
 	reads := 0
 	authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 		reads++
 		return &auth.Session{SessionID: "sid", UserID: 1, Role: "USER"}, nil
 	}))
-	h := NewHandler(router, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+	rpcClient := invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 		t.Fatal("missing route invoked RPC")
 		return nil, nil
-	}), authenticator, nil, false)
+	})
+	router, _ := newCanaryRoutes(t, stable, next, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100}, rpcClient)
+	h := NewHandler(router, authenticator)
+
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, demoRequest("sessionId=sid"))
 	if response.Code != 404 || reads != 1 || response.Body.Len() != 0 || !strings.Contains(response.Header().Get("Cache-Control"), "no-store") {
@@ -176,9 +180,10 @@ func TestCanaryMissingRouteAndUnknownPath(t *testing.T) {
 
 func TestCanaryIdentityFailureKeepsAlipayResponseFormat(t *testing.T) {
 	r := demoRoute(route.Public)
-	r.InterfaceName, r.MethodName = "com.github.chenzm77.payment.api.IPaymentService", "handleAlipayNotify"
-	router, _ := newCanaryRoutes(t, r, r, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100})
-	h := NewHandler(router, nil, auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) { return nil, errors.New("SECRET") })), nil, false)
+	r.Backend.Dubbo.InterfaceName, r.Backend.Dubbo.MethodName = "com.github.chenzm77.payment.api.IPaymentService", "handleAlipayNotify"
+	r.Behavior = alipayBehavior()
+	router, _ := newCanaryRoutes(t, r, r, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100}, nil)
+	h := NewHandler(router, auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) { return nil, errors.New("SECRET") })))
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, demoRequest("sessionId=sid"))
 	if response.Code != 503 || response.Body.String() != "failure" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
@@ -187,7 +192,6 @@ func TestCanaryIdentityFailureKeepsAlipayResponseFormat(t *testing.T) {
 }
 
 func TestTrafficUpdateDuringIdentityLookupKeepsPinnedRuleAndContract(t *testing.T) {
-	router, source := newCanaryRoutes(t, demoRoute(route.Public), demoRoute(route.Login), &route.CanaryRule{Version: "2.0.0", UserIDs: []string{"1"}})
 	started, release, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
@@ -199,9 +203,12 @@ func TestTrafficUpdateDuringIdentityLookupKeepsPinnedRuleAndContract(t *testing.
 		<-release
 		return &auth.Session{SessionID: "sid", UserID: 1, Role: "USER"}, nil
 	}))
-	h := NewHandler(router, invokeFunc(func(_ context.Context, resolvedRoute route.ResolvedRoute, _ []any) (any, error) {
+	rpcClient := invokeFunc(func(_ context.Context, resolvedRoute route.ResolvedRoute, _ []any) (any, error) {
 		return map[string]string{"version": resolvedRoute.ServiceVersion}, nil
-	}), authenticator, nil, false)
+	})
+	router, source := newCanaryRoutes(t, demoRoute(route.Public), demoRoute(route.Login), &route.CanaryRule{Version: "2.0.0", UserIDs: []string{"1"}}, rpcClient)
+	h := NewHandler(router, authenticator)
+
 	first := httptest.NewRecorder()
 	go func() { defer close(finished); h.ServeHTTP(first, demoRequest("sessionId=sid")) }()
 	select {

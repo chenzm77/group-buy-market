@@ -1,4 +1,4 @@
-// Package nacos 只封装配置中心的读取和订阅，不负责 Dubbo 注册发现。
+// Package nacos 封装配置中心的读取、订阅以及 HTTP 服务的实例发现。
 package nacos
 
 import (

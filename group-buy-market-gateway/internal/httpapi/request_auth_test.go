@@ -83,7 +83,7 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 				return map[string]any{"ok": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{resolvedRoute}, rpcClient, authenticator, nil, false).ServeHTTP(response, request)
+			newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, nil, rpcClient, nil)).ServeHTTP(response, request)
 			if response.Code != test.status || reads != test.reads || (calls == 1) != (test.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
 			}
@@ -109,7 +109,7 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 	} {
 		t.Run(test.method+test.cookies, func(t *testing.T) {
 			resolvedRoute := publicQuery()
-			resolvedRoute.Route.InterfaceName, resolvedRoute.Route.MethodName = authInterface, test.method
+			resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.MethodName = authInterface, test.method
 			request := httptest.NewRequest("POST", "/api/alias", nil)
 			request.Header.Set("Cookie", test.cookies)
 			request.Header.Set("x-gbm-refresh-token", "forged")
@@ -118,10 +118,16 @@ func TestSpecialCredentialPreprocessing(t *testing.T) {
 				return nil, nil
 			}))
 			caller, failure := (&requestAuth{request: request, authenticator: authenticator}).authorize(resolvedRoute.Route.Access)
-			behavior := specialBehaviors(false).forRoute(resolvedRoute)
-			if failure == nil && behavior.prepareCaller != nil {
-				failure = behavior.prepareCaller(request, &caller)
+			resolvedRoute.Route.Behavior = authBehavior(test.method)
+			behavior, err := NewRegistry(false, nil, nil, nil).compile(resolvedRoute.Route)
+			if err != nil {
+				t.Fatal(err)
 			}
+			c := &call{request: request, resolved: resolvedRoute, caller: caller}
+			if failure == nil {
+				failure = steps(behavior.access, c)
+			}
+			caller = c.caller
 			if test.status != 0 {
 				if failure == nil || failure.status != test.status {
 					t.Fatalf("failure=%+v", failure)
@@ -165,13 +171,14 @@ func TestConcurrentRequestsNeverShareIdentityAttachments(t *testing.T) {
 		userID, _ := strconv.ParseInt(id, 10, 64)
 		return &auth.Session{SessionID: id, UserID: userID, Role: "USER"}, nil
 	}))
-	handler := NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, args []any) (any, error) {
+	handler := newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, nil, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 		caller := auth.CallerFromContext(ctx)
 		if strconv.FormatInt(caller.UserID, 10) != args[0].(map[string]any)["expected"] {
 			t.Error("cross-request identity contamination")
 		}
 		return nil, nil
-	}), authenticator, nil, false)
+	}), nil))
+
 	var workers sync.WaitGroup
 	for i := 1; i <= 50; i++ {
 		workers.Go(func() {

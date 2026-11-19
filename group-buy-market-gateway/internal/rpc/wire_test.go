@@ -32,6 +32,17 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+func newWireHandler(t *testing.T, resolved route.ResolvedRoute, rpcClient *Client, authenticator *auth.Authenticator) http.Handler {
+	t.Helper()
+	registry := httpapi.NewRegistry(false, nil, rpcClient, nil)
+	plan, err := registry.Compile(resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Handler = plan
+	return httpapi.NewHandler(wireRoutes{resolved}, authenticator)
+}
+
 type wireRoutes struct{ resolvedRoute route.ResolvedRoute }
 
 type wireSessions struct{}
@@ -115,7 +126,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			client.WithGroup(key.Group), client.WithVersion(key.Version))
 	})
 	resolvedRoute := testResolvedRoute()
-	resolvedRoute.Route.DubboGroup, resolvedRoute.Route.DubboVersion = "test-group", "1.0"
+	resolvedRoute.Route.Backend.Dubbo.DubboGroup, resolvedRoute.Route.Backend.Dubbo.DubboVersion = "test-group", "1.0"
 	ctx := context.WithValue(parentContext, constant.AttachmentKey, map[string]any{"test-header": "from-context"})
 	value, err := c.Invoke(ctx, resolvedRoute, []any{map[string]any{"spuId": "9007199254740993"}})
 	if err != nil {
@@ -142,7 +153,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	select {
 	case fields := <-received:
 		// Dubbo body：协议版本、接口、版本、$invoke、参数描述，再是泛化调用三个参数和 attachments。
-		if fields[1] != resolvedRoute.Route.InterfaceName || fields[2] != "1.0" || fields[3] != "$invoke" || fields[5] != resolvedRoute.Route.MethodName {
+		if fields[1] != resolvedRoute.Route.Backend.Dubbo.InterfaceName || fields[2] != "1.0" || fields[3] != "$invoke" || fields[5] != resolvedRoute.Route.Backend.Dubbo.MethodName {
 			t.Fatalf("wrong invocation identity: %#v", fields)
 		}
 		if fields[4] != "Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/Object;" {
@@ -191,7 +202,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		t.Run(method+"-nested-JSON", func(t *testing.T) {
 			httpResolvedRoute := resolvedRoute
 			httpResolvedRoute.Route.Path, httpResolvedRoute.Route.HTTPMethod, httpResolvedRoute.Route.Access = "/api/test/save", method, route.Public
-			httpResolvedRoute.Route.MethodName = "save"
+			httpResolvedRoute.Route.Backend.Dubbo.MethodName = "save"
 			request := httptest.NewRequest(method, httpResolvedRoute.Route.Path, strings.NewReader(`{
 				"spuId":9007199254740993,"amount":1234567890.12345678901234567890,
 				"enabled":true,"remark":null,"empty":{},"ids":[1,9007199254740993],
@@ -199,7 +210,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
-			httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, nil, nil, false).ServeHTTP(response, request)
+			newWireHandler(t, httpResolvedRoute, c, nil).ServeHTTP(response, request)
 			if response.Code != 200 || response.Body.String() != `{"spuId":9007199254740993}` {
 				t.Fatalf("HTTP response = %d %s", response.Code, response.Body.String())
 			}
@@ -236,9 +247,9 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	t.Run("POST-zero-arguments", func(t *testing.T) {
 		httpResolvedRoute := resolvedRoute
 		httpResolvedRoute.Route.Path, httpResolvedRoute.Route.HTTPMethod, httpResolvedRoute.Route.Access = "/api/test/reset", "POST", route.Public
-		httpResolvedRoute.Route.MethodName, httpResolvedRoute.Route.ParameterTypes = "reset", nil
+		httpResolvedRoute.Route.Backend.Dubbo.MethodName, httpResolvedRoute.Route.Backend.Dubbo.ParameterTypes = "reset", nil
 		response := httptest.NewRecorder()
-		httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, nil, nil, false).ServeHTTP(response, httptest.NewRequest("POST", httpResolvedRoute.Route.Path, nil))
+		newWireHandler(t, httpResolvedRoute, c, nil).ServeHTTP(response, httptest.NewRequest("POST", httpResolvedRoute.Route.Path, nil))
 		if response.Code != 200 {
 			t.Fatalf("zero-arg HTTP response = %d %s", response.Code, response.Body.String())
 		}
@@ -262,7 +273,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		request.Header.Set("x-gbm-user-id", "forged")
 		request.Header.Set("x-gbm-role", "ADMIN")
 		response := httptest.NewRecorder()
-		httpapi.NewHandler(wireRoutes{httpResolvedRoute}, c, auth.New(wireSessions{}), nil, false).ServeHTTP(response, request)
+		newWireHandler(t, httpResolvedRoute, c, auth.New(wireSessions{})).ServeHTTP(response, request)
 		if response.Code != 200 {
 			t.Fatalf("HTTP response=%d %s", response.Code, response.Body.String())
 		}
@@ -282,15 +293,15 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	t.Run("coexisting-version-references", func(t *testing.T) {
 		for _, version := range []string{"1.0.0", "2.0.0", "1.0.0", "2.0.0"} {
 			selected := resolvedRoute
-			selected.ServiceVersion, selected.Route.DubboVersion = version, version
-			selected.Route.ParameterTypes = []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}
+			selected.ServiceVersion, selected.Route.Backend.Dubbo.DubboVersion = version, version
+			selected.Route.Backend.Dubbo.ParameterTypes = []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}
 			if _, err := c.Invoke(ctx, selected, []any{map[string]any{"spuId": "42"}}); err != nil {
 				t.Fatal(err)
 			}
 			select {
 			case fields := <-received:
 				types := reflect.ValueOf(fields[6])
-				if fields[2] != version || types.Len() != 1 || types.Index(0).Interface() != selected.Route.ParameterTypes[0] {
+				if fields[2] != version || types.Len() != 1 || types.Index(0).Interface() != selected.Route.Backend.Dubbo.ParameterTypes[0] {
 					t.Fatalf("version or DTO crossed references: version=%v types=%v", fields[2], fields[6])
 				}
 			case <-time.After(time.Second):

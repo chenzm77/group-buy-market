@@ -39,7 +39,7 @@ func TestNonGETMethodsBuildNestedDTOAndInvoke(t *testing.T) {
 				return map[string]any{"accepted": true}, nil
 			})
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{resolvedRoute}, rpcClient, nil, nil, false).ServeHTTP(response, jsonRequest(method, resolvedRoute.Route.Path, `{
+			newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, rpcClient, nil)).ServeHTTP(response, jsonRequest(method, resolvedRoute.Route.Path, `{
 				"spuId":9007199254740993,"enabled":true,"remark":null,
 				"amount":1234567890.12345678901234567890,
 				"min":-9223372036854775808,"max":9223372036854775807,
@@ -87,10 +87,11 @@ func TestBodyArgumentValidation(t *testing.T) {
 			// 不依赖 Content-Length 判断大小，流式/chunked 请求同样受限。
 			request.ContentLength = -1
 			response := httptest.NewRecorder()
-			NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
+			newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(context.Context, route.ResolvedRoute, []any) (any, error) {
 				t.Fatal("invalid payload reached RPC")
 				return nil, nil
-			}), nil, nil, false).ServeHTTP(response, request)
+			}), nil)).
+				ServeHTTP(response, request)
 			if response.Code != test.status {
 				t.Fatalf("response = %d %s", response.Code, response.Body.String())
 			}
@@ -101,16 +102,17 @@ func TestBodyArgumentValidation(t *testing.T) {
 func TestZeroArgumentAndEmptyDTOBodies(t *testing.T) {
 	for _, body := range []string{"", " \n ", "{}", " {} \n"} {
 		resolvedRoute := publicQuery()
-		resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.ParameterTypes = "POST", nil
+		resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Backend.Dubbo.ParameterTypes = "POST", nil
 		called := false
 		response := httptest.NewRecorder()
-		NewHandler(oneRoute{resolvedRoute}, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
+		newSingleRouteHandler(t, resolvedRoute, nil, NewRegistry(false, nil, invokeFunc(func(_ context.Context, _ route.ResolvedRoute, args []any) (any, error) {
 			called = true
 			if len(args) != 0 {
 				t.Fatalf("zero-arg method received %#v", args)
 			}
 			return nil, nil
-		}), nil, nil, false).ServeHTTP(response, jsonRequest("POST", resolvedRoute.Route.Path, body))
+		}), nil)).
+			ServeHTTP(response, jsonRequest("POST", resolvedRoute.Route.Path, body))
 		if !called || response.Code != 200 || response.Body.String() != "null" {
 			t.Fatalf("body=%q response=%d %s", body, response.Code, response.Body.String())
 		}
@@ -129,7 +131,7 @@ func TestZeroArgumentAndEmptyDTOBodies(t *testing.T) {
 
 func TestGETRejectsBody(t *testing.T) {
 	request := jsonRequest("GET", "/api/test?a=1", `{"a":2}`)
-	if _, err := requestArguments(request, publicQuery().Route.ParameterTypes); err == nil {
+	if _, err := requestArguments(request, publicQuery().Route.Backend.Dubbo.ParameterTypes); err == nil {
 		t.Fatal("GET accepted body")
 	}
 }

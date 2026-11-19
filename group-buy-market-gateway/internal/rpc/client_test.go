@@ -19,8 +19,7 @@ import (
 
 func testResolvedRoute() route.ResolvedRoute {
 	return route.ResolvedRoute{ServiceName: "goods", Route: route.Route{
-		InterfaceName: "example.GoodsService", MethodName: "detail",
-		ParameterTypes: []string{"example.DetailRequest"},
+		Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "example.GoodsService", MethodName: "detail", ParameterTypes: []string{"example.DetailRequest"}}}, Behavior: route.DefaultBehavior(),
 	}}
 }
 
@@ -77,19 +76,19 @@ func TestReferenceIdentityAndFailedCreationRetry(t *testing.T) {
 		}
 	}
 	call() // 失败后重新创建。
-	resolvedRoute.Route.MethodName = "anotherMethod"
+	resolvedRoute.Route.Backend.Dubbo.MethodName = "anotherMethod"
 	resolvedRoute.Route.Path = "/api/another"
 	call() // 同一接口的另一方法不创建新引用。
 	if len(keys) != 2 {
 		t.Fatalf("same interface created %d references", len(keys))
 	}
-	resolvedRoute.Route.DubboGroup = "other"
+	resolvedRoute.Route.Backend.Dubbo.DubboGroup = "other"
 	call()
-	resolvedRoute.Route.DubboVersion = "2"
+	resolvedRoute.Route.Backend.Dubbo.DubboVersion = "2"
 	call()
 	resolvedRoute.ServiceName = "other-app"
 	call()
-	resolvedRoute.Route.InterfaceName = "example.OtherService"
+	resolvedRoute.Route.Backend.Dubbo.InterfaceName = "example.OtherService"
 	call()
 	if len(keys) != 6 {
 		t.Fatalf("distinct identities: %v", keys)
@@ -124,7 +123,7 @@ func TestInvokePreservesArgumentsAndCopiesAttachments(t *testing.T) {
 	failure := errors.New("provider error")
 	c := newClient(time.Second, func(referenceKey) (*generic.GenericService, error) {
 		return &generic.GenericService{Invoke: func(ctx context.Context, method string, types []string, args []hessian.Object) (any, error) {
-			if method != resolvedRoute.Route.MethodName || !reflect.DeepEqual(types, resolvedRoute.Route.ParameterTypes) || !reflect.DeepEqual(args[0], arguments[0]) {
+			if method != resolvedRoute.Route.Backend.Dubbo.MethodName || !reflect.DeepEqual(types, resolvedRoute.Route.Backend.Dubbo.ParameterTypes) || !reflect.DeepEqual(args[0], arguments[0]) {
 				t.Errorf("call = %s %v %v", method, types, args)
 			}
 			attachments := ctx.Value(constant.AttachmentKey).(map[string]any)

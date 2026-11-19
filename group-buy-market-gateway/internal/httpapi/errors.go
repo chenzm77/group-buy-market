@@ -59,7 +59,7 @@ func rpcFailure(ctx context.Context, resolvedRoute route.ResolvedRoute, err erro
 		if status == 0 {
 			// 缺字段、未知分类或把 SUCCESS 装进异常，均视为上游错误契约异常。
 			// 不猜测 code，不把 err.Error()、Java 类名或堆栈交给公网。
-			slog.WarnContext(ctx, "RPC 公共异常契约无效", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.MethodName)
+			slog.WarnContext(ctx, "RPC 公共异常契约无效", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.Backend.Dubbo.MethodName)
 			return fail(http.StatusBadGateway, "INVALID_RPC_ERROR", "服务错误响应格式不支持")
 		}
 		if status >= 500 {
@@ -71,10 +71,10 @@ func rpcFailure(ctx context.Context, resolvedRoute route.ResolvedRoute, err erro
 		return fail(status, appErr.Code, appErr.Info)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		slog.WarnContext(ctx, "网关 RPC 调用超时", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.MethodName)
+		slog.WarnContext(ctx, "网关 RPC 调用超时", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.Backend.Dubbo.MethodName)
 		return fail(http.StatusGatewayTimeout, "RPC_TIMEOUT", "服务响应超时")
 	}
-	slog.WarnContext(ctx, "网关 RPC 调用失败", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.MethodName, "error", err)
+	slog.WarnContext(ctx, "网关 RPC 调用失败", "path", resolvedRoute.Route.Path, "rpcMethod", resolvedRoute.Route.Backend.Dubbo.MethodName, "error", err)
 	return fail(http.StatusBadGateway, "RPC_FAILED", "服务调用失败")
 }
 
