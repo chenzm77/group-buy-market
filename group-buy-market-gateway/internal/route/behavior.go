@@ -10,9 +10,9 @@ type Behavior struct {
 	RequestAdapter  string      `json:"requestAdapter"`
 	ResponseAdapter string      `json:"responseAdapter"`
 	ErrorAdapter    string      `json:"errorAdapter"`
-	Access          []Component `json:"access"`
+	AfterAuthorize  []Component `json:"afterAuthorize"`
 	BeforeInvoke    []Component `json:"beforeInvoke"`
-	Response        []Component `json:"response"`
+	ResponsePlugins []Component `json:"response"`
 }
 
 type Component struct {
@@ -21,7 +21,14 @@ type Component struct {
 }
 
 func DefaultBehavior() Behavior {
-	return Behavior{RequestAdapter: "single-dto.v1", ResponseAdapter: "json.v1", ErrorAdapter: "json-error.v1", Access: []Component{}, BeforeInvoke: []Component{}, Response: []Component{}}
+	return Behavior{
+		RequestAdapter:  "single-dto.v1",
+		ResponseAdapter: "json.v1",
+		ErrorAdapter:    "json-error.v1",
+		AfterAuthorize:  []Component{},
+		BeforeInvoke:    []Component{},
+		ResponsePlugins: []Component{},
+	}
 }
 
 func CloneRoute(r Route) Route {
@@ -41,8 +48,8 @@ func CloneRoute(r Route) Route {
 		}
 		return out
 	}
-	r.Behavior.Access = clone(r.Behavior.Access)
+	r.Behavior.AfterAuthorize = clone(r.Behavior.AfterAuthorize)
 	r.Behavior.BeforeInvoke = clone(r.Behavior.BeforeInvoke)
-	r.Behavior.Response = clone(r.Behavior.Response)
+	r.Behavior.ResponsePlugins = clone(r.Behavior.ResponsePlugins)
 	return r
 }

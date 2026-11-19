@@ -18,20 +18,20 @@ public interface IAuthService {
     void sendVerifyCode(SendVerifyCodeRequestDTO request) throws AppException;
 
     @GatewayApi(path = "/api/auth/login", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
-            responseAdapter = "auth-cookies.v1",
+            responseAdapter = "issue-auth-cookies.v1",
             beforeInvoke = {@GatewayPlugin(name = "rate-limit.v1", config = "{\"name\":\"login\",\"subject\":\"phone\",\"algorithm\":\"sliding-window\",\"windowMs\":60000,\"limit\":5}")},
-            responsePlugins = {@GatewayPlugin(name = "response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
+            responsePlugins = {@GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
     AuthTokenIssueResultDTO login(PhoneCodeAuthRequestDTO request) throws AppException;
 
     @GatewayApi(path = "/api/auth/refresh", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
-            responseAdapter = "auth-cookies.v1",
-            accessPlugins = {@GatewayPlugin(name = "refresh-credential.v1", config = "{}")},
-            responsePlugins = {@GatewayPlugin(name = "response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
+            responseAdapter = "issue-auth-cookies.v1",
+            beforeInvoke = {@GatewayPlugin(name = "attach-cookie-credentials.v1", config = "{\"required\":[\"refreshToken\"]}")},
+            responsePlugins = {@GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
     AuthTokenIssueResultDTO refresh() throws AppException;
 
     @GatewayApi(path = "/api/auth/logout", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
-            responseAdapter = "logout-cookies.v1",
-            accessPlugins = {@GatewayPlugin(name = "logout-credentials.v1", config = "{}")},
-            responsePlugins = {@GatewayPlugin(name = "response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
+            responseAdapter = "clear-auth-cookies.v1",
+            beforeInvoke = {@GatewayPlugin(name = "attach-cookie-credentials.v1", config = "{\"optional\":[\"refreshToken\",\"sessionId\"]}")},
+            responsePlugins = {@GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
     void logout() throws AppException;
 }

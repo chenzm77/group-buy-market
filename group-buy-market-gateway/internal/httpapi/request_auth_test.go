@@ -94,51 +94,45 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 	}
 }
 
-func TestSpecialCredentialPreprocessing(t *testing.T) {
+func TestCredentialsBeforeRPC(t *testing.T) {
 	for _, test := range []struct {
-		method, cookies          string
+		method, cookies, body    string
 		status                   int
 		wantSession, wantRefresh string
 	}{
-		{"login", "sessionId=old; refreshToken=rt", 0, "", ""},
-		{"refresh", "sessionId=expired; refreshToken=rt", 0, "", "rt"},
-		{"refresh", "sessionId=expired", 401, "", ""},
-		{"refresh", "refreshToken=a; refreshToken=b", 400, "", ""},
-		{"logout", "sessionId=expired; refreshToken=rt", 0, "expired", "rt"},
-		{"logout", "", 0, "", ""},
+		{"login", "sessionId=old; refreshToken=rt", `{"phone":"13800000000"}`, 200, "", ""},
+		{"refresh", "sessionId=expired; refreshToken=rt", "", 200, "", "rt"},
+		{"refresh", "sessionId=expired", "", 401, "", ""},
+		{"refresh", "", "broken json", 400, "", ""},
+		{"refresh", "refreshToken=a; refreshToken=b", "", 400, "", ""},
+		{"logout", "sessionId=expired; refreshToken=rt", "", 200, "expired", "rt"},
+		{"logout", "", "", 200, "", ""},
 	} {
-		t.Run(test.method+test.cookies, func(t *testing.T) {
-			resolvedRoute := publicQuery()
-			resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.MethodName = authInterface, test.method
-			request := httptest.NewRequest("POST", "/api/alias", nil)
-			request.Header.Set("Cookie", test.cookies)
-			request.Header.Set("x-gbm-refresh-token", "forged")
+		t.Run(test.method+test.cookies+test.body, func(t *testing.T) {
+			rt := authResponseRoute(test.method)
+			r := jsonRequest("POST", rt.Route.Path, test.body)
+			r.Header.Set("Cookie", test.cookies)
+			r.Header.Set("x-gbm-refresh-token", "forged")
 			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				t.Fatal("PUBLIC auth routes must not require a valid Session")
 				return nil, nil
 			}))
-			caller, failure := (&requestAuth{request: request, authenticator: authenticator}).authorize(resolvedRoute.Route.Access)
-			resolvedRoute.Route.Behavior = authBehavior(test.method)
-			behavior, err := NewRegistry(false, nil, nil, nil).compile(resolvedRoute.Route)
-			if err != nil {
-				t.Fatal(err)
-			}
-			c := &call{request: request, resolved: resolvedRoute, caller: caller}
-			if failure == nil {
-				failure = steps(behavior.access, c)
-			}
-			caller = c.caller
-			if test.status != 0 {
-				if failure == nil || failure.status != test.status {
-					t.Fatalf("failure=%+v", failure)
+			calls := 0
+			rpc := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+				calls++
+				caller := auth.CallerFromContext(ctx)
+				if caller.SessionID != test.wantSession || caller.RefreshToken != test.wantRefresh || caller.UserID != 0 {
+					t.Fatalf("unexpected caller: %+v", caller)
 				}
-				return
-			}
-			if failure != nil {
-				t.Fatalf("failure=%+v", failure)
-			}
-			if caller.SessionID != test.wantSession || caller.RefreshToken != test.wantRefresh || caller.UserID != 0 {
-				t.Fatalf("caller=%+v", caller)
+				if test.method == "logout" {
+					return nil, nil
+				}
+				return authTokenResult(), nil
+			})
+			out := httptest.NewRecorder()
+			newSingleRouteHandler(t, rt, authenticator, NewRegistry(false, allowTestLogin(), rpc, nil)).ServeHTTP(out, r)
+			if out.Code != test.status || (out.Code == http.StatusOK && calls != 1) || (out.Code != http.StatusOK && calls != 0) {
+				t.Fatalf("status=%d calls=%d", out.Code, calls)
 			}
 		})
 	}
@@ -161,6 +155,42 @@ func TestIdentityCookieAmbiguityAndMissingStore(t *testing.T) {
 		if failure == nil || failure.status != test.status {
 			t.Fatalf("failure=%+v", failure)
 		}
+	}
+}
+
+func TestAttachCookieCredentialsOnAnotherDubboRoute(t *testing.T) {
+	resolved := publicQuery()
+	resolved.Route.Behavior.BeforeInvoke = []route.Component{
+		component("attach-cookie-credentials.v1", `{"required":["sessionId"],"optional":["refreshToken"]}`),
+	}
+	for _, tc := range []struct {
+		cookies string
+		status  int
+		code    string
+		refresh string
+	}{
+		{"sessionId=s", 200, "", ""},
+		{"sessionId=s; refreshToken=r", 200, "", "r"},
+		{"refreshToken=r", 401, "SESSION_ID_REQUIRED", ""},
+		{"sessionId=s; refreshToken=r; refreshToken=s", 400, "INVALID_CREDENTIAL", ""},
+	} {
+		t.Run(tc.cookies, func(t *testing.T) {
+			calls := 0
+			invoke := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+				calls++
+				if caller := auth.CallerFromContext(ctx); caller != (auth.Caller{SessionID: "s", RefreshToken: tc.refresh}) {
+					t.Fatalf("unexpected caller: %+v", caller)
+				}
+				return nil, nil
+			})
+			r := httptest.NewRequest("GET", resolved.Route.Path, nil)
+			r.Header.Set("Cookie", tc.cookies)
+			out := httptest.NewRecorder()
+			newSingleRouteHandler(t, resolved, nil, NewRegistry(false, nil, invoke, nil)).ServeHTTP(out, r)
+			if out.Code != tc.status || !strings.Contains(out.Body.String(), tc.code) || (calls == 1) != (tc.status == 200) {
+				t.Fatalf("status=%d body=%s calls=%d", out.Code, out.Body.String(), calls)
+			}
+		})
 	}
 }
 

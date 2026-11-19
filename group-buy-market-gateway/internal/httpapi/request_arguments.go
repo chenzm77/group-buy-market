@@ -16,9 +16,8 @@ const maxRequestBodyBytes = 1 << 20 // 1 MiB
 
 var errJSONContentType = &contentTypeError{message: "请求体必须使用 application/json"}
 
-// requestArguments 是普通接口的参数解析：GET 平铺查询参数，其他方法 JSON 对象。
-// 特殊解析由 behavior.go 装配，本函数不再判断具体业务接口。
-func requestArguments(request *http.Request, parameterTypes []string) ([]any, error) {
+// singleDTORequestAdapter 是普通接口的参数解析：GET 平铺查询参数，其他方法 JSON 对象。
+func singleDTORequestAdapter(request *http.Request, parameterTypes []string) ([]any, error) {
 	if request.Method == http.MethodGet {
 		if request.ContentLength != 0 || len(request.TransferEncoding) != 0 {
 			return nil, fmt.Errorf("GET 参数只能放在 URL 中")

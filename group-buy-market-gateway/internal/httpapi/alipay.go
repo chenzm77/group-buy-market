@@ -12,9 +12,9 @@ import (
 
 var errAlipayContentType = &contentTypeError{message: "支付通知请求体必须使用 application/x-www-form-urlencoded"}
 
-// alipayNotifyArguments 只负责 HTTP 表单 -> AlipayNotifyCommandDTO 的 Map 形状。
+// alipayFormRequestAdapter 只负责 HTTP 表单 -> AlipayNotifyCommandDTO 的 Map 形状。
 // 网关不判断支付成功、不验签；完整参数交给 Payment 的支付宝 SDK 和业务逻辑处理。
-func alipayNotifyArguments(request *http.Request, parameterTypes []string) ([]any, error) {
+func alipayFormRequestAdapter(request *http.Request, parameterTypes []string) ([]any, error) {
 	if request.Method != http.MethodPost {
 		return nil, fmt.Errorf("支付通知只支持 POST")
 	}
@@ -59,7 +59,7 @@ func alipayNotifyArguments(request *http.Request, parameterTypes []string) ([]an
 }
 
 // 支付通知只接受后端明确返回的 success；未知值不能被包装成确认成功。
-func alipaySuccessResponse(value any) (response, error) {
+func alipayTextResponseAdapter(value any) (response, error) {
 	result, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil || result != "success" {
 		return response{}, errors.New("支付通知没有返回约定的成功确认")
@@ -67,7 +67,7 @@ func alipaySuccessResponse(value any) (response, error) {
 	return alipayReply(http.StatusOK, "success"), nil
 }
 
-func alipayFailureResponse(failure *requestFailure) response {
+func alipayErrorAdapter(failure *requestFailure) response {
 	return alipayReply(failure.status, "failure")
 }
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "serviceName": "demo-http",
+  "serviceVersion": "2.0.0",
+  "routes": [
+    {
+      "path": "/api/demo/stream",
+      "httpMethod": "GET",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "http",
+        "http": {
+          "path": "/events",
+          "mode": "stream",
+          "timeoutMs": 5000
+        }
+      },
+      "behavior": {
+        "requestAdapter": "http-forward.v1",
+        "responseAdapter": "http-forward.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [],
+        "response": []
+      }
+    }
+  ]
+}

@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -55,7 +54,7 @@ func (p *HTTPProxy) Close() {
 	p.transport.CloseIdleConnections()
 }
 
-func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b routeBehavior) {
+func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b compiledBehavior) {
 	r, backend := c.request, c.resolved.Route.Backend.HTTP
 	reject := func(f *requestFailure) {
 		if result := b.reject(r.Context(), f); result != nil {
@@ -138,7 +137,7 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b routeBehavior) {
 			if backend.Mode == "stream" || backend.Mode == "websocket" && resp.StatusCode == http.StatusSwitchingProtocols {
 				timer.Stop()
 			}
-			b.headers(resp.Header)
+			b.applyResponsePlugins(resp.Header)
 			// 选版依赖 Cookie 时不能被后端响应的缓存头覆盖。
 			if strings.Contains(w.Header().Get("Cache-Control"), "private") {
 				resp.Header.Set("Cache-Control", "private, no-store")
@@ -165,32 +164,4 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b routeBehavior) {
 		proxy.FlushInterval = -1
 	}
 	proxy.ServeHTTP(w, r.WithContext(ctx))
-}
-
-func (r *Registry) compileHTTP(p *executionPlan) error {
-	rt := p.resolved.Route
-	if rt.Backend.HTTP == nil || rt.Backend.Dubbo != nil {
-		return fmt.Errorf("HTTP 配置缺失或混用协议")
-	}
-	if rt.Behavior.RequestAdapter != "http-forward.v1" || rt.Behavior.ResponseAdapter != "http-forward.v1" {
-		return fmt.Errorf("HTTP 后端必须使用 http-forward.v1")
-	}
-	if rt.Backend.HTTP.Mode == "websocket" && rt.HTTPMethod != http.MethodGet {
-		return fmt.Errorf("WebSocket 入口必须使用 GET")
-	}
-	proxy := r.proxy
-	if proxy == nil || proxy.resolver == nil {
-		return fmt.Errorf("HTTP 实例发现尚未配置")
-	}
-	if err := proxy.resolver.Prepare(p.resolved.ServiceName); err != nil {
-		return fmt.Errorf("订阅 HTTP 服务 %s: %w", p.resolved.ServiceName, err)
-	}
-	p.execute = func(w http.ResponseWriter, c *call) {
-		if failure := steps(p.behavior.beforeInvoke, c); failure != nil {
-			p.reject(w, c.request, failure)
-			return
-		}
-		proxy.serve(w, c, p.behavior)
-	}
-	return nil
 }

@@ -13,14 +13,22 @@ const catalogDataID = "group-buy-market-gateway-catalog.json"
 const trafficDataID = "group-buy-market-gateway-traffic.json"
 
 const authJSON = `{
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "serviceName": "group-buy-market-auth",
   "serviceVersion": "1.0.0",
   "routes": [{
     "path": "/api/auth/login", "httpMethod": "POST", "access": "PUBLIC",
-    "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
-    "dubboGroup": "", "dubboVersion": "1.0.0", "methodName": "login",
-    "parameterTypes": ["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]
+    "backend": {"type": "dubbo", "dubbo": {
+      "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+      "dubboGroup": "", "dubboVersion": "1.0.0", "methodName": "login",
+      "parameterTypes": ["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]
+    }},
+    "behavior": {
+      "requestAdapter": "single-dto.v1", "responseAdapter": "issue-auth-cookies.v1", "errorAdapter": "json-error.v1",
+      "afterAuthorize": [],
+      "beforeInvoke": [{"name": "rate-limit.v1", "config": {"name":"login","subject":"phone","algorithm":"sliding-window","windowMs":60000,"limit":5}}],
+      "response": [{"name": "set-response-headers.v1", "config": {"set":{"Cache-Control":"no-store"}}}]
+    }
   }]
 }`
 
@@ -91,7 +99,8 @@ func TestAuthContractAndZeroParameterRoute(t *testing.T) {
 
 func TestInvalidManifestRejected(t *testing.T) {
 	for name, content := range map[string]string{
-		"schema":                   strings.Replace(authJSON, `"schemaVersion": 2`, `"schemaVersion": 1`, 1),
+		"schema":                   strings.Replace(authJSON, `"schemaVersion": 3`, `"schemaVersion": 1`, 1),
+		"schema 2 empty manifest":  `{"schemaVersion":2,"serviceName":"group-buy-market-auth","serviceVersion":"1.0.0","routes":[]}`,
 		"unknown permission":       strings.Replace(authJSON, "PUBLIC", "UNKNOWN", 1),
 		"missing permission":       strings.Replace(authJSON, `"access": "PUBLIC",`, "", 1),
 		"null permission":          strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": null`, 1),
@@ -105,7 +114,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 		"legacy revision":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "1.0.0", "releaseRevision": 1`, 1),
 		"wrong service":            strings.Replace(authJSON, `"serviceName": "group-buy-market-auth"`, `"serviceName": "group-buy-market-user"`, 1),
 		"trailing json":            authJSON + `{}`,
-		"unknown field":            strings.Replace(authJSON, `"schemaVersion": 2`, `"extra": true, "schemaVersion": 2`, 1),
+		"unknown field":            strings.Replace(authJSON, `"schemaVersion": 3`, `"extra": true, "schemaVersion": 3`, 1),
 		"wildcard path":            strings.Replace(authJSON, "/api/auth/login", "/api/auth/*", 1),
 		"TRACE":                    strings.Replace(authJSON, "POST", "TRACE", 1),
 	} {

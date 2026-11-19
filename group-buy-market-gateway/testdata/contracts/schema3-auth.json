@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 3,
+  "serviceName": "group-buy-market-auth",
+  "serviceVersion": "1.0.0",
+  "routes": [
+    {
+      "path": "/api/auth/login",
+      "httpMethod": "POST",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "dubbo",
+        "dubbo": {
+          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "dubboGroup": "resolved-group",
+          "dubboVersion": "1.0.0",
+          "methodName": "login",
+          "parameterTypes": [
+            "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"
+          ]
+        }
+      },
+      "behavior": {
+        "requestAdapter": "single-dto.v1",
+        "responseAdapter": "issue-auth-cookies.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [
+          {
+            "name": "rate-limit.v1",
+            "config": {
+              "name": "login",
+              "subject": "phone",
+              "algorithm": "sliding-window",
+              "windowMs": 60000,
+              "limit": 5
+            }
+          }
+        ],
+        "response": [
+          {
+            "name": "set-response-headers.v1",
+            "config": {
+              "set": {
+                "Cache-Control": "no-store"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "/api/auth/logout",
+      "httpMethod": "POST",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "dubbo",
+        "dubbo": {
+          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "dubboGroup": "resolved-group",
+          "dubboVersion": "1.0.0",
+          "methodName": "logout",
+          "parameterTypes": []
+        }
+      },
+      "behavior": {
+        "requestAdapter": "single-dto.v1",
+        "responseAdapter": "clear-auth-cookies.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [
+          {
+            "name": "attach-cookie-credentials.v1",
+            "config": {
+              "optional": [
+                "refreshToken",
+                "sessionId"
+              ]
+            }
+          }
+        ],
+        "response": [
+          {
+            "name": "set-response-headers.v1",
+            "config": {
+              "set": {
+                "Cache-Control": "no-store"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "/api/auth/refresh",
+      "httpMethod": "POST",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "dubbo",
+        "dubbo": {
+          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "dubboGroup": "resolved-group",
+          "dubboVersion": "1.0.0",
+          "methodName": "refresh",
+          "parameterTypes": []
+        }
+      },
+      "behavior": {
+        "requestAdapter": "single-dto.v1",
+        "responseAdapter": "issue-auth-cookies.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [
+          {
+            "name": "attach-cookie-credentials.v1",
+            "config": {
+              "required": [
+                "refreshToken"
+              ]
+            }
+          }
+        ],
+        "response": [
+          {
+            "name": "set-response-headers.v1",
+            "config": {
+              "set": {
+                "Cache-Control": "no-store"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "/api/auth/verify-code",
+      "httpMethod": "POST",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "dubbo",
+        "dubbo": {
+          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "dubboGroup": "resolved-group",
+          "dubboVersion": "1.0.0",
+          "methodName": "sendVerifyCode",
+          "parameterTypes": [
+            "com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO"
+          ]
+        }
+      },
+      "behavior": {
+        "requestAdapter": "single-dto.v1",
+        "responseAdapter": "json.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [
+          {
+            "name": "rate-limit.v1",
+            "config": {
+              "name": "sms",
+              "subject": "phone",
+              "algorithm": "cooldown",
+              "windowMs": 60000,
+              "limit": 1
+            }
+          }
+        ],
+        "response": []
+      }
+    }
+  ]
+}

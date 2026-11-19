@@ -17,18 +17,21 @@ func TestCompileRejectsUnknownAndIncompatibleComponents(t *testing.T) {
 		{"unknown-request", func(r *route.Route) { r.Behavior.RequestAdapter = "missing.v1" }},
 		{"unknown-response", func(r *route.Route) { r.Behavior.ResponseAdapter = "missing.v1" }},
 		{"unknown-error", func(r *route.Route) { r.Behavior.ErrorAdapter = "missing.v1" }},
-		{"unknown-component", func(r *route.Route) { r.Behavior.Access = []route.Component{component("missing.v1", `{}`)} }},
+		{"unknown-component", func(r *route.Route) { r.Behavior.BeforeInvoke = []route.Component{component("missing.v1", `{}`)} }},
+		{"invoke-plugin-in-after-authorize", func(r *route.Route) {
+			r.Behavior.AfterAuthorize = []route.Component{component("attach-cookie-credentials.v1", `{"required":["refreshToken"]}`)}
+		}},
 		{"bad-limit", func(r *route.Route) {
 			r.Behavior.BeforeInvoke = []route.Component{component("rate-limit.v1", `{"name":"x","subject":"phone","algorithm":"cooldown","windowMs":0,"limit":1}`)}
 		}},
-		{"wrong-stage", func(r *route.Route) {
-			r.Behavior.Access = []route.Component{component("rate-limit.v1", `{"name":"x","subject":"phone","algorithm":"cooldown","windowMs":100,"limit":1}`)}
+		{"user-limit-on-public-route", func(r *route.Route) {
+			r.Behavior.BeforeInvoke = []route.Component{component("rate-limit.v1", `{"name":"x","subject":"user","algorithm":"cooldown","windowMs":100,"limit":1}`)}
 		}},
 		{"unknown-option", func(r *route.Route) {
-			r.Behavior.Response = []route.Component{component("response-headers.v1", `{"set":{"X-Test":"ok"},"typo":true}`)}
+			r.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"X-Test":"ok"},"typo":true}`)}
 		}},
 		{"hop-header", func(r *route.Route) {
-			r.Behavior.Response = []route.Component{component("response-headers.v1", `{"set":{"Content-Length":"100"}}`)}
+			r.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"Content-Length":"100"}}`)}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -55,6 +58,37 @@ func TestCompileRejectsUnknownAndIncompatibleComponents(t *testing.T) {
 	}
 }
 
+func TestPluginNamesBelongToOneStage(t *testing.T) {
+	registry := NewRegistry(false, nil, nil, nil)
+	for name := range registry.afterAuthorize {
+		if registry.beforeInvoke[name] != nil || registry.responsePlugins[name] != nil {
+			t.Errorf("afterAuthorize plugin %q belongs to multiple stages", name)
+		}
+	}
+	for name := range registry.beforeInvoke {
+		if registry.responsePlugins[name] != nil {
+			t.Errorf("beforeInvoke plugin %q belongs to multiple stages", name)
+		}
+	}
+}
+
+func TestAttachCookieCredentialsRejectsInvalidDeclarations(t *testing.T) {
+	registry := NewRegistry(false, nil, nil, nil)
+	for _, config := range []string{
+		`{}`,
+		`{"required":["role"]}`,
+		`{"optional":["sessionId","sessionId"]}`,
+		`{"required":["refreshToken"],"optional":["refreshToken"]}`,
+		`{"required":"sessionId"}`,
+	} {
+		resolved := publicQuery()
+		resolved.Route.Behavior.BeforeInvoke = []route.Component{component("attach-cookie-credentials.v1", config)}
+		if _, err := registry.Compile(resolved); err == nil {
+			t.Errorf("accepted cookie credential config %s", config)
+		}
+	}
+}
+
 func TestAdaptersFollowDeclarationsRatherThanBusinessNames(t *testing.T) {
 	rt := alipayNotifyRoute()
 	rt.Route.Backend.Dubbo.InterfaceName = "example.AnotherCallback"
@@ -73,7 +107,7 @@ func TestAdaptersFollowDeclarationsRatherThanBusinessNames(t *testing.T) {
 func TestOrderedComponentsApplyToFailureWithoutRPC(t *testing.T) {
 	rt := publicQuery()
 	rt.Route.Access = route.Login
-	rt.Route.Behavior.Response = []route.Component{component("response-headers.v1", `{"set":{"X-Order":"first"}}`), component("response-headers.v1", `{"set":{"X-Order":"second"}}`)}
+	rt.Route.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"X-Order":"first"}}`), component("set-response-headers.v1", `{"set":{"X-Order":"second"}}`)}
 	h := newSingleRouteHandler(t, rt, nil, NewRegistry(false, nil, nil, nil))
 	out := httptest.NewRecorder()
 	h.ServeHTTP(out, httptest.NewRequest(http.MethodGet, rt.Route.Path, nil))

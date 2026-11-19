@@ -134,7 +134,7 @@ func TestHTTPFailuresAreSafeAndNeverSuccess(t *testing.T) {
 func TestJSONNormalizationRejectsCyclesWithoutPreparingResponse(t *testing.T) {
 	cyclic := map[string]any{}
 	cyclic["self"] = cyclic
-	result, err := jsonResponse(cyclic)
+	result, err := jsonResponseAdapter(cyclic)
 	if err == nil {
 		t.Fatal("accepted cycle")
 	}

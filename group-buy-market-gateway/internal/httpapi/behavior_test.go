@@ -24,14 +24,15 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 		steps  []string
 	}{
 		{"identity", 401, nil},
-		{"credentials", 400, []string{"identity", "prepare"}},
-		{"arguments", 400, []string{"identity", "prepare", "arguments"}},
-		{"media-type", 415, []string{"identity", "prepare", "arguments"}},
-		{"limited", 429, []string{"identity", "prepare", "arguments", "limit"}},
-		{"limit-unavailable", 503, []string{"identity", "prepare", "arguments", "limit"}},
-		{"rpc", 502, []string{"identity", "prepare", "arguments", "limit", "rpc"}},
-		{"response", 502, []string{"identity", "prepare", "arguments", "limit", "rpc", "success"}},
-		{"ok", 200, []string{"identity", "prepare", "arguments", "limit", "rpc", "success"}},
+		{"after-authorize", 403, []string{"identity", "afterAuthorize"}},
+		{"credentials", 400, []string{"identity", "afterAuthorize", "arguments", "prepare"}},
+		{"arguments", 400, []string{"identity", "afterAuthorize", "arguments"}},
+		{"media-type", 415, []string{"identity", "afterAuthorize", "arguments"}},
+		{"limited", 429, []string{"identity", "afterAuthorize", "arguments", "prepare", "limit"}},
+		{"limit-unavailable", 503, []string{"identity", "afterAuthorize", "arguments", "prepare", "limit"}},
+		{"rpc", 502, []string{"identity", "afterAuthorize", "arguments", "prepare", "limit", "rpc"}},
+		{"response", 502, []string{"identity", "afterAuthorize", "arguments", "prepare", "limit", "rpc", "success"}},
+		{"ok", 200, []string{"identity", "afterAuthorize", "arguments", "prepare", "limit", "rpc", "success"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var steps []string
@@ -68,8 +69,30 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 			})
 			registry := NewRegistry(false, limiter, rpcClient, nil)
 
-			resolvedRoute.Route.Behavior = route.Behavior{RequestAdapter: "test-request.v1", ResponseAdapter: "test-response.v1", ErrorAdapter: "test-error.v1", Access: []route.Component{component("test-prepare.v1", `{}`)}, BeforeInvoke: []route.Component{component("rate-limit.v1", `{"name":"new-callback","subject":"user","algorithm":"cooldown","windowMs":60000,"limit":1}`)}, Response: []route.Component{component("response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)}}
-			registry.access["test-prepare.v1"] = func(json.RawMessage, route.Route) (requestStep, error) {
+			resolvedRoute.Route.Behavior = route.Behavior{
+				RequestAdapter:  "test-request.v1",
+				ResponseAdapter: "test-response.v1",
+				ErrorAdapter:    "test-error.v1",
+				AfterAuthorize:  []route.Component{component("test-after-authorize.v1", `{}`)},
+				BeforeInvoke: []route.Component{
+					component("test-prepare.v1", `{}`),
+					component("rate-limit.v1", `{"name":"new-callback","subject":"user","algorithm":"cooldown","windowMs":60000,"limit":1}`),
+				},
+				ResponsePlugins: []route.Component{component("set-response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)},
+			}
+			registry.afterAuthorize["test-after-authorize.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
+				return func(c *call) *requestFailure {
+					steps = append(steps, "afterAuthorize")
+					if c.caller.UserID != 99 || c.arguments != nil {
+						t.Fatal("afterAuthorize must see the authorized caller before argument parsing")
+					}
+					if test.name == "after-authorize" {
+						return fail(http.StatusForbidden, "DENIED", "拒绝请求")
+					}
+					return nil
+				}, nil
+			}
+			registry.beforeInvoke["test-prepare.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
 				return func(*call) *requestFailure {
 					steps = append(steps, "prepare")
 					if test.name == "credentials" {
@@ -78,26 +101,26 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 					return nil
 				}, nil
 			}
-			registry.requests["test-request.v1"] = func(request *http.Request, types []string) ([]any, error) {
+			registry.requestAdapters["test-request.v1"] = func(request *http.Request, types []string) ([]any, error) {
 				steps = append(steps, "arguments")
 				if test.name == "media-type" {
 					return nil, &contentTypeError{message: "需要 application/xml"}
 				}
-				return requestArguments(request, types)
+				return singleDTORequestAdapter(request, types)
 			}
-			registry.responses["test-response.v1"] = func(any) (response, error) {
+			registry.responseAdapters["test-response.v1"] = func(any) (response, error) {
 				steps = append(steps, "success")
 				if test.name == "response" {
 					return response{headers: http.Header{"Set-Cookie": {"must-not-leak=1"}}}, errors.New("invalid result")
 				}
 				return response{status: 200, body: []byte("accepted")}, nil
 			}
-			registry.errors["test-error.v1"] = func(failure *requestFailure) response {
+			registry.errorAdapters["test-error.v1"] = func(failure *requestFailure) response {
 				return response{status: failure.status, headers: http.Header{"Content-Type": {"text/plain"}}, body: []byte("rejected")}
 			}
 
 			body := `{}`
-			if test.name == "arguments" {
+			if test.name == "arguments" || test.name == "after-authorize" {
 				body = `broken json`
 			}
 			request := jsonRequest("POST", resolvedRoute.Route.Path, body)

@@ -15,7 +15,8 @@ public @interface GatewayApi {
     String requestAdapter() default "single-dto.v1";
     String responseAdapter() default "json.v1";
     String errorAdapter() default "json-error.v1";
-    GatewayPlugin[] accessPlugins() default {};
+    /** 仅用于必须在通用鉴权通过后、请求参数解析前执行的插件。 */
+    GatewayPlugin[] afterAuthorize() default {};
     GatewayPlugin[] beforeInvoke() default {};
     GatewayPlugin[] responsePlugins() default {};
 }

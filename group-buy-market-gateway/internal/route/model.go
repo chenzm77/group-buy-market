@@ -120,20 +120,17 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 	if _, err := decodeObject([]byte(content), &raw, "schemaVersion", "serviceName", "serviceVersion", "routes"); err != nil {
 		return Manifest{}, err
 	}
-	if (raw.SchemaVersion != 2 && raw.SchemaVersion != 3) || !validServiceVersion(raw.ServiceName, raw.ServiceVersion) || dataID != manifestDataID(raw.ServiceName, raw.ServiceVersion) {
-		return Manifest{}, fmt.Errorf("清单的格式版本、服务名、DataId 或服务版本不合法: %s", dataID)
+	if raw.SchemaVersion != 3 {
+		return Manifest{}, fmt.Errorf("不支持的服务清单 schemaVersion: %d", raw.SchemaVersion)
 	}
-	manifest := Manifest{SchemaVersion: 3, ServiceName: raw.ServiceName, ServiceVersion: raw.ServiceVersion, Routes: make([]Route, 0, len(raw.Routes))}
+	if !validServiceVersion(raw.ServiceName, raw.ServiceVersion) || dataID != manifestDataID(raw.ServiceName, raw.ServiceVersion) {
+		return Manifest{}, fmt.Errorf("清单的服务名、DataId 或服务版本不合法: %s", dataID)
+	}
+	manifest := Manifest{SchemaVersion: raw.SchemaVersion, ServiceName: raw.ServiceName, ServiceVersion: raw.ServiceVersion, Routes: make([]Route, 0, len(raw.Routes))}
 	seen := make(map[Key]bool)
 	for index, data := range raw.Routes {
 		var r Route
-		var err error
-		if raw.SchemaVersion == 2 {
-			r, err = decodeLegacyRoute(data)
-		} else {
-			_, err = decodeObject(data, &r, "path", "httpMethod", "access", "backend", "behavior")
-		}
-		if err != nil {
+		if _, err := decodeObject(data, &r, "path", "httpMethod", "access", "backend", "behavior"); err != nil {
 			return Manifest{}, fmt.Errorf("第 %d 条路由: %w", index+1, err)
 		}
 		if err := r.validate(); err != nil {

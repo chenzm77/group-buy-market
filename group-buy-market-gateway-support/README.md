@@ -11,10 +11,8 @@
 
 同版本同内容幂等，不同内容拒绝；不同版本分别保存。实例退出不删除配置。发布失败记录日志、不阻止业务服务启动；下一次启动可补登记已发布的契约。
 
-十二个服务的 Java 发布端使用 schema 3，Go 网关兼容读取 schema 2/3；网关支持多版本加载和显式默认版本选择及指定用户/稳定比例灰度。流量配置由网关使用者维护，发布器不修改默认版本或灰度规则。
+Java 服务与 Go 网关共用 schema 3 服务清单。网关支持多版本加载和显式默认版本选择及指定用户/稳定比例灰度。流量配置由网关使用者维护，发布器不修改默认版本或灰度规则。
 
 配置示例、创建并发语义和分阶段切换步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md)。
 
-`@GatewayApi` 可声明三个适配器及 access/beforeInvoke/response 组件。HTTP 路由通过 `GatewayRouteContributor` Bean 加入同一启动发布；HTTP Server 与实例注册由服务自己负责。完整组件表、共享样例与迁移说明见 [审查说明](../group-buy-market-gateway/REVIEW.md)。
-
-已有 schema 2 契约不可原地覆盖为 schema 3，发布服务时使用新的 `SERVICE_VERSION` 并检查内部调用方的目标版本。
+`@GatewayApi` 可声明三个适配器及 afterAuthorize/beforeInvoke/response 组件。HTTP 路由通过 `GatewayRouteContributor` Bean 加入同一启动发布；HTTP Server 与实例注册由服务自己负责。完整组件表、共享样例与发布说明见 [审查说明](../group-buy-market-gateway/REVIEW.md)。

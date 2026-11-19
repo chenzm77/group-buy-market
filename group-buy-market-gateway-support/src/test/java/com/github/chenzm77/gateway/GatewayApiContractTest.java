@@ -1,6 +1,10 @@
 package com.github.chenzm77.gateway;
 
+import com.github.chenzm77.common.gateway.GatewayAccess;
+import com.github.chenzm77.common.gateway.GatewayApi;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
+import com.github.chenzm77.common.gateway.GatewayHttpMethod;
+import com.github.chenzm77.common.gateway.GatewayPlugin;
 import com.github.chenzm77.common.gateway.GatewayRoute;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.ServiceConfig;
@@ -44,6 +48,7 @@ class GatewayApiContractTest {
         assertEquals(expected.stream().sorted().toList(), actual);
         assertEquals(manifest, NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest)));
         for (GatewayRoute route : manifest.getRoutes()) {
+            assertTrue(route.getBehavior().afterAuthorize().isEmpty(), route.routeKey());
             assertEquals(interfaceName, route.getBackend().dubbo().interfaceName());
             assertEquals("resolved-group", route.getBackend().dubbo().dubboGroup());
             assertEquals("1.0.0", route.getBackend().dubbo().dubboVersion());
@@ -54,6 +59,22 @@ class GatewayApiContractTest {
                 assertTrue(parameterClass.getSimpleName().endsWith("DTO"), parameterType);
             }
         }
+    }
+
+    interface EarlyCheckApi {
+        @GatewayApi(path = "/api/test/check", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN,
+                afterAuthorize = @GatewayPlugin(name = "test-after-authorize.v1"))
+        void check();
+    }
+
+    @Test
+    void publishesAfterAuthorizeInItsOwnStage() throws Exception {
+        GatewayApiManifest manifest = scan("test", EarlyCheckApi.class.getName());
+        var behavior = NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest))
+                .getRoutes().getFirst().getBehavior();
+        assertEquals(1, behavior.afterAuthorize().size());
+        assertEquals("test-after-authorize.v1", behavior.afterAuthorize().getFirst().name());
+        assertTrue(behavior.beforeInvoke().isEmpty());
     }
 
     @Test

@@ -34,15 +34,17 @@ func (b *HTTPBackend) UnmarshalJSON(data []byte) error {
 	*b = HTTPBackend(v)
 	return nil
 }
+
 func (b *Behavior) UnmarshalJSON(data []byte) error {
 	type wire Behavior
 	var v wire
-	if _, err := decodeObject(data, &v, "requestAdapter", "responseAdapter", "errorAdapter", "access", "beforeInvoke", "response"); err != nil {
+	if _, err := decodeObject(data, &v, "requestAdapter", "responseAdapter", "errorAdapter", "afterAuthorize", "beforeInvoke", "response"); err != nil {
 		return err
 	}
 	*b = Behavior(v)
 	return nil
 }
+
 func (b *Component) UnmarshalJSON(data []byte) error {
 	type wire Component
 	var v wire

@@ -8,13 +8,13 @@ import java.util.Objects;
 
 /** 组件列表有序；各阶段的整体顺序由网关保证。 */
 public record GatewayBehavior(String requestAdapter, String responseAdapter, String errorAdapter,
-                              List<Component> access, List<Component> beforeInvoke, List<Component> response) {
+                              List<Component> afterAuthorize, List<Component> beforeInvoke, List<Component> response) {
     public GatewayBehavior {
         for (String name : List.of(requestAdapter, responseAdapter, errorAdapter)) {
             if (name.isBlank() || !name.equals(name.strip()))
                 throw new IllegalArgumentException("适配器名称不能为空或含首尾空白");
         }
-        access = List.copyOf(access);
+        afterAuthorize = List.copyOf(afterAuthorize);
         beforeInvoke = List.copyOf(beforeInvoke);
         response = List.copyOf(response);
     }

@@ -1,6 +1,6 @@
 # Group Buy Market Gateway
 
-> 已接入 schema 3 的协议后端与声明式处理契约，兼容读取 schema 2：多版本共存、动态订阅、显式默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
+> 网关按 schema 3 服务清单加载每个版本声明的后端和插件，支持多版本共存、动态订阅、默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
 
 拼团电商系统的 Go 网关项目。当前支持 Dubbo 转换、普通 HTTP 代理、流式 HTTP/SSE 和 WebSocket。实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
 
@@ -66,7 +66,7 @@ group-buy-market-gateway/
 | `auth.SessionStore` | `auth.RedisSessionStore` | 读取登录 Session |
 | `ratelimit.Store` | `ratelimit.RedisStore` | 原子申请限流名额 |
 
-HTTP 处理器持有共享依赖和能力注册表；限流器由组件工厂捕获。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 call 中。
+Registry 将路由声明的适配器和插件绑定到执行计划，限流插件共用启动时创建的限流器。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 call 中。
 
 ```text
 Catalog → 各服务版本的 Manifest → 路径归属表 + 各版本独立路由表
@@ -93,7 +93,7 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 
 ## 身份与权限前处理
 
-主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → 专用凭证提取 → 参数转换 → 业务限流 → RPC → 准备响应 → 统一写回`。`httpapi/request_auth.go` 负责请求身份识别、结果复用与访问权限检查；`httpapi/auth.go` 提供 Auth 专用凭证提取；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
+主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → afterAuthorize（默认空） → 参数转换 → beforeInvoke（凭证提取、业务限流等） → RPC → 准备响应 → 统一写回`。`httpapi/request_auth.go` 负责请求身份识别、结果复用与访问权限检查；`httpapi/plugins.go` 按路由配置提取 Cookie 凭证；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
 
 | access | 身份处理 |
 | --- | --- |
@@ -108,7 +108,7 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 
 Session 已过期与基础设施故障分开：Redis 查询失败、JSON 损坏、身份字段缺失/不匹配均返回 **503**，包括 OPTIONAL_LOGIN，不悄悄变成匿名访问。同名凭证 Cookie 或超长凭证返回 **400**。不记录 Cookie、Session JSON 或刷新令牌。
 
-专用前处理与 access 独立，由 access / beforeInvoke 组件声明选择：
+路由在 `beforeInvoke` 中用 `attach-cookie-credentials.v1` 声明必需和可选的 Cookie 凭证。
 
 - login：没有额外身份前处理，手机号/验证码仍由 JSON 参数转换交给 Auth。
 - refresh：只提取 `refreshToken` Cookie 放入 `x-gbm-refresh-token`，不要求 Session 有效；凭证有效性由 Auth 校验。
@@ -170,7 +170,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 - `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
 - `bodyArguments` 处理普通 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，普通接口仍不支持表单或文件上传。
-- `alipayNotifyArguments` 仅用于 `IPaymentService.handleAlipayNotify`：POST 表单 `application/x-www-form-urlencoded` 转为 `[]any{map[string]any{"params": params}}`，对应 `AlipayNotifyCommandDTO.params`。只解码一次，完整保留字符串值、空值和未知字段；拒绝重复键、空键、保留的 `class` 类型提示、格式错误、URL 混参及超过 1 MiB 的请求体。验签和支付状态处理仍由 Payment 负责，不改 Java；成功/失败由专用纯文本响应处理。
+- `alipayFormRequestAdapter` 仅用于 `IPaymentService.handleAlipayNotify`：POST 表单 `application/x-www-form-urlencoded` 转为 `[]any{map[string]any{"params": params}}`，对应 `AlipayNotifyCommandDTO.params`。只解码一次，完整保留字符串值、空值和未知字段；拒绝重复键、空键、保留的 `class` 类型提示、格式错误、URL 混参及超过 1 MiB 的请求体。验签和支付状态处理仍由 Payment 负责，不改 Java；成功/失败由专用纯文本响应处理。
 - 使用标准库 `Decoder.UseNumber`，避免先把数字解成 float64。`normalizeArgument` 将整数转成 int64；小数、科学计数法和超出 int64 的数字转为原始数字文本，由 Java 按具体 DTO 字段类型转换（整数字段使用整数字面量，金额也可直接传十进制字符串）。因此 Long ID 和 BigDecimal 不经过网关的浮点中转；若后端字段是无具体类型的 `Object`/`Map<String,Object>`，小数会保持字符串，而不是自动推断业务类型。
 - 拒绝任意层次的 `class` 类型提示、超过 64 层的嵌套、多个连续 JSON 值/尾随垃圾内容；请求体最多 1 MiB。字段名称及层次需要与后端 DTO 对齐，网关不持有 DTO 字段元数据，不替后端做必填/业务校验。
 
@@ -192,7 +192,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 ### 特殊接口的后处理
 
-`httpapi/registry.go` 按路由声明装配成功/失败响应函数，Auth 的实现位于 `httpapi/auth.go`，支付宝的实现位于 `httpapi/alipay.go`。普通接口使用 `httpapi/response.go` 的 `jsonResponse`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
+`httpapi/registry.go` 按路由声明装配成功/失败响应函数，Auth 的实现位于 `httpapi/auth.go`，支付宝的实现位于 `httpapi/alipay.go`。普通接口使用 `httpapi/response.go` 的 `jsonResponseAdapter`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
 
 - login/refresh：校验 Auth 返回的 `user + credential`，JSON 只输出 `{user: ...}`（AuthUserDTO 的五个公开字段）；将 `sessionId`、`refreshTokenId` 分别写为 `sessionId`、`refreshToken` Cookie，Max-Age 使用 Auth 返回的两个 TTL。先完成全部校验和 JSON 编码再写 Header，结果缺字段/凭证非法时返回安全 502，不设置半套 Cookie。
 - logout：Auth 的 void RPC 成功后清除两个 Cookie，返回 `200 + null`；RPC 失败不清除 Cookie，保留重试撤销的机会。登录/刷新失败也不改写已有 Cookie。

@@ -16,41 +16,46 @@ type call struct {
 	arguments []any
 }
 
-type requestStep func(*call) *requestFailure
-type responseStep func(http.Header)
+type requestAdapter func(*http.Request, []string) ([]any, error)
+type responseAdapter func(any) (response, error)
+type errorAdapter func(*requestFailure) response
+type requestPlugin func(*call) *requestFailure
+type responsePlugin func(http.Header)
 
-// routeBehavior 是已编译的能力组合；阶段顺序由处理器固定。
-type routeBehavior struct {
-	parseArguments       func(*http.Request, []string) ([]any, error)
-	buildSuccessResponse func(any) (response, error)
-	buildFailureResponse func(*requestFailure) response
-	access               []requestStep
-	beforeInvoke         []requestStep
-	response             []responseStep
+// compiledBehavior 持有这条路由从 Registry 选出的函数。请求和成功响应适配器仅用于 Dubbo。
+type compiledBehavior struct {
+	requestAdapter  requestAdapter
+	responseAdapter responseAdapter
+	errorAdapter    errorAdapter
+	afterAuthorize  []requestPlugin
+	beforeInvoke    []requestPlugin
+	responsePlugins []responsePlugin
 }
 
-func (b routeBehavior) reject(ctx context.Context, failure *requestFailure) *response {
+func (b compiledBehavior) reject(ctx context.Context, failure *requestFailure) *response {
 	if failure == nil || ctx.Err() != nil {
 		return nil
 	}
-	result := b.buildFailureResponse(failure)
+	result := b.errorAdapter(failure)
 	if result.headers == nil {
 		result.headers = make(http.Header)
 	}
 	for name, values := range failure.headers {
 		result.headers[name] = append([]string(nil), values...)
 	}
-	b.headers(result.headers)
+	b.applyResponsePlugins(result.headers)
 	return &result
 }
-func (b routeBehavior) headers(headers http.Header) {
-	for _, step := range b.response {
-		step(headers)
+
+func (b compiledBehavior) applyResponsePlugins(headers http.Header) {
+	for _, plugin := range b.responsePlugins {
+		plugin(headers)
 	}
 }
-func steps(handlers []requestStep, c *call) *requestFailure {
-	for _, handle := range handlers {
-		if failure := handle(c); failure != nil {
+
+func runRequestPlugins(plugins []requestPlugin, c *call) *requestFailure {
+	for _, plugin := range plugins {
+		if failure := plugin(c); failure != nil {
 			return failure
 		}
 	}

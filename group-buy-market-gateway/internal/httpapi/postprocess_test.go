@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -197,8 +198,16 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	})
 	registry := NewRegistry(false, allowTestLogin(), rpcClient, nil)
 	routes := make(authFlowRoutes)
-	for _, operation := range []string{"login", "refresh", "logout"} {
-		resolved := authResponseRoute(operation)
+	raw, err := os.ReadFile("../../testdata/contracts/schema3-auth.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := route.ParseManifest("group-buy-market-auth-gateway-api-1.0.0.json", string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rt := range manifest.Routes {
+		resolved := route.ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: rt}
 		plan, err := registry.Compile(resolved)
 		if err != nil {
 			t.Fatal(err)

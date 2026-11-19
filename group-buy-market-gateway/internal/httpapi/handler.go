@@ -83,14 +83,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	}
 	if !found {
 		if selectionFailure != nil {
-			writeResponse(writer, jsonFailureResponse(selectionFailure))
+			writeResponse(writer, jsonErrorAdapter(selectionFailure))
 		}
 		return
 	}
 	plan, ok := resolved.Handler.(*executionPlan)
 	if !ok || plan == nil {
 		slog.ErrorContext(request.Context(), "路由缺少有效的执行计划", "path", path)
-		writeResponse(writer, jsonFailureResponse(fail(503, "ROUTE_UNAVAILABLE", "接口配置不可用")))
+		writeResponse(writer, jsonErrorAdapter(fail(503, "ROUTE_UNAVAILABLE", "接口配置不可用")))
 		return
 	}
 	if selectionFailure != nil {

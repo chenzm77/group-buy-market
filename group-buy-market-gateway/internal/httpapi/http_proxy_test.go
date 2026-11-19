@@ -61,7 +61,7 @@ func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
 	rt.Route.HTTPMethod = "POST"
 	rt.Route.Access = route.Login
 	rt.Route.Backend.HTTP.Path = "/objects/a%2Fb"
-	rt.Route.Behavior.Response = []route.Component{component("response-headers.v1", `{"set":{"X-Policy":"active"}}`)}
+	rt.Route.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"X-Policy":"active"}}`)}
 	h, _ := proxyGateway(t, rt, upstream.URL)
 	h.authenticator = auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 		return &auth.Session{SessionID: "sid", UserID: 42, Role: "USER"}, nil
@@ -247,7 +247,7 @@ func TestGrayVersionCanSelectDifferentProtocolAndCannotEnableCaching(t *testing.
 	next := httpRoute("request").Route
 	next.Path = old.Path
 	next.HTTPMethod = old.HTTPMethod
-	next.Behavior.Response = []route.Component{component("response-headers.v1", `{"set":{"Cache-Control":"public, max-age=3600"}}`)}
+	next.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"Cache-Control":"public, max-age=3600"}}`)}
 	source := &routingConfigSource{values: map[string]string{
 		"catalog.json":                canaryJSON(t, route.Catalog{SchemaVersion: 2, DataIDs: []string{"demo-gateway-api-1.0.0.json", "demo-gateway-api-2.0.0.json"}}),
 		"traffic.json":                canaryJSON(t, demoTraffic(&route.CanaryRule{Version: "2.0.0", UserIDs: []string{"1"}}, "1.0.0")),

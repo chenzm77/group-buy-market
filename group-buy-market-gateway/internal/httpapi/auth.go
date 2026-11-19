@@ -6,59 +6,32 @@ import (
 	"net/http"
 	"reflect"
 	"time"
-
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 )
 
-// 本文件集中 Auth 的特殊 HTTP 适配，是否使用它们由 behavior.go 决定。
-// 不改变用户是否登录的通用判断；原始凭证交给 Auth 校验或撤销。
-func prepareRefresh(request *http.Request, caller *auth.Caller) *requestFailure {
-	token, failure := credentialCookie(request, "refreshToken")
-	if failure != nil {
-		return failure
-	}
-	if token == "" {
-		return fail(401, "REFRESH_TOKEN_REQUIRED", "缺少刷新凭证")
-	}
-	caller.RefreshToken = token
-	return nil
-}
-
-func prepareLogout(request *http.Request, caller *auth.Caller) *requestFailure {
-	token, failure := credentialCookie(request, "refreshToken")
-	if failure != nil {
-		return failure
-	}
-	sessionID, failure := credentialCookie(request, "sessionId")
-	if failure != nil {
-		return failure
-	}
-	caller.RefreshToken = token
-	if sessionID != "" {
-		caller.SessionID = sessionID
-	}
-	return nil
+// 两个响应适配器共用部署环境的 Cookie 属性。
+type authCookieResponseAdapters struct {
+	secure bool
 }
 
 // 先验证 void 契约，再准备删除 Cookie；RPC 失败不会走到这里。
-func logoutResponse(value any, secure bool) (response, error) {
+func (a authCookieResponseAdapters) clearAuthCookies(value any) (response, error) {
 	value, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil || value != nil {
-		return response{}, errors.New("退出登录响应不符合 void 契约")
+		return response{}, errors.New("清除认证 Cookie 需要 void 响应")
 	}
-	result, err := jsonResponse(nil)
+	result, err := jsonResponseAdapter(nil)
 	if err != nil {
 		return response{}, err
 	}
 	for _, name := range []string{"sessionId", "refreshToken"} {
-		cookie := credentialResponseCookie(name, "", -1, secure)
+		cookie := credentialResponseCookie(name, "", -1, a.secure)
 		cookie.Expires = time.Unix(1, 0).UTC()
 		result.headers.Add("Set-Cookie", cookie.String())
 	}
 	return result, nil
 }
 
-func authTokensResponse(value any, secure bool) (response, error) {
+func (a authCookieResponseAdapters) issueAuthCookies(value any) (response, error) {
 	result, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil {
 		return response{}, err
@@ -89,11 +62,11 @@ func authTokensResponse(value any, secure bool) (response, error) {
 	if id, _ := publicUser["publicUserId"].(string); id == "" {
 		return response{}, errors.New("登录响应缺少用户标识")
 	}
-	session, err := issuedCredentialCookie("sessionId", credential["sessionId"], credential["sessionTtlSeconds"], secure)
+	session, err := issuedCredentialCookie("sessionId", credential["sessionId"], credential["sessionTtlSeconds"], a.secure)
 	if err != nil {
 		return response{}, err
 	}
-	refresh, err := issuedCredentialCookie("refreshToken", credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], secure)
+	refresh, err := issuedCredentialCookie("refreshToken", credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], a.secure)
 	if err != nil {
 		return response{}, err
 	}
@@ -130,8 +103,7 @@ func issuedCredentialCookie(name string, rawToken, rawTTL any, secure bool) (*ht
 }
 
 func credentialResponseCookie(name, token string, maxAge int, secure bool) *http.Cookie {
-	// 固定 host-only + Path=/，签发与删除始终相同；路由别名和 logout 也能取得凭证。
-	// refreshToken 虽随请求携带，但前处理只在 Auth refresh/logout 中向 RPC 透传。
+	// 签发与清除均使用 host-only 和根路径，确保浏览器操作同一份 Cookie。
 	return &http.Cookie{Name: name, Value: token, Path: "/", MaxAge: maxAge,
 		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}
 }

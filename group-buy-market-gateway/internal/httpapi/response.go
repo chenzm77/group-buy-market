@@ -32,8 +32,8 @@ func writeResponse(w http.ResponseWriter, result response) {
 	}
 }
 
-// jsonResponse 成功直接输出业务数据，不增加 Result 包装。
-func jsonResponse(value any) (response, error) {
+// jsonResponseAdapter 成功直接输出业务数据，不增加 Result 包装。
+func jsonResponseAdapter(value any) (response, error) {
 	value, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil {
 		return response{}, err
@@ -45,7 +45,7 @@ func jsonResponse(value any) (response, error) {
 	return response{status: http.StatusOK, headers: http.Header{"Content-Type": {"application/json; charset=utf-8"}}, body: data}, nil
 }
 
-func jsonFailureResponse(failure *requestFailure) response {
+func jsonErrorAdapter(failure *requestFailure) response {
 	data, _ := json.Marshal(struct {
 		Code string `json:"code"`
 		Info string `json:"info"`

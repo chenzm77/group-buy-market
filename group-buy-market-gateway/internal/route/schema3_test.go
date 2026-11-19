@@ -40,9 +40,9 @@ func TestSchema3RejectsAmbiguousNestedContracts(t *testing.T) {
 		{`"dubboGroup": "resolved-group",`, ``},
 		{`"parameterTypes": []`, `"parameterTypes": null`},
 		{`"requestAdapter": "single-dto.v1"`, `"RequestAdapter": "single-dto.v1"`},
-		{`"beforeInvoke": []`, `"beforeInvoke": null`},
-		{`"access": []`, `"access": null`},
-		{`"config": {}`, `"config": []`},
+		{`"behavior": {`, `"behavior": {"access": [],`},
+		{`"afterAuthorize": [],`, `"afterAuthorize": null,`},
+		{`"afterAuthorize": [],`, ``},
 		{`"type": "dubbo"`, `"type": "dubbo", "type": "http"`},
 	} {
 		changed := strings.Replace(string(raw), tc.old, tc.new, 1)
@@ -51,6 +51,23 @@ func TestSchema3RejectsAmbiguousNestedContracts(t *testing.T) {
 		}
 		if _, err = ParseManifest("group-buy-market-auth-gateway-api-1.0.0.json", changed); err == nil {
 			t.Fatalf("accepted %s", tc.new)
+		}
+	}
+}
+
+func TestComponentRequiresConfigObject(t *testing.T) {
+	var c Component
+	if err := json.Unmarshal([]byte(`{"name":"set-response-headers.v1","config":[]}`), &c); err == nil {
+		t.Fatal("accepted array as plugin config")
+	}
+}
+
+func TestSchema3RequiresBeforeInvokeList(t *testing.T) {
+	for _, field := range []string{"", `"beforeInvoke":null,`} {
+		raw := `{"requestAdapter":"single-dto.v1","responseAdapter":"json.v1","errorAdapter":"json-error.v1","afterAuthorize":[],` + field + `"response":[]}`
+		var behavior Behavior
+		if err := json.Unmarshal([]byte(raw), &behavior); err == nil {
+			t.Fatalf("accepted missing or null beforeInvoke: %s", raw)
 		}
 	}
 }
@@ -64,15 +81,5 @@ func TestHTTPContractRejectsInstanceCoordinates(t *testing.T) {
 		if _, err := ParseManifest("demo-http-gateway-api-2.0.0.json", changed); err == nil {
 			t.Fatalf("route accepted instance coordinates: %s", extra)
 		}
-	}
-}
-
-func TestLegacySchema2NormalizesToExplicitComponents(t *testing.T) {
-	r, err := decodeLegacyRoute([]byte(`{"path":"/api/auth/refresh","httpMethod":"POST","access":"PUBLIC","interfaceName":"com.github.chenzm77.auth.api.IAuthService","dubboGroup":"","dubboVersion":"1.0.0","methodName":"refresh","parameterTypes":[]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Backend.Type != "dubbo" || r.Behavior.ResponseAdapter != "auth-cookies.v1" || len(r.Behavior.Access) != 1 || r.Behavior.Access[0].Name != "refresh-credential.v1" {
-		t.Fatal(r)
 	}
 }

@@ -16,19 +16,19 @@ func authBehavior(method string) route.Behavior {
 	case "sendVerifyCode":
 		b.BeforeInvoke = []route.Component{component("rate-limit.v1", `{"name":"sms","subject":"phone","algorithm":"cooldown","windowMs":60000,"limit":1}`)}
 	case "login":
-		b.ResponseAdapter = "auth-cookies.v1"
+		b.ResponseAdapter = "issue-auth-cookies.v1"
 		b.BeforeInvoke = []route.Component{component("rate-limit.v1", `{"name":"login","subject":"phone","algorithm":"sliding-window","windowMs":60000,"limit":5}`)}
 	case "refresh":
-		b.ResponseAdapter = "auth-cookies.v1"
-		b.Access = []route.Component{component("refresh-credential.v1", `{}`)}
+		b.ResponseAdapter = "issue-auth-cookies.v1"
+		b.BeforeInvoke = []route.Component{component("attach-cookie-credentials.v1", `{"required":["refreshToken"]}`)}
 	case "logout":
-		b.ResponseAdapter = "logout-cookies.v1"
-		b.Access = []route.Component{component("logout-credentials.v1", `{}`)}
+		b.ResponseAdapter = "clear-auth-cookies.v1"
+		b.BeforeInvoke = []route.Component{component("attach-cookie-credentials.v1", `{"optional":["refreshToken","sessionId"]}`)}
 	case "createOrder":
 		b.BeforeInvoke = []route.Component{component("rate-limit.v1", `{"name":"order-create","subject":"user","algorithm":"sliding-window","windowMs":10000,"limit":3}`)}
 	}
 	if method == "login" || method == "refresh" || method == "logout" {
-		b.Response = []route.Component{component("response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)}
+		b.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)}
 	}
 	return b
 }

@@ -181,5 +181,5 @@ func routeArgumentsForTest(request *http.Request, resolvedRoute route.ResolvedRo
 	if err != nil {
 		return nil, err
 	}
-	return compiled.(*executionPlan).behavior.parseArguments(request, resolvedRoute.Route.Backend.Dubbo.ParameterTypes)
+	return compiled.(*executionPlan).behavior.requestAdapter(request, resolvedRoute.Route.Backend.Dubbo.ParameterTypes)
 }

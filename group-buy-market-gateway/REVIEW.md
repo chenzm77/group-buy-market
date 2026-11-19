@@ -6,10 +6,10 @@
 
 从 `internal/route/model.go`、`backend.go`、`behavior.go` 开始。对应的 Java 模型在 `group-buy-market-common/common.gateway`。
 
-- Manifest 升级到 **schema 3**；Catalog 仍是 schema 2，Traffic 仍是 schema 1。
+- Manifest 使用 **schema 3**，Catalog 使用 schema 2，Traffic 使用 schema 1。
 - Route 的公共信息是 `path / httpMethod / access`。
 - `backend` 是带类型标记的配置，只能选择 `dubbo` 或 `http` 中的一项。
-- `behavior` 指定请求适配器、成功响应适配器、失败响应适配器，以及三个阶段的有序组件列表。
+- `behavior` 指定请求适配器、成功响应适配器、失败响应适配器，以及 `afterAuthorize / beforeInvoke / response` 三个阶段的有序组件列表。
 - 每版服务仍发布独立完整契约。组件名和配置也属于这份不可变契约，修改后需要新 `serviceVersion`。
 
 `testdata/contracts/schema3-auth.json` 是真实 Auth 注解对应的完整样例，Java 和 Go 测试共同读取它；`schema3-http.json` 展示 HTTP + Nacos 发现。
@@ -31,15 +31,13 @@ Catalog + 各版 Manifest + Traffic
 
 注册表只存可复用实现，不存「login 方法绑定某组函数」这样的业务路由表。Auth、支付宝的适配实现仍在 `auth.go / alipay.go`；它们有业务语义，但由契约显式选用。**新增已支持能力的组合不需要网关发版；新增一种组件实现仍需要网关发版。**
 
-现有 schema 2 的方法名推断被限制在 `route/legacy.go`，仅用于读取旧契约；schema 3 不走它。
-
 ## 3. 请求主流程怎么划分
 
 阅读 `handler.go → execution_plan.go → dubbo.go / http_proxy.go`。
 
 ```text
 匹配目标服务 → 按需识别灰度身份 → 选择版本与执行方案 → 通用鉴权
-  → access 组件
+  → afterAuthorize 组件（当前为空）
   → 选定协议处理器
       Dubbo：请求适配 → beforeInvoke 组件 → RPC → 成功适配 → response 组件 → 写回
       HTTP：beforeInvoke 组件 → HTTP 代理 → response 组件 → 传输响应
@@ -49,34 +47,38 @@ Catalog + 各版 Manifest + Traffic
 | 位置 | 目的 | 可以访问的数据 |
 |---|---|---|
 | 通用鉴权 | 执行选定路由的 PUBLIC / OPTIONAL_LOGIN / LOGIN / ADMIN 要求 | HTTP 请求、可信 Session |
-| `access` | 调用前无需解析 Body 的检查或凭证补充 | 请求、已认证 Caller、路由 |
+| `afterAuthorize` | 仅用于必须早于协议处理的动作，当前无内置插件 | 请求、Caller、路由 |
 | `requestAdapter` | Dubbo 的 HTTP 参数转换 | 请求、契约中的参数类型 |
 | `beforeInvoke` | 参数准备完成后的调用前策略 | Caller、路由；Dubbo 还有 arguments |
 | `responseAdapter` | Dubbo 返回值转换；HTTP 使用透传 | RPC 返回值 |
 | `errorAdapter` | 把网关各阶段失败转换成接口要求的响应 | requestFailure |
 | `response` | 对正常与失败响应应用响应头策略 | 响应头 |
 
-阶段内部按声明顺序执行，遇到失败停止后续调用。路由不能通过重排配置跳过通用鉴权。`call` 保存单次请求数据；编译后的方案只读。HTTP 上游返回的非 2xx 是已有 HTTP 响应，保留状态和 Body，不再当成 RPC 异常重包装。
+调用前动作优先使用 `beforeInvoke`。每个插件只归属一个阶段，阶段内部按声明顺序执行，遇到失败停止后续调用。路由不能通过重排配置跳过通用鉴权。`call` 保存单次请求数据；编译后的方案只读。HTTP 上游返回的非 2xx 是已有 HTTP 响应，保留状态和 Body，不再当成 RPC 异常重包装。
 
-协议处理器也通过 `registry.protocols` 注册；共用入口不再写 Dubbo/HTTP 分支。新增协议需要提供协议配置、编译校验和处理器，不能仅加一个协议名称就宣称支持。
+`Registry.Compile` 按后端协议从 `executorBinders` 选出绑定函数。它校验该协议的配置并设置 `plan.execute`，请求到达时由这条路由的执行计划调用。新增协议需要提供对应的配置、校验和请求处理函数。
 
 ## 4. 当前有哪些组件
+
+插件按可复用的动作命名，注册名和 Go 函数用相同的核心词。路由之间的差异通过插件参数声明。绑定特定报文格式的适配器保留契约名称，例如支付宝回调。
 
 | 声明位置 | 名称 | 行为 |
 |---|---|---|
 | requestAdapter | `single-dto.v1` | 原有 GET 平铺参数 / 非 GET 单 JSON DTO |
 | requestAdapter | `alipay-form.v1` | 支付表单封装进 DTO 的 params |
 | responseAdapter | `json.v1` | RPC 结果转 JSON |
-| responseAdapter | `auth-cookies.v1` | 公开用户信息 + 签发两个 Cookie |
-| responseAdapter | `logout-cookies.v1` | 成功后清理两个 Cookie |
+| responseAdapter | `issue-auth-cookies.v1` | 从 Auth 的 `user + credential` 返回值签发两个认证 Cookie，响应体只写用户公开字段 |
+| responseAdapter | `clear-auth-cookies.v1` | 收到成功的 void 返回值后，清除同一组认证 Cookie |
 | responseAdapter | `alipay-text.v1` | 校验并输出 success |
 | request/responseAdapter | `http-forward.v1` | HTTP 原始请求、响应传输 |
 | errorAdapter | `json-error.v1` / `alipay-error.v1` | JSON 错误 / 支付 failure 文本 |
-| access、beforeInvoke | `refresh-credential.v1` / `logout-credentials.v1` | Dubbo 调用所需的专用 Cookie 提取，配置 `{}` |
-| access、beforeInvoke | `rate-limit.v1` | Redis 限流；access 只允许 user，beforeInvoke 可使用 Dubbo DTO 的 phone |
-| response | `response-headers.v1` | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
+| beforeInvoke | `attach-cookie-credentials.v1` | 从请求 Cookie 取出声明的凭证，放入本次 Dubbo 调用的 Caller |
+| beforeInvoke | `rate-limit.v1` | 按已鉴权用户或 Dubbo DTO 的手机号限流 |
+| response | `set-response-headers.v1` | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
 
 限流参数为 `name / subject / algorithm / windowMs / limit`。`subject` 为 `user` 或 `phone`；`algorithm` 为 `cooldown` 或 `sliding-window`；cooldown 必须 limit=1。user 限流要求路由为 LOGIN/ADMIN。现有 Redis key 和额度语义不变。
+
+`attach-cookie-credentials.v1` 只读取路由声明的 `sessionId` 和 `refreshToken`。刷新用 `{"required":["refreshToken"]}`，缺失时返回 401。登出用 `{"optional":["refreshToken","sessionId"]}`，两者都缺失也继续调用。其他 Dubbo 路由可按需组合这两个列表。重复凭证名或未知名称会使路由装配失败。传递原始凭证不会赋予用户身份或角色。
 
 响应头组件参数示例：`{"set":{"Cache-Control":"no-store","X-API-Revision":"2"}}`。灰度要求的禁止缓存不允许被组件或上游响应覆盖。
 
@@ -90,7 +92,7 @@ Catalog + 各版 Manifest + Traffic
 | `stream` | 持续转发并及时 Flush，适用于 SSE/流式下载 | 等待上游响应头的期限 |
 | `websocket` | HTTP/1.1 GET Upgrade 后双向传输 | 等待握手响应的期限；拒绝握手时覆盖拒绝响应传输 |
 
-超时范围为 1–300000 ms，不包括此前的 Session 读取和 access 组件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
+超时范围为 1–300000 ms，不包括此前的 Session 读取和调用前插件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
 
 HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID/role/phone；PUBLIC 不注入身份。原始业务 Cookie 仍转发。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
 
@@ -110,9 +112,10 @@ HTTP 长连接在退出时主动取消，WebSocket 两端断开；普通在途�
 
 ```java
 @GatewayApi(path = "/api/auth/refresh", method = GatewayHttpMethod.POST, access = GatewayAccess.PUBLIC,
-    responseAdapter = "auth-cookies.v1",
-    accessPlugins = @GatewayPlugin(name = "refresh-credential.v1"),
-    responsePlugins = @GatewayPlugin(name = "response-headers.v1",
+    responseAdapter = "issue-auth-cookies.v1",
+    beforeInvoke = @GatewayPlugin(name = "attach-cookie-credentials.v1",
+        config = "{\"required\":[\"refreshToken\"]}"),
+    responsePlugins = @GatewayPlugin(name = "set-response-headers.v1",
         config = "{\"set\":{\"Cache-Control\":\"no-store\"}}"))
 AuthTokenIssueResultDTO refresh();
 ```
@@ -132,15 +135,9 @@ GatewayRouteContributor httpRoutes() {
 
 配置类还需装配本服务名称、版本的 `GatewayApiRegistration`，与现有业务服务入口相同。其他语言可按同一 JSON 契约发布；本轮没有新增其他语言的自动发布 SDK。开发试验可直接发布示例 JSON 并将 DataId 加入 Catalog，仍需配置 Traffic 才会启用。
 
-## 7. 已有环境如何升级
+## 7. 服务版本发布
 
-1. 先升级全部网关，让它们具备 schema 2 兼容读取和 schema 3 编译能力。Catalog/Traffic 不改格式，不清空现有目录。
-2. 已发布 schema 2 的服务，升级注解/发布器时使用**新的服务版本**；同时检查需要调用新版的内部 `@DubboReference`。不能沿用原版本覆盖其 DataId。
-3. 服务发布 schema 3 契约，确认 Catalog 登记成功、网关编译成功；新增组件实现必须已安装到所有网关。
-4. 再修改 Traffic 指向新版或启用灰度。撤回时将 Traffic 改回仍在运行的旧版本。
-5. 新旧版本退出的生命周期仍由维护者控制。没有修改正在运行的 Nacos 配置，也没有自动更改十二服务的版本常量或内部 RPC 引用。
-
-schema 3 生效后回退网关二进制到只认识 schema 2 的版本，会导致目录加载失败。需要先协调路由契约/目录的回退，不能只回退程序。
+服务启动时发布该版本的完整清单，并将 DataId 登记到 Catalog。网关成功加载后，通过 Traffic 配置默认版本或灰度规则。需要回切时，将 Traffic 指回仍在运行的服务版本。
 
 ## 8. 验证记录
 

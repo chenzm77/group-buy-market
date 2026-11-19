@@ -69,7 +69,7 @@ class GatewaySchema3Test {
     @Test
     void nestedComponentConfigurationCannotBeChangedAfterPublication() {
         Map<String, Object> headers = new HashMap<>(Map.of("X-Test", "before"));
-        GatewayBehavior.Component component = new GatewayBehavior.Component("response-headers.v1", Map.of("set", headers));
+        GatewayBehavior.Component component = new GatewayBehavior.Component("set-response-headers.v1", Map.of("set", headers));
         headers.put("X-Test", "after");
         assertEquals("before", ((Map<?, ?>) component.config().get("set")).get("X-Test"));
     }
@@ -77,7 +77,7 @@ class GatewaySchema3Test {
     @Test
     void strictNestedContractRejectsMissingOrUnknownFields() throws Exception {
         String raw = NacosGatewayApiPublisher.encode(fixture("schema3-auth.json"));
-        for (String changed : List.of(raw.replace("\"access\" : [ ]", "\"access\" : null"),
+        for (String changed : List.of(raw.replace("\"requestAdapter\"", "\"access\" : [], \"requestAdapter\""),
                 raw.replace("\"requestAdapter\"", "\"RequestAdapter\""),
                 raw.replace("\"parameterTypes\" : [ ]", "\"parameterTypes\" : null"))) {
             assertNotEquals(raw, changed);

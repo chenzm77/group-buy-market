@@ -12,7 +12,7 @@ import (
 )
 
 // requestFailure 是网关内部的失败原因，不是后端 RPC 的 Result 包装。
-// 各阶段只返回状态、公开错误信息和必要响应头，最终格式交给 routeBehavior。
+// 各阶段只返回状态、公开错误信息和必要响应头，最终格式交给 compiledBehavior。
 type requestFailure struct {
 	status  int
 	code    string
