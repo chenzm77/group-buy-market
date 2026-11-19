@@ -39,7 +39,7 @@ func TestConcurrentRequestsShareOneReference(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 32 {
 		workers.Go(func() {
-			value, err := c.Invoke(context.Background(), testResolvedRoute(), []any{map[string]any{"spuId": "42"}})
+			value, err := c.Invoke(context.Background(), testResolvedRoute(), []any{map[string]any{"spuId": "42"}}, nil, "", "")
 			if err != nil || value != "ok" {
 				t.Errorf("Invoke = %v, %v", value, err)
 			}
@@ -66,12 +66,12 @@ func TestReferenceIdentityAndFailedCreationRetry(t *testing.T) {
 		}}, nil
 	})
 	resolvedRoute := testResolvedRoute()
-	if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}); !errors.Is(err, failure) {
+	if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}, nil, "", ""); !errors.Is(err, failure) {
 		t.Fatalf("creation error = %v", err)
 	}
 	call := func() {
 		t.Helper()
-		if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}); err != nil {
+		if _, err := c.Invoke(context.Background(), resolvedRoute, []any{nil}, nil, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -139,7 +139,7 @@ func TestInvokePreservesArgumentsAndCopiesAttachments(t *testing.T) {
 		}}, nil
 	})
 	ctx := context.WithValue(context.Background(), constant.AttachmentKey, original)
-	if _, err := c.Invoke(ctx, resolvedRoute, arguments); !errors.Is(err, failure) {
+	if _, err := c.Invoke(ctx, resolvedRoute, arguments, nil, "", ""); !errors.Is(err, failure) {
 		t.Fatalf("error = %v", err)
 	}
 	if len(original) != 1 {
@@ -152,12 +152,12 @@ func TestInvalidOrCancelledCallDoesNotCreateReference(t *testing.T) {
 		t.Fatal("unexpected reference creation")
 		return nil, nil
 	})
-	if _, err := c.Invoke(context.Background(), testResolvedRoute(), nil); err == nil {
+	if _, err := c.Invoke(context.Background(), testResolvedRoute(), nil, nil, "", ""); err == nil {
 		t.Fatal("accepted wrong argument count")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := c.Invoke(ctx, testResolvedRoute(), []any{nil}); !errors.Is(err, context.Canceled) {
+	if _, err := c.Invoke(ctx, testResolvedRoute(), []any{nil}, nil, "", ""); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

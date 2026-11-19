@@ -48,12 +48,14 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			reads, calls := 0, 0
+			var storedSession *auth.Session
 			authenticator := auth.New(sessionFinder(func(_ context.Context, id string) (*auth.Session, error) {
 				reads++
 				if test.storeErr != nil || test.role == "" {
 					return nil, test.storeErr
 				}
-				return &auth.Session{SessionID: id, UserID: 9007199254740993, Phone: "13800000000", Role: test.role}, nil
+				storedSession = &auth.Session{SessionID: id, UserID: 9007199254740993, Phone: "13800000000", Role: test.role}
+				return storedSession, nil
 			}))
 			resolvedRoute := publicQuery()
 			resolvedRoute.Route.Access = test.access
@@ -67,18 +69,18 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 			// 模拟已有传播上下文：保留追踪字段，但旧身份不能污染本次认证结果。
 			previous := map[string]any{"traceparent": "test-trace", "x-gbm-user-id": "forged", "x-gbm-refresh-token": "forged"}
 			request = request.WithContext(context.WithValue(request.Context(), constant.AttachmentKey, previous))
-			rpcClient := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+			rpcClient := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				calls++
-				caller := auth.CallerFromContext(ctx)
-				if caller.RefreshToken != "" {
+
+				if refreshToken != "" || cookieSessionID != "" {
 					t.Fatal("ordinary route forwarded refresh credential")
 				}
 				if test.access == route.Public || test.role == "" {
-					if caller.UserID != 0 || caller.Role != "" || caller.SessionID != "" {
-						t.Fatalf("anonymous identity leaked: %+v", caller)
+					if session != nil {
+						t.Fatalf("anonymous identity leaked: %+v", session)
 					}
-				} else if caller.UserID != 9007199254740993 || caller.Role != test.role || caller.SessionID != "sid" || caller.Phone != "13800000000" {
-					t.Fatalf("incorrect trusted identity: %+v", caller)
+				} else if session == nil || session != storedSession {
+					t.Fatalf("incorrect trusted identity: %+v", session)
 				}
 				return map[string]any{"ok": true}, nil
 			})
@@ -118,11 +120,11 @@ func TestCredentialsBeforeRPC(t *testing.T) {
 				return nil, nil
 			}))
 			calls := 0
-			rpc := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+			rpc := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				calls++
-				caller := auth.CallerFromContext(ctx)
-				if caller.SessionID != test.wantSession || caller.RefreshToken != test.wantRefresh || caller.UserID != 0 {
-					t.Fatalf("unexpected caller: %+v", caller)
+
+				if cookieSessionID != test.wantSession || refreshToken != test.wantRefresh || session != nil {
+					t.Fatal("unexpected identity or forwarded credentials")
 				}
 				if test.method == "logout" {
 					return nil, nil
@@ -176,10 +178,10 @@ func TestAttachCookieCredentialsOnAnotherDubboRoute(t *testing.T) {
 	} {
 		t.Run(tc.cookies, func(t *testing.T) {
 			calls := 0
-			invoke := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+			invoke := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				calls++
-				if caller := auth.CallerFromContext(ctx); caller != (auth.Caller{SessionID: "s", RefreshToken: tc.refresh}) {
-					t.Fatalf("unexpected caller: %+v", caller)
+				if session != nil || cookieSessionID != "s" || refreshToken != tc.refresh {
+					t.Fatal("unexpected identity or forwarded credentials")
 				}
 				return nil, nil
 			})
@@ -201,9 +203,9 @@ func TestConcurrentRequestsNeverShareIdentityAttachments(t *testing.T) {
 		userID, _ := strconv.ParseInt(id, 10, 64)
 		return &auth.Session{SessionID: id, UserID: userID, Role: "USER"}, nil
 	}))
-	handler := newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, nil, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, args []any) (any, error) {
-		caller := auth.CallerFromContext(ctx)
-		if strconv.FormatInt(caller.UserID, 10) != args[0].(map[string]any)["expected"] {
+	handler := newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, nil, invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, args []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
+
+		if session == nil || strconv.FormatInt(session.UserID, 10) != args[0].(map[string]any)["expected"] {
 			t.Error("cross-request identity contamination")
 		}
 		return nil, nil

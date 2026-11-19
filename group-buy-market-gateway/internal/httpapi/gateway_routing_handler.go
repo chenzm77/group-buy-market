@@ -18,16 +18,17 @@ type RouteMatcher interface {
 	Match(method, path string) (route.VersionSelector, bool)
 }
 
-type handler struct {
+// gatewayRoutingHandler 是第二层 HTTP 处理器，负责匹配、选版和鉴权，再交给路由的执行计划。
+type gatewayRoutingHandler struct {
 	router        RouteMatcher
 	authenticator *auth.Authenticator
 }
 
-func NewHandler(router RouteMatcher, authenticator *auth.Authenticator) *handler {
-	return &handler{router: router, authenticator: authenticator}
+func NewGatewayRoutingHandler(router RouteMatcher, authenticator *auth.Authenticator) *gatewayRoutingHandler {
+	return &gatewayRoutingHandler{router: router, authenticator: authenticator}
 }
 
-func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	started := time.Now()
 	writer := &responseWriter{ResponseWriter: w}
 	path := "unmatched"
@@ -97,11 +98,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		plan.reject(writer, request, selectionFailure)
 		return
 	}
-	caller, failure := authentication.authorize(resolved.Route.Access)
+	session, failure := authentication.authorize(resolved.Route.Access)
 	if failure != nil {
 		plan.reject(writer, request, failure)
 		return
 	}
 	// 可信身份在调用前确定；所有后续阶段复用，不再读取 Session。
-	plan.ServeHTTP(writer, request.WithContext(auth.WithCaller(request.Context(), caller)))
+	plan.serveAuthorized(writer, request, session)
 }

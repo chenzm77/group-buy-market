@@ -24,7 +24,7 @@ func httpRoute(mode string) route.ResolvedRoute {
 	b.ResponseAdapter = "http-forward.v1"
 	return route.ResolvedRoute{ServiceName: "demo", ServiceVersion: "2.0.0", Route: route.Route{Path: "/api/demo/proxy", HTTPMethod: "GET", Access: route.Public, Backend: route.Backend{Type: "http", HTTP: &route.HTTPBackend{Path: "/upstream", Mode: mode, TimeoutMS: 1000}}, Behavior: b}}
 }
-func proxyGateway(t *testing.T, rt route.ResolvedRoute, endpoint string) (*handler, *HTTPProxy) {
+func proxyGateway(t *testing.T, rt route.ResolvedRoute, endpoint string) (*gatewayRoutingHandler, *HTTPProxy) {
 	t.Helper()
 	proxy := NewHTTPProxy(resolverFunc(func(_ context.Context, name, version string) ([]string, error) {
 		if name != rt.ServiceName || version != rt.ServiceVersion {
@@ -272,7 +272,7 @@ func TestGrayVersionCanSelectDifferentProtocolAndCannotEnableCaching(t *testing.
 	defer proxy.Close()
 	registry := NewRegistry(false, nil, rpcClient, proxy)
 	router.SetCompiler(registry.Compile)
-	h := NewHandler(router, authenticator)
+	h := NewGatewayRoutingHandler(router, authenticator)
 	syncer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.Default())
 	if err != nil {
 		t.Fatal(err)

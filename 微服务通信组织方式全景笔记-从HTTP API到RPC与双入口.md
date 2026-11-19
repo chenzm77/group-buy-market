@@ -526,7 +526,7 @@ Java 侧还原参数并执行业务
 
 返回时也要把解码后的对象、Map 和列表规整成我们希望对外提供的 JSON。
 
-这里不是我们手写整套 Hessian2 编码器。我们的工作是把参数准备成 SDK 能接受的表示，实际协议编码和网络通信由 SDK 完成。当前实现可以在[参数解析](/Users/zhemengchen/group-buy-market/group-buy-market-gateway/internal/httpapi/request_arguments.go)和[RPC SDK 装配](/Users/zhemengchen/group-buy-market/group-buy-market-gateway/internal/rpc/sdk.go)中对应起来。
+这里不是我们手写整套 Hessian2 编码器。我们的工作是把参数准备成 SDK 能接受的表示，实际协议编码和网络通信由 SDK 完成。当前实现可以在[参数解析](/Users/zhemengchen/group-buy-market/group-buy-market-gateway/internal/httpapi/plugin_adapter_single_dto.go)和[RPC SDK 装配](/Users/zhemengchen/group-buy-market/group-buy-market-gateway/internal/rpc/sdk.go)中对应起来。
 
 ### 9.2 路由配置多几个字段，不是决定性差别
 

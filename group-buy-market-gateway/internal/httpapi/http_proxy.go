@@ -54,8 +54,8 @@ func (p *HTTPProxy) Close() {
 	p.transport.CloseIdleConnections()
 }
 
-func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b compiledBehavior) {
-	r, backend := c.request, c.resolved.Route.Backend.HTTP
+func (p *HTTPProxy) serve(w http.ResponseWriter, req *routeRequest, b compiledBehavior) {
+	r, backend := req.request, req.resolved.Route.Backend.HTTP
 	reject := func(f *requestFailure) {
 		if result := b.reject(r.Context(), f); result != nil {
 			writeResponse(w, *result)
@@ -99,7 +99,7 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b compiledBehavior) {
 	}
 	p.mu.Unlock()
 	defer func() { p.mu.Lock(); delete(p.active, id); p.mu.Unlock() }()
-	endpoints, err := p.resolver.Resolve(ctx, c.resolved.ServiceName, c.resolved.ServiceVersion)
+	endpoints, err := p.resolver.Resolve(ctx, req.resolved.ServiceName, req.resolved.ServiceVersion)
 	if err != nil {
 		reject(fail(503, "HTTP_DISCOVERY_FAILED", "目标服务不可用"))
 		return
@@ -127,10 +127,10 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, c *call, b compiledBehavior) {
 				}
 			}
 			pr.SetXForwarded()
-			if c.caller.UserID > 0 {
-				pr.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(c.caller.UserID, 10))
-				pr.Out.Header.Set("X-Gbm-Role", c.caller.Role)
-				pr.Out.Header.Set("X-Gbm-Phone", c.caller.Phone)
+			if req.session != nil {
+				pr.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(req.session.UserID, 10))
+				pr.Out.Header.Set("X-Gbm-Role", req.session.Role)
+				pr.Out.Header.Set("X-Gbm-Phone", req.session.Phone)
 			}
 		},
 		ModifyResponse: func(resp *http.Response) error {

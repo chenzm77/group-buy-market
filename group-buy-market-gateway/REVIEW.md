@@ -29,11 +29,11 @@ Catalog + 各版 Manifest + Traffic
 
 未知组件、拼错参数、阶段不匹配、HTTP 后端使用 Dubbo DTO 适配器等都在这里拒绝。首次加载失败则不监听 HTTP；运行中失败保留旧快照。每个请求选到的执行方案与路由、版本来自同一份快照。
 
-注册表只存可复用实现，不存「login 方法绑定某组函数」这样的业务路由表。Auth、支付宝的适配实现仍在 `auth.go / alipay.go`；它们有业务语义，但由契约显式选用。**新增已支持能力的组合不需要网关发版；新增一种组件实现仍需要网关发版。**
+注册表只存可复用实现，不存「login 方法绑定某组函数」这样的业务路由表。Auth、支付宝的适配实现仍在 `plugin_adapter_auth_cookies.go / plugin_adapter_alipay.go`；它们有业务语义，但由契约显式选用。**新增已支持能力的组合不需要网关发版；新增一种组件实现仍需要网关发版。**
 
 ## 3. 请求主流程怎么划分
 
-阅读 `handler.go → execution_plan.go → dubbo.go / http_proxy.go`。
+外层的 `telemetry.HTTP` 建立请求追踪。第二层 [gateway_routing_handler.go](internal/httpapi/gateway_routing_handler.go) 负责路由、选版和鉴权，随后调用第三层 [execution_plan.go](internal/httpapi/execution_plan.go)。每条路由的执行计划持有一个 `protocolPipeline`，进入 [Dubbo 调用流程](internal/httpapi/dubbo_pipeline.go) 或 [HTTP 转发流程](internal/httpapi/http_pipeline.go)。
 
 ```text
 匹配目标服务 → 按需识别灰度身份 → 选择版本与执行方案 → 通用鉴权
@@ -47,34 +47,36 @@ Catalog + 各版 Manifest + Traffic
 | 位置 | 目的 | 可以访问的数据 |
 |---|---|---|
 | 通用鉴权 | 执行选定路由的 PUBLIC / OPTIONAL_LOGIN / LOGIN / ADMIN 要求 | HTTP 请求、可信 Session |
-| `afterAuthorize` | 仅用于必须早于协议处理的动作，当前无内置插件 | 请求、Caller、路由 |
+| `afterAuthorize` | 仅用于必须早于协议处理的动作，当前无内置插件 | 请求、当前路由允许使用的 Session、路由 |
 | `requestAdapter` | Dubbo 的 HTTP 参数转换 | 请求、契约中的参数类型 |
-| `beforeInvoke` | 参数准备完成后的调用前策略 | Caller、路由；Dubbo 还有 arguments |
+| `beforeInvoke` | 参数准备完成后的调用前策略 | Session、路由、原始 Cookie 凭证；Dubbo 还有 dubboArguments |
 | `responseAdapter` | Dubbo 返回值转换；HTTP 使用透传 | RPC 返回值 |
 | `errorAdapter` | 把网关各阶段失败转换成接口要求的响应 | requestFailure |
 | `response` | 对正常与失败响应应用响应头策略 | 响应头 |
 
-调用前动作优先使用 `beforeInvoke`。每个插件只归属一个阶段，阶段内部按声明顺序执行，遇到失败停止后续调用。路由不能通过重排配置跳过通用鉴权。`call` 保存单次请求数据；编译后的方案只读。HTTP 上游返回的非 2xx 是已有 HTTP 响应，保留状态和 Body，不再当成 RPC 异常重包装。
+调用前动作优先使用 `beforeInvoke`。每个插件只归属一个阶段，阶段内部按声明顺序执行，遇到失败停止后续调用。路由不能通过重排配置跳过通用鉴权。[`routeRequest`](internal/httpapi/route_request.go) 保存单次请求数据；编译后的方案只读。HTTP 上游返回的非 2xx 是已有 HTTP 响应，保留状态和 Body，不再当成 RPC 异常重包装。
 
-`Registry.Compile` 按后端协议从 `executorBinders` 选出绑定函数。它校验该协议的配置并设置 `plan.execute`，请求到达时由这条路由的执行计划调用。新增协议需要提供对应的配置、校验和请求处理函数。
+`Registry.Compile` 按后端协议从 `pipelineBinders` 选出绑定函数。它校验该协议的配置并设置 `plan.protocolPipeline`，请求到达时由这条路由的执行计划调用。新增协议需要提供对应的配置、校验和请求处理函数。
 
 ## 4. 当前有哪些组件
 
 插件按可复用的动作命名，注册名和 Go 函数用相同的核心词。路由之间的差异通过插件参数声明。绑定特定报文格式的适配器保留契约名称，例如支付宝回调。
 
+在 [NewRegistry](internal/httpapi/registry.go) 查看注册关系。适配器实现在 `plugin_adapter_*.go`，按顺序执行的阶段插件也以 `plugin_` 开头。HTTP 的 `http-forward.v1` 由 HTTP 协议流程直接交给 `HTTPProxy` 转发。
+
 | 声明位置 | 名称 | 行为 |
 |---|---|---|
-| requestAdapter | `single-dto.v1` | 原有 GET 平铺参数 / 非 GET 单 JSON DTO |
-| requestAdapter | `alipay-form.v1` | 支付表单封装进 DTO 的 params |
-| responseAdapter | `json.v1` | RPC 结果转 JSON |
-| responseAdapter | `issue-auth-cookies.v1` | 从 Auth 的 `user + credential` 返回值签发两个认证 Cookie，响应体只写用户公开字段 |
-| responseAdapter | `clear-auth-cookies.v1` | 收到成功的 void 返回值后，清除同一组认证 Cookie |
-| responseAdapter | `alipay-text.v1` | 校验并输出 success |
-| request/responseAdapter | `http-forward.v1` | HTTP 原始请求、响应传输 |
-| errorAdapter | `json-error.v1` / `alipay-error.v1` | JSON 错误 / 支付 failure 文本 |
-| beforeInvoke | `attach-cookie-credentials.v1` | 从请求 Cookie 取出声明的凭证，放入本次 Dubbo 调用的 Caller |
-| beforeInvoke | `rate-limit.v1` | 按已鉴权用户或 Dubbo DTO 的手机号限流 |
-| response | `set-response-headers.v1` | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
+| requestAdapter | [`single-dto.v1`](internal/httpapi/plugin_adapter_single_dto.go) | 原有 GET 平铺参数 / 非 GET 单 JSON DTO |
+| requestAdapter | [`alipay-form.v1`](internal/httpapi/plugin_adapter_alipay.go) | 支付表单封装进 DTO 的 params |
+| responseAdapter | [`json.v1`](internal/httpapi/plugin_adapter_json.go) | RPC 结果转 JSON |
+| responseAdapter | [`issue-auth-cookies.v1`](internal/httpapi/plugin_adapter_auth_cookies.go) | 从 Auth 的 `user + credential` 返回值签发两个认证 Cookie，响应体只写用户公开字段 |
+| responseAdapter | [`clear-auth-cookies.v1`](internal/httpapi/plugin_adapter_auth_cookies.go) | 收到成功的 void 返回值后，清除同一组认证 Cookie |
+| responseAdapter | [`alipay-text.v1`](internal/httpapi/plugin_adapter_alipay.go) | 校验并输出 success |
+| request/responseAdapter | [`http-forward.v1`](internal/httpapi/http_pipeline.go) | HTTP 原始请求、响应传输 |
+| errorAdapter | [`json-error.v1`](internal/httpapi/plugin_adapter_json.go) / [`alipay-error.v1`](internal/httpapi/plugin_adapter_alipay.go) | JSON 错误 / 支付 failure 文本 |
+| beforeInvoke | [`attach-cookie-credentials.v1`](internal/httpapi/plugin_cookie_credentials.go) | 将声明的原始 Cookie 写入 routeRequest 的凭证字段，交给 Dubbo 调用 |
+| beforeInvoke | [`rate-limit.v1`](internal/httpapi/plugin_rate_limit.go) | 按已鉴权用户或 Dubbo DTO 的手机号限流 |
+| response | [`set-response-headers.v1`](internal/httpapi/plugin_response_headers.go) | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
 
 限流参数为 `name / subject / algorithm / windowMs / limit`。`subject` 为 `user` 或 `phone`；`algorithm` 为 `cooldown` 或 `sliding-window`；cooldown 必须 limit=1。user 限流要求路由为 LOGIN/ADMIN。现有 Redis key 和额度语义不变。
 

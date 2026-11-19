@@ -11,6 +11,7 @@ import (
 	"dubbo.apache.org/dubbo-go/v3/common/constant"
 	"dubbo.apache.org/dubbo-go/v3/filter/generic"
 	hessian "github.com/apache/dubbo-go-hessian2"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -48,8 +49,8 @@ func newClient(timeout time.Duration, create referenceFactory) *Client {
 }
 
 // Invoke 的输入来自已经命中的可信 Route；HTTP 客户端不能自行指定接口名或 Java 类型。
-// ctx 一直向 SDK 传递，后续身份 attachment 和 OTel 都可以沿这条调用链接入。
-func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any) (any, error) {
+// 在 SDK 调用边界把鉴权结果、原始凭证和追踪信息写入 Dubbo attachment。
+func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, 
 		return nil, context.DeadlineExceeded
 	}
 
-	attachments := callerAttachments(ctx)
+	attachments := requestAttachments(ctx, session, cookieSessionID, refreshToken)
 
 	ctx, span := startRPCSpan(ctx, resolvedRoute, attachments)
 	defer span.End() // 同步 SDK 在收到结果或超时后返回；覆盖真正的整段 RPC 等待。

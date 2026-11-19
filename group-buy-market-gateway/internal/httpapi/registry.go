@@ -9,8 +9,8 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-// executorBinder 校验后端配置，并给 plan.execute 绑定该协议的请求处理函数。
-type executorBinder func(*executionPlan) error
+// pipelineBinder 校验后端配置，并给 plan.protocolPipeline 绑定该协议的请求处理函数。
+type pipelineBinder func(*executionPlan) error
 type requestPluginFactory func(json.RawMessage, route.Route) (requestPlugin, error)
 type responsePluginFactory func(json.RawMessage) (responsePlugin, error)
 
@@ -18,7 +18,7 @@ type responsePluginFactory func(json.RawMessage) (responsePlugin, error)
 type Registry struct {
 	rpcClient       RPCInvoker
 	proxy           *HTTPProxy
-	executorBinders map[string]executorBinder
+	pipelineBinders map[string]pipelineBinder
 
 	requestAdapters  map[string]requestAdapter
 	responseAdapters map[string]responseAdapter
@@ -56,9 +56,9 @@ func NewRegistry(cookieSecure bool, limiter *ratelimit.Limiter, rpcClient RPCInv
 			"set-response-headers.v1": compileSetResponseHeadersPlugin,
 		},
 	}
-	r.executorBinders = map[string]executorBinder{
-		"dubbo": r.bindDubboExecutor,
-		"http":  r.bindHTTPExecutor,
+	r.pipelineBinders = map[string]pipelineBinder{
+		"dubbo": r.bindDubboPipeline,
+		"http":  r.bindHTTPPipeline,
 	}
 	return r
 }
@@ -72,11 +72,11 @@ func (r *Registry) Compile(resolved route.ResolvedRoute) (http.Handler, error) {
 
 	plan := &executionPlan{resolved: resolved, behavior: behavior}
 
-	bindExecutor := r.executorBinders[resolved.Route.Backend.Type]
-	if bindExecutor == nil {
+	bindPipeline := r.pipelineBinders[resolved.Route.Backend.Type]
+	if bindPipeline == nil {
 		return nil, fmt.Errorf("未知后端协议 %s", resolved.Route.Backend.Type)
 	}
-	if err := bindExecutor(plan); err != nil {
+	if err := bindPipeline(plan); err != nil {
 		return nil, err
 	}
 
@@ -161,41 +161,4 @@ func compileResponsePlugins(declared []route.Component, factories map[string]res
 		plugins = append(plugins, plugin)
 	}
 	return plugins, nil
-}
-
-func (r *Registry) bindDubboExecutor(p *executionPlan) error {
-	rt := p.resolved.Route
-	if rt.Backend.Dubbo == nil || rt.Backend.HTTP != nil {
-		return fmt.Errorf("Dubbo 配置缺失或混用协议")
-	}
-	rpcClient := r.rpcClient
-	p.execute = func(w http.ResponseWriter, c *call) {
-		p.serveDubbo(w, c, rpcClient)
-	}
-	return nil
-}
-
-func (r *Registry) bindHTTPExecutor(p *executionPlan) error {
-	rt := p.resolved.Route
-	if rt.Backend.HTTP == nil || rt.Backend.Dubbo != nil {
-		return fmt.Errorf("HTTP 配置缺失或混用协议")
-	}
-	if rt.Backend.HTTP.Mode == "websocket" && rt.HTTPMethod != http.MethodGet {
-		return fmt.Errorf("WebSocket 入口必须使用 GET")
-	}
-	proxy := r.proxy
-	if proxy == nil || proxy.resolver == nil {
-		return fmt.Errorf("HTTP 实例发现尚未配置")
-	}
-	if err := proxy.resolver.Prepare(p.resolved.ServiceName); err != nil {
-		return fmt.Errorf("订阅 HTTP 服务 %s: %w", p.resolved.ServiceName, err)
-	}
-	p.execute = func(w http.ResponseWriter, c *call) {
-		if failure := runRequestPlugins(p.behavior.beforeInvoke, c); failure != nil {
-			p.reject(w, c.request, failure)
-			return
-		}
-		proxy.serve(w, c, p.behavior)
-	}
-	return nil
 }

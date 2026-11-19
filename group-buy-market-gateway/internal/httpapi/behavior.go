@@ -3,23 +3,12 @@ package httpapi
 import (
 	"context"
 	"net/http"
-
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/auth"
-	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
-
-// call 保存单次请求的数据；编译后的方案不会持有它。
-type call struct {
-	request   *http.Request
-	resolved  route.ResolvedRoute
-	caller    auth.Caller
-	arguments []any
-}
 
 type requestAdapter func(*http.Request, []string) ([]any, error)
 type responseAdapter func(any) (response, error)
 type errorAdapter func(*requestFailure) response
-type requestPlugin func(*call) *requestFailure
+type requestPlugin func(*routeRequest) *requestFailure
 type responsePlugin func(http.Header)
 
 // compiledBehavior 持有这条路由从 Registry 选出的函数。请求和成功响应适配器仅用于 Dubbo。
@@ -53,9 +42,9 @@ func (b compiledBehavior) applyResponsePlugins(headers http.Header) {
 	}
 }
 
-func runRequestPlugins(plugins []requestPlugin, c *call) *requestFailure {
+func runRequestPlugins(plugins []requestPlugin, req *routeRequest) *requestFailure {
 	for _, plugin := range plugins {
-		if failure := plugin(c); failure != nil {
+		if failure := plugin(req); failure != nil {
 			return failure
 		}
 	}

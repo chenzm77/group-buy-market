@@ -109,7 +109,7 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 				}
 				return &auth.Session{SessionID: "sid", UserID: largeID, Role: tc.role}, nil
 			}))
-			rpcClient := invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any) (any, error) {
+			rpcClient := invokeWithIdentityFunc(func(_ context.Context, resolvedRoute route.ResolvedRoute, args []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				calls++
 				if resolvedRoute.ServiceVersion != tc.version || resolvedRoute.Route.Backend.Dubbo.DubboVersion != tc.version {
 					t.Error("wrong version", resolvedRoute)
@@ -121,19 +121,19 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 				if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != wantType || len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
 					t.Error("mixed request contract", resolvedRoute, args)
 				}
-				caller := auth.CallerFromContext(ctx)
+
 				if resolvedRoute.Route.Access == route.Public {
-					if caller.UserID != 0 || caller.SessionID != "" || caller.Role != "" {
-						t.Error("PUBLIC forwarded gray identity", caller)
+					if session != nil || cookieSessionID != "" || refreshToken != "" {
+						t.Error("PUBLIC forwarded gray identity", session)
 					}
-				} else if caller.UserID != largeID || caller.Role != tc.role {
-					t.Error("trusted identity lost", caller)
+				} else if session == nil || session.UserID != largeID || session.Role != tc.role {
+					t.Error("trusted identity lost", session)
 				}
 				return map[string]string{"version": resolvedRoute.ServiceVersion}, nil
 			})
 			router, _ := newCanaryRoutes(t, demoRoute(tc.stable), demoRoute(tc.next), tc.rule, rpcClient)
 			response := httptest.NewRecorder()
-			NewHandler(router, authenticator).ServeHTTP(response, demoRequest(tc.cookie))
+			NewGatewayRoutingHandler(router, authenticator).ServeHTTP(response, demoRequest(tc.cookie))
 			if response.Code != tc.status || reads != tc.reads || (calls == 1) != (tc.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
 			}
@@ -162,7 +162,7 @@ func TestCanaryMissingRouteAndUnknownPath(t *testing.T) {
 		return nil, nil
 	})
 	router, _ := newCanaryRoutes(t, stable, next, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100}, rpcClient)
-	h := NewHandler(router, authenticator)
+	h := NewGatewayRoutingHandler(router, authenticator)
 
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, demoRequest("sessionId=sid"))
@@ -183,7 +183,7 @@ func TestCanaryIdentityFailureKeepsAlipayResponseFormat(t *testing.T) {
 	r.Backend.Dubbo.InterfaceName, r.Backend.Dubbo.MethodName = "com.github.chenzm77.payment.api.IPaymentService", "handleAlipayNotify"
 	r.Behavior = alipayBehavior()
 	router, _ := newCanaryRoutes(t, r, r, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100}, nil)
-	h := NewHandler(router, auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) { return nil, errors.New("SECRET") })))
+	h := NewGatewayRoutingHandler(router, auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) { return nil, errors.New("SECRET") })))
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, demoRequest("sessionId=sid"))
 	if response.Code != 503 || response.Body.String() != "failure" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
@@ -207,7 +207,7 @@ func TestTrafficUpdateDuringIdentityLookupKeepsPinnedRuleAndContract(t *testing.
 		return map[string]string{"version": resolvedRoute.ServiceVersion}, nil
 	})
 	router, source := newCanaryRoutes(t, demoRoute(route.Public), demoRoute(route.Login), &route.CanaryRule{Version: "2.0.0", UserIDs: []string{"1"}}, rpcClient)
-	h := NewHandler(router, authenticator)
+	h := NewGatewayRoutingHandler(router, authenticator)
 
 	first := httptest.NewRecorder()
 	go func() { defer close(finished); h.ServeHTTP(first, demoRequest("sessionId=sid")) }()

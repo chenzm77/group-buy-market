@@ -14,7 +14,7 @@ group-buy-market-gateway/
 ├── internal/config/      # YAML 合并、环境变量解析、配置结构体
 ├── internal/nacos/       # Nacos SDK 的薄封装：读取、监听、取消、关闭
 ├── internal/route/       # Catalog/Manifest/Traffic、版本路由表、订阅同步
-├── internal/auth/        # Session JSON、四种身份访问要求、请求身份 Caller
+├── internal/auth/        # Session JSON 与四种身份访问要求
 ├── internal/ratelimit/   # 规则模型、准入判断、Redis Lua（不绑定具体 RPC 接口）
 ├── internal/rpc/         # Dubbo SDK、泛化调用、引用缓存、身份 attachment 适配
 ├── internal/telemetry/   # OTel SDK、HTTP 埋点、OTLP 导出、独立 Metrics 监听器
@@ -30,9 +30,9 @@ group-buy-market-gateway/
 
 1. `route/model.go / backend.go / behavior.go`：公共入口、协议后端、处理声明。
 2. `route/router.go`：编译完整快照并原子切换，保持灰度和在途请求一致性。
-3. `httpapi/handler.go / registry.go / behavior.go`：通用入口、注册表、阶段编排。
-4. `httpapi/dubbo.go / http_proxy.go`：Dubbo 完整响应转换与 HTTP/流式/升级传输。
-5. `httpapi/auth.go / alipay.go`：路由显式选用的业务适配器。
+3. `httpapi/gateway_routing_handler.go / registry.go / behavior.go`：通用入口、注册表、阶段编排。
+4. `httpapi/dubbo_pipeline.go / http_pipeline.go / http_proxy.go`：Dubbo 完整响应转换与 HTTP/流式/升级传输。
+5. `httpapi/plugin_adapter_*.go`：单 DTO、JSON、认证 Cookie 和支付宝回调的适配器。
 6. `cmd/gateway/main.go / http.go`：装配、监听与退出。
 
 新增接口组合已有组件时，只需发布新版本契约并调整流量，不需要修改网关绑定表。新增组件实现需注册并重新发布网关。主流程固定阶段顺序，配置不能跳过通用鉴权。`requestFailure / response` 保留为完整响应通道的内部模型；HTTP 代理直接传输上游响应。
@@ -66,7 +66,7 @@ group-buy-market-gateway/
 | `auth.SessionStore` | `auth.RedisSessionStore` | 读取登录 Session |
 | `ratelimit.Store` | `ratelimit.RedisStore` | 原子申请限流名额 |
 
-Registry 将路由声明的适配器和插件绑定到执行计划，限流插件共用启动时创建的限流器。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 call 中。
+Registry 将路由声明的适配器和插件绑定到执行计划，限流插件共用启动时创建的限流器。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 `routeRequest` 中。
 
 ```text
 Catalog → 各服务版本的 Manifest → 路径归属表 + 各版本独立路由表
@@ -93,7 +93,7 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 
 ## 身份与权限前处理
 
-主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → afterAuthorize（默认空） → 参数转换 → beforeInvoke（凭证提取、业务限流等） → RPC → 准备响应 → 统一写回`。`httpapi/request_auth.go` 负责请求身份识别、结果复用与访问权限检查；`httpapi/plugins.go` 按路由配置提取 Cookie 凭证；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
+主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → afterAuthorize（默认空） → 参数转换 → beforeInvoke（凭证提取、业务限流等） → RPC → 准备响应 → 统一写回`。`httpapi/request_auth.go` 负责请求身份识别、结果复用与访问权限检查；`httpapi/plugin_cookie_credentials.go` 按路由配置提取 Cookie 凭证；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
 
 | access | 身份处理 |
 | --- | --- |
@@ -102,7 +102,7 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 | LOGIN | 必须有有效 Session，否则 401；USER、ADMIN 均可 |
 | ADMIN | 必须登录，且 role=ADMIN；未登录 401，角色不符 403 |
 
-认证只读取 Cookie `sessionId`，对应 Redis key `session:<sessionId>`。查询结果中取 `sessionId/userId/phone/role`，先保存为有类型的 Caller，进入 RPC 时再写成 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-phone`、`x-gbm-role` 的 Dubbo attachment；不相信 HTTP 自报的身份 Header。每请求创建独立 Map，不把用户身份放进共享 GenericService。没有本地 Session 缓存，不修改或续期 Redis TTL。连接池上限 32，查询期限 1 秒，不额外重试。
+认证只读取 Cookie `sessionId`，对应 Redis key `session:<sessionId>`。查询结果中取 `sessionId/userId/phone/role`，由鉴权返回的 `*auth.Session` 直接交给执行计划，进入 RPC 时写成 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-phone`、`x-gbm-role` 的 Dubbo attachment；不相信 HTTP 自报的身份 Header。每请求创建独立 Map，不把用户身份放进共享 GenericService。没有本地 Session 缓存，不修改或续期 Redis TTL。连接池上限 32，查询期限 1 秒，不额外重试。
 
 `requestAuth` 为每个请求复用一次 Session 查询的结果，选入灰度也必须满足该版本的 LOGIN/ADMIN 权限。有生效灰度时，缺失或过期 Session 使用默认版本；100% 只覆盖有效登录用户，全量发布需要修改 defaultVersion。灰度响应禁止缓存并标记 Vary: Cookie。
 
@@ -137,7 +137,7 @@ Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonC
 - `cooldown.lua` 用 `SET NX PX` 原子设置冷却标记，同时返回拒绝时的剩余 TTL；拒绝不会延长冷却时间。
 - `sliding_window.lua` 使用 ZSET 保存获准请求，原子完成清理过期记录、计数、判断和加入本次记录。使用 Redis 时间和随机唯一 member；同一毫秒的并发请求不互相覆盖。每次放行设置 TTL，拒绝不新增记录、不刷新 TTL。
 - `redis.go` 根据规则的 `algorithm` 选择脚本，不再根据 `limit == 1` 猜算法。Cooldown 要求 limit 为 1；SlidingWindow 支持任意正次数，包括 1。未知算法/非法组合拒绝执行，不会默默回退。用 `go:embed` 把脚本编入二进制；无需手工初始化 Redis key，也无需部署独立 Lua 文件。SDK 使用 EVALSHA，脚本缓存丢失时回退 EVAL。Redis 账号需允许对应脚本及脚本内命令。
-- `server/ratelimit.go` 把额度不足转换为 **429 / BUSINESS_RATE_LIMITED**，附带向上取整秒数的 `Retry-After`。限流 Redis 故障返回 **503 / RATE_LIMIT_UNAVAILABLE**，不冒充 429，也不默默放行。手机号格式错误返回 400，缺少下单可信身份返回 401。
+- `httpapi/plugin_rate_limit.go` 把额度不足转换为 **429 / BUSINESS_RATE_LIMITED**，附带向上取整秒数的 `Retry-After`。限流 Redis 故障返回 **503 / RATE_LIMIT_UNAVAILABLE**，不冒充 429，也不默默放行。手机号格式错误返回 400，缺少下单可信身份返回 401。
 
 共享 key 前缀是 `gbm:gateway:ratelimit:`，逻辑 key 由操作和主体组成，RedisStore 统一追加算法后缀。完整示例：`gbm:gateway:ratelimit:sms:phone:<手机号>:cooldown`、`gbm:gateway:ratelimit:login:phone:<手机号>:sliding-window`。冷却使用 String，滑动窗口使用 ZSET，显式切换算法不复用同一个物理 key；只修改滑动窗口次数不会因为从 1 改到多次而改变存储类型。
 
@@ -166,7 +166,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 - 引用背后的实例列表、连接复用和随机负载均衡由 SDK 管理。关闭自动调用重试（failfast / retries=0），不把引用创建重试误当作业务请求重试。
 - 路由变化后按新契约调用；不再使用的旧引用暂时保留到进程退出，不自行销毁可能仍有在途调用的 SDK 对象。本阶段未做长期版本迭代的引用回收。
 
-`httpapi/registry.go` 编译声明并选择参数解析函数；普通解析在 `httpapi/request_arguments.go`，支付宝专用解析在 `httpapi/alipay.go`，最终都返回 Dubbo 参数列表：
+`httpapi/registry.go` 编译声明并选择参数解析函数；普通解析在 `httpapi/plugin_adapter_single_dto.go`，支付宝专用解析在 `httpapi/plugin_adapter_alipay.go`，最终都返回 Dubbo 参数列表：
 
 - `queryArguments` 处理 GET：`?spuId=123` 变成 `map[string]any{"spuId":"123"}`。值保留字符串，由 Java 根据 DTO 字段类型转换。拒绝重复键、嵌套写法、`class` 类型提示及 GET 请求体；零参数接口不接收额外查询参数。
 - `bodyArguments` 处理普通 POST/PUT/PATCH/DELETE：要求 `Content-Type: application/json`（可带 charset），根节点必须是一个 JSON 对象。嵌套对象、数组、字符串、布尔值和 null 保留结构；单 DTO 空对象用 `{}`，不能省略 Body。零参数接口允许空 Body 或 `{}`。非 GET 不混入 URL 查询参数，普通接口仍不支持表单或文件上传。
@@ -192,7 +192,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 ### 特殊接口的后处理
 
-`httpapi/registry.go` 按路由声明装配成功/失败响应函数，Auth 的实现位于 `httpapi/auth.go`，支付宝的实现位于 `httpapi/alipay.go`。普通接口使用 `httpapi/response.go` 的 `jsonResponseAdapter`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
+`httpapi/registry.go` 按路由声明装配成功/失败响应函数，Auth 的实现位于 `httpapi/plugin_adapter_auth_cookies.go`，支付宝的实现位于 `httpapi/plugin_adapter_alipay.go`。普通接口使用 `httpapi/plugin_adapter_json.go` 的 `jsonResponseAdapter`，不新增 Result 包装；全部准备成功之后才由 `writeResponse` 真正提交状态、头和 Body。
 
 - login/refresh：校验 Auth 返回的 `user + credential`，JSON 只输出 `{user: ...}`（AuthUserDTO 的五个公开字段）；将 `sessionId`、`refreshTokenId` 分别写为 `sessionId`、`refreshToken` Cookie，Max-Age 使用 Auth 返回的两个 TTL。先完成全部校验和 JSON 编码再写 Header，结果缺字段/凭证非法时返回安全 502，不设置半套 Cookie。
 - logout：Auth 的 void RPC 成功后清除两个 Cookie，返回 `200 + null`；RPC 失败不清除 Cookie，保留重试撤销的机会。登录/刷新失败也不改写已有 Cookie。
@@ -247,4 +247,4 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 已知并发检查问题：Go 1.26.5 下，`TestGenericInvocationOnDubboHessianWire` 关闭连接时可触发 `dubbo-getty v1.4.10` 内部的数据竞争（`session.ReadTimeout/stop` 与 `handleTCPPackage`）。已在本次多版本改造前的代码中复现同一调用栈；因此全量 `-race` 尚未通过，不能把普通测试通过理解为 SDK 已无并发问题。当前路由、配置和 HTTP 模块的并发检查通过；可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 检查其余测试。该 SDK 报文测试继续参加普通全量测试，第三方竞争问题另行处理。
 
-架构回归额外覆盖：仅通过路由组合已注册组件即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查 Caller 到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。
+架构回归额外覆盖：仅通过路由组合已注册组件即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查已验证 Session 和原始 Cookie 凭证到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。

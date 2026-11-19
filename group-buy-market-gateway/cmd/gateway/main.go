@@ -153,11 +153,10 @@ func run() (runErr error) {
 	defer listener.Close()
 
 	slog.Info("网关开始监听", "address", listener.Addr().String())
-	// NewHandler 创建处理器，不会在这里处理请求；net/http 后续为请求调用它。
+	routingHandler := httpapi.NewGatewayRoutingHandler(router, authenticator)
+	handler := telemetry.HTTP(routingHandler)
+
 	// serveHTTP 在这里等待服务结束；退出时先停 Synchronizer，再关闭它依赖的 Nacos 客户端。
-
-	handler := telemetry.HTTP(httpapi.NewHandler(router, authenticator))
-
 	if err := serveHTTP(ctx, listener, handler, proxy.Close); err != nil {
 		return err
 	}

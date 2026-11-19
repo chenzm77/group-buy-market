@@ -33,30 +33,22 @@ func (a *requestAuth) identify() (*auth.Session, *requestFailure) {
 	return a.session, a.failure
 }
 
-func (a *requestAuth) authorize(access route.Access) (auth.Caller, *requestFailure) {
+func (a *requestAuth) authorize(access route.Access) (*auth.Session, *requestFailure) {
 	switch access {
 	case route.Public:
-		return auth.Caller{}, nil
+		return nil, nil
 	case route.OptionalLogin, route.Login, route.Admin:
-
 	default:
-		return auth.Caller{}, identityFailure(auth.ErrInvalidAccess)
+		return nil, identityFailure(auth.ErrInvalidAccess)
 	}
 
 	session, failure := a.identify()
 	if failure != nil {
-		return auth.Caller{}, failure
+		return nil, failure
 	}
 
 	session, err := auth.Authorize(access, session)
-	if err != nil {
-		return auth.Caller{}, identityFailure(err)
-	}
-	if session == nil {
-		return auth.Caller{}, nil
-	}
-
-	return auth.Caller{UserID: session.UserID, Role: session.Role, Phone: session.Phone, SessionID: session.SessionID}, nil
+	return session, identityFailure(err)
 }
 
 func identityFailure(err error) *requestFailure {

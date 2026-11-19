@@ -40,7 +40,7 @@ func newWireHandler(t *testing.T, resolved route.ResolvedRoute, rpcClient *Clien
 		t.Fatal(err)
 	}
 	resolved.Handler = plan
-	return httpapi.NewHandler(wireRoutes{resolved}, authenticator)
+	return httpapi.NewGatewayRoutingHandler(wireRoutes{resolved}, authenticator)
 }
 
 type wireRoutes struct{ resolvedRoute route.ResolvedRoute }
@@ -128,7 +128,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 	resolvedRoute := testResolvedRoute()
 	resolvedRoute.Route.Backend.Dubbo.DubboGroup, resolvedRoute.Route.Backend.Dubbo.DubboVersion = "test-group", "1.0"
 	ctx := context.WithValue(parentContext, constant.AttachmentKey, map[string]any{"test-header": "from-context"})
-	value, err := c.Invoke(ctx, resolvedRoute, []any{map[string]any{"spuId": "9007199254740993"}})
+	value, err := c.Invoke(ctx, resolvedRoute, []any{map[string]any{"spuId": "9007199254740993"}}, nil, "", "")
 	if err != nil {
 		select {
 		case peerErr := <-peerErrors:
@@ -295,7 +295,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 			selected := resolvedRoute
 			selected.ServiceVersion, selected.Route.Backend.Dubbo.DubboVersion = version, version
 			selected.Route.Backend.Dubbo.ParameterTypes = []string{"example.RequestV" + strings.ReplaceAll(version, ".", "")}
-			if _, err := c.Invoke(ctx, selected, []any{map[string]any{"spuId": "42"}}); err != nil {
+			if _, err := c.Invoke(ctx, selected, []any{map[string]any{"spuId": "42"}}, nil, "", ""); err != nil {
 				t.Fatal(err)
 			}
 			select {

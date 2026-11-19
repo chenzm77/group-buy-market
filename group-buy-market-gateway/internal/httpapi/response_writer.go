@@ -14,7 +14,9 @@ type responseWriter struct {
 	size    int64
 }
 
-func (w *responseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w *responseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
 func (w *responseWriter) WriteHeader(status int) {
 	if status >= 100 && status < 200 && status != 101 {
 		w.ResponseWriter.WriteHeader(status)
@@ -40,7 +42,9 @@ func (w *responseWriter) FlushError() error {
 	}
 	return http.NewResponseController(w.ResponseWriter).Flush()
 }
-func (w *responseWriter) Flush() { _ = w.FlushError() }
+func (w *responseWriter) Flush() {
+	_ = w.FlushError()
+}
 func (w *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	c, r, err := http.NewResponseController(w.ResponseWriter).Hijack()
 	if err == nil {

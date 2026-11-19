@@ -99,10 +99,10 @@ func TestOrderUsesTrustedUserNotBodyHeaderOrSessionID(t *testing.T) {
 		}
 		return &auth.Session{SessionID: id, UserID: userID, Role: "USER"}, nil
 	}))
-	handler := newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, limiter, invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+	handler := newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, limiter, invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 		calls++
-		caller := auth.CallerFromContext(ctx)
-		if caller.UserID == 666 {
+
+		if session == nil || session.UserID == 666 {
 			t.Fatal("forged identity reached RPC")
 		}
 		return nil, nil

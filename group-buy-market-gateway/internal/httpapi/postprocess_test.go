@@ -178,17 +178,17 @@ func (routes authFlowRoutes) Match(method, path string) (route.VersionSelector, 
 
 func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	var calls atomic.Int32
-	rpcClient := invokeFunc(func(ctx context.Context, resolvedRoute route.ResolvedRoute, _ []any) (any, error) {
+	rpcClient := invokeWithIdentityFunc(func(_ context.Context, resolvedRoute route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 		calls.Add(1)
-		caller := auth.CallerFromContext(ctx)
+
 		if resolvedRoute.Route.Backend.Dubbo.MethodName == "refresh" || resolvedRoute.Route.Backend.Dubbo.MethodName == "logout" {
-			if caller.RefreshToken != "SECRET-refresh" {
+			if refreshToken != "SECRET-refresh" {
 				t.Error("refresh cookie did not reach Auth")
 				return nil, errors.New("missing refresh")
 			}
 		}
 		if resolvedRoute.Route.Backend.Dubbo.MethodName == "logout" {
-			if caller.SessionID != "SECRET-session" {
+			if cookieSessionID != "SECRET-session" {
 				t.Error("session cookie did not reach logout")
 				return nil, errors.New("missing session")
 			}
@@ -215,7 +215,7 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 		resolved.Handler = plan
 		routes[route.Key{Method: resolved.Route.HTTPMethod, Path: resolved.Route.Path}] = resolved
 	}
-	server := httptest.NewServer(NewHandler(routes, nil))
+	server := httptest.NewServer(NewGatewayRoutingHandler(routes, nil))
 	defer server.Close()
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar, Timeout: 3 * time.Second}

@@ -108,7 +108,7 @@ func TestVersionSwitchControlsHTTPContractAndKeepsInflightRequest(t *testing.T) 
 	}
 	defer synchronizer.Close()
 	defer unblock()
-	handler := NewHandler(router, authenticator)
+	handler := NewGatewayRoutingHandler(router, authenticator)
 	request := func(path string, loggedIn bool) *http.Request {
 		r := httptest.NewRequest("POST", path, strings.NewReader(`{"value":"hello"}`))
 		r.Header.Set("Content-Type", "application/json")

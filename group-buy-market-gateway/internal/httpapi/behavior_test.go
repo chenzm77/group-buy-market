@@ -56,11 +56,11 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				}
 				return ratelimit.Decision{Allowed: true}, nil
 			}))
-			rpcClient := invokeFunc(func(ctx context.Context, _ route.ResolvedRoute, _ []any) (any, error) {
+			rpcClient := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				steps = append(steps, "rpc")
-				caller := auth.CallerFromContext(ctx)
-				if caller.UserID != 99 || caller.SessionID != "sid" {
-					t.Fatalf("RPC identity lost: %+v", caller)
+
+				if session == nil || session.UserID != 99 || session.SessionID != "sid" {
+					t.Fatalf("RPC identity lost: %+v", session)
 				}
 				if test.name == "rpc" {
 					return nil, errors.New("SECRET rpc failure")
@@ -81,9 +81,9 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				ResponsePlugins: []route.Component{component("set-response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)},
 			}
 			registry.afterAuthorize["test-after-authorize.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
-				return func(c *call) *requestFailure {
+				return func(req *routeRequest) *requestFailure {
 					steps = append(steps, "afterAuthorize")
-					if c.caller.UserID != 99 || c.arguments != nil {
+					if req.session == nil || req.session.UserID != 99 || req.dubboArguments != nil {
 						t.Fatal("afterAuthorize must see the authorized caller before argument parsing")
 					}
 					if test.name == "after-authorize" {
@@ -93,7 +93,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				}, nil
 			}
 			registry.beforeInvoke["test-prepare.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
-				return func(*call) *requestFailure {
+				return func(*routeRequest) *requestFailure {
 					steps = append(steps, "prepare")
 					if test.name == "credentials" {
 						return fail(400, "BAD_CREDENTIAL", "凭证错误")
