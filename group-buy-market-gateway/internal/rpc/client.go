@@ -50,17 +50,17 @@ func newClient(timeout time.Duration, create referenceFactory) *Client {
 
 // Invoke 的输入来自已经命中的可信 Route；HTTP 客户端不能自行指定接口名或 Java 类型。
 // 在 SDK 调用边界把鉴权结果、原始凭证和追踪信息写入 Dubbo attachment。
-func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
+func (client *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if len(arguments) != len(resolvedRoute.Route.Backend.Dubbo.ParameterTypes) {
 		return nil, errors.New("RPC 参数数量与路由契约不一致")
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := context.WithTimeout(ctx, client.timeout)
 	defer cancel()
 	key := referenceKey{resolvedRoute.ServiceName, resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.DubboGroup, resolvedRoute.Route.Backend.Dubbo.DubboVersion}
-	service, err := c.getReference(ctx, key)
+	service, err := client.getReference(ctx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -108,10 +108,10 @@ func (c *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, 
 	return value, err
 }
 
-func (c *Client) getReference(ctx context.Context, key referenceKey) (*generic.GenericService, error) {
-	c.mu.Lock()
-	if existing, found := c.references[key]; found {
-		c.mu.Unlock()
+func (client *Client) getReference(ctx context.Context, key referenceKey) (*generic.GenericService, error) {
+	client.mu.Lock()
+	if existing, found := client.references[key]; found {
+		client.mu.Unlock()
 		select {
 		case <-existing.ready:
 			return existing.service, existing.err
@@ -120,17 +120,17 @@ func (c *Client) getReference(ctx context.Context, key referenceKey) (*generic.G
 		}
 	}
 	pending := &referenceState{ready: make(chan struct{})}
-	c.references[key] = pending
-	c.mu.Unlock()
+	client.references[key] = pending
+	client.mu.Unlock()
 	// 网络初始化不持有缓存锁：另一个接口的已缓存引用可以照常被调用。
-	pending.service, pending.err = c.create(key)
-	c.mu.Lock()
+	pending.service, pending.err = client.create(key)
+	client.mu.Lock()
 	if pending.err != nil {
 		// 创建失败不永久缓存。下一次请求仍然可以重新建立引用。
-		delete(c.references, key)
+		delete(client.references, key)
 		pending.err = fmt.Errorf("创建 Dubbo 接口引用 %s: %w", key.InterfaceName, pending.err)
 	}
 	close(pending.ready) // 先写好结果，再唤醒等待方。
-	c.mu.Unlock()
+	client.mu.Unlock()
 	return pending.service, pending.err
 }

@@ -31,25 +31,25 @@ func DefaultBehavior() Behavior {
 	}
 }
 
-func CloneRoute(r Route) Route {
-	if r.Backend.Dubbo != nil {
-		d := *r.Backend.Dubbo
-		d.ParameterTypes = slices.Clone(d.ParameterTypes)
-		r.Backend.Dubbo = &d
+func CloneRoute(route Route) Route {
+	if route.Backend.Dubbo != nil {
+		dubboBackend := *route.Backend.Dubbo
+		dubboBackend.ParameterTypes = slices.Clone(dubboBackend.ParameterTypes)
+		route.Backend.Dubbo = &dubboBackend
 	}
-	if r.Backend.HTTP != nil {
-		h := *r.Backend.HTTP
-		r.Backend.HTTP = &h
+	if route.Backend.HTTP != nil {
+		httpBackend := *route.Backend.HTTP
+		route.Backend.HTTP = &httpBackend
 	}
-	clone := func(input []Component) []Component {
-		out := slices.Clone(input)
-		for i := range out {
-			out[i].Config = slices.Clone(out[i].Config)
+	cloneComponents := func(components []Component) []Component {
+		clonedComponents := slices.Clone(components)
+		for i := range clonedComponents {
+			clonedComponents[i].Config = slices.Clone(clonedComponents[i].Config)
 		}
-		return out
+		return clonedComponents
 	}
-	r.Behavior.AfterAuthorize = clone(r.Behavior.AfterAuthorize)
-	r.Behavior.BeforeInvoke = clone(r.Behavior.BeforeInvoke)
-	r.Behavior.ResponsePlugins = clone(r.Behavior.ResponsePlugins)
-	return r
+	route.Behavior.AfterAuthorize = cloneComponents(route.Behavior.AfterAuthorize)
+	route.Behavior.BeforeInvoke = cloneComponents(route.Behavior.BeforeInvoke)
+	route.Behavior.ResponsePlugins = cloneComponents(route.Behavior.ResponsePlugins)
+	return route
 }

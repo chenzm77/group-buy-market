@@ -24,17 +24,17 @@ func httpRoute(mode string) route.ResolvedRoute {
 	b.ResponseAdapter = "http-forward.v1"
 	return route.ResolvedRoute{ServiceName: "demo", ServiceVersion: "2.0.0", Route: route.Route{Path: "/api/demo/proxy", HTTPMethod: "GET", Access: route.Public, Backend: route.Backend{Type: "http", HTTP: &route.HTTPBackend{Path: "/upstream", Mode: mode, TimeoutMS: 1000}}, Behavior: b}}
 }
-func proxyGateway(t *testing.T, rt route.ResolvedRoute, endpoint string) (*gatewayRoutingHandler, *HTTPProxy) {
+func proxyGateway(t *testing.T, resolvedRoute route.ResolvedRoute, endpoint string) (*gatewayRoutingHandler, *HTTPProxy) {
 	t.Helper()
 	proxy := NewHTTPProxy(resolverFunc(func(_ context.Context, name, version string) ([]string, error) {
-		if name != rt.ServiceName || version != rt.ServiceVersion {
+		if name != resolvedRoute.ServiceName || version != resolvedRoute.ServiceVersion {
 			t.Fatalf("unexpected HTTP target %s@%s", name, version)
 		}
 		return []string{endpoint}, nil
 	}))
 	t.Cleanup(proxy.Close)
 	registry := NewRegistry(false, nil, nil, proxy)
-	return newSingleRouteHandler(t, rt, nil, registry), proxy
+	return newSingleRouteHandler(t, resolvedRoute, nil, registry), proxy
 }
 
 func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
@@ -57,16 +57,16 @@ func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
 		_, _ = w.Write([]byte{0, 1, 2, 255})
 	}))
 	defer upstream.Close()
-	rt := httpRoute("request")
-	rt.Route.HTTPMethod = "POST"
-	rt.Route.Access = route.Login
-	rt.Route.Backend.HTTP.Path = "/objects/a%2Fb"
-	rt.Route.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"X-Policy":"active"}}`)}
-	h, _ := proxyGateway(t, rt, upstream.URL)
+	resolvedRoute := httpRoute("request")
+	resolvedRoute.Route.HTTPMethod = "POST"
+	resolvedRoute.Route.Access = route.Login
+	resolvedRoute.Route.Backend.HTTP.Path = "/objects/a%2Fb"
+	resolvedRoute.Route.Behavior.ResponsePlugins = []route.Component{component("set-response-headers.v1", `{"set":{"X-Policy":"active"}}`)}
+	h, _ := proxyGateway(t, resolvedRoute, upstream.URL)
 	h.authenticator = auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 		return &auth.Session{SessionID: "sid", UserID: 42, Role: "USER"}, nil
 	}))
-	req := httptest.NewRequest("POST", rt.Route.Path+"?x=1&x=2", strings.NewReader("raw-body"))
+	req := httptest.NewRequest("POST", resolvedRoute.Route.Path+"?x=1&x=2", strings.NewReader("raw-body"))
 	req.AddCookie(&http.Cookie{Name: "sessionId", Value: "sid"})
 	req.Header.Set("X-Gbm-User-Id", "100")
 	req.Header.Set("X-Gbm-Role", "ADMIN")
@@ -84,11 +84,11 @@ func TestHTTPTimeoutAndUnsupportedUpgrade(t *testing.T) {
 	canceled := make(chan struct{})
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done(); close(canceled) }))
 	defer upstream.Close()
-	rt := httpRoute("request")
-	rt.Route.Backend.HTTP.TimeoutMS = 30
-	h, _ := proxyGateway(t, rt, upstream.URL)
+	resolvedRoute := httpRoute("request")
+	resolvedRoute.Route.Backend.HTTP.TimeoutMS = 30
+	h, _ := proxyGateway(t, resolvedRoute, upstream.URL)
 	out := httptest.NewRecorder()
-	h.ServeHTTP(out, httptest.NewRequest("GET", rt.Route.Path, nil))
+	h.ServeHTTP(out, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 	if out.Code != 504 {
 		t.Fatal(out.Code, out.Body.String())
 	}
@@ -98,7 +98,7 @@ func TestHTTPTimeoutAndUnsupportedUpgrade(t *testing.T) {
 		t.Fatal("upstream request not canceled")
 	}
 	out = httptest.NewRecorder()
-	req := httptest.NewRequest("GET", rt.Route.Path, nil)
+	req := httptest.NewRequest("GET", resolvedRoute.Route.Path, nil)
 	req.Header.Set("Upgrade", "websocket")
 	h.ServeHTTP(out, req)
 	if out.Code != 400 {
@@ -116,13 +116,13 @@ func TestHTTPStreamFlushesAndOutlivesHandshakeTimeoutThenCloses(t *testing.T) {
 		close(upstreamClosed)
 	}))
 	defer upstream.Close()
-	rt := httpRoute("stream")
-	rt.Route.Backend.HTTP.TimeoutMS = 100
-	h, proxy := proxyGateway(t, rt, upstream.URL)
+	resolvedRoute := httpRoute("stream")
+	resolvedRoute.Route.Backend.HTTP.TimeoutMS = 100
+	h, proxy := proxyGateway(t, resolvedRoute, upstream.URL)
 	server := httptest.NewServer(telemetry.HTTP(h))
 	defer server.Close()
 	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(server.URL + rt.Route.Path)
+	resp, err := client.Get(server.URL + resolvedRoute.Route.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,12 +166,12 @@ func TestWebSocketPassesFramesAndShutdownClosesBothEnds(t *testing.T) {
 		}
 	}))
 	defer upstream.Close()
-	rt := httpRoute("websocket")
-	rt.Route.Backend.HTTP.TimeoutMS = 100
-	h, proxy := proxyGateway(t, rt, upstream.URL)
+	resolvedRoute := httpRoute("websocket")
+	resolvedRoute.Route.Backend.HTTP.TimeoutMS = 100
+	h, proxy := proxyGateway(t, resolvedRoute, upstream.URL)
 	server := httptest.NewServer(telemetry.HTTP(h))
 	defer server.Close()
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+rt.Route.Path, nil)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+resolvedRoute.Route.Path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func (f resolverFunc) Resolve(ctx context.Context, d, v string) ([]string, error
 func TestHTTPDiscoveryReceivesSelectedVersionAndNeverFallsBack(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "selected") }))
 	defer upstream.Close()
-	rt := httpRoute("request")
+	resolvedRoute := httpRoute("request")
 	available := true
 	proxy := NewHTTPProxy(resolverFunc(func(_ context.Context, name, v string) ([]string, error) {
 		if v != "2.0.0" || name != "demo" {
@@ -219,15 +219,15 @@ func TestHTTPDiscoveryReceivesSelectedVersionAndNeverFallsBack(t *testing.T) {
 	}))
 	defer proxy.Close()
 	registry := NewRegistry(false, nil, nil, proxy)
-	h := newSingleRouteHandler(t, rt, nil, registry)
+	h := newSingleRouteHandler(t, resolvedRoute, nil, registry)
 	out := httptest.NewRecorder()
-	h.ServeHTTP(out, httptest.NewRequest("GET", rt.Route.Path, nil))
+	h.ServeHTTP(out, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 	if out.Code != 200 || out.Body.String() != "selected" {
 		t.Fatal(out.Code, out.Body.String())
 	}
 	available = false
 	out = httptest.NewRecorder()
-	h.ServeHTTP(out, httptest.NewRequest("GET", rt.Route.Path, nil))
+	h.ServeHTTP(out, httptest.NewRequest("GET", resolvedRoute.Route.Path, nil))
 	if out.Code != 503 {
 		t.Fatal(out.Code)
 	}

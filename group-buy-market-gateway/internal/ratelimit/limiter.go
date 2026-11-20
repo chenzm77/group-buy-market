@@ -38,15 +38,15 @@ func New(store Store) *Limiter {
 
 // Allow 复用已解析的 DTO Map 和前处理确认的 userId，不读取 Body、不查询 Session。
 // PUBLIC 也可能有规则：验证码和登录按请求中的手机号计数，不要求用户已登录。
-func (l *Limiter) Allow(ctx context.Context, r *Rule, userID int64, arguments []any) (Decision, error) {
-	if r == nil {
+func (limiter *Limiter) Allow(ctx context.Context, rule *Rule, userID int64, arguments []any) (Decision, error) {
+	if rule == nil {
 		return Decision{Allowed: true}, nil // 普通接口不访问 Redis，也不分摊这些额度。
 	}
-	if r.Name == "" {
+	if rule.Name == "" {
 		return Decision{}, ErrUnavailable
 	}
 	var subject string
-	switch r.Subject {
+	switch rule.Subject {
 	case Phone:
 		if len(arguments) != 1 {
 			return Decision{}, ErrInvalidPhone
@@ -65,12 +65,12 @@ func (l *Limiter) Allow(ctx context.Context, r *Rule, userID int64, arguments []
 	default:
 		return Decision{}, ErrUnavailable // 未知主体不能静默套用用户限流。
 	}
-	if l == nil || l.store == nil {
+	if limiter == nil || limiter.store == nil {
 		return Decision{}, ErrUnavailable // 漏接依赖时，受保护操作不能默默无限放行。
 	}
-	key := "gbm:gateway:ratelimit:" + r.Name + ":" + subject
+	key := "gbm:gateway:ratelimit:" + rule.Name + ":" + subject
 	// 这里只生成逻辑 key。RedisStore 会追加算法后缀，隔离不同算法的数据结构。
-	decision, err := l.store.Take(ctx, key, r.Algorithm, r.Limit, r.Window)
+	decision, err := limiter.store.Take(ctx, key, rule.Algorithm, rule.Limit, rule.Window)
 	if err != nil {
 		// Redis 错误可能带命令参数，不能把 key 中的手机号直接透出或记录。
 		return Decision{}, ErrUnavailable

@@ -354,7 +354,7 @@ func TestCompilationFailureKeepsPublishedPlanAndPinnedSelector(t *testing.T) {
 	}
 	old, _ := pinned.Select(0)
 	out := httptest.NewRecorder()
-	old.Handler.ServeHTTP(out, httptest.NewRequest("POST", "/api/auth/login", nil))
+	old.ExecutionPlan.ServeHTTP(out, httptest.NewRequest("POST", "/api/auth/login", nil))
 	if out.Body.String() != "1.0.0" {
 		t.Fatal("in-flight request changed plan")
 	}

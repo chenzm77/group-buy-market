@@ -88,6 +88,6 @@ func createSDKReference(sdk *client.Client, key referenceKey) (service *generic.
 }
 
 // Close 在 HTTP 停止并处理完在途请求后调用。SDK 的关闭是进程级操作，网关只创建一个 Client。
-func (c *Client) Close(ctx context.Context) error {
+func (client *Client) Close(ctx context.Context) error {
 	return graceful_shutdown.Shutdown(ctx)
 }

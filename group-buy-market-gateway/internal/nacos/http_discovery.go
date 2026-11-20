@@ -73,38 +73,38 @@ func newHTTPDiscovery(sdk instanceSource, group string, closeClient func()) *HTT
 }
 
 // 同一服务的所有接口、所有版本共用一次订阅。
-func (d *HTTPDiscovery) Prepare(serviceName string) error {
-	d.prepareMu.Lock()
-	defer d.prepareMu.Unlock()
-	if _, ok := d.subscriptions[serviceName]; ok {
+func (discovery *HTTPDiscovery) Prepare(serviceName string) error {
+	discovery.prepareMu.Lock()
+	defer discovery.prepareMu.Unlock()
+	if _, ok := discovery.subscriptions[serviceName]; ok {
 		return nil
 	}
 	snapshot := &instanceSnapshot{}
 	subscription := &vo.SubscribeParam{
-		ServiceName: serviceName, GroupName: d.group,
+		ServiceName: serviceName, GroupName: discovery.group,
 		SubscribeCallback: func(instances []model.Instance, err error) {
-			d.mu.Lock()
-			defer d.mu.Unlock()
+			discovery.mu.Lock()
+			defer discovery.mu.Unlock()
 			*snapshot = instanceSnapshot{byVersion: endpointsByVersion(instances), err: err}
 		},
 	}
-	if err := d.sdk.Subscribe(subscription); err != nil {
-		_ = d.sdk.Unsubscribe(subscription)
+	if err := discovery.sdk.Subscribe(subscription); err != nil {
+		_ = discovery.sdk.Unsubscribe(subscription)
 		return err
 	}
-	instances, err := d.sdk.SelectAllInstances(vo.SelectAllInstancesParam{ServiceName: serviceName, GroupName: d.group})
+	instances, err := discovery.sdk.SelectAllInstances(vo.SelectAllInstancesParam{ServiceName: serviceName, GroupName: discovery.group})
 	if err != nil {
-		_ = d.sdk.Unsubscribe(subscription)
+		_ = discovery.sdk.Unsubscribe(subscription)
 		return err
 	}
-	d.mu.Lock()
+	discovery.mu.Lock()
 	// 初始化期间可能先收到推送，保留推送的较新结果。空实例列表也是有效快照。
 	if snapshot.byVersion == nil {
 		snapshot.byVersion = endpointsByVersion(instances)
 	}
-	d.snapshots[serviceName] = snapshot
-	d.mu.Unlock()
-	d.subscriptions[serviceName] = subscription
+	discovery.snapshots[serviceName] = snapshot
+	discovery.mu.Unlock()
+	discovery.subscriptions[serviceName] = subscription
 	return nil
 }
 
@@ -130,13 +130,13 @@ func endpointsByVersion(instances []model.Instance) map[string][]string {
 	return byVersion
 }
 
-func (d *HTTPDiscovery) Resolve(ctx context.Context, serviceName, version string) ([]string, error) {
+func (discovery *HTTPDiscovery) Resolve(ctx context.Context, serviceName, version string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	d.mu.RLock()
-	defer d.mu.RUnlock()
-	snapshot := d.snapshots[serviceName]
+	discovery.mu.RLock()
+	defer discovery.mu.RUnlock()
+	snapshot := discovery.snapshots[serviceName]
 	if snapshot == nil {
 		return nil, fmt.Errorf("HTTP 服务 %s 尚未订阅", serviceName)
 	}
@@ -146,13 +146,13 @@ func (d *HTTPDiscovery) Resolve(ctx context.Context, serviceName, version string
 	return slices.Clone(snapshot.byVersion[version]), nil
 }
 
-func (d *HTTPDiscovery) Close() {
-	d.prepareMu.Lock()
-	defer d.prepareMu.Unlock()
-	for _, s := range d.subscriptions {
-		_ = d.sdk.Unsubscribe(s)
+func (discovery *HTTPDiscovery) Close() {
+	discovery.prepareMu.Lock()
+	defer discovery.prepareMu.Unlock()
+	for _, subscription := range discovery.subscriptions {
+		_ = discovery.sdk.Unsubscribe(subscription)
 	}
-	if d.closeClient != nil {
-		d.closeClient()
+	if discovery.closeClient != nil {
+		discovery.closeClient()
 	}
 }

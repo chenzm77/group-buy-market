@@ -28,43 +28,43 @@ type HTTPBackend struct {
 	TimeoutMS int    `json:"timeoutMs"` // request 的总期限；长连接仅作为响应头/握手期限
 }
 
-func (b Backend) validate() error {
-	switch b.Type {
+func (backend Backend) validate() error {
+	switch backend.Type {
 	case "dubbo":
-		if b.Dubbo == nil || b.HTTP != nil {
+		if backend.Dubbo == nil || backend.HTTP != nil {
 			return fmt.Errorf("dubbo backend 必须且只能提供 dubbo 配置")
 		}
-		d := b.Dubbo
-		if !validText(d.InterfaceName) || !validText(d.MethodName) || len(d.ParameterTypes) > 1 {
+		dubboBackend := backend.Dubbo
+		if !validText(dubboBackend.InterfaceName) || !validText(dubboBackend.MethodName) || len(dubboBackend.ParameterTypes) > 1 {
 			return fmt.Errorf("RPC 接口无效，或参数不是零参数/单 DTO")
 		}
-		if strings.Contains(d.DubboGroup, "${") || strings.Contains(d.DubboVersion, "${") {
+		if strings.Contains(dubboBackend.DubboGroup, "${") || strings.Contains(dubboBackend.DubboVersion, "${") {
 			return fmt.Errorf("Dubbo 坐标包含未解析占位符")
 		}
-		for _, t := range d.ParameterTypes {
-			if !validText(t) {
+		for _, parameterType := range dubboBackend.ParameterTypes {
+			if !validText(parameterType) {
 				return fmt.Errorf("参数类型不能为空")
 			}
 		}
 	case "http":
-		if b.HTTP == nil || b.Dubbo != nil {
+		if backend.HTTP == nil || backend.Dubbo != nil {
 			return fmt.Errorf("http backend 必须且只能提供 http 配置")
 		}
-		h := b.HTTP
-		u, err := url.ParseRequestURI(h.Path)
-		if err != nil || strings.ContainsAny(h.Path, "?#") || !strings.HasPrefix(h.Path, "/") || strings.HasPrefix(h.Path, "//") || u.RawQuery != "" || u.Fragment != "" {
+		httpBackend := backend.HTTP
+		targetURL, err := url.ParseRequestURI(httpBackend.Path)
+		if err != nil || strings.ContainsAny(httpBackend.Path, "?#") || !strings.HasPrefix(httpBackend.Path, "/") || strings.HasPrefix(httpBackend.Path, "//") || targetURL.RawQuery != "" || targetURL.Fragment != "" {
 			return fmt.Errorf("HTTP 目标 path 必须为绝对路径")
 		}
-		switch h.Mode {
+		switch httpBackend.Mode {
 		case "request", "stream", "websocket":
 		default:
-			return fmt.Errorf("未知 HTTP 执行模式: %s", h.Mode)
+			return fmt.Errorf("未知 HTTP 执行模式: %s", httpBackend.Mode)
 		}
-		if h.TimeoutMS < 1 || h.TimeoutMS > 300000 {
+		if httpBackend.TimeoutMS < 1 || httpBackend.TimeoutMS > 300000 {
 			return fmt.Errorf("HTTP timeoutMs 必须在 1..300000")
 		}
 	default:
-		return fmt.Errorf("未知后端协议: %s", b.Type)
+		return fmt.Errorf("未知后端协议: %s", backend.Type)
 	}
 	return nil
 }

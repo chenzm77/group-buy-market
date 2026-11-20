@@ -29,8 +29,8 @@ type Registry struct {
 }
 
 func NewRegistry(cookieSecure bool, limiter *ratelimit.Limiter, rpcClient RPCInvoker, proxy *HTTPProxy) *Registry {
-	cookies := authCookieResponseAdapters{secure: cookieSecure}
-	r := &Registry{
+	cookieAdapters := authCookieResponseAdapters{secure: cookieSecure}
+	registry := &Registry{
 		rpcClient: rpcClient,
 		proxy:     proxy,
 		requestAdapters: map[string]requestAdapter{
@@ -40,8 +40,8 @@ func NewRegistry(cookieSecure bool, limiter *ratelimit.Limiter, rpcClient RPCInv
 		responseAdapters: map[string]responseAdapter{
 			"json.v1":               jsonResponseAdapter,
 			"alipay-text.v1":        alipayTextResponseAdapter,
-			"issue-auth-cookies.v1": cookies.issueAuthCookies,
-			"clear-auth-cookies.v1": cookies.clearAuthCookies,
+			"issue-auth-cookies.v1": cookieAdapters.issueAuthCookies,
+			"clear-auth-cookies.v1": cookieAdapters.clearAuthCookies,
 		},
 		errorAdapters: map[string]errorAdapter{
 			"json-error.v1":   jsonErrorAdapter,
@@ -56,89 +56,89 @@ func NewRegistry(cookieSecure bool, limiter *ratelimit.Limiter, rpcClient RPCInv
 			"set-response-headers.v1": compileSetResponseHeadersPlugin,
 		},
 	}
-	r.pipelineBinders = map[string]pipelineBinder{
-		"dubbo": r.bindDubboPipeline,
-		"http":  r.bindHTTPPipeline,
+	registry.pipelineBinders = map[string]pipelineBinder{
+		"dubbo": registry.bindDubboPipeline,
+		"http":  registry.bindHTTPPipeline,
 	}
-	return r
+	return registry
 }
 
 // Compile 在发布快照前为一条路由装配插件和协议处理器。
-func (r *Registry) Compile(resolved route.ResolvedRoute) (http.Handler, error) {
-	behavior, err := r.compileBehavior(resolved.Route)
+func (registry *Registry) Compile(resolvedRoute route.ResolvedRoute) (http.Handler, error) {
+	compiledBehavior, err := registry.compileBehavior(resolvedRoute.Route)
 	if err != nil {
 		return nil, err
 	}
 
-	plan := &executionPlan{resolved: resolved, behavior: behavior}
+	plan := &executionPlan{resolved: resolvedRoute, behavior: compiledBehavior}
 
-	bindPipeline := r.pipelineBinders[resolved.Route.Backend.Type]
-	if bindPipeline == nil {
-		return nil, fmt.Errorf("未知后端协议 %s", resolved.Route.Backend.Type)
+	pipelineBinder := registry.pipelineBinders[resolvedRoute.Route.Backend.Type]
+	if pipelineBinder == nil {
+		return nil, fmt.Errorf("未知后端协议 %s", resolvedRoute.Route.Backend.Type)
 	}
-	if err := bindPipeline(plan); err != nil {
+	if err := pipelineBinder(plan); err != nil {
 		return nil, err
 	}
 
 	return plan, nil
 }
 
-func (r *Registry) compileBehavior(rt route.Route) (compiledBehavior, error) {
-	declared := rt.Behavior
-	var compiled compiledBehavior
+func (registry *Registry) compileBehavior(route route.Route) (compiledBehavior, error) {
+	behavior := route.Behavior
+	var compiledBehavior compiledBehavior
 
-	switch rt.Backend.Type {
+	switch route.Backend.Type {
 	case "dubbo":
-		compiled.requestAdapter = r.requestAdapters[declared.RequestAdapter]
-		if compiled.requestAdapter == nil {
-			return compiled, fmt.Errorf("未知 Dubbo 请求适配器: %s", declared.RequestAdapter)
+		compiledBehavior.requestAdapter = registry.requestAdapters[behavior.RequestAdapter]
+		if compiledBehavior.requestAdapter == nil {
+			return compiledBehavior, fmt.Errorf("未知 Dubbo 请求适配器: %s", behavior.RequestAdapter)
 		}
 
-		compiled.responseAdapter = r.responseAdapters[declared.ResponseAdapter]
-		if compiled.responseAdapter == nil {
-			return compiled, fmt.Errorf("未知 Dubbo 响应适配器: %s", declared.ResponseAdapter)
+		compiledBehavior.responseAdapter = registry.responseAdapters[behavior.ResponseAdapter]
+		if compiledBehavior.responseAdapter == nil {
+			return compiledBehavior, fmt.Errorf("未知 Dubbo 响应适配器: %s", behavior.ResponseAdapter)
 		}
 
 	case "http":
 		// HTTPProxy 直接转发请求和上游响应。
-		if declared.RequestAdapter != "http-forward.v1" || declared.ResponseAdapter != "http-forward.v1" {
-			return compiled, fmt.Errorf("HTTP 后端必须使用 http-forward.v1")
+		if behavior.RequestAdapter != "http-forward.v1" || behavior.ResponseAdapter != "http-forward.v1" {
+			return compiledBehavior, fmt.Errorf("HTTP 后端必须使用 http-forward.v1")
 		}
 	}
 
-	compiled.errorAdapter = r.errorAdapters[declared.ErrorAdapter]
-	if compiled.errorAdapter == nil {
-		return compiled, fmt.Errorf("未知错误适配器: %s", declared.ErrorAdapter)
+	compiledBehavior.errorAdapter = registry.errorAdapters[behavior.ErrorAdapter]
+	if compiledBehavior.errorAdapter == nil {
+		return compiledBehavior, fmt.Errorf("未知错误适配器: %s", behavior.ErrorAdapter)
 	}
 
 	var err error
 
-	compiled.afterAuthorize, err = compileRequestPlugins(declared.AfterAuthorize, r.afterAuthorize, rt)
+	compiledBehavior.afterAuthorize, err = compileRequestPlugins(behavior.AfterAuthorize, registry.afterAuthorize, route)
 	if err != nil {
-		return compiled, fmt.Errorf("afterAuthorize: %w", err)
+		return compiledBehavior, fmt.Errorf("afterAuthorize: %w", err)
 	}
 
-	compiled.beforeInvoke, err = compileRequestPlugins(declared.BeforeInvoke, r.beforeInvoke, rt)
+	compiledBehavior.beforeInvoke, err = compileRequestPlugins(behavior.BeforeInvoke, registry.beforeInvoke, route)
 	if err != nil {
-		return compiled, fmt.Errorf("beforeInvoke: %w", err)
+		return compiledBehavior, fmt.Errorf("beforeInvoke: %w", err)
 	}
 
-	compiled.responsePlugins, err = compileResponsePlugins(declared.ResponsePlugins, r.responsePlugins)
+	compiledBehavior.responsePlugins, err = compileResponsePlugins(behavior.ResponsePlugins, registry.responsePlugins)
 	if err != nil {
-		return compiled, fmt.Errorf("responsePlugins: %w", err)
+		return compiledBehavior, fmt.Errorf("responsePlugins: %w", err)
 	}
 
-	return compiled, nil
+	return compiledBehavior, nil
 }
 
-func compileRequestPlugins(declared []route.Component, factories map[string]requestPluginFactory, rt route.Route) ([]requestPlugin, error) {
+func compileRequestPlugins(components []route.Component, pluginFactories map[string]requestPluginFactory, route route.Route) ([]requestPlugin, error) {
 	var plugins []requestPlugin
-	for _, component := range declared {
-		newPlugin := factories[component.Name]
-		if newPlugin == nil {
+	for _, component := range components {
+		factory := pluginFactories[component.Name]
+		if factory == nil {
 			return nil, fmt.Errorf("未知插件 %s", component.Name)
 		}
-		plugin, err := newPlugin(component.Config, rt)
+		plugin, err := factory(component.Config, route)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", component.Name, err)
 		}
@@ -147,14 +147,14 @@ func compileRequestPlugins(declared []route.Component, factories map[string]requ
 	return plugins, nil
 }
 
-func compileResponsePlugins(declared []route.Component, factories map[string]responsePluginFactory) ([]responsePlugin, error) {
+func compileResponsePlugins(components []route.Component, pluginFactories map[string]responsePluginFactory) ([]responsePlugin, error) {
 	var plugins []responsePlugin
-	for _, component := range declared {
-		newPlugin := factories[component.Name]
-		if newPlugin == nil {
+	for _, component := range components {
+		factory := pluginFactories[component.Name]
+		if factory == nil {
 			return nil, fmt.Errorf("未知插件 %s", component.Name)
 		}
-		plugin, err := newPlugin(component.Config)
+		plugin, err := factory(component.Config)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", component.Name, err)
 		}

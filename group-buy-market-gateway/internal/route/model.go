@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -52,15 +51,6 @@ type Route struct {
 type Key struct {
 	Method string
 	Path   string
-}
-
-// ResolvedRoute 是选版后的路由解析结果，包含服务名、服务版本和具体路由。
-// 它是本机索引的模型，不要求 Java 在每条 Route 中重复发送 serviceName。
-type ResolvedRoute struct {
-	Handler        http.Handler `json:"-"`
-	ServiceName    string
-	ServiceVersion string
-	Route          Route
 }
 
 var (
@@ -129,22 +119,22 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 	manifest := Manifest{SchemaVersion: raw.SchemaVersion, ServiceName: raw.ServiceName, ServiceVersion: raw.ServiceVersion, Routes: make([]Route, 0, len(raw.Routes))}
 	seen := make(map[Key]bool)
 	for index, data := range raw.Routes {
-		var r Route
-		if _, err := decodeObject(data, &r, "path", "httpMethod", "access", "backend", "behavior"); err != nil {
+		var route Route
+		if _, err := decodeObject(data, &route, "path", "httpMethod", "access", "backend", "behavior"); err != nil {
 			return Manifest{}, fmt.Errorf("第 %d 条路由: %w", index+1, err)
 		}
-		if err := r.validate(); err != nil {
+		if err := route.validate(); err != nil {
 			return Manifest{}, err
 		}
-		if r.Backend.Dubbo != nil && r.Backend.Dubbo.DubboVersion != manifest.ServiceVersion {
-			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", r.Path)
+		if route.Backend.Dubbo != nil && route.Backend.Dubbo.DubboVersion != manifest.ServiceVersion {
+			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", route.Path)
 		}
-		key := Key{r.HTTPMethod, r.Path}
+		key := Key{route.HTTPMethod, route.Path}
 		if seen[key] {
 			return Manifest{}, fmt.Errorf("服务内路由重复: %s %s", key.Method, key.Path)
 		}
 		seen[key] = true
-		manifest.Routes = append(manifest.Routes, r)
+		manifest.Routes = append(manifest.Routes, route)
 	}
 	slices.SortFunc(manifest.Routes, func(a, b Route) int {
 		if n := cmp.Compare(a.Path, b.Path); n != 0 {
@@ -155,27 +145,29 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 	return manifest, nil
 }
 
-func (r Route) validate() error {
-	if !pathPattern.MatchString(r.Path) {
-		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", r.Path)
+func (route Route) validate() error {
+	if !pathPattern.MatchString(route.Path) {
+		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", route.Path)
 	}
-	switch r.HTTPMethod {
+	switch route.HTTPMethod {
 	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
 	default:
-		return fmt.Errorf("不支持的 HTTP 方法: %s", r.HTTPMethod)
+		return fmt.Errorf("不支持的 HTTP 方法: %s", route.HTTPMethod)
 	}
-	switch r.Access {
+	switch route.Access {
 	case Public, OptionalLogin, Login, Admin:
 	default:
-		return fmt.Errorf("未知权限不能默认放行: %s", r.Access)
+		return fmt.Errorf("未知权限不能默认放行: %s", route.Access)
 	}
-	if err := r.Backend.validate(); err != nil {
+	if err := route.Backend.validate(); err != nil {
 		return err
 	}
-	if !validText(r.Behavior.RequestAdapter) || !validText(r.Behavior.ResponseAdapter) || !validText(r.Behavior.ErrorAdapter) {
+	if !validText(route.Behavior.RequestAdapter) || !validText(route.Behavior.ResponseAdapter) || !validText(route.Behavior.ErrorAdapter) {
 		return fmt.Errorf("必须声明请求、响应和错误适配器")
 	}
 	return nil
 }
 
-func validText(value string) bool { return value != "" && strings.TrimSpace(value) == value }
+func validText(value string) bool {
+	return value != "" && strings.TrimSpace(value) == value
+}

@@ -30,32 +30,32 @@ type CanaryRule struct {
 	Percentage int      `json:"percentage"`
 }
 
-func (c *CanaryRule) needsIdentity() bool {
-	return c != nil && (c.Percentage > 0 || len(c.UserIDs) > 0)
+func (rule *CanaryRule) needsIdentity() bool {
+	return rule != nil && (rule.Percentage > 0 || len(rule.UserIDs) > 0)
 }
 
-func (c *CanaryRule) matches(serviceName string, userID int64) bool {
-	if !c.needsIdentity() || userID <= 0 {
+func (rule *CanaryRule) matches(serviceName string, userID int64) bool {
+	if !rule.needsIdentity() || userID <= 0 {
 		return false
 	}
 	id := strconv.FormatInt(userID, 10)
-	if _, found := slices.BinarySearch(c.UserIDs, id); found {
+	if _, found := slices.BinarySearch(rule.UserIDs, id); found {
 		return true
 	}
 	// 固定算法、固定输入和 10000 个桶。版本号不参与哈希，扩量不会重排原有用户。
 	sum := sha256.Sum256([]byte(serviceName + "\x00" + id))
 	bucket := binary.BigEndian.Uint64(sum[:8]) % 10000
-	return bucket < uint64(c.Percentage)*100
+	return bucket < uint64(rule.Percentage)*100
 }
 
-func cloneCanaryRule(c *CanaryRule) *CanaryRule {
-	if c == nil {
+func cloneCanaryRule(rule *CanaryRule) *CanaryRule {
+	if rule == nil {
 		return nil
 	}
-	copy := *c
-	copy.UserIDs = slices.Clone(c.UserIDs)
-	slices.Sort(copy.UserIDs)
-	return &copy
+	clonedRule := *rule
+	clonedRule.UserIDs = slices.Clone(rule.UserIDs)
+	slices.Sort(clonedRule.UserIDs)
+	return &clonedRule
 }
 
 func ParseTraffic(content string) (Traffic, error) {

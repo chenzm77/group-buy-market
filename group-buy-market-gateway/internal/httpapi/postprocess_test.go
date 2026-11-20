@@ -206,13 +206,13 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, rt := range manifest.Routes {
-		resolved := route.ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: rt}
+	for _, manifestRoute := range manifest.Routes {
+		resolved := route.ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: manifestRoute}
 		plan, err := registry.Compile(resolved)
 		if err != nil {
 			t.Fatal(err)
 		}
-		resolved.Handler = plan
+		resolved.ExecutionPlan = plan
 		routes[route.Key{Method: resolved.Route.HTTPMethod, Path: resolved.Route.Path}] = resolved
 	}
 	server := httptest.NewServer(NewGatewayRoutingHandler(routes, nil))

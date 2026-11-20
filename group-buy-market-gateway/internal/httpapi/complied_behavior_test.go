@@ -81,9 +81,9 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				ResponsePlugins: []route.Component{component("set-response-headers.v1", `{"set":{"Cache-Control":"no-store"}}`)},
 			}
 			registry.afterAuthorize["test-after-authorize.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
-				return func(req *routeRequest) *requestFailure {
+				return func(routeRequest *routeRequest) *requestFailure {
 					steps = append(steps, "afterAuthorize")
-					if req.session == nil || req.session.UserID != 99 || req.dubboArguments != nil {
+					if routeRequest.session == nil || routeRequest.session.UserID != 99 || routeRequest.dubboArguments != nil {
 						t.Fatal("afterAuthorize must see the authorized caller before argument parsing")
 					}
 					if test.name == "after-authorize" {

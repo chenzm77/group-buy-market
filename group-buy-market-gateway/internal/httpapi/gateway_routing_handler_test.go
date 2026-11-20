@@ -81,6 +81,6 @@ func newSingleRouteHandler(t *testing.T, resolved route.ResolvedRoute, authentic
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved.Handler = plan
+	resolved.ExecutionPlan = plan
 	return NewGatewayRoutingHandler(oneRoute{resolved}, authenticator)
 }

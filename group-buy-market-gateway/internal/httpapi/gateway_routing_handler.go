@@ -28,11 +28,11 @@ func NewGatewayRoutingHandler(router RouteMatcher, authenticator *auth.Authentic
 	return &gatewayRoutingHandler{router: router, authenticator: authenticator}
 }
 
-func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	started := time.Now()
 	writer := &responseWriter{ResponseWriter: w}
 	path := "unmatched"
-	service, version := "", ""
+	serviceName, serviceVersion := "", ""
 	defer func() {
 		status := writer.status
 		if status == 0 {
@@ -48,17 +48,17 @@ func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.R
 		} else if status >= 400 {
 			level = slog.LevelDebug
 		}
-		slog.Log(request.Context(), level, "网关请求处理完成", "event", "gateway.request.completed", "httpMethod", request.Method, "path", path, "status", status, "targetService", service, "targetVersion", version, "durationMs", float64(time.Since(started).Microseconds())/1000, "responseBytes", writer.size)
+		slog.Log(request.Context(), level, "网关请求处理完成", "event", "gateway.request.completed", "httpMethod", request.Method, "path", path, "status", status, "targetService", serviceName, "targetVersion", serviceVersion, "durationMs", float64(time.Since(started).Microseconds())/1000, "responseBytes", writer.size)
 	}()
-	selector, found := h.router.Match(request.Method, request.URL.Path)
+	versionSelector, found := handler.router.Match(request.Method, request.URL.Path)
 	if !found {
 		writeResponse(writer, response{status: 404})
 		return
 	}
-	authentication := &requestAuth{request: request, authenticator: h.authenticator}
+	authentication := &requestAuth{request: request, authenticator: handler.authenticator}
 	var userID int64
 	var selectionFailure *requestFailure
-	if selector.NeedsIdentity() {
+	if versionSelector.NeedsIdentity() {
 		writer.Header().Set("Cache-Control", "private, no-store")
 		writer.Header().Add("Vary", "Cookie")
 		session, failure := authentication.identify()
@@ -67,18 +67,18 @@ func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.R
 			userID = session.UserID
 		}
 	}
-	resolved, found := selector.Select(userID)
-	path, service, version = request.URL.Path, resolved.ServiceName, resolved.ServiceVersion
+	resolvedRoute, found := versionSelector.Select(userID)
+	path, serviceName, serviceVersion = request.URL.Path, resolvedRoute.ServiceName, resolvedRoute.ServiceVersion
 	if !found && selectionFailure == nil {
 		writeResponse(writer, response{status: 404})
 		return
 	}
 	if selectionFailure != nil {
-		version = ""
+		serviceVersion = ""
 	}
 	span := trace.SpanFromContext(request.Context())
 	span.SetName(request.Method + " " + path)
-	span.SetAttributes(attribute.String("http.route", path), attribute.String("gateway.target.service", service), attribute.String("gateway.target.version", version))
+	span.SetAttributes(attribute.String("http.route", path), attribute.String("gateway.target.service", serviceName), attribute.String("gateway.target.version", serviceVersion))
 	if labeler, ok := otelhttp.LabelerFromContext(request.Context()); ok {
 		labeler.Add(attribute.String("http.route", path))
 	}
@@ -88,7 +88,7 @@ func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.R
 		}
 		return
 	}
-	plan, ok := resolved.Handler.(*executionPlan)
+	plan, ok := resolvedRoute.ExecutionPlan.(*executionPlan)
 	if !ok || plan == nil {
 		slog.ErrorContext(request.Context(), "路由缺少有效的执行计划", "path", path)
 		writeResponse(writer, jsonErrorAdapter(fail(503, "ROUTE_UNAVAILABLE", "接口配置不可用")))
@@ -98,7 +98,7 @@ func (h *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *http.R
 		plan.reject(writer, request, selectionFailure)
 		return
 	}
-	session, failure := authentication.authorize(resolved.Route.Access)
+	session, failure := authentication.authorize(resolvedRoute.Route.Access)
 	if failure != nil {
 		plan.reject(writer, request, failure)
 		return

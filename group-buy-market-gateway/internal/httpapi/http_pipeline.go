@@ -5,27 +5,27 @@ import (
 	"net/http"
 )
 
-func (r *Registry) bindHTTPPipeline(p *executionPlan) error {
-	rt := p.resolved.Route
-	if rt.Backend.HTTP == nil || rt.Backend.Dubbo != nil {
+func (registry *Registry) bindHTTPPipeline(plan *executionPlan) error {
+	route := plan.resolved.Route
+	if route.Backend.HTTP == nil || route.Backend.Dubbo != nil {
 		return fmt.Errorf("HTTP 配置缺失或混用协议")
 	}
-	if rt.Backend.HTTP.Mode == "websocket" && rt.HTTPMethod != http.MethodGet {
+	if route.Backend.HTTP.Mode == "websocket" && route.HTTPMethod != http.MethodGet {
 		return fmt.Errorf("WebSocket 入口必须使用 GET")
 	}
-	proxy := r.proxy
+	proxy := registry.proxy
 	if proxy == nil || proxy.resolver == nil {
 		return fmt.Errorf("HTTP 实例发现尚未配置")
 	}
-	if err := proxy.resolver.Prepare(p.resolved.ServiceName); err != nil {
-		return fmt.Errorf("订阅 HTTP 服务 %s: %w", p.resolved.ServiceName, err)
+	if err := proxy.resolver.Prepare(plan.resolved.ServiceName); err != nil {
+		return fmt.Errorf("订阅 HTTP 服务 %s: %w", plan.resolved.ServiceName, err)
 	}
-	p.protocolPipeline = func(w http.ResponseWriter, req *routeRequest) {
-		if failure := runRequestPlugins(p.behavior.beforeInvoke, req); failure != nil {
-			p.reject(w, req.request, failure)
+	plan.protocolPipeline = func(w http.ResponseWriter, routeRequest *routeRequest) {
+		if failure := runRequestPlugins(plan.behavior.beforeInvoke, routeRequest); failure != nil {
+			plan.reject(w, routeRequest.request, failure)
 			return
 		}
-		proxy.serve(w, req, p.behavior)
+		proxy.serve(w, routeRequest, plan.behavior)
 	}
 	return nil
 }

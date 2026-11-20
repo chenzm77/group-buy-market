@@ -52,17 +52,17 @@ func NewConfigClient(settings config.Nacos) (*ConfigClient, error) {
 	return &ConfigClient{sdk: sdk, group: settings.Group}, nil
 }
 
-// (c *ConfigClient) 是方法接收者：Get 属于 ConfigClient，c 类似 Java 实例方法中的 this。
+// configClient 是 Get 的方法接收者，类似 Java 实例方法中的 this。
 // 返回的是原始配置文本；该文本是 YAML 还是 JSON，由上层决定如何解析。
-func (c *ConfigClient) Get(dataID string) (string, error) {
-	return c.sdk.GetConfig(vo.ConfigParam{DataId: dataID, Group: c.group})
+func (configClient *ConfigClient) Get(dataID string) (string, error) {
+	return configClient.sdk.GetConfig(vo.ConfigParam{DataId: dataID, Group: configClient.group})
 }
 
 // onChange func() 表示“参数本身是一个无参、无返回值的函数”，可以类比 Runnable。
 // 注册时不会一直堵在这里；后续由 SDK 在配置变化时调用这个函数。
-func (c *ConfigClient) Listen(dataID string, onChange func()) error {
-	return c.sdk.ListenConfig(vo.ConfigParam{
-		DataId: dataID, Group: c.group,
+func (configClient *ConfigClient) Listen(dataID string, onChange func()) error {
+	return configClient.sdk.ListenConfig(vo.ConfigParam{
+		DataId: dataID, Group: configClient.group,
 		// SDK 原本提供 Namespace、Group、DataId、内容四个回调参数。
 		// 用 _ 表示本层不使用它们：我们只通知变化，避免直接应用可能过时的回调内容。
 		OnChange: func(_, _, _, _ string) {
@@ -73,11 +73,11 @@ func (c *ConfigClient) Listen(dataID string, onChange func()) error {
 }
 
 // CancelListen 只撤销指定配置的监听，不删除 Nacos 中的配置。
-func (c *ConfigClient) CancelListen(dataID string) error {
-	return c.sdk.CancelListenConfig(vo.ConfigParam{DataId: dataID, Group: c.group})
+func (configClient *ConfigClient) CancelListen(dataID string) error {
+	return configClient.sdk.CancelListenConfig(vo.ConfigParam{DataId: dataID, Group: configClient.group})
 }
 
 // Close 释放 SDK 连接和后台工作；由 main 在退出时调用。
-func (c *ConfigClient) Close() {
-	c.sdk.CloseClient()
+func (configClient *ConfigClient) Close() {
+	configClient.sdk.CloseClient()
 }

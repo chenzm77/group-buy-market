@@ -37,64 +37,64 @@ func StartSynchronizer(parent context.Context, configSource ConfigSource, router
 	ctx, cancel := context.WithCancel(parent)
 	// &Synchronizer{...} 创建对象并取地址。make(chan struct{}, 1) 创建容量为 1 的通知通道。
 	// struct{} 是没有字段的结构体；这里只需要表达“有事件”，不用携带其他数据。
-	s := &Synchronizer{
+	synchronizer := &Synchronizer{
 		configSource: configSource, router: router, catalogDataID: catalogDataID, trafficDataID: trafficDataID, logger: logger,
 		subscriptions: make(map[string]bool), changed: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{}),
 	}
-	if err := s.subscribe(catalogDataID); err != nil {
+	if err := synchronizer.subscribe(catalogDataID); err != nil {
 		cancel()
 		return nil, err
 	}
-	if err := s.subscribe(trafficDataID); err != nil {
+	if err := synchronizer.subscribe(trafficDataID); err != nil {
 		cancel()
-		s.unsubscribeAll()
+		synchronizer.unsubscribeAll()
 		return nil, err
 	}
-	if err := s.refresh(ctx); err != nil {
+	if err := synchronizer.refresh(ctx); err != nil {
 		cancel()
-		s.unsubscribeAll()
+		synchronizer.unsubscribeAll()
 		return nil, fmt.Errorf("首次加载网关路由: %w", err)
 	}
 	// go 关键字启动 goroutine；不会为每条路由都开一个更新协程。
-	go s.run(ctx)
-	return s, nil
+	go synchronizer.run(ctx)
+	return synchronizer, nil
 }
 
 // 先通知退出，再等待后台工作清理结束；所以 main 可以随后放心关闭 Nacos 客户端。
-func (s *Synchronizer) Close() {
-	s.cancel()
+func (synchronizer *Synchronizer) Close() {
+	synchronizer.cancel()
 	// <- 是接收操作。done 没有发送数据；run 关闭 done 后，这里就会解除等待。
-	<-s.done
+	<-synchronizer.done
 }
 
-func (s *Synchronizer) subscribe(dataID string) error {
-	if s.subscriptions[dataID] {
+func (synchronizer *Synchronizer) subscribe(dataID string) error {
+	if synchronizer.subscriptions[dataID] {
 		return nil
 	}
-	err := s.configSource.Listen(dataID, func() {
+	err := synchronizer.configSource.Listen(dataID, func() {
 		// 不关闭 changed，取消监听后仍在途的回调也能安全结束。
-		// 这个匿名函数保存了对 s 的访问，是一个闭包，之后由 SDK 调用。
+		// SDK 调用这个闭包时，通过 synchronizer 通知后台循环。
 		// 有 default 的 select 不会阻塞：通道有空位就发通知，满了则直接返回。
 		// 满了说明已有一次刷新待处理；刷新会重新读最新内容，所以通知可以合并。
 		select {
-		case s.changed <- struct{}{}:
+		case synchronizer.changed <- struct{}{}:
 		default:
 		}
 	})
 	if err != nil {
 		return fmt.Errorf("监听 %s: %w", dataID, err)
 	}
-	s.subscriptions[dataID] = true
+	synchronizer.subscriptions[dataID] = true
 	return nil
 }
 
 // refresh：读目录和默认版本 -> 监听并读取各版契约 -> 发布新表 -> 移除多余监听。
 // 每次取最新内容，不按回调携带的历史内容覆盖；HTTP 请求不走这条流程。
-func (s *Synchronizer) refresh(ctx context.Context) error {
+func (synchronizer *Synchronizer) refresh(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	content, err := s.configSource.Get(s.catalogDataID)
+	content, err := synchronizer.configSource.Get(synchronizer.catalogDataID)
 	if err != nil {
 		return fmt.Errorf("读取接口总目录: %w", err)
 	}
@@ -102,7 +102,7 @@ func (s *Synchronizer) refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	content, err = s.configSource.Get(s.trafficDataID)
+	content, err = synchronizer.configSource.Get(synchronizer.trafficDataID)
 	if err != nil {
 		return fmt.Errorf("读取流量配置: %w", err)
 	}
@@ -111,18 +111,18 @@ func (s *Synchronizer) refresh(ctx context.Context) error {
 		return fmt.Errorf("解析流量配置: %w", err)
 	}
 	// 两份入口配置始终监听，服务版本订阅随目录增删。
-	desired := map[string]bool{s.catalogDataID: true, s.trafficDataID: true}
+	desiredSubscriptions := map[string]bool{synchronizer.catalogDataID: true, synchronizer.trafficDataID: true}
 	manifests := make(map[string]Manifest)
 	for _, dataID := range catalog.DataIDs {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		desired[dataID] = true
+		desiredSubscriptions[dataID] = true
 		// 先监听再补读初值；期间的变更会再触发一次 refresh，避免启动窗口漏更新。
-		if err := s.subscribe(dataID); err != nil {
+		if err := synchronizer.subscribe(dataID); err != nil {
 			return err
 		}
-		content, err := s.configSource.Get(dataID)
+		content, err := synchronizer.configSource.Get(dataID)
 		if err != nil {
 			return fmt.Errorf("读取 %s: %w", dataID, err)
 		}
@@ -136,29 +136,29 @@ func (s *Synchronizer) refresh(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := s.router.replace(catalog, manifests, traffic); err != nil {
+	if err := synchronizer.router.replace(catalog, manifests, traffic); err != nil {
 		return err
 	}
 	// 新表成功生效后，再撤销目录里已经移除的服务订阅，避免失败更新破坏旧订阅。
-	for dataID := range s.subscriptions {
-		if !desired[dataID] {
-			if err := s.configSource.CancelListen(dataID); err != nil {
-				s.logger.Warn("取消已移除服务的路由监听失败", "dataId", dataID, "error", err)
+	for dataID := range synchronizer.subscriptions {
+		if !desiredSubscriptions[dataID] {
+			if err := synchronizer.configSource.CancelListen(dataID); err != nil {
+				synchronizer.logger.Warn("取消已移除服务的路由监听失败", "dataId", dataID, "error", err)
 				continue
 			}
-			delete(s.subscriptions, dataID)
+			delete(synchronizer.subscriptions, dataID)
 		}
 	}
-	versions, routes := s.router.Summary()
-	s.logger.Info("网关路由快照已加载", "versions", versions, "defaultRoutes", routes, "enabledServices", len(traffic.Services))
+	versions, routes := synchronizer.router.Summary()
+	synchronizer.logger.Info("网关路由快照已加载", "versions", versions, "defaultRoutes", routes, "enabledServices", len(traffic.Services))
 	return nil
 }
 
 // run 是后台 goroutine 的主体，不是另一个“线程框架”。循环等待通知后做一次 refresh。
-func (s *Synchronizer) run(ctx context.Context) {
+func (synchronizer *Synchronizer) run(ctx context.Context) {
 	// defer 逆序执行：先清理计时器和订阅，最后关闭 done，告诉 Close 清理已完成。
-	defer close(s.done)
-	defer s.unsubscribeAll()
+	defer close(synchronizer.done)
+	defer synchronizer.unsubscribeAll()
 	// <-chan 表示只能从这个变量接收。retry 初始为 nil，select 不会选择 nil 通道分支。
 	// 只有更新失败时才接入 timer.C；正常情况下没有定时轮询 Nacos。
 	var retry <-chan time.Time
@@ -175,7 +175,7 @@ func (s *Synchronizer) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-s.changed:
+		case <-synchronizer.changed:
 		case <-retry:
 		}
 		// 新通知也可以提前触发重试，因此开始一次刷新前先停掉旧重试计时器。
@@ -183,11 +183,11 @@ func (s *Synchronizer) run(ctx context.Context) {
 			timer.Stop()
 		}
 		retry = nil
-		if err := s.refresh(ctx); err != nil {
+		if err := synchronizer.refresh(ctx); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			s.logger.Warn("路由更新未生效，保留上一份有效快照，5 秒后重试", "error", err)
+			synchronizer.logger.Warn("路由更新未生效，保留上一份有效快照，5 秒后重试", "error", err)
 			timer = time.NewTimer(5 * time.Second)
 			retry = timer.C
 		}
@@ -195,10 +195,10 @@ func (s *Synchronizer) run(ctx context.Context) {
 }
 
 // 只解除本实例建立的监听，不修改或删除 Nacos 中的任何配置。
-func (s *Synchronizer) unsubscribeAll() {
-	for dataID := range s.subscriptions {
-		if err := s.configSource.CancelListen(dataID); err != nil {
-			s.logger.Warn("取消路由监听失败", "dataId", dataID, "error", err)
+func (synchronizer *Synchronizer) unsubscribeAll() {
+	for dataID := range synchronizer.subscriptions {
+		if err := synchronizer.configSource.CancelListen(dataID); err != nil {
+			synchronizer.logger.Warn("取消路由监听失败", "dataId", dataID, "error", err)
 		}
 	}
 }

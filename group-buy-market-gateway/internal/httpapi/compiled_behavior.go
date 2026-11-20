@@ -21,30 +21,30 @@ type compiledBehavior struct {
 	responsePlugins []responsePlugin
 }
 
-func (b compiledBehavior) reject(ctx context.Context, failure *requestFailure) *response {
+func (behavior compiledBehavior) reject(ctx context.Context, failure *requestFailure) *response {
 	if failure == nil || ctx.Err() != nil {
 		return nil
 	}
-	result := b.errorAdapter(failure)
+	result := behavior.errorAdapter(failure)
 	if result.headers == nil {
 		result.headers = make(http.Header)
 	}
 	for name, values := range failure.headers {
 		result.headers[name] = append([]string(nil), values...)
 	}
-	b.applyResponsePlugins(result.headers)
+	behavior.applyResponsePlugins(result.headers)
 	return &result
 }
 
-func (b compiledBehavior) applyResponsePlugins(headers http.Header) {
-	for _, plugin := range b.responsePlugins {
+func (behavior compiledBehavior) applyResponsePlugins(headers http.Header) {
+	for _, plugin := range behavior.responsePlugins {
 		plugin(headers)
 	}
 }
 
-func runRequestPlugins(plugins []requestPlugin, req *routeRequest) *requestFailure {
+func runRequestPlugins(plugins []requestPlugin, routeRequest *routeRequest) *requestFailure {
 	for _, plugin := range plugins {
-		if failure := plugin(req); failure != nil {
+		if failure := plugin(routeRequest); failure != nil {
 			return failure
 		}
 	}

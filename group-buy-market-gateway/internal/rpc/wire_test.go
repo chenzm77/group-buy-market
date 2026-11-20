@@ -39,7 +39,7 @@ func newWireHandler(t *testing.T, resolved route.ResolvedRoute, rpcClient *Clien
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved.Handler = plan
+	resolved.ExecutionPlan = plan
 	return httpapi.NewGatewayRoutingHandler(wireRoutes{resolved}, authenticator)
 }
 

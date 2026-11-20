@@ -7,12 +7,12 @@ import (
 	"io"
 )
 
-func decodeConfig(raw json.RawMessage, target any) error {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 || raw[0] != '{' {
+func decodeConfig(rawConfig json.RawMessage, target any) error {
+	rawConfig = bytes.TrimSpace(rawConfig)
+	if len(rawConfig) == 0 || rawConfig[0] != '{' {
 		return fmt.Errorf("组件 config 必须是对象")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder := json.NewDecoder(bytes.NewReader(rawConfig))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return err

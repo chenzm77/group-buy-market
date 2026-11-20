@@ -17,7 +17,7 @@ import (
 
 // rate-limit.v1 将路由的限流配置绑定到共用的限流器。
 func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
-	return func(raw json.RawMessage, rt route.Route) (requestPlugin, error) {
+	return func(rawConfig json.RawMessage, routeConfig route.Route) (requestPlugin, error) {
 		var config struct {
 			Name      string              `json:"name"`
 			Subject   ratelimit.Subject   `json:"subject"`
@@ -25,7 +25,7 @@ func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 			WindowMS  int                 `json:"windowMs"`
 			Limit     int                 `json:"limit"`
 		}
-		if err := decodeConfig(raw, &config); err != nil {
+		if err := decodeConfig(rawConfig, &config); err != nil {
 			return nil, err
 		}
 		if config.Name == "" || strings.ContainsAny(config.Name, ": \t\r\n") || config.WindowMS < 1 || config.WindowMS > 86400000 || config.Limit < 1 {
@@ -34,10 +34,10 @@ func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 		if config.Subject != ratelimit.User && config.Subject != ratelimit.Phone {
 			return nil, fmt.Errorf("不支持的限流主体 %q", config.Subject)
 		}
-		if config.Subject == ratelimit.Phone && rt.Backend.Type != "dubbo" {
+		if config.Subject == ratelimit.Phone && routeConfig.Backend.Type != "dubbo" {
 			return nil, fmt.Errorf("手机号限流需要已解析的 Dubbo DTO")
 		}
-		if config.Subject == ratelimit.User && rt.Access != route.Login && rt.Access != route.Admin {
+		if config.Subject == ratelimit.User && routeConfig.Access != route.Login && routeConfig.Access != route.Admin {
 			return nil, fmt.Errorf("用户限流需要 LOGIN/ADMIN")
 		}
 		if config.Algorithm != ratelimit.SlidingWindow && (config.Algorithm != ratelimit.Cooldown || config.Limit != 1) {
@@ -50,12 +50,12 @@ func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 			Window:    time.Duration(config.WindowMS) * time.Millisecond,
 			Limit:     config.Limit,
 		}
-		return func(req *routeRequest) *requestFailure {
+		return func(routeRequest *routeRequest) *requestFailure {
 			var userID int64
-			if req.session != nil {
-				userID = req.session.UserID
+			if routeRequest.session != nil {
+				userID = routeRequest.session.UserID
 			}
-			return checkBusinessLimit(req.request.Context(), req.resolved, rule, userID, req.dubboArguments, limiter)
+			return checkBusinessLimit(routeRequest.request.Context(), routeRequest.resolved, rule, userID, routeRequest.dubboArguments, limiter)
 		}, nil
 	}
 }

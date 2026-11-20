@@ -10,32 +10,32 @@ import (
 )
 
 // attach-cookie-credentials.v1 按路由声明将 Cookie 凭证附加到本次 Dubbo 调用。
-func compileAttachCookieCredentialsPlugin(raw json.RawMessage, rt route.Route) (requestPlugin, error) {
-	if rt.Backend.Type != "dubbo" {
+func compileAttachCookieCredentialsPlugin(rawConfig json.RawMessage, route route.Route) (requestPlugin, error) {
+	if route.Backend.Type != "dubbo" {
 		return nil, fmt.Errorf("Cookie 凭证只能附加到 Dubbo 调用")
 	}
 	var config struct {
 		Required []string `json:"required"`
 		Optional []string `json:"optional"`
 	}
-	if err := decodeConfig(raw, &config); err != nil {
+	if err := decodeConfig(rawConfig, &config); err != nil {
 		return nil, err
 	}
-	names := append(config.Required, config.Optional...)
-	if len(names) == 0 {
+	cookieNames := append(config.Required, config.Optional...)
+	if len(cookieNames) == 0 {
 		return nil, fmt.Errorf("至少声明一个 required 或 optional 凭证")
 	}
-	for i, name := range names {
+	for i, name := range cookieNames {
 		if name != "refreshToken" && name != "sessionId" {
 			return nil, fmt.Errorf("不支持的 Cookie 凭证 %q", name)
 		}
-		if slices.Contains(names[:i], name) {
+		if slices.Contains(cookieNames[:i], name) {
 			return nil, fmt.Errorf("重复的 Cookie 凭证 %q", name)
 		}
 	}
-	return func(req *routeRequest) *requestFailure {
-		for _, name := range names {
-			value, failure := credentialCookie(req.request, name)
+	return func(routeRequest *routeRequest) *requestFailure {
+		for _, name := range cookieNames {
+			value, failure := credentialCookie(routeRequest.request, name)
 			if failure != nil {
 				return failure
 			}
@@ -50,9 +50,9 @@ func compileAttachCookieCredentialsPlugin(raw json.RawMessage, rt route.Route) (
 			}
 			switch name {
 			case "refreshToken":
-				req.refreshToken = value
+				routeRequest.refreshToken = value
 			case "sessionId":
-				req.cookieSessionID = value
+				routeRequest.cookieSessionID = value
 			}
 		}
 		return nil

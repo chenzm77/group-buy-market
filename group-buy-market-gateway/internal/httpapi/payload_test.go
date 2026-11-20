@@ -27,8 +27,8 @@ func (f invokeFunc) Invoke(ctx context.Context, resolvedRoute route.ResolvedRout
 
 type invokeWithIdentityFunc func(context.Context, route.ResolvedRoute, []any, *auth.Session, string, string) (any, error)
 
-func (f invokeWithIdentityFunc) Invoke(ctx context.Context, rt route.ResolvedRoute, args []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
-	return f(ctx, rt, args, session, cookieSessionID, refreshToken)
+func (f invokeWithIdentityFunc) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, args []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
+	return f(ctx, resolvedRoute, args, session, cookieSessionID, refreshToken)
 }
 
 func publicQuery() route.ResolvedRoute {

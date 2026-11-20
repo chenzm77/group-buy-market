@@ -35,47 +35,47 @@ type HTTPProxy struct {
 }
 
 func NewHTTPProxy(resolver HTTPResolver) *HTTPProxy {
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.Proxy = nil
-	t.DisableCompression = true
-	t.MaxIdleConns = 256
-	t.MaxIdleConnsPerHost = 32
-	t.MaxConnsPerHost = 128
-	t.IdleConnTimeout = 60 * time.Second
-	return &HTTPProxy{transport: t, traced: otelhttp.NewTransport(t), resolver: resolver, active: make(map[uint64]context.CancelFunc)}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.DisableCompression = true
+	transport.MaxIdleConns = 256
+	transport.MaxIdleConnsPerHost = 32
+	transport.MaxConnsPerHost = 128
+	transport.IdleConnTimeout = 60 * time.Second
+	return &HTTPProxy{transport: transport, traced: otelhttp.NewTransport(transport), resolver: resolver, active: make(map[uint64]context.CancelFunc)}
 }
-func (p *HTTPProxy) Close() {
-	p.mu.Lock()
-	p.closing = true
-	for _, cancel := range p.active {
+func (httpProxy *HTTPProxy) Close() {
+	httpProxy.mu.Lock()
+	httpProxy.closing = true
+	for _, cancel := range httpProxy.active {
 		cancel()
 	}
-	p.mu.Unlock()
-	p.transport.CloseIdleConnections()
+	httpProxy.mu.Unlock()
+	httpProxy.transport.CloseIdleConnections()
 }
 
-func (p *HTTPProxy) serve(w http.ResponseWriter, req *routeRequest, b compiledBehavior) {
-	r, backend := req.request, req.resolved.Route.Backend.HTTP
-	reject := func(f *requestFailure) {
-		if result := b.reject(r.Context(), f); result != nil {
+func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequest, behavior compiledBehavior) {
+	httpRequest, backend := routeRequest.request, routeRequest.resolved.Route.Backend.HTTP
+	reject := func(failure *requestFailure) {
+		if result := behavior.reject(httpRequest.Context(), failure); result != nil {
 			writeResponse(w, *result)
 		}
 	}
-	upgrade := strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
+	upgrade := strings.EqualFold(httpRequest.Header.Get("Upgrade"), "websocket")
 	if backend.Mode == "websocket" {
-		if !upgrade || r.Method != "GET" {
+		if !upgrade || httpRequest.Method != "GET" {
 			reject(fail(400, "WEBSOCKET_REQUIRED", "接口需要 WebSocket 握手"))
 			return
 		}
-	} else if r.Header.Get("Upgrade") != "" {
+	} else if httpRequest.Header.Get("Upgrade") != "" {
 		reject(fail(400, "UPGRADE_NOT_ALLOWED", "接口不允许协议升级"))
 		return
 	}
-	if _, err := url.ParseQuery(r.URL.RawQuery); err != nil {
+	if _, err := url.ParseQuery(httpRequest.URL.RawQuery); err != nil {
 		reject(fail(400, "INVALID_ARGUMENT", "查询参数格式不正确"))
 		return
 	}
-	ctx, cancel := context.WithCancelCause(r.Context())
+	ctx, cancel := context.WithCancelCause(httpRequest.Context())
 	defer cancel(context.Canceled)
 	timeout := time.Duration(backend.TimeoutMS) * time.Millisecond
 	// 普通请求覆盖完整传输；长连接只限制建立响应前的阶段。
@@ -87,19 +87,19 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, req *routeRequest, b compiledBe
 		defer controller.SetWriteDeadline(time.Time{})
 	}
 	defer timer.Stop()
-	id := p.next.Add(1)
-	p.mu.Lock()
-	if p.closing {
-		p.mu.Unlock()
+	id := httpProxy.next.Add(1)
+	httpProxy.mu.Lock()
+	if httpProxy.closing {
+		httpProxy.mu.Unlock()
 		reject(fail(503, "GATEWAY_STOPPING", "网关正在停止"))
 		return
 	}
 	if backend.Mode != "request" {
-		p.active[id] = func() { cancel(errGatewayStopping) }
+		httpProxy.active[id] = func() { cancel(errGatewayStopping) }
 	}
-	p.mu.Unlock()
-	defer func() { p.mu.Lock(); delete(p.active, id); p.mu.Unlock() }()
-	endpoints, err := p.resolver.Resolve(ctx, req.resolved.ServiceName, req.resolved.ServiceVersion)
+	httpProxy.mu.Unlock()
+	defer func() { httpProxy.mu.Lock(); delete(httpProxy.active, id); httpProxy.mu.Unlock() }()
+	endpoints, err := httpProxy.resolver.Resolve(ctx, routeRequest.resolved.ServiceName, routeRequest.resolved.ServiceVersion)
 	if err != nil {
 		reject(fail(503, "HTTP_DISCOVERY_FAILED", "目标服务不可用"))
 		return
@@ -113,40 +113,40 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, req *routeRequest, b compiledBe
 		reject(fail(503, "HTTP_TARGET_INVALID", "目标配置不可用"))
 		return
 	}
-	proxy := &httputil.ReverseProxy{
-		Transport: p.traced,
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(target)
+	reverseProxy := &httputil.ReverseProxy{
+		Transport: httpProxy.traced,
+		Rewrite: func(proxyRequest *httputil.ProxyRequest) {
+			proxyRequest.SetURL(target)
 			targetPath, _ := url.ParseRequestURI(backend.Path)
-			pr.Out.URL.Path, pr.Out.URL.RawPath = targetPath.Path, targetPath.RawPath
-			pr.Out.Host = target.Host
+			proxyRequest.Out.URL.Path, proxyRequest.Out.URL.RawPath = targetPath.Path, targetPath.RawPath
+			proxyRequest.Out.Host = target.Host
 			// 不信任公网自报的身份与转发头；只注入本次认证确认的身份。
-			for key := range pr.Out.Header {
+			for key := range proxyRequest.Out.Header {
 				if strings.HasPrefix(strings.ToLower(key), "x-gbm-") {
-					pr.Out.Header.Del(key)
+					proxyRequest.Out.Header.Del(key)
 				}
 			}
-			pr.SetXForwarded()
-			if req.session != nil {
-				pr.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(req.session.UserID, 10))
-				pr.Out.Header.Set("X-Gbm-Role", req.session.Role)
-				pr.Out.Header.Set("X-Gbm-Phone", req.session.Phone)
+			proxyRequest.SetXForwarded()
+			if routeRequest.session != nil {
+				proxyRequest.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(routeRequest.session.UserID, 10))
+				proxyRequest.Out.Header.Set("X-Gbm-Role", routeRequest.session.Role)
+				proxyRequest.Out.Header.Set("X-Gbm-Phone", routeRequest.session.Phone)
 			}
 		},
-		ModifyResponse: func(resp *http.Response) error {
-			if backend.Mode == "stream" || backend.Mode == "websocket" && resp.StatusCode == http.StatusSwitchingProtocols {
+		ModifyResponse: func(upstreamResponse *http.Response) error {
+			if backend.Mode == "stream" || backend.Mode == "websocket" && upstreamResponse.StatusCode == http.StatusSwitchingProtocols {
 				timer.Stop()
 			}
-			b.applyResponsePlugins(resp.Header)
+			behavior.applyResponsePlugins(upstreamResponse.Header)
 			// 选版依赖 Cookie 时不能被后端响应的缓存头覆盖。
 			if strings.Contains(w.Header().Get("Cache-Control"), "private") {
-				resp.Header.Set("Cache-Control", "private, no-store")
-				resp.Header.Add("Vary", "Cookie")
+				upstreamResponse.Header.Set("Cache-Control", "private, no-store")
+				upstreamResponse.Header.Add("Vary", "Cookie")
 			}
 			return nil
 		},
 		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
-			if r.Context().Err() != nil {
+			if httpRequest.Context().Err() != nil {
 				return
 			}
 			if errors.Is(context.Cause(ctx), errGatewayStopping) {
@@ -161,7 +161,7 @@ func (p *HTTPProxy) serve(w http.ResponseWriter, req *routeRequest, b compiledBe
 		},
 	}
 	if backend.Mode == "stream" {
-		proxy.FlushInterval = -1
+		reverseProxy.FlushInterval = -1
 	}
-	proxy.ServeHTTP(w, r.WithContext(ctx))
+	reverseProxy.ServeHTTP(w, httpRequest.WithContext(ctx))
 }

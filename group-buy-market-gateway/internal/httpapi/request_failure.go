@@ -79,11 +79,11 @@ func rpcFailure(ctx context.Context, resolvedRoute route.ResolvedRoute, err erro
 }
 
 // HTTP 只看 category；业务 code 可以是任意服务自定义的字符串，不拿它猜状态码。
-func appExceptionStatus(e *apperror.AppException) int {
-	if e == nil || e.Category == nil || strings.TrimSpace(e.Code) == "" || strings.TrimSpace(e.Info) == "" {
+func appExceptionStatus(appException *apperror.AppException) int {
+	if appException == nil || appException.Category == nil || strings.TrimSpace(appException.Code) == "" || strings.TrimSpace(appException.Info) == "" {
 		return 0
 	}
-	switch e.Category.Name {
+	switch appException.Category.Name {
 	case "INVALID_ARGUMENT":
 		return http.StatusBadRequest
 	case "UNAUTHENTICATED":

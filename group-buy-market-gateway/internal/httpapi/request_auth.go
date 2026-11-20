@@ -18,22 +18,22 @@ type requestAuth struct {
 	failure       *requestFailure
 }
 
-func (a *requestAuth) identify() (*auth.Session, *requestFailure) {
-	if a.loaded {
-		return a.session, a.failure
+func (authentication *requestAuth) identify() (*auth.Session, *requestFailure) {
+	if authentication.loaded {
+		return authentication.session, authentication.failure
 	}
-	a.loaded = true
-	sessionID, failure := credentialCookie(a.request, "sessionId")
+	authentication.loaded = true
+	sessionID, failure := credentialCookie(authentication.request, "sessionId")
 	if failure != nil {
-		a.failure = failure
+		authentication.failure = failure
 		return nil, failure
 	}
-	session, err := a.authenticator.Authenticate(a.request.Context(), route.OptionalLogin, sessionID)
-	a.session, a.failure = session, identityFailure(err)
-	return a.session, a.failure
+	session, err := authentication.authenticator.Authenticate(authentication.request.Context(), route.OptionalLogin, sessionID)
+	authentication.session, authentication.failure = session, identityFailure(err)
+	return authentication.session, authentication.failure
 }
 
-func (a *requestAuth) authorize(access route.Access) (*auth.Session, *requestFailure) {
+func (authentication *requestAuth) authorize(access route.Access) (*auth.Session, *requestFailure) {
 	switch access {
 	case route.Public:
 		return nil, nil
@@ -42,7 +42,7 @@ func (a *requestAuth) authorize(access route.Access) (*auth.Session, *requestFai
 		return nil, identityFailure(auth.ErrInvalidAccess)
 	}
 
-	session, failure := a.identify()
+	session, failure := authentication.identify()
 	if failure != nil {
 		return nil, failure
 	}

@@ -111,10 +111,10 @@ func TestCredentialsBeforeRPC(t *testing.T) {
 		{"logout", "", "", 200, "", ""},
 	} {
 		t.Run(test.method+test.cookies+test.body, func(t *testing.T) {
-			rt := authResponseRoute(test.method)
-			r := jsonRequest("POST", rt.Route.Path, test.body)
-			r.Header.Set("Cookie", test.cookies)
-			r.Header.Set("x-gbm-refresh-token", "forged")
+			resolvedRoute := authResponseRoute(test.method)
+			httpRequest := jsonRequest("POST", resolvedRoute.Route.Path, test.body)
+			httpRequest.Header.Set("Cookie", test.cookies)
+			httpRequest.Header.Set("x-gbm-refresh-token", "forged")
 			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
 				t.Fatal("PUBLIC auth routes must not require a valid Session")
 				return nil, nil
@@ -132,7 +132,7 @@ func TestCredentialsBeforeRPC(t *testing.T) {
 				return authTokenResult(), nil
 			})
 			out := httptest.NewRecorder()
-			newSingleRouteHandler(t, rt, authenticator, NewRegistry(false, allowTestLogin(), rpc, nil)).ServeHTTP(out, r)
+			newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, allowTestLogin(), rpc, nil)).ServeHTTP(out, httpRequest)
 			if out.Code != test.status || (out.Code == http.StatusOK && calls != 1) || (out.Code != http.StatusOK && calls != 0) {
 				t.Fatalf("status=%d calls=%d", out.Code, calls)
 			}

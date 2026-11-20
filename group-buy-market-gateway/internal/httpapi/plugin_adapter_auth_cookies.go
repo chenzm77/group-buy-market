@@ -14,7 +14,7 @@ type authCookieResponseAdapters struct {
 }
 
 // 先验证 void 契约，再准备删除 Cookie；RPC 失败不会走到这里。
-func (a authCookieResponseAdapters) clearAuthCookies(value any) (response, error) {
+func (adapters authCookieResponseAdapters) clearAuthCookies(value any) (response, error) {
 	value, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil || value != nil {
 		return response{}, errors.New("清除认证 Cookie 需要 void 响应")
@@ -24,14 +24,14 @@ func (a authCookieResponseAdapters) clearAuthCookies(value any) (response, error
 		return response{}, err
 	}
 	for _, name := range []string{"sessionId", "refreshToken"} {
-		cookie := credentialResponseCookie(name, "", -1, a.secure)
+		cookie := credentialResponseCookie(name, "", -1, adapters.secure)
 		cookie.Expires = time.Unix(1, 0).UTC()
 		result.headers.Add("Set-Cookie", cookie.String())
 	}
 	return result, nil
 }
 
-func (a authCookieResponseAdapters) issueAuthCookies(value any) (response, error) {
+func (adapters authCookieResponseAdapters) issueAuthCookies(value any) (response, error) {
 	result, err := jsonValue(reflect.ValueOf(value), 0)
 	if err != nil {
 		return response{}, err
@@ -62,11 +62,11 @@ func (a authCookieResponseAdapters) issueAuthCookies(value any) (response, error
 	if id, _ := publicUser["publicUserId"].(string); id == "" {
 		return response{}, errors.New("登录响应缺少用户标识")
 	}
-	session, err := issuedCredentialCookie("sessionId", credential["sessionId"], credential["sessionTtlSeconds"], a.secure)
+	sessionCookie, err := issuedCredentialCookie("sessionId", credential["sessionId"], credential["sessionTtlSeconds"], adapters.secure)
 	if err != nil {
 		return response{}, err
 	}
-	refresh, err := issuedCredentialCookie("refreshToken", credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], a.secure)
+	refreshCookie, err := issuedCredentialCookie("refreshToken", credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], adapters.secure)
 	if err != nil {
 		return response{}, err
 	}
@@ -79,7 +79,7 @@ func (a authCookieResponseAdapters) issueAuthCookies(value any) (response, error
 		status: http.StatusOK,
 		headers: http.Header{
 			"Content-Type": {"application/json; charset=utf-8"},
-			"Set-Cookie":   {session.String(), refresh.String()},
+			"Set-Cookie":   {sessionCookie.String(), refreshCookie.String()},
 		},
 		body: body,
 	}, nil

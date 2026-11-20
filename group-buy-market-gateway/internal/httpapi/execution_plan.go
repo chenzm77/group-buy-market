@@ -14,26 +14,26 @@ type executionPlan struct {
 	protocolPipeline func(http.ResponseWriter, *routeRequest)
 }
 
-func (p *executionPlan) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (plan *executionPlan) ServeHTTP(w http.ResponseWriter, httpRequest *http.Request) {
 	// 独立作为 http.Handler 调用时按路由权限检查匿名请求。
-	if _, err := auth.Authorize(p.resolved.Route.Access, nil); err != nil {
-		p.reject(w, r, identityFailure(err))
+	if _, err := auth.Authorize(plan.resolved.Route.Access, nil); err != nil {
+		plan.reject(w, httpRequest, identityFailure(err))
 		return
 	}
-	p.serveAuthorized(w, r, nil)
+	plan.serveAuthorized(w, httpRequest, nil)
 }
 
-func (p *executionPlan) serveAuthorized(w http.ResponseWriter, r *http.Request, session *auth.Session) {
-	req := &routeRequest{request: r, resolved: p.resolved, session: session}
-	if failure := runRequestPlugins(p.behavior.afterAuthorize, req); failure != nil {
-		p.reject(w, r, failure)
+func (plan *executionPlan) serveAuthorized(w http.ResponseWriter, httpRequest *http.Request, session *auth.Session) {
+	routeRequest := &routeRequest{request: httpRequest, resolved: plan.resolved, session: session}
+	if failure := runRequestPlugins(plan.behavior.afterAuthorize, routeRequest); failure != nil {
+		plan.reject(w, httpRequest, failure)
 		return
 	}
-	p.protocolPipeline(w, req)
+	plan.protocolPipeline(w, routeRequest)
 }
 
-func (p *executionPlan) reject(w http.ResponseWriter, r *http.Request, failure *requestFailure) {
-	if result := p.behavior.reject(r.Context(), failure); result != nil {
+func (plan *executionPlan) reject(w http.ResponseWriter, httpRequest *http.Request, failure *requestFailure) {
+	if result := plan.behavior.reject(httpRequest.Context(), failure); result != nil {
 		writeResponse(w, *result)
 	} else if writer, ok := w.(*responseWriter); ok {
 		writer.aborted = true

@@ -39,7 +39,7 @@ func New(sessions SessionStore) *Authenticator {
 
 // Authenticate 共用一次 Session 查询；三种策略只在“是否必须登录/管理员”上不同。
 // 不缓存登录状态：每次请求都读 Redis，才能尊重 Session 到期和主动注销。
-func (a *Authenticator) Authenticate(ctx context.Context, access route.Access, sessionID string) (*Session, error) {
+func (authenticator *Authenticator) Authenticate(ctx context.Context, access route.Access, sessionID string) (*Session, error) {
 	switch access {
 	case route.Public:
 		return nil, nil // PUBLIC 明确不识别 Session。
@@ -49,11 +49,11 @@ func (a *Authenticator) Authenticate(ctx context.Context, access route.Access, s
 	}
 	var session *Session
 	if sessionID != "" {
-		if a == nil || a.sessions == nil {
+		if authenticator == nil || authenticator.sessions == nil {
 			return nil, ErrUnavailable
 		}
 		var err error
-		session, err = a.sessions.Find(ctx, sessionID)
+		session, err = authenticator.sessions.Find(ctx, sessionID)
 		if err != nil {
 			return nil, ErrUnavailable // Redis/编码错误不能伪装成“已过期”。
 		}
