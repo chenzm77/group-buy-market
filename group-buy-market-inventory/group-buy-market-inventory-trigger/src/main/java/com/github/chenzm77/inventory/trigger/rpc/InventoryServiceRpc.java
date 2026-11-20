@@ -1,7 +1,7 @@
 package com.github.chenzm77.inventory.trigger.rpc;
 
-import com.github.chenzm77.inventory.api.IInventoryService;
-import com.github.chenzm77.inventory.api.dto.*;
+import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
+import com.github.chenzm77.inventory.api.v1_0_0.dto.*;
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.inventory.trigger.Application;

@@ -1,8 +1,8 @@
 package com.github.chenzm77.search.infrastructure.adapter.acl;
 
-import com.github.chenzm77.marketing.api.IMarketingService;
-import com.github.chenzm77.marketing.api.dto.CouponPriceResultDTO;
-import com.github.chenzm77.marketing.api.dto.SpuPriceContextDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.CouponPriceResultDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.SpuPriceContextDTO;
 import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
 import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @Component
 public class MarketingPriceProviderImpl implements MarketingPriceProvider {
 
-    @DubboReference(version = "1.0.0", check = false)
+    @DubboReference(version = IMarketingService.VERSION, check = false)
     private IMarketingService marketingService;
 
     @Override

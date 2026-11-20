@@ -7,11 +7,12 @@
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market</artifactId>
-        <version>1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>group-buy-market-payment</artifactId>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <modules>
@@ -32,7 +33,7 @@
             <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-payment-api</artifactId>
+                <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
@@ -59,11 +60,11 @@
                 <artifactId>group-buy-market-payment-infrastructure</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <!-- 本服务实际引用的其他服务契约；同仓库当前统一发布版本 -->
+            <!-- 调用方选用的下游 API 发布版本 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-order-api</artifactId>
-                <version>${project.version}</version>
+                <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
+                <version>1.0.0</version>
             </dependency>
             <!-- 仅本服务使用的 SDK；不提升到项目根层 -->
             <dependency>

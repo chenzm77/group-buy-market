@@ -7,8 +7,8 @@ import com.alibaba.csp.sentinel.Tracer;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
-import com.github.chenzm77.marketing.api.IMarketingService;
-import com.github.chenzm77.marketing.api.dto.AvailableCouponDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.AvailableCouponDTO;
 import io.opentelemetry.context.Context;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
@@ -25,7 +25,7 @@ public class MarketingCouponProviderImpl implements MarketingCouponProvider {
     public static final String QUERY_COUPONS_RESOURCE = "goods.queryUserCoupons";
 
     // 附加信息读调用不自动重试，避免一次请求放大为多次依赖调用。
-    @DubboReference(version = "1.0.0", check = false, retries = 0, timeout = 1000)
+    @DubboReference(version = IMarketingService.VERSION, check = false, retries = 0, timeout = 1000)
     private IMarketingService marketingService;
 
     @Override

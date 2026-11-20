@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market-marketing</artifactId>
-        <version>1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
 
     <artifactId>group-buy-market-marketing-infrastructure</artifactId>
@@ -50,7 +50,7 @@
         <!-- 只用于 Order 创建决策 ACL 对账 -->
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-order-api</artifactId>
+            <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
         </dependency>
 
         <dependency>

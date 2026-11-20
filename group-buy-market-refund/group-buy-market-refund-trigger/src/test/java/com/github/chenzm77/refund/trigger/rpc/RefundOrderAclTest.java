@@ -2,8 +2,8 @@ package com.github.chenzm77.refund.trigger.rpc;
 
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.v1_0_0.IOrderService;
+import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
 import com.github.chenzm77.refund.infrastructure.adapter.acl.OrderProviderImpl;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;

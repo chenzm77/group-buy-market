@@ -1,7 +1,7 @@
 package com.github.chenzm77.fulfillment.infrastructure.adapter.outbox;
 
-import com.github.chenzm77.fulfillment.api.dto.ArriveFulfillmentCommandDTO;
-import com.github.chenzm77.fulfillment.api.dto.ShipFulfillmentCommandDTO;
+import com.github.chenzm77.fulfillment.api.v1_0_0.dto.ArriveFulfillmentCommandDTO;
+import com.github.chenzm77.fulfillment.api.v1_0_0.dto.ShipFulfillmentCommandDTO;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentArrivedEvent;
 import com.github.chenzm77.fulfillment.app.integration.outbound.event.FulfillmentShippedEvent;
 import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;

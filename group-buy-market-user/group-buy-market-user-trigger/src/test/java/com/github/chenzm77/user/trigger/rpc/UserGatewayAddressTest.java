@@ -1,8 +1,8 @@
 package com.github.chenzm77.user.trigger.rpc;
 
-import com.github.chenzm77.user.api.IUserService;
-import com.github.chenzm77.user.api.dto.AddressIdRequestDTO;
-import com.github.chenzm77.user.api.dto.UpdateAddressRequestDTO;
+import com.github.chenzm77.user.api.v1_0_0.IUserService;
+import com.github.chenzm77.user.api.v1_0_0.dto.AddressIdRequestDTO;
+import com.github.chenzm77.user.api.v1_0_0.dto.UpdateAddressRequestDTO;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
 import org.apache.dubbo.rpc.RpcContext;

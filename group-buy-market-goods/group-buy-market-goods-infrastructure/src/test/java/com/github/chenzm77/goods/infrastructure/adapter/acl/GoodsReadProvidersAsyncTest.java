@@ -1,9 +1,9 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.groupbuy.api.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
-import com.github.chenzm77.inventory.api.IInventoryService;
-import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
+import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupResponseDTO;
+import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
+import com.github.chenzm77.inventory.api.v1_0_0.dto.SaleableInventoryDTO;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;

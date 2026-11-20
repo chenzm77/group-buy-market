@@ -1,6 +1,6 @@
 package com.github.chenzm77.fulfillment.app.service;
 
-import com.github.chenzm77.fulfillment.api.dto.*;
+import com.github.chenzm77.fulfillment.api.v1_0_0.dto.*;
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.CreateFulfillmentCommandMessage;
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.ReceiveFulfillmentCommandMessage;
 import com.github.chenzm77.fulfillment.app.integration.inbound.command.RefundFulfillmentCommandMessage;

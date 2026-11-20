@@ -5,8 +5,8 @@ import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.user.api.IUserService;
-import com.github.chenzm77.user.api.dto.UserResponseDTO;
+import com.github.chenzm77.user.api.v1_0_0.IUserService;
+import com.github.chenzm77.user.api.v1_0_0.dto.UserResponseDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class UserServiceProfileProvider implements UserProfileProvider {
 
-    @DubboReference(version = "1.0.0", check = false)
+    @DubboReference(version = IUserService.VERSION, check = false)
     private IUserService userService;
 
     @Override

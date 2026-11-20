@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.trigger.rpc;
 
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.marketing.api.dto.DrawRequestDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.DrawRequestDTO;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import com.github.chenzm77.marketing.trigger.context.RpcUserContext;
 import org.apache.dubbo.rpc.RpcContext;

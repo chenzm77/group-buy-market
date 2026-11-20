@@ -2,8 +2,8 @@ package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
 import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
-import com.github.chenzm77.inventory.api.IInventoryService;
-import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
+import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
+import com.github.chenzm77.inventory.api.v1_0_0.dto.SaleableInventoryDTO;
 import io.opentelemetry.context.Context;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @Component
 public class InventoryStockProviderImpl implements InventoryStockProvider {
 
-    @DubboReference(version = "1.0.0", check = false)
+    @DubboReference(version = IInventoryService.VERSION, check = false)
     private IInventoryService inventoryService;
 
     @Override

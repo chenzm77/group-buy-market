@@ -26,8 +26,9 @@ func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) 
 	v1.Routes = append(v1.Routes, v1.Routes[0])
 	v1.Routes[1].Path = "/api/auth/old-only"
 	v2.Routes[0].Access = Login
+	v2.Routes[0].Backend.Dubbo.InterfaceName = "com.github.chenzm77.auth.api.v2_0_0.IAuthService"
 	v2.Routes[0].Backend.Dubbo.MethodName = "loginV2"
-	v2.Routes[0].Backend.Dubbo.ParameterTypes = []string{"example.NewRequest"}
+	v2.Routes[0].Backend.Dubbo.ParameterTypes = []string{"com.github.chenzm77.auth.api.v2_0_0.dto.PhoneCodeAuthRequestDTO"}
 	v2.Routes = append(v2.Routes, v2.Routes[0])
 	v2.Routes[1].Path = "/api/auth/new-only"
 	catalog, incoming := contracts(v1, v2)
@@ -44,7 +45,13 @@ func TestVersionsCoexistSwitchAndRollbackWithIndependentContracts(t *testing.T) 
 		if oldOnly != (version == "1.0.0") || newOnly != (version == "2.0.0") {
 			t.Fatal("endpoint leaked across versions")
 		}
-		if version == "2.0.0" && (resolvedRoute.Route.Access != Login || resolvedRoute.Route.Backend.Dubbo.MethodName != "loginV2" || resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "example.NewRequest") {
+		want := v1.Routes[0]
+		if version == "2.0.0" {
+			want = v2.Routes[0]
+		}
+		gotRPC, wantRPC := resolvedRoute.Route.Backend.Dubbo, want.Backend.Dubbo
+		if resolvedRoute.Route.Access != want.Access || gotRPC.InterfaceName != wantRPC.InterfaceName ||
+			gotRPC.MethodName != wantRPC.MethodName || gotRPC.ParameterTypes[0] != wantRPC.ParameterTypes[0] {
 			t.Fatal("selected version reused another contract", resolvedRoute)
 		}
 		if versions, routes := router.Summary(); versions != 2 || routes != 2 {
@@ -160,7 +167,7 @@ func TestSnapshotDoesNotShareMutableInputOrOutput(t *testing.T) {
 	resolvedRoute, _ := lookup(router, "POST", "/api/auth/login")
 	resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] = "mutated.output"
 	resolvedRoute, _ = lookup(router, "POST", "/api/auth/login")
-	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
+	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
 		t.Fatal("caller mutated snapshot", resolvedRoute)
 	}
 }

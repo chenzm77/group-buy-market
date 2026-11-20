@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.app.process.model;
 
-import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;

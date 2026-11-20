@@ -1,7 +1,7 @@
 package com.github.chenzm77.refund.trigger.rpc;
 
-import com.github.chenzm77.refund.api.IRefundService;
-import com.github.chenzm77.refund.api.dto.*;
+import com.github.chenzm77.refund.api.v1_0_0.IRefundService;
+import com.github.chenzm77.refund.api.v1_0_0.dto.*;
 import com.github.chenzm77.refund.app.service.RefundApplicationService;
 import com.github.chenzm77.refund.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;

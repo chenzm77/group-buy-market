@@ -4,7 +4,7 @@ import com.alibaba.nacos.api.config.ConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.common.gateway.GatewayAccess;
-import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.v1_0_0.IOrderService;
 import com.github.chenzm77.gateway.GatewayApiConfiguration;
 import com.github.chenzm77.gateway.GatewayApiScanner;
 import com.github.chenzm77.gateway.NacosGatewayApiPublisher;

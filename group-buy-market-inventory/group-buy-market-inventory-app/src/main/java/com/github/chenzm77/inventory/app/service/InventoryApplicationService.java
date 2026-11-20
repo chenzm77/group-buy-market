@@ -1,6 +1,6 @@
 package com.github.chenzm77.inventory.app.service;
 
-import com.github.chenzm77.inventory.api.dto.*;
+import com.github.chenzm77.inventory.api.v1_0_0.dto.*;
 import com.github.chenzm77.inventory.app.integration.inbound.command.ConfirmInventoryCommandMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.command.RefundInventoryCommandMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.command.ReleaseInventoryCommandMessage;

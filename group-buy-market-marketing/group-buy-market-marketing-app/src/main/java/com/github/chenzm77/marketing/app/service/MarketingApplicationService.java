@@ -1,6 +1,6 @@
 package com.github.chenzm77.marketing.app.service;
 
-import com.github.chenzm77.marketing.api.dto.*;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.*;
 import com.github.chenzm77.marketing.app.integration.inbound.command.ReleaseCouponCommandMessage;
 import com.github.chenzm77.marketing.app.integration.inbound.command.RestoreCouponCommandMessage;
 import com.github.chenzm77.marketing.app.integration.inbound.command.UseCouponCommandMessage;

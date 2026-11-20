@@ -8,7 +8,7 @@ User 已完成 OTel Java Agent 试点验证。现已为全部 12 个业务服务
 
 `otel/` 下包含：`user.properties`、`auth.properties`、`goods.properties`、`inventory.properties`、`groupbuy.properties`、`order.properties`、`payment.properties`、`fulfillment.properties`、`refund.properties`、`search.properties`、`marketing.properties`、`media.properties`。
 
-各文件沿用 User 试点的 Trace、Metrics 和日志关联策略，仅 `otel.service.name` 不同。启动对应服务的 JVM 时，使用同一版本的 Agent JAR，并通过 `-Dotel.javaagent.configuration-file=...` 指向该服务的文件。文件存在本身不会让 Agent 自动加载。
+各文件沿用 User 试点的 Trace、Metrics 和日志关联策略，各自填写 `otel.service.name` 和 `service.version`。更新部署样例时，`service.version` 与该服务父 POM 的项目版本一致，配置测试会检查这项对应关系。启动对应服务的 JVM 时，使用同一版本的 Agent JAR，并通过 `-Dotel.javaagent.configuration-file=...` 指向该服务的文件。文件存在本身不会让 Agent 自动加载。
 
 目前保留本机试点网络地址；最终 Docker Compose 部署时统一调整或通过环境变量覆盖。每个独立容器都可以使用内部指标端口 9464；若同一宿主机直接启动多个带 Agent 的 JVM，则需要分别覆盖指标端口。
 

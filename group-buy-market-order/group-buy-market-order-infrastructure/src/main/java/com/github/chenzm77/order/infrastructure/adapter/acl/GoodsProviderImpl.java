@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.api.IGoodsService;
-import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
-import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.v1_0_0.IGoodsService;
+import com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailDTO;
+import com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
@@ -14,7 +14,7 @@ import java.time.Instant;
 @Component
 public class GoodsProviderImpl implements GoodsProvider {
 
-    @DubboReference(version = "1.0.0", check = false)
+    @DubboReference(version = IGoodsService.VERSION, check = false)
     private IGoodsService goodsService;
 
     @Override

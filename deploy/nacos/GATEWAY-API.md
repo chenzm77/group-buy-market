@@ -6,13 +6,14 @@ Java 发布端与 Go 网关已经接通版本化协议：各版本分别发布�
 
 Java 发布端和 Go 网关都使用 schema 3 服务清单。Catalog 使用 schema 2，Traffic 使用 schema 1。服务本身的版本由 `serviceVersion` 标识。
 
-## 一个版本来源
+## 服务发布号
 
-每个服务在 `trigger.Application.SERVICE_VERSION` 中声明本次发布版本。该服务的 `@DubboService` 与 `*GatewayApiRegistration` 都引用这个常量。版本随程序发布，不放入所有副本共享、可热更新的 Nacos 普通配置。
+每个服务的父 POM 用 `<version>` 声明发布号，六个子模块继承它。RPC 接口在普通 Java 源码里用 `VERSION` 声明同一个值。提供方通过 `Application.SERVICE_VERSION` 将它用于 Dubbo 导出和网关路由发布。全仓契约测试核对服务版本、API 制品名与接口包名。完整命名规则和内部双引用示例见[服务发布号与 RPC 契约共存约定](../../服务发布号与RPC契约共存约定.md)。
 
-- 目前 GroupBuy 保持 `2.0.0`，其他服务保持 `1.0.0`，不改变现有内部 RPC 的目标版本。
+- 当前 12 个业务服务的初始发布号统一为 `1.0.0`。
 - 一个服务导出的所有 RPC 接口使用同一个服务版本。扫描器核对真实导出的 Dubbo URL，内部接口也必须通过版本校验。
-- 内部 `@DubboReference` 指定的是被调用服务的版本，不引用调用方自己的 `SERVICE_VERSION`。
+- 调用方在自己的父 POM 中固定目标 API 坐标。例如订单 `1.0.0` 依赖 `group-buy-market-groupbuy-api-v1.0.0:1.0.0`，其 `@DubboReference(version = IGroupBuyService.VERSION)` 调用拼团 `1.0.0`。
+- 给单个服务发新版时，同步更新服务父 POM、六个子模块的父版本引用、API 制品名、Java 接口及 DTO 的版本包和接口上的 `VERSION`。部署样例里的 OTel `service.version` 也随该服务更新。更新网关契约测试模块对该 API 的测试依赖，再执行全仓 `mvn clean verify`。选择升级的业务调用方更新其 API 依赖并重新编译。
 - 新旧实现需要被分别选中时，必须给出不同的版本，即使它们的接口内容相同。
 - 版本格式为三段数字，可带预发布后缀，例如 `1.0.0`、`1.1.0-rc.1`。版本作为精确身份使用，不比较大小，也不自动选择“最新”。
 
@@ -40,7 +41,7 @@ User 某个版本的契约结构如下，`routes` 在实际发布时包含该版
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.user.api.IUserService",
+          "interfaceName": "com.github.chenzm77.user.api.v1_1_0.IUserService",
           "dubboGroup": "",
           "dubboVersion": "1.1.0",
           "methodName": "getProfile",
@@ -134,7 +135,7 @@ Inventory、GroupBuy 没有对外 HTTP 接口，仍然发布有真实版本、`r
 }
 ```
 
-以上示例只启用 User 和 Auth；其余需要对外提供接口的服务也要逐个加入 `services`。当前 GroupBuy 为 `2.0.0`，其余十一服务为 `1.0.0`；Inventory 和 GroupBuy 没有对外 HTTP 接口，无需设置默认版本。版本是精确身份，不比较大小，也不自动选择目录中的唯一版本或最高版本。
+以上示例只启用 User 和 Auth；其余需要对外提供接口的服务也要逐个加入 `services`。Inventory 和 GroupBuy 没有对外 HTTP 接口，无需设置默认版本。版本是精确身份，不比较大小，也不自动选择目录中的唯一版本或最高版本。
 
 全新环境的两份配置分别是 `dataIds: []` 和 `services: {}`，允许网关先于业务服务启动。服务启动登记后，网关能加载它的契约，但还不会启用 HTTP 接口；待需要启用的版本登记完成，再填写默认版本。没有默认版本的服务、选中版本没有的接口、未知路径或方法均返回空 **404**。
 

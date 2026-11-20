@@ -7,11 +7,12 @@
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market</artifactId>
-        <version>1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>group-buy-market-media</artifactId>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <modules>
@@ -32,7 +33,7 @@
             <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-media-api</artifactId>
+                <artifactId>group-buy-market-media-api-v1.0.0</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

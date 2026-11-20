@@ -1,6 +1,6 @@
 package com.github.chenzm77.payment.app.service;
 
-import com.github.chenzm77.payment.api.dto.*;
+import com.github.chenzm77.payment.api.v1_0_0.dto.*;
 import com.github.chenzm77.payment.app.integration.inbound.command.RefundPaymentCommandMessage;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;

@@ -28,10 +28,10 @@ class GatewaySchema3Test {
     @SuppressWarnings({"rawtypes", "unchecked"})
     void realAuthAnnotationsMatchSharedGoContract() throws Exception {
         ServiceConfig<?> service = mock(ServiceConfig.class);
-        doReturn(Class.forName("com.github.chenzm77.auth.api.IAuthService")).when(service).getInterfaceClass();
+        doReturn(Class.forName("com.github.chenzm77.auth.api.v1_0_0.IAuthService")).when(service).getInterfaceClass();
         when(service.isExported()).thenReturn(true);
         when(service.getExportedUrls()).thenReturn(List.of(URL.valueOf("dubbo://127.0.0.1:20880/"
-                + "com.github.chenzm77.auth.api.IAuthService?group=resolved-group&version=1.0.0")));
+                + "com.github.chenzm77.auth.api.v1_0_0.IAuthService?group=resolved-group&version=1.0.0")));
         GatewayApiManifest manifest = new GatewayApiScanner().scan(List.of(service), "group-buy-market-auth", "1.0.0");
         assertEquals(fixture("schema3-auth.json"), manifest);
         assertEquals(manifest, NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest)));

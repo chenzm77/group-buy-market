@@ -180,7 +180,7 @@ func TestCanaryMissingRouteAndUnknownPath(t *testing.T) {
 
 func TestCanaryIdentityFailureKeepsAlipayResponseFormat(t *testing.T) {
 	r := demoRoute(route.Public)
-	r.Backend.Dubbo.InterfaceName, r.Backend.Dubbo.MethodName = "com.github.chenzm77.payment.api.IPaymentService", "handleAlipayNotify"
+	r.Backend.Dubbo.InterfaceName, r.Backend.Dubbo.MethodName = "com.github.chenzm77.payment.api.v1_0_0.IPaymentService", "handleAlipayNotify"
 	r.Behavior = alipayBehavior()
 	router, _ := newCanaryRoutes(t, r, r, &route.CanaryRule{Version: "2.0.0", UserIDs: []string{}, Percentage: 100}, nil)
 	h := NewGatewayRoutingHandler(router, auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) { return nil, errors.New("SECRET") })))

@@ -2,7 +2,7 @@ package com.github.chenzm77.order.infrastructure.gateway;
 
 import com.github.chenzm77.common.gateway.*;
 import com.github.chenzm77.gateway.GatewayApiScanner;
-import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.v1_0_0.IOrderService;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.ServiceConfig;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class GatewayApiScannerTest {
                 manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
                 && route.getBackend().dubbo().dubboGroup().equals("resolved-group") && route.getBackend().dubbo().dubboVersion().equals("1.0.0")));
-        assertEquals("com.github.chenzm77.order.api.dto.CreateOrderCommandDTO",
+        assertEquals("com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderCommandDTO",
                 manifest.getRoutes().get(1).getBackend().dubbo().parameterTypes().getFirst());
         verify(service, never()).getRef(); // 不读取目标实例或代理类，所以不会漏掉接口注解。
     }

@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
-import com.github.chenzm77.groupbuy.api.IGroupBuyService;
-import com.github.chenzm77.inventory.api.IInventoryService;
-import com.github.chenzm77.marketing.api.IMarketingService;
+import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
+import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
+import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
 import com.github.chenzm77.order.domain.acl.InventoryProvider;
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;

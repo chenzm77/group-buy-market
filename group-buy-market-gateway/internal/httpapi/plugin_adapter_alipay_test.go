@@ -17,8 +17,8 @@ import (
 
 func alipayNotifyRoute() route.ResolvedRoute {
 	return route.ResolvedRoute{ServiceName: "group-buy-market-payment", Route: route.Route{
-		Path: "/api/payments/alipay/notify", HTTPMethod: http.MethodPost, Access: route.Public, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "com.github.chenzm77.payment.api.IPaymentService", MethodName: "handleAlipayNotify",
-			ParameterTypes: []string{"com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO"}}}, Behavior: alipayBehavior(),
+		Path: "/api/payments/alipay/notify", HTTPMethod: http.MethodPost, Access: route.Public, Backend: route.Backend{Type: "dubbo", Dubbo: &route.DubboBackend{InterfaceName: "com.github.chenzm77.payment.api.v1_0_0.IPaymentService", MethodName: "handleAlipayNotify",
+			ParameterTypes: []string{"com.github.chenzm77.payment.api.v1_0_0.dto.AlipayNotifyCommandDTO"}}}, Behavior: alipayBehavior(),
 	}}
 }
 
@@ -136,7 +136,7 @@ func TestAlipayArgumentsBoundBodyAndHandleReadFailure(t *testing.T) {
 func TestFormSupportDoesNotExpandToOtherRPCMethods(t *testing.T) {
 	for _, test := range []struct{ interfaceName, methodName string }{
 		{"example.OtherService", "handleAlipayNotify"},
-		{"com.github.chenzm77.payment.api.IPaymentService", "createPayment"},
+		{"com.github.chenzm77.payment.api.v1_0_0.IPaymentService", "createPayment"},
 	} {
 		t.Run(test.interfaceName+"."+test.methodName, func(t *testing.T) {
 			resolvedRoute := alipayNotifyRoute()

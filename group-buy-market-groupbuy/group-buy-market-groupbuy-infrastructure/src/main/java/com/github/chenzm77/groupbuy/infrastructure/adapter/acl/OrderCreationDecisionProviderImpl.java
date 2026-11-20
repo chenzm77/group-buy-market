@@ -1,8 +1,8 @@
 package com.github.chenzm77.groupbuy.infrastructure.adapter.acl;
 
 import com.github.chenzm77.groupbuy.domain.acl.OrderCreationDecisionProvider;
-import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
+import com.github.chenzm77.order.api.v1_0_0.IOrderService;
+import com.github.chenzm77.order.api.v1_0_0.dto.OrderCreationDecisionDTO;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
 
@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class OrderCreationDecisionProviderImpl implements OrderCreationDecisionProvider {
 
-    @DubboReference(version = "1.0.0", timeout = 3000, retries = 2)
+    @DubboReference(version = IOrderService.VERSION, timeout = 3000, retries = 2)
     private IOrderService orderService;
 
     @Override

@@ -1,9 +1,9 @@
 package com.github.chenzm77.refund.infrastructure.adapter.acl;
 
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.OrderDTO;
-import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.v1_0_0.IOrderService;
+import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
+import com.github.chenzm77.order.api.v1_0_0.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.refund.domain.acl.OrderProvider;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OrderProviderImpl implements OrderProvider {
-    @DubboReference(version = "1.0.0", check = false)
+    @DubboReference(version = IOrderService.VERSION, check = false)
     private IOrderService orderService;
 
     @Override

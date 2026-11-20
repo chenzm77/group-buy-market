@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
-import com.github.chenzm77.marketing.api.IMarketingService;
-import com.github.chenzm77.marketing.api.dto.CouponPreviewDTO;
-import com.github.chenzm77.marketing.api.dto.PreviewCouponRequestDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.CouponPreviewDTO;
+import com.github.chenzm77.marketing.api.v1_0_0.dto.PreviewCouponRequestDTO;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Component;
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class MarketingProviderImpl implements MarketingProvider {
 
-    @DubboReference(version = "1.0.0", check = false, timeout = 3000, retries = 1)
+    @DubboReference(version = IMarketingService.VERSION, check = false, timeout = 3000, retries = 1)
     private IMarketingService marketingService;
 
     @Override
@@ -32,7 +32,7 @@ public class MarketingProviderImpl implements MarketingProvider {
     public CouponTryResult tryReserveOrderCoupon(Long orderId, Long userId, Long userCouponId, Long spuId,
                                                  Long baseAmount, Long expectedDiscountAmount) {
         var resp = marketingService.tryReserveOrderCoupon(
-                    com.github.chenzm77.marketing.api.dto.TryReserveOrderCouponRequestDTO.builder()
+                    com.github.chenzm77.marketing.api.v1_0_0.dto.TryReserveOrderCouponRequestDTO.builder()
                             .orderId(orderId).userId(userId).userCouponId(userCouponId).spuId(spuId)
                             .baseAmount(baseAmount).expectedDiscountAmount(expectedDiscountAmount).build());
         return CouponTryResult.builder().orderId(resp.getOrderId()).userCouponId(resp.getUserCouponId())

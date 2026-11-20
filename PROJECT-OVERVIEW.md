@@ -40,13 +40,13 @@
 | 缓存 | Redis（Redisson 3.26.0） |
 | 搜索 | Elasticsearch 8.11.4（仅 search 服务） |
 | 支付 | 支付宝沙箱电脑网站支付（异步 notify 回调为准） |
-| 构建 | Maven 多模块，`com.github.chenzm77` groupId，1.0-SNAPSHOT |
+| 构建 | Maven 多模块，`com.github.chenzm77` groupId，每个服务及其 API 按服务发布号构建 |
 
 ---
 
 ## 3. 架构风格：DDD 六模块分层
 
-每个服务统一为 `{service}-{api|types|domain|infrastructure|app|trigger}` 六个 Maven 模块。
+每个服务的源码按 `{service}-{api|types|domain|infrastructure|app|trigger}` 六个模块组织。API 模块的 Maven 制品名和 Java 包名都带完整发布号。[服务发布号与 RPC 契约共存约定](服务发布号与RPC契约共存约定.md)
 
 ```
 包路径模板：com.github.chenzm77.{service}.{api|types|domain|infrastructure|app|trigger}
@@ -250,7 +250,7 @@ REFUNDING → FAILED（可重试回 REFUNDING）
 | IUserService | UserServiceRpc | getProfile/updateProfile/地址 CRUD/queryUserById/queryUserByPhone/createUserByPhone/batchQueryUsers |
 | IAuthService | AuthServiceRpc | sendVerifyCode/login/refresh/logout |
 | IGoodsService | GoodsServiceRpc | queryProductDetail + SPU/SKU/Activity/ActivityItem 全套 CRUD |
-| IGroupBuyService | GroupBuyServiceRpc (v2.0.0) | serveForShopDetail/occupyTeamSeat/bindOrder |
+| IGroupBuyService | GroupBuyServiceRpc | serveForShopDetail/tryReserveGroupSeat/queryGroupOrderReservation |
 | IInventoryService | InventoryServiceRpc | lockInventory/markDeductionSuccess/queryStock |
 | IOrderService | OrderServiceRpc | createOrder/queryOrder/cancelOrder |
 | IPaymentService | PaymentServiceRpc | createPayment/refundPayment/queryPayment/handleAlipayNotify |

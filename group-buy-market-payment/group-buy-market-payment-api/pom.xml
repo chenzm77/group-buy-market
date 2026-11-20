@@ -7,10 +7,10 @@
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market-payment</artifactId>
-        <version>1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
 
-    <artifactId>group-buy-market-payment-api</artifactId>
+    <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
     <!-- 对外 RPC 契约只依赖公共契约与必要的声明工具，不依赖服务实现模块。 -->
 
     <dependencies>

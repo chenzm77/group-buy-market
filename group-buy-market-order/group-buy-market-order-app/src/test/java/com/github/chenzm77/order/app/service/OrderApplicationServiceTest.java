@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.app.service;
 
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.v1_0_0.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.integration.inbound.command.CancelUnpaidOrderCommandMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.RefundSucceededEventMessage;

@@ -1,7 +1,7 @@
 package com.github.chenzm77.fulfillment.trigger.rpc;
 
-import com.github.chenzm77.fulfillment.api.IFulfillmentService;
-import com.github.chenzm77.fulfillment.api.dto.*;
+import com.github.chenzm77.fulfillment.api.v1_0_0.IFulfillmentService;
+import com.github.chenzm77.fulfillment.api.v1_0_0.dto.*;
 import com.github.chenzm77.fulfillment.app.service.FulfillmentApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.fulfillment.trigger.Application;

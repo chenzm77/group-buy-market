@@ -1,10 +1,10 @@
 package com.github.chenzm77.auth.app.session;
 
-import com.github.chenzm77.auth.api.dto.AuthCredentialDTO;
-import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
-import com.github.chenzm77.auth.api.dto.AuthUserDTO;
-import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
-import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.AuthCredentialDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.AuthTokenIssueResultDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.AuthUserDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.domain.model.aggregate.AuthSession;
 import com.github.chenzm77.auth.domain.model.aggregate.RefreshToken;
 import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;

@@ -3,7 +3,9 @@ package com.github.chenzm77.user.trigger.observability;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.xml.sax.InputSource;
 
+import javax.xml.xpath.XPathFactory;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,10 +38,19 @@ class UserOtelConfigurationTest {
     @ParameterizedTest
     @ValueSource(strings = {"user", "auth", "goods", "inventory", "groupbuy", "order",
             "payment", "fulfillment", "refund", "search", "marketing", "media"})
-    void everyServiceUsesTheSameAgentPolicyWithItsOwnServiceName(String service) throws Exception {
-        Path directory = projectRoot().resolve("deploy/observability/otel");
+    void everyServiceUsesTheSameAgentPolicyWithItsOwnReleaseIdentity(String service) throws Exception {
+        Path root = projectRoot();
+        Path directory = root.resolve("deploy/observability/otel");
+        String serviceName = "group-buy-market-" + service;
         Properties expected = read(directory.resolve("user.properties"));
-        expected.setProperty("otel.service.name", "group-buy-market-" + service);
+        expected.setProperty("otel.service.name", serviceName);
+        try (InputStream pom = Files.newInputStream(root.resolve(serviceName).resolve("pom.xml"))) {
+            String version = XPathFactory.newInstance().newXPath()
+                    .evaluate("/*/*[local-name()='version']", new InputSource(pom));
+            assertThat(version).isNotBlank();
+            expected.setProperty("otel.resource.attributes",
+                    "service.namespace=group-buy-market,service.version=" + version + ",deployment.environment.name=dev");
+        }
         Properties actual = read(directory.resolve(service + ".properties"));
 
         assertThat(actual).isEqualTo(expected);

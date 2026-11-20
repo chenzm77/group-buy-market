@@ -13,7 +13,7 @@
 
     <groupId>com.github.chenzm77</groupId>
     <artifactId>group-buy-market</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <modules>
@@ -35,6 +35,7 @@
 
     <properties>
         <!-- 统一构建基线 -->
+        <platform.version>1.0.0</platform.version>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -63,13 +64,13 @@
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-common</artifactId>
-                <version>${project.version}</version>
+                <version>${platform.version}</version>
             </dependency>
 
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-gateway-support</artifactId>
-                <version>${project.version}</version>
+                <version>${platform.version}</version>
             </dependency>
             <!-- RPC、配置与流量治理 -->
             <dependency>

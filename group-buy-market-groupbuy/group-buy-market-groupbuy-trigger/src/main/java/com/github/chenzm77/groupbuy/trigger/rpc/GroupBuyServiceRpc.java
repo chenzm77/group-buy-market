@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.trigger.rpc;
 
-import com.github.chenzm77.groupbuy.api.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.dto.*;
+import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.v1_0_0.dto.*;
 import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.groupbuy.trigger.Application;

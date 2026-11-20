@@ -4,7 +4,8 @@ import com.alibaba.nacos.api.config.ConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.gateway.NacosGatewayApiPublisher;
-import com.github.chenzm77.fulfillment.api.IFulfillmentService;
+import com.github.chenzm77.fulfillment.api.v1_0_0.IFulfillmentService;
+import com.github.chenzm77.fulfillment.trigger.Application;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.spring.ServiceBean;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
@@ -35,7 +36,7 @@ class ServiceGatewayRegistrationWiringTest {
         when(service.getInterfaceClass()).thenReturn(IFulfillmentService.class);
         when(service.isExported()).thenReturn(true);
         when(service.getExportedUrls()).thenReturn(List.of(URL.valueOf(
-                "dubbo://127.0.0.1:20880/" + IFulfillmentService.class.getName() + "?version=1.0.0")));
+                "dubbo://127.0.0.1:20880/" + IFulfillmentService.class.getName() + "?version=" + Application.SERVICE_VERSION)));
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.getBeanFactory().registerSingleton("serviceBean", service);
             registerGatewayBeans(context);
@@ -46,11 +47,11 @@ class ServiceGatewayRegistrationWiringTest {
             assertDoesNotThrow(() -> context.publishEvent(event));
             context.publishEvent(event);
             ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
-            verify(client, times(1)).publishConfigCas(eq("group-buy-market-fulfillment-gateway-api-1.0.0.json"),
+            verify(client, times(1)).publishConfigCas(eq("group-buy-market-fulfillment-gateway-api-" + Application.SERVICE_VERSION + ".json"),
                     eq("GROUP_BUY_MARKET"), content.capture(), anyString(), eq("json"));
             GatewayApiManifest manifest = new ObjectMapper().readValue(content.getValue(), GatewayApiManifest.class);
             assertEquals(FulfillmentGatewayApiRegistration.SERVICE_NAME, manifest.getServiceName());
-            assertEquals(com.github.chenzm77.fulfillment.trigger.Application.SERVICE_VERSION, manifest.getServiceVersion());
+            assertEquals(Application.SERVICE_VERSION, manifest.getServiceVersion());
             assertEquals(3, manifest.getRoutes().size());
             ArgumentCaptor<String> catalog = ArgumentCaptor.forClass(String.class);
             verify(client, times(1)).publishConfigCas(eq("group-buy-market-gateway-catalog.json"),
@@ -75,7 +76,7 @@ class ServiceGatewayRegistrationWiringTest {
 
     @Test
     void dubboScansTheActualProviderPackage() {
-        EnableDubbo annotation = com.github.chenzm77.fulfillment.trigger.Application.class.getAnnotation(EnableDubbo.class);
+        EnableDubbo annotation = Application.class.getAnnotation(EnableDubbo.class);
         assertArrayEquals(new String[]{"com.github.chenzm77.fulfillment.trigger.rpc"}, annotation.scanBasePackages());
     }
 
@@ -83,11 +84,11 @@ class ServiceGatewayRegistrationWiringTest {
     void providerAndManifestUseTheSameReleaseIdentity() {
         var provider = com.github.chenzm77.fulfillment.trigger.rpc.FulfillmentServiceRpc.class.getAnnotation(
                 org.apache.dubbo.config.annotation.DubboService.class);
-        assertEquals(com.github.chenzm77.fulfillment.trigger.Application.SERVICE_VERSION, provider.version());
+        assertEquals(Application.SERVICE_VERSION, provider.version());
     }
 
     private void registerGatewayBeans(AnnotationConfigApplicationContext context) {
-        Import imports = com.github.chenzm77.fulfillment.trigger.Application.class.getDeclaredAnnotation(Import.class);
+        Import imports = Application.class.getDeclaredAnnotation(Import.class);
         assertNotNull(imports, "启动类必须显式导入网关公共配置");
         context.register(imports.value());
         context.register(FulfillmentGatewayApiRegistration.class);

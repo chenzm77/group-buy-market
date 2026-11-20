@@ -10,12 +10,12 @@
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "interfaceName": "com.github.chenzm77.auth.api.v1_0_0.IAuthService",
           "dubboGroup": "resolved-group",
           "dubboVersion": "1.0.0",
           "methodName": "login",
           "parameterTypes": [
-            "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"
+            "com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO"
           ]
         }
       },
@@ -55,7 +55,7 @@
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "interfaceName": "com.github.chenzm77.auth.api.v1_0_0.IAuthService",
           "dubboGroup": "resolved-group",
           "dubboVersion": "1.0.0",
           "methodName": "logout",
@@ -97,7 +97,7 @@
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "interfaceName": "com.github.chenzm77.auth.api.v1_0_0.IAuthService",
           "dubboGroup": "resolved-group",
           "dubboVersion": "1.0.0",
           "methodName": "refresh",
@@ -138,12 +138,12 @@
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
+          "interfaceName": "com.github.chenzm77.auth.api.v1_0_0.IAuthService",
           "dubboGroup": "resolved-group",
           "dubboVersion": "1.0.0",
           "methodName": "sendVerifyCode",
           "parameterTypes": [
-            "com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO"
+            "com.github.chenzm77.auth.api.v1_0_0.dto.SendVerifyCodeRequestDTO"
           ]
         }
       },

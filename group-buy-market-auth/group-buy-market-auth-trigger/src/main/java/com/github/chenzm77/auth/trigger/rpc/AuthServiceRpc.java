@@ -1,9 +1,9 @@
 package com.github.chenzm77.auth.trigger.rpc;
 
-import com.github.chenzm77.auth.api.IAuthService;
-import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
-import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
-import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
+import com.github.chenzm77.auth.api.v1_0_0.IAuthService;
+import com.github.chenzm77.auth.api.v1_0_0.dto.AuthTokenIssueResultDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO;
+import com.github.chenzm77.auth.api.v1_0_0.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
 import com.github.chenzm77.auth.trigger.context.RpcAuthContext;
 import jakarta.annotation.Resource;

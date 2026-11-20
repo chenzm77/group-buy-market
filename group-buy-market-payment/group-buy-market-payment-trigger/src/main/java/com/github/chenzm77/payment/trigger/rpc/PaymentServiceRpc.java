@@ -1,7 +1,7 @@
 package com.github.chenzm77.payment.trigger.rpc;
 
-import com.github.chenzm77.payment.api.IPaymentService;
-import com.github.chenzm77.payment.api.dto.*;
+import com.github.chenzm77.payment.api.v1_0_0.IPaymentService;
+import com.github.chenzm77.payment.api.v1_0_0.dto.*;
 import com.github.chenzm77.payment.app.service.PaymentApplicationService;
 import com.github.chenzm77.payment.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;

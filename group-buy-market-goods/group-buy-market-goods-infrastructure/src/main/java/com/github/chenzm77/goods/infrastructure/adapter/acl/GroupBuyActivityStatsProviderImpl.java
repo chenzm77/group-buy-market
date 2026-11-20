@@ -3,10 +3,10 @@ package com.github.chenzm77.goods.infrastructure.adapter.acl;
 import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
-import com.github.chenzm77.groupbuy.api.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
-import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
-import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
+import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupRequestDTO;
+import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupResponseDTO;
+import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TeamDTO;
 import io.opentelemetry.context.Context;
 
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -25,7 +25,7 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
 
     private static final Logger log = LoggerFactory.getLogger(GroupBuyActivityStatsProviderImpl.class);
 
-    @DubboReference(version = "2.0.0", check = false)
+    @DubboReference(version = IGroupBuyService.VERSION, check = false)
 
     private IGroupBuyService groupBuyService;
 

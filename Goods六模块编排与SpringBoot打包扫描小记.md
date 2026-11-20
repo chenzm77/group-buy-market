@@ -148,7 +148,7 @@ mybatis/mapper/**/*.xml
 Goods 最终部署的是：
 
 ```text
-group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
+group-buy-market-goods-trigger-1.0.0.jar
 ```
 
 因为 Spring Boot Maven Plugin 配置在 Trigger 模块中。
@@ -173,7 +173,7 @@ Spring Boot 在 `package` 阶段会把 Trigger 的普通 JAR 重新包装成一�
 Goods 实际打包后的核心结构是：
 
 ```text
-group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
+group-buy-market-goods-trigger-1.0.0.jar
 ├── META-INF/
 │   └── MANIFEST.MF
 ├── BOOT-INF/
@@ -183,11 +183,11 @@ group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
 │   │   ├── application.yml
 │   │   └── logback-spring.xml
 │   └── lib/
-│       ├── group-buy-market-goods-api-1.0-SNAPSHOT.jar
-│       ├── group-buy-market-goods-types-1.0-SNAPSHOT.jar
-│       ├── group-buy-market-goods-domain-1.0-SNAPSHOT.jar
-│       ├── group-buy-market-goods-app-1.0-SNAPSHOT.jar
-│       ├── group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
+│       ├── group-buy-market-goods-api-v1.0.0-1.0.0.jar
+│       ├── group-buy-market-goods-types-1.0.0.jar
+│       ├── group-buy-market-goods-domain-1.0.0.jar
+│       ├── group-buy-market-goods-app-1.0.0.jar
+│       ├── group-buy-market-goods-infrastructure-1.0.0.jar
 │       └── 第三方依赖 JAR
 └── Spring Boot Loader
 ```
@@ -209,7 +209,7 @@ Maven 中的依赖关系在打包后仍然存在，只是由 Spring Boot Loader 
 例如 Infrastructure 子 JAR 内部仍然是：
 
 ```text
-group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
+group-buy-market-goods-infrastructure-1.0.0.jar
 ├── com/github/chenzm77/goods/infrastructure/
 │   ├── adapter/**
 │   ├── config/GoodsSentinelConfiguration.class
@@ -222,7 +222,7 @@ group-buy-market-goods-infrastructure-1.0-SNAPSHOT.jar
 App 子 JAR 内部则包含应用服务、消息模型和功能配置类：
 
 ```text
-group-buy-market-goods-app-1.0-SNAPSHOT.jar
+group-buy-market-goods-app-1.0.0.jar
 └── com/github/chenzm77/goods/app/**
 ```
 
@@ -232,7 +232,7 @@ group-buy-market-goods-app-1.0-SNAPSHOT.jar
 
 当前 `Application.class` 位于 Trigger 自己的 `BOOT-INF/classes` 中。
 
-执行 `java -jar group-buy-market-goods-trigger-1.0-SNAPSHOT.jar` 时，真正的入口在打包阶段就已经确定了，无需先扫描 `@SpringBootApplication` 才能定位它。
+执行 `java -jar group-buy-market-goods-trigger-1.0.0.jar` 时，真正的入口在打包阶段就已经确定了，无需先扫描 `@SpringBootApplication` 才能定位它。
 
 Trigger 的 `pom.xml` 配置了：
 
@@ -282,7 +282,7 @@ Start-Class
 所以完整启动链是：
 
 ```text
-java -jar group-buy-market-goods-trigger-1.0-SNAPSHOT.jar
+java -jar group-buy-market-goods-trigger-1.0.0.jar
 → Java 读取 META-INF/MANIFEST.MF
 → 根据 Main-Class 启动 JarLauncher
 → JarLauncher 将 BOOT-INF/classes 和 BOOT-INF/lib/*.jar 加入 Classpath
@@ -313,7 +313,7 @@ JarLauncher 就能在统一 Classpath 中精确加载它。
 六个模块虽然物理上是六个 Maven 工程，但 Java 包统一使用：
 
 ```text
-com.github.chenzm77.goods.api
+com.github.chenzm77.goods.api.v1_0_0
 com.github.chenzm77.goods.types
 com.github.chenzm77.goods.domain
 com.github.chenzm77.goods.app

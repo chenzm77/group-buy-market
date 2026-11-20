@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.github.chenzm77</groupId>
         <artifactId>group-buy-market-payment</artifactId>
-        <version>1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
 
     <artifactId>group-buy-market-payment-infrastructure</artifactId>
@@ -50,12 +50,12 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-order-api</artifactId>
+            <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-payment-api</artifactId>
+            <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
         </dependency>
 
         <dependency>
