@@ -9,19 +9,23 @@ import (
 	"sync/atomic"
 )
 
-// snapshot 同时保存发现结果、路径归属和流量规则。发布后所有 Map 都只读。
-// 每次请求只取一次指针，避免一次调用混用新旧配置。
+// snapshot 在一次刷新后整体发布。已匹配的请求继续使用原快照的规则和执行计划。
 type snapshot struct {
-	manifests map[string]Manifest               // DataId -> 完整契约，用于检测同版本内容被修改
-	owners    map[Key]string                    // HTTP 方法 + 路径 -> 服务名，合并该服务所有版本的路径
-	services  map[string]versionedServiceRoutes // 服务名 -> 默认/灰度规则和各版本独立的路由表
+	manifests map[string]Manifest
+	entries   map[Key]*targetSelection
 }
 
-type versionedServiceRoutes struct {
-	defaultVersion          string
-	canary                  *CanaryRule
-	routesByVersion         map[string]map[Key]Route
-	executionPlansByVersion map[string]map[Key]http.Handler
+type targetSelection struct {
+	defaultTarget *compiledTarget
+	canaryTarget  *compiledTarget
+	canary        *RouteCanary
+	bucketKey     string
+}
+
+// 每个目标对应一份版本清单，Dubbo 和 HTTP 各自的执行计划已在刷新时装配。
+type compiledTarget struct {
+	identity TrafficTarget
+	routes   map[Key]ResolvedRoute
 }
 
 // Compiler 为指定服务版本的一条路由装配执行计划。
@@ -35,141 +39,172 @@ type ResolvedRoute struct {
 	Route          Route
 }
 
-// Router 持有当前路由快照，为请求匹配服务并提供版本选择入口。
-// Synchronizer 更新快照，HTTP 处理器查询路由；读请求不获取更新锁。
 type Router struct {
 	compiler Compiler
 	updateMu sync.Mutex
 	current  atomic.Pointer[snapshot]
 }
 
-func emptySnapshot() *snapshot {
-	return &snapshot{
-		manifests: make(map[string]Manifest),
-		owners:    make(map[Key]string),
-		services:  make(map[string]versionedServiceRoutes),
-	}
-}
-
 func NewRouter() *Router {
 	router := &Router{}
-	router.current.Store(emptySnapshot())
+	router.current.Store(&snapshot{})
 	return router
 }
 
-// VersionSelector 根据用户身份选择服务版本，再返回该版本的完整路由。
-// 它在匹配到服务时固定同一份快照，
-// 在身份查询期间发生热更新，也不会把新规则和旧路由混用。
-// 通过只读方法提供能力，不把内部 Map 暴露给 HTTP 层。
+// VersionSelector 固定本次匹配的规则，在取得可信身份后选择目标及其完整契约。
 type VersionSelector interface {
 	NeedsIdentity() bool
 	Select(userID int64) (ResolvedRoute, bool)
 }
 
-type serviceVersionSelector struct {
-	serviceName   string
-	key           Key
-	serviceRoutes versionedServiceRoutes
+type entrySelector struct {
+	key       Key
+	selection *targetSelection
 }
 
-// SetCompiler 必须在启动同步器前调用；配置不兼容时整份快照不生效。
+// SetCompiler 必须在启动同步器前调用。
 func (router *Router) SetCompiler(compiler Compiler) {
 	router.compiler = compiler
 }
 
-// Match 根据方法和路径定位服务；没有配置默认版本的服务尚未启用。
 func (router *Router) Match(method, path string) (VersionSelector, bool) {
-	currentSnapshot := router.current.Load()
 	key := Key{Method: method, Path: path}
-	serviceName, found := currentSnapshot.owners[key]
-	serviceRoutes := currentSnapshot.services[serviceName]
-	if !found || serviceRoutes.defaultVersion == "" {
+	selection, found := router.current.Load().entries[key]
+	if !found {
 		return nil, false
 	}
-	return serviceVersionSelector{serviceName: serviceName, key: key, serviceRoutes: serviceRoutes}, true
+	return entrySelector{key: key, selection: selection}, true
 }
 
-func (selector serviceVersionSelector) NeedsIdentity() bool {
-	return selector.serviceRoutes.canary.needsIdentity()
+func (selector entrySelector) NeedsIdentity() bool {
+	return selector.selection.canary.needsIdentity()
 }
 
-// Select 先决定版本，再查该版完整路由；缺少接口直接返回未命中。
-// userID=0 表示匿名。身份由调用方从可信 Session 获得。
-func (selector serviceVersionSelector) Select(userID int64) (ResolvedRoute, bool) {
-	version := selector.serviceRoutes.defaultVersion
-	if selector.serviceRoutes.canary.matches(selector.serviceName, userID) {
-		version = selector.serviceRoutes.canary.Version
+func (selector entrySelector) Select(userID int64) (ResolvedRoute, bool) {
+	target := selector.selection.defaultTarget
+	if selector.selection.canary.matches(selector.selection.bucketKey, userID) {
+		target = selector.selection.canaryTarget
 	}
-	versionRoutes := selector.serviceRoutes.routesByVersion[version]
-	selectedRoute, found := versionRoutes[selector.key]
-	return ResolvedRoute{
-		ServiceName:    selector.serviceName,
-		ServiceVersion: version,
-		Route:          CloneRoute(selectedRoute),
-		ExecutionPlan:  selector.serviceRoutes.executionPlansByVersion[version][selector.key],
-	}, found
+	resolved, found := target.routes[selector.key]
+	if !found {
+		return ResolvedRoute{ServiceName: target.identity.ServiceName, ServiceVersion: target.identity.ServiceVersion}, false
+	}
+	resolved.Route = CloneRoute(resolved.Route)
+	return resolved, true
 }
 
-// replace 只接收已解析的数据；构建与跨文件校验全部完成后一次性生效。
-// catalog 移除仍被默认或灰度配置引用的版本会失败，应先移除对应引用。
+// replace 先编译所有已登记的契约，再按 traffic 生成对外入口。全部成功才发布快照。
 func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, traffic Traffic) error {
 	router.updateMu.Lock()
 	defer router.updateMu.Unlock()
-	previousSnapshot := router.current.Load()
-	nextSnapshot := emptySnapshot()
+	previous := router.current.Load()
+	next := &snapshot{manifests: make(map[string]Manifest)}
+	targets := make(map[TrafficTarget]*compiledTarget)
 	for _, dataID := range catalog.DataIDs {
 		manifest, found := manifests[dataID]
 		if !found {
 			return fmt.Errorf("缺少清单: %s", dataID)
 		}
-		if old, exists := previousSnapshot.manifests[dataID]; exists && !reflect.DeepEqual(manifest, old) {
+		if old, exists := previous.manifests[dataID]; exists && !reflect.DeepEqual(manifest, old) {
 			return fmt.Errorf("%s 同一服务版本的契约不可修改，请发布新 serviceVersion", dataID)
 		}
 		manifest = cloneManifest(manifest)
-		nextSnapshot.manifests[dataID] = manifest
-		serviceRoutes, exists := nextSnapshot.services[manifest.ServiceName]
-		if !exists {
-			serviceRoutes.routesByVersion = make(map[string]map[Key]Route)
-			serviceRoutes.executionPlansByVersion = make(map[string]map[Key]http.Handler)
+		next.manifests[dataID] = manifest
+		compiled, err := router.compileManifest(manifest)
+		if err != nil {
+			return fmt.Errorf("%s: %w", dataID, err)
 		}
-		routes := make(map[Key]Route)
-		executionPlans := make(map[Key]http.Handler)
-		for _, route := range manifest.Routes {
-			key := Key{Method: route.HTTPMethod, Path: route.Path}
-			if owner, exists := nextSnapshot.owners[key]; exists && owner != manifest.ServiceName {
-				return fmt.Errorf("路由 %s %s 同时属于 %s 和 %s", key.Method, key.Path, owner, manifest.ServiceName)
-			}
-			nextSnapshot.owners[key] = manifest.ServiceName
-			routes[key] = route
-			if router.compiler != nil {
-				executionPlan, err := router.compiler(ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: CloneRoute(route)})
-				if err != nil {
-					return fmt.Errorf("装配 %s %s: %w", key.Method, key.Path, err)
-				}
-				executionPlans[key] = executionPlan
-			}
-		}
-		serviceRoutes.routesByVersion[manifest.ServiceVersion] = routes
-		serviceRoutes.executionPlansByVersion[manifest.ServiceVersion] = executionPlans
-		nextSnapshot.services[manifest.ServiceName] = serviceRoutes
+		targets[compiled.identity] = compiled
 	}
-	for serviceName, selection := range traffic.Services {
-		serviceRoutes := nextSnapshot.services[serviceName]
-		if _, found := serviceRoutes.routesByVersion[selection.DefaultVersion]; !found {
-			return fmt.Errorf("服务 %s 的默认版本 %s 未登记或未加载", serviceName, selection.DefaultVersion)
-		}
-		if selection.Canary != nil {
-			if _, found := serviceRoutes.routesByVersion[selection.Canary.Version]; !found {
-				return fmt.Errorf("服务 %s 的灰度版本 %s 未登记或未加载", serviceName, selection.Canary.Version)
-			}
-		}
-		serviceRoutes.defaultVersion = selection.DefaultVersion
-		serviceRoutes.canary = cloneCanaryRule(selection.Canary)
-		nextSnapshot.services[serviceName] = serviceRoutes
+	entries, err := buildEntryIndex(traffic, targets)
+	if err != nil {
+		return err
 	}
-	// 唯一生效点，之前任何失败都不影响当前服务中的快照。
-	router.current.Store(nextSnapshot)
+	next.entries = entries
+	router.current.Store(next)
 	return nil
+}
+
+func (router *Router) compileManifest(manifest Manifest) (*compiledTarget, error) {
+	routes := make(map[Key]ResolvedRoute, len(manifest.Routes))
+	for _, contract := range manifest.Routes {
+		key := Key{contract.HTTPMethod, contract.Path}
+		resolved := ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: contract}
+		if router.compiler != nil {
+			compilerInput := resolved
+			compilerInput.Route = CloneRoute(contract)
+			plan, err := router.compiler(compilerInput)
+			if err != nil {
+				return nil, fmt.Errorf("装配 %s %s: %w", key.Method, key.Path, err)
+			}
+			resolved.ExecutionPlan = plan
+		}
+		routes[key] = resolved
+	}
+	return &compiledTarget{identity: TrafficTarget{manifest.ServiceName, manifest.ServiceVersion}, routes: routes}, nil
+}
+
+// 每个入口优先采用显式规则，其余入口继承唯一启用服务的策略。
+func buildEntryIndex(traffic Traffic, targets map[TrafficTarget]*compiledTarget) (map[Key]*targetSelection, error) {
+	entries := make(map[Key]*targetSelection)
+	overrides := make(map[Key]bool, len(traffic.RouteOverrides))
+	for _, override := range traffic.RouteOverrides {
+		key := Key{override.HTTPMethod, override.Path}
+		selection, err := bindSelection(targets, override.DefaultTarget, override.Canary, key.Method+" "+key.Path)
+		if err != nil {
+			return nil, fmt.Errorf("入口 %s %s: %w", key.Method, key.Path, err)
+		}
+		for _, target := range []*compiledTarget{selection.defaultTarget, selection.canaryTarget} {
+			if target == nil {
+				continue
+			}
+			if _, found := target.routes[key]; !found {
+				return nil, fmt.Errorf("目标 %s@%s 缺少入口 %s %s", target.identity.ServiceName, target.identity.ServiceVersion, key.Method, key.Path)
+			}
+		}
+		overrides[key] = true
+		entries[key] = selection
+	}
+	for serviceName, policy := range traffic.Services {
+		var canary *RouteCanary
+		if rule := policy.Canary; rule != nil {
+			canary = &RouteCanary{Target: TrafficTarget{serviceName, rule.Version}, UserIDs: rule.UserIDs, Percentage: rule.Percentage}
+		}
+		selection, err := bindSelection(targets, TrafficTarget{serviceName, policy.DefaultVersion}, canary, serviceName)
+		if err != nil {
+			return nil, err
+		}
+		for _, target := range []*compiledTarget{selection.defaultTarget, selection.canaryTarget} {
+			if target == nil {
+				continue
+			}
+			for key := range target.routes {
+				if overrides[key] {
+					continue
+				}
+				if existing := entries[key]; existing != nil && existing != selection {
+					return nil, fmt.Errorf("入口 %s %s 同时由 %s 和 %s 启用，需要 routeOverrides 指定目标", key.Method, key.Path, existing.defaultTarget.identity.ServiceName, serviceName)
+				}
+				entries[key] = selection
+			}
+		}
+	}
+	return entries, nil
+}
+
+func bindSelection(targets map[TrafficTarget]*compiledTarget, defaultTarget TrafficTarget, canary *RouteCanary, bucketKey string) (*targetSelection, error) {
+	selection := &targetSelection{defaultTarget: targets[defaultTarget], bucketKey: bucketKey}
+	if selection.defaultTarget == nil {
+		return nil, fmt.Errorf("默认目标 %s@%s 未登记或未加载", defaultTarget.ServiceName, defaultTarget.ServiceVersion)
+	}
+	if canary != nil {
+		selection.canaryTarget = targets[canary.Target]
+		if selection.canaryTarget == nil {
+			return nil, fmt.Errorf("灰度目标 %s@%s 未登记或未加载", canary.Target.ServiceName, canary.Target.ServiceVersion)
+		}
+		selection.canary = cloneRouteCanary(canary)
+	}
+	return selection, nil
 }
 
 func cloneManifest(manifest Manifest) Manifest {
@@ -180,11 +215,13 @@ func cloneManifest(manifest Manifest) Manifest {
 	return manifest
 }
 
-// Summary 分别报告已加载版本数、默认版本实际对外提供的路由数。
+// Summary 分别报告已加载版本数、默认目标实际对外提供的入口数。
 func (router *Router) Summary() (versions, routes int) {
-	currentSnapshot := router.current.Load()
-	for _, serviceRoutes := range currentSnapshot.services {
-		routes += len(serviceRoutes.routesByVersion[serviceRoutes.defaultVersion])
+	current := router.current.Load()
+	for key, selection := range current.entries {
+		if _, found := selection.defaultTarget.routes[key]; found {
+			routes++
+		}
 	}
-	return len(currentSnapshot.manifests), routes
+	return len(current.manifests), routes
 }

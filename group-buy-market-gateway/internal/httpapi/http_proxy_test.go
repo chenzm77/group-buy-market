@@ -292,3 +292,112 @@ func TestGrayVersionCanSelectDifferentProtocolAndCannotEnableCaching(t *testing.
 		t.Fatal("HTTP request reached Dubbo", rpcCalls)
 	}
 }
+
+func TestAddressEntryMigratesBetweenServicesAndRollsBack(t *testing.T) {
+	const path = "/api/users/addresses"
+	user := route.TrafficTarget{ServiceName: "user", ServiceVersion: "1.0.0"}
+	address := route.TrafficTarget{ServiceName: "address", ServiceVersion: "1.1.0"}
+	old := demoRoute(route.Public)
+	old.Path, old.HTTPMethod = path, "GET"
+	old.Backend.Dubbo.DubboVersion = "original-rpc"
+	profile := route.CloneRoute(old)
+	profile.Path = "/api/users/profile"
+	next := httpRoute("request").Route
+	next.Path, next.Backend.HTTP.Path = path, "/internal/addresses"
+	unpublished := route.CloneRoute(next)
+	unpublished.Path = "/api/addresses/other"
+	traffic := route.Traffic{SchemaVersion: 2, Services: map[string]route.ServiceTrafficPolicy{"user": {DefaultVersion: "1.0.0"}}}
+	source := &routingConfigSource{values: map[string]string{
+		"catalog.json":                   canaryJSON(t, route.Catalog{SchemaVersion: 2, DataIDs: []string{"user-gateway-api-1.0.0.json", "address-gateway-api-1.1.0.json"}}),
+		"traffic.json":                   canaryJSON(t, traffic),
+		"user-gateway-api-1.0.0.json":    canaryJSON(t, route.Manifest{SchemaVersion: 3, ServiceName: user.ServiceName, ServiceVersion: user.ServiceVersion, Routes: []route.Route{old, profile}}),
+		"address-gateway-api-1.1.0.json": canaryJSON(t, route.Manifest{SchemaVersion: 3, ServiceName: address.ServiceName, ServiceVersion: address.ServiceVersion, Routes: []route.Route{next, unpublished}}),
+	}, listeners: map[string]func(){}}
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/addresses" {
+			t.Error("wrong HTTP contract", r.URL.Path)
+		}
+		io.WriteString(w, "address")
+	}))
+	defer upstream.Close()
+	proxy := NewHTTPProxy(resolverFunc(func(_ context.Context, service, version string) ([]string, error) {
+		if service != address.ServiceName || version != address.ServiceVersion {
+			t.Errorf("wrong HTTP target %s@%s", service, version)
+		}
+		return []string{upstream.URL}, nil
+	}))
+	defer proxy.Close()
+	rpc := invokeFunc(func(_ context.Context, resolved route.ResolvedRoute, _ []any) (any, error) {
+		if resolved.ServiceName != user.ServiceName || resolved.ServiceVersion != user.ServiceVersion || resolved.Route.Backend.Dubbo.DubboVersion != "original-rpc" {
+			t.Error("wrong RPC target", resolved)
+		}
+		return "user", nil
+	})
+	authenticator := auth.New(sessionFinder(func(_ context.Context, sid string) (*auth.Session, error) {
+		id := int64(43)
+		if sid == "canary" {
+			id = 42
+		}
+		return &auth.Session{SessionID: sid, UserID: id, Role: "USER"}, nil
+	}))
+	router := route.NewRouter()
+	router.SetCompiler(NewRegistry(false, nil, rpc, proxy).Compile)
+	handler := NewGatewayRoutingHandler(router, authenticator)
+	synchronizer, err := route.StartSynchronizer(context.Background(), source, router, "catalog.json", "traffic.json", slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer synchronizer.Close()
+
+	assertResponse := func(t *testing.T, path, sid string, code int, body string) {
+		t.Helper()
+		req := httptest.NewRequest("GET", path, nil)
+		if sid != "" {
+			req.AddCookie(&http.Cookie{Name: "sessionId", Value: sid})
+		}
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		if out.Code != code || out.Body.String() != body {
+			t.Fatalf("%s cookie %q: got %d %q, want %d %q", path, sid, out.Code, out.Body.String(), code, body)
+		}
+	}
+	canary := route.RouteOverride{HTTPMethod: "GET", Path: path, DefaultTarget: user, Canary: &route.RouteCanary{Target: address, UserIDs: []string{"42"}}}
+	cutover := route.RouteOverride{HTTPMethod: "GET", Path: path, DefaultTarget: address}
+	for _, phase := range []struct {
+		name                string
+		overrides           []route.RouteOverride
+		wantDefault, want42 string
+	}{
+		{"registered", nil, "user", "user"},
+		{"allowlist", []route.RouteOverride{canary}, "user", "address"},
+		{"cutover", []route.RouteOverride{cutover}, "address", "address"},
+		{"rollback", nil, "user", "user"},
+	} {
+		t.Run(phase.name, func(t *testing.T) {
+			traffic.RouteOverrides = phase.overrides
+			source.set("traffic.json", canaryJSON(t, traffic))
+			deadline := time.Now().Add(3 * time.Second)
+			for {
+				selector, found := router.Match("GET", path)
+				if found {
+					defaultRoute, ok := selector.Select(0)
+					user42Route, ok42 := selector.Select(42)
+					if ok && ok42 && defaultRoute.ServiceName == phase.wantDefault && user42Route.ServiceName == phase.want42 {
+						break
+					}
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("traffic update did not reach router")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			bodies := map[string]string{"user": `"user"`, "address": "address"}
+			assertResponse(t, path, "", 200, bodies[phase.wantDefault])
+			assertResponse(t, path, "other", 200, bodies[phase.wantDefault])
+			assertResponse(t, path, "canary", 200, bodies[phase.want42])
+			assertResponse(t, profile.Path, "canary", 200, bodies["user"])
+			assertResponse(t, unpublished.Path, "canary", 404, "")
+		})
+	}
+}

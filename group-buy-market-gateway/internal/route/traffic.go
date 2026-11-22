@@ -10,10 +10,11 @@ import (
 )
 
 // Traffic 与发现目录分开：catalog 登记已发布版本，这份配置选择接收请求的版本。
-// canary 可省略；现有仅含 defaultVersion 的 schema 1 配置继续有效。
+// services 提供整服务策略，routeOverrides 为指定 HTTP 入口选择完整目标。
 type Traffic struct {
-	SchemaVersion int                             `json:"schemaVersion"`
-	Services      map[string]ServiceTrafficPolicy `json:"services"`
+	SchemaVersion  int                             `json:"schemaVersion"`
+	Services       map[string]ServiceTrafficPolicy `json:"services"`
+	RouteOverrides []RouteOverride                 `json:"routeOverrides,omitempty"`
 }
 
 // ServiceTrafficPolicy 指定一个服务的默认版本和可选灰度规则。
@@ -30,11 +31,30 @@ type CanaryRule struct {
 	Percentage int      `json:"percentage"`
 }
 
-func (rule *CanaryRule) needsIdentity() bool {
+// TrafficTarget 精确标识一份已登记的服务版本清单。
+type TrafficTarget struct {
+	ServiceName    string `json:"serviceName"`
+	ServiceVersion string `json:"serviceVersion"`
+}
+
+type RouteOverride struct {
+	HTTPMethod    string        `json:"httpMethod"`
+	Path          string        `json:"path"`
+	DefaultTarget TrafficTarget `json:"defaultTarget"`
+	Canary        *RouteCanary  `json:"canary,omitempty"`
+}
+
+type RouteCanary struct {
+	Target     TrafficTarget `json:"target"`
+	UserIDs    []string      `json:"userIds"`
+	Percentage int           `json:"percentage"`
+}
+
+func (rule *RouteCanary) needsIdentity() bool {
 	return rule != nil && (rule.Percentage > 0 || len(rule.UserIDs) > 0)
 }
 
-func (rule *CanaryRule) matches(serviceName string, userID int64) bool {
+func (rule *RouteCanary) matches(bucketKey string, userID int64) bool {
 	if !rule.needsIdentity() || userID <= 0 {
 		return false
 	}
@@ -43,12 +63,12 @@ func (rule *CanaryRule) matches(serviceName string, userID int64) bool {
 		return true
 	}
 	// 固定算法、固定输入和 10000 个桶。版本号不参与哈希，扩量不会重排原有用户。
-	sum := sha256.Sum256([]byte(serviceName + "\x00" + id))
+	sum := sha256.Sum256([]byte(bucketKey + "\x00" + id))
 	bucket := binary.BigEndian.Uint64(sum[:8]) % 10000
 	return bucket < uint64(rule.Percentage)*100
 }
 
-func cloneCanaryRule(rule *CanaryRule) *CanaryRule {
+func cloneRouteCanary(rule *RouteCanary) *RouteCanary {
 	if rule == nil {
 		return nil
 	}
@@ -64,8 +84,19 @@ func ParseTraffic(content string) (Traffic, error) {
 	if err != nil {
 		return Traffic{}, err
 	}
-	if traffic.SchemaVersion != 1 {
+	if traffic.SchemaVersion != 1 && traffic.SchemaVersion != 2 {
 		return Traffic{}, fmt.Errorf("不支持的流量配置 schemaVersion: %d", traffic.SchemaVersion)
+	}
+	if _, present := fields["routeOverrides"]; present && (traffic.SchemaVersion != 2 || traffic.RouteOverrides == nil) {
+		return Traffic{}, fmt.Errorf("routeOverrides 需要 schemaVersion 2 和非 null 的数组")
+	}
+	seen := make(map[Key]bool)
+	for _, override := range traffic.RouteOverrides {
+		key := Key{override.HTTPMethod, override.Path}
+		if seen[key] {
+			return Traffic{}, fmt.Errorf("入口规则重复: %s %s", key.Method, key.Path)
+		}
+		seen[key] = true
 	}
 	var services map[string]json.RawMessage
 	if err := json.Unmarshal(fields["services"], &services); err != nil {
@@ -85,21 +116,63 @@ func ParseTraffic(content string) (Traffic, error) {
 			if _, err := decodeObject(rawCanary, &canary, "version", "userIds", "percentage"); err != nil {
 				return Traffic{}, fmt.Errorf("服务 %s 的灰度配置: %w", serviceName, err)
 			}
-			if !validServiceVersion(serviceName, canary.Version) || canary.Version == selection.DefaultVersion ||
-				canary.Percentage < 0 || canary.Percentage > 100 {
-				return Traffic{}, fmt.Errorf("服务 %s 的灰度版本必须不同于默认版本，比例必须为 0—100 的整数", serviceName)
+			if !validServiceVersion(serviceName, canary.Version) || canary.Version == selection.DefaultVersion {
+				return Traffic{}, fmt.Errorf("服务 %s 的灰度版本无效或与默认版本相同", serviceName)
 			}
-			seen := make(map[string]bool)
-			for _, id := range canary.UserIDs {
-				value, err := strconv.ParseInt(id, 10, 64)
-				if err != nil || value <= 0 || strconv.FormatInt(value, 10) != id || seen[id] {
-					return Traffic{}, fmt.Errorf("服务 %s 的灰度 userIds 必须是无重复的正 int64 十进制字符串", serviceName)
-				}
-				seen[id] = true
+			if err := validateCanaryAudience(canary.UserIDs, canary.Percentage); err != nil {
+				return Traffic{}, fmt.Errorf("服务 %s: %w", serviceName, err)
 			}
-			selection.Canary = cloneCanaryRule(&canary)
+			selection.Canary = &canary
 		}
 		traffic.Services[serviceName] = selection
 	}
 	return traffic, nil
+}
+
+func validateCanaryAudience(userIDs []string, percentage int) error {
+	if percentage < 0 || percentage > 100 {
+		return fmt.Errorf("灰度比例必须在 0 到 100 之间")
+	}
+	slices.Sort(userIDs)
+	for index, id := range userIDs {
+		value, err := strconv.ParseInt(id, 10, 64)
+		if err != nil || value <= 0 || strconv.FormatInt(value, 10) != id || (index > 0 && userIDs[index-1] == id) {
+			return fmt.Errorf("灰度 userIds 必须是无重复的正 int64 十进制字符串")
+		}
+	}
+	return nil
+}
+
+func (target *TrafficTarget) UnmarshalJSON(data []byte) error {
+	type wire TrafficTarget
+	if _, err := decodeObject(data, (*wire)(target), "serviceName", "serviceVersion"); err != nil {
+		return err
+	}
+	if !validServiceVersion(target.ServiceName, target.ServiceVersion) {
+		return fmt.Errorf("无效的路由目标 %s@%s", target.ServiceName, target.ServiceVersion)
+	}
+	return nil
+}
+
+func (canary *RouteCanary) UnmarshalJSON(data []byte) error {
+	type wire RouteCanary
+	if _, err := decodeObject(data, (*wire)(canary), "target", "userIds", "percentage"); err != nil {
+		return err
+	}
+	return validateCanaryAudience(canary.UserIDs, canary.Percentage)
+}
+
+func (override *RouteOverride) UnmarshalJSON(data []byte) error {
+	type wire RouteOverride
+	fields, err := decodeObject(data, (*wire)(override), "httpMethod", "path", "defaultTarget")
+	if err != nil {
+		return err
+	}
+	if err := (Key{override.HTTPMethod, override.Path}).validate(); err != nil {
+		return err
+	}
+	if _, present := fields["canary"]; present && (override.Canary == nil || override.Canary.Target == override.DefaultTarget) {
+		return fmt.Errorf("入口 %s %s 的灰度配置为空或目标与默认目标相同", override.HTTPMethod, override.Path)
+	}
+	return nil
 }

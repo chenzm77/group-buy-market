@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** 与 Go 网关共享 traffic schema 1 和稳定分桶算法。 */
+/** 与网关共享 services 选版规则，HTTP 入口规则由网关处理。 */
 record TrafficPolicy(String defaultVersion, Canary canary) {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -55,10 +55,14 @@ record TrafficPolicy(String defaultVersion, Canary canary) {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("traffic JSON 无效", e);
         }
-        fields(root, "schemaVersion", "services");
-        if (!root.path("schemaVersion").isInt() || root.get("schemaVersion").intValue() != 1
+        fields(root, "schemaVersion", "services", "routeOverrides");
+        JsonNode schema = root.path("schemaVersion");
+        if (!schema.isInt() || (schema.intValue() != 1 && schema.intValue() != 2)
                 || !root.path("services").isObject()) {
-            throw new IllegalArgumentException("traffic 需要 schemaVersion 1 和 services 对象");
+            throw new IllegalArgumentException("traffic 需要 schemaVersion 1 或 2 和 services 对象");
+        }
+        if (root.has("routeOverrides") && (schema.intValue() != 2 || !root.get("routeOverrides").isArray())) {
+            throw new IllegalArgumentException("routeOverrides 需要 schemaVersion 2 和数组");
         }
         Map<String, TrafficPolicy> services = new HashMap<>();
         root.get("services").properties().forEach(entry -> {

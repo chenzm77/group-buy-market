@@ -44,7 +44,7 @@ group-buy-market-gateway/
 - Nacos 地址 `127.0.0.1:8848`，Namespace ID `group-buy-market-dev`，Group `GROUP_BUY_MARKET`。
 - `imports` 当前只加载 `group-buy-market-gateway.yaml`，HTTP、Redis、Dubbo 配置都在这一份文件中；后续需要扩展配置时仍可按顺序追加，后面的同名字段覆盖前面的，映射递归合并，列表整体替换。
 - `gateway-catalog-data-id` 指向 `group-buy-market-gateway-catalog.json`，各服务版本的清单 DataId 从目录发现。
-- `gateway-traffic-data-id` 指向 `group-buy-market-gateway-traffic.json`，显式指定各服务的 `defaultVersion`，独立热更新。
+- `gateway-traffic-data-id` 指向 `group-buy-market-gateway-traffic.json`，指定服务默认版本和灰度规则，单个入口可用 `routeOverrides` 指定目标服务及版本，独立热更新。
 
 支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。网关与 Auth 必须连接同一个 Redis database；启动时创建共享连接池并 PING，失败则停止启动。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
 
@@ -58,8 +58,8 @@ group-buy-market-gateway/
 
 | 使用方需要的接口 | 实际实现 | 职责 |
 | --- | --- | --- |
-| `httpapi.RouteMatcher` | `route.Router` | 根据 HTTP 方法和路径定位服务，返回版本选择器 |
-| `route.VersionSelector` | `serviceVersionSelector`（route 包内部） | 按身份和流量规则选版，取得对应路由 |
+| `httpapi.RouteMatcher` | `route.Router` | 根据 HTTP 方法和路径匹配入口策略 |
+| `route.VersionSelector` | `entrySelector`（route 包内部） | 按身份和流量规则选版，取得对应路由 |
 | `httpapi.RPCInvoker` | `rpc.Client` | 执行 Dubbo 泛化调用 |
 | `route.ConfigSource` | `nacos.ConfigClient` | 读取配置并订阅变更 |
 | `config.Source` | `nacos.ConfigClient` | 启动时读取普通配置 |
@@ -69,25 +69,25 @@ group-buy-market-gateway/
 Registry 将路由声明的适配器和插件绑定到执行计划，限流插件共用启动时创建的限流器。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 `routeRequest` 中。
 
 ```text
-Catalog → 各服务版本的 Manifest → 路径归属表 + 各版本独立路由表
-Traffic → 每个服务的默认版本、可选灰度规则
-请求：HTTP 方法 + 路径 → 固定服务快照 → 按需识别用户 → 选版本 → 该版完整 Route
+Catalog → 各服务版本的 Manifest → 各目标独立的契约和执行计划
+Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余继承服务规则）
+请求：HTTP 方法 + 路径 → 固定入口规则 → 按需识别用户 → 选服务和版本 → 该版完整 Route
 ```
 
 `route/model.go` 对齐 Java 的 schema 3 契约，`serviceVersion` 同时标识服务发布版本与路由清单。Dubbo 引用使用单条路由的 `backend.dubbo.dubboVersion`，HTTP Nacos 实例按 `metadata.serviceVersion` 过滤。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 用于定位配置和注册记录，路由内的 Dubbo group 用于匹配 RPC 接口。
 
 `Synchronizer` 对 catalog、traffic 和版本契约先监听再读取；回调只发变化通知，单个更新流程重新读取当前配置。请求只查本机 Map，不访问 Nacos。
 
-- 同一服务的不同版本允许路径重复，分别保存完整契约；不同服务占用相同 HTTP 方法 + 路径则拒绝更新。
-- catalog 登记仅使版本可被发现，不自动启用流量。未设置默认版本的服务不暴露接口；不猜最高版本。
+- 同一服务的不同版本允许路径重复，分别保存完整契约；不同服务也可以登记同一入口。多个启用服务声明同一入口时，由 `routeOverrides` 明确流量去向，有歧义时拒绝更新。
+- catalog 登记仅使版本可被发现，不自动启用流量。仅在 `services` 中启用的版本及被入口规则直接引用的路径接流量。
 - 选中版本缺接口返回 404，不借用另一版的权限、参数或调用信息。同版本内容变化拒绝，改接口需发布新版本。
-- 全部契约、路径归属和默认/灰度版本引用校验成功后，一次性切换只读快照。`Router.Match` 固定本次服务和规则，查询身份后再调用 `Select(userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
+- 全部契约、入口策略和目标引用校验成功后，一次性切换只读快照。`Router.Match` 固定本次入口规则和候选目标，查询身份后再调用 `Select(userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
 - 默认或灰度版本指向未加载契约、读取失败、配置非法或冲突时，整次更新不生效，保留旧快照并每 5 秒重试。首次加载无旧表可保留则停止启动。
-- `dataIds: []` 与 `services: {}` 是合法的初始空配置，允许业务服务稍后登记；已经登记也仍需显式设置默认版本。删除配置或空文本不是清空命令。
-- 默认版本切换可热更新，回切同理；删除版本前先撤销对它的默认和灰度引用。新表生效后才取消移除版本的订阅。
+- `dataIds: []` 与 `services: {}` 是合法的初始空配置，允许业务服务稍后登记；已经登记也仍需配置流量。删除配置或空文本不是清空命令。
+- 默认版本切换可热更新，回切同理；删除版本前先撤销服务规则和入口规则对它的引用。新表生效后才取消移除版本的订阅。
 - SDK 的普通磁盘快照回退仍关闭；退出取消监听并关闭客户端。请求日志与 Trace 带选中的服务名、服务版本。
 
-默认/灰度配置示例、分桶协议、启用和回切步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md#默认版本灰度配置与请求流程)。现有仅 defaultVersion 的 traffic schema 1 保持有效；先升级所有网关实例，再添加 canary。
+默认/灰度配置示例、分桶协议、启用和回切步骤见 [网关契约说明](../deploy/nacos/GATEWAY-API.md#默认版本灰度配置与请求流程)。读取器兼容原有 schema 1 服务规则。跨服务切换示例及 schema 2 升级顺序见同一文档。
 
 Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务名和版本，从 Nacos 订阅的健康 HTTP 实例中选择节点。节点上下线时由注册中心更新实例列表。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。schema 3 专用处理由 behavior 声明，独立于接口名和方法名。
 
@@ -214,7 +214,7 @@ go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```
 
-启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、空 catalog 与空 traffic。业务服务启动后发布版本契约并自动登记；在 traffic 的 `services` 中填写已登记版本的 `defaultVersion` 后，相应 HTTP 接口才会启用。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `server.cookie-secure`（以及缺失的 `dubbo` 配置）同步到已有 DataId，再重启网关**。
+启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、空 catalog 与空 traffic。业务服务启动后发布版本契约并自动登记；在 traffic 中按服务或按单个入口选择接收流量的目标。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `server.cookie-secure`（以及缺失的 `dubbo` 配置）同步到已有 DataId，再重启网关**。
 
 Nacos SDK 固定为 `v2.3.5`，使用 Nacos 2.x+ 的配置客户端。除 HTTP 端口 8848 外，SDK 默认还需要访问服务端 gRPC 端口 9848；Docker 端口映射/容器网络要同时可达。`NACOS_SERVER_ADDR` 使用 `host:port`，不带 `http://`；Compose 中可设置为 `nacos:8848`。
 

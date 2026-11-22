@@ -34,7 +34,7 @@ private com.github.chenzm77.auth.api.v1_0_1.IAuthService canaryAuth;
 
 灰度命中时，构造 `v1_0_1.dto.PhoneCodeAuthRequestDTO` 交给 `canaryAuth.login(...)`。其余请求使用 `v1_0_0` 的 DTO 和 `stableAuth`。两个 DTO 即使字段相同，也是不同的 Java 类型，传错会在编译时被发现。完成切换后，上游可以一起移除旧引用和旧依赖。只调用一个版本的服务始终只需引入那一版。
 
-网关在入口选中服务版本后，直接使用该版路由清单里的接口全名、参数全名和 Dubbo 版本发起泛化调用。内部 RPC 的调用方按同一份 traffic 规则选择自己登记的强类型引用。当前 12 个服务均为 `1.0.0`，上面的 `1.0.1` 仅用于演示新契约的接入方式。
+网关在入口选中服务版本后，直接使用该版路由清单里的接口全名、参数全名和 Dubbo 版本发起泛化调用。内部 RPC 的调用方按同一份 traffic 中的 `services` 规则选择自己登记的强类型引用。当前 12 个服务均为 `1.0.0`，上面的 `1.0.1` 仅用于演示新契约的接入方式。
 
 ## 订单如何决定调用哪一版拼团
 
@@ -48,7 +48,7 @@ private com.github.chenzm77.auth.api.v1_0_1.IAuthService canaryAuth;
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "services": {
     "group-buy-market-groupbuy": {
       "defaultVersion": "1.0.0",
@@ -61,9 +61,9 @@ private com.github.chenzm77.auth.api.v1_0_1.IAuthService canaryAuth;
 4. 配置到达订单实例后，用户 42 的订单调用新版拼团，其他用户、匿名请求和无用户身份的后台任务调用默认版。调用库存时独立使用库存自己的规则。删除拼团的 `canary` 即可撤回，切换只影响随后发起的调用。
 5. 全量提升时，把 `defaultVersion` 设为新版并删除 `canary`。待调用方都已切换、在途调用结束后再下线旧版，后续发版同步更新本地基线并清理旧引用。
 
-有出站 RPC 的服务各自订阅一次 traffic。每份新配置先校验格式，再检查本实例调用的每个下游是否备齐默认版和灰度版适配器，校验通过才整体替换内存规则。启动时需要能读到有效的配置文件，初始化模板 `{"schemaVersion":1,"services":{}}` 即可。运行中收到无效配置会记录原因并继续用旧规则。各实例独立收到变更，发布期间可能短暂使用不同快照。
+有出站 RPC 的服务各自订阅一次 traffic。每份新配置先校验格式，再检查本实例调用的每个下游是否备齐默认版和灰度版适配器，校验通过才整体替换内存规则。启动时需要能读到有效的配置文件，初始化模板 `{"schemaVersion":2,"services":{}}` 即可。运行中收到无效配置会记录原因并继续用旧规则。各实例独立收到变更，发布期间可能短暂使用不同快照。
 
-规则按网关已验证、经 Dubbo 传递的 `x-gbm-user-id` 分桶，算法和 Go 网关一致。商品详情的异步读在发起 RPC 时选版，完成回调只处理结果。PUBLIC 接口沿用现有身份策略。服务在 traffic 中没有条目时，内部 RPC 使用调用方登记的本地基线，网关则保持该服务的 HTTP 入口关闭。MQ 消费和定时任务没有入站用户身份时发起的 RPC 使用默认版。[公共选版组件](group-buy-market-rpc-support/src/main/java/com/github/chenzm77/rpc/traffic/RpcTrafficRouter.java)
+规则按网关已验证、经 Dubbo 传递的 `x-gbm-user-id` 分桶，算法和 Go 网关一致。商品详情的异步读在发起 RPC 时选版，完成回调只处理结果。PUBLIC 接口沿用现有身份策略。服务在 traffic 中没有条目时，内部 RPC 使用调用方登记的本地基线，网关只开放被 `routeOverrides` 显式选中的入口。MQ 消费和定时任务没有入站用户身份时发起的 RPC 使用默认版。[公共选版组件](group-buy-market-rpc-support/src/main/java/com/github/chenzm77/rpc/traffic/RpcTrafficRouter.java)
 
 ## 下次发版改哪里
 

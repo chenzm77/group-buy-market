@@ -28,7 +28,7 @@ class GatewayDeploymentConfigTest {
         }
         Map<String, Object> traffic = new Yaml().load(Files.readString(
                 gateway.resolve("group-buy-market-gateway-traffic.json")));
-        assertEquals(1, traffic.get("schemaVersion"));
+        assertEquals(2, traffic.get("schemaVersion"));
         assertEquals(Map.of(), traffic.get("services"));
     }
 

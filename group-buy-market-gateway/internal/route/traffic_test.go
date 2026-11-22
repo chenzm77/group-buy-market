@@ -23,7 +23,7 @@ func TestTrafficStrictValidation(t *testing.T) {
 	}
 	for _, invalid := range []string{
 		`{}`, `null`, valid + `{}`,
-		strings.Replace(valid, `"schemaVersion":1`, `"schemaVersion":2`, 1),
+		strings.Replace(valid, `"schemaVersion":1`, `"schemaVersion":3`, 1),
 		`{"schemaVersion":1,"services":null}`,
 		`{"schemaVersion":1,"services":{"auth":null}}`,
 		`{"schemaVersion":1,"services":{"auth":{}}}`,
@@ -99,7 +99,7 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 		{"group-buy-market-order", 10001, 49},
 		{"group-buy-market-user", 9007199254740993, 53},
 	} {
-		c := &CanaryRule{Percentage: vector.threshold - 1}
+		c := &RouteCanary{Percentage: vector.threshold - 1}
 		if c.matches(vector.service, vector.userID) {
 			t.Fatal("bucket changed below threshold", vector)
 		}
@@ -108,7 +108,7 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 			t.Fatal("bucket changed above threshold", vector)
 		}
 	}
-	five, ten := &CanaryRule{Percentage: 5}, &CanaryRule{Percentage: 10}
+	five, ten := &RouteCanary{Percentage: 5}, &RouteCanary{Percentage: 10}
 	var selected int
 	for id := int64(1); id <= 10000; id++ {
 		if five.matches("user", id) {
@@ -121,12 +121,39 @@ func TestStableBucketsAndMonotonicExpansion(t *testing.T) {
 	if selected < 400 || selected > 600 {
 		t.Fatalf("unexpected 5%% distribution: %d / 10000", selected)
 	}
-	c := cloneCanaryRule(&CanaryRule{UserIDs: []string{"9007199254740993", "1"}})
+	c := cloneRouteCanary(&RouteCanary{UserIDs: []string{"9007199254740993", "1"}})
 	if !c.matches("user", 9007199254740993) || c.matches("user", 2) {
 		t.Fatal("allowlist at zero percent failed")
 	}
 	c.Percentage = 100
 	if !c.matches("user", 2) || c.matches("user", 0) || c.matches("user", -1) {
 		t.Fatal("anonymous must remain on default even at 100%")
+	}
+}
+
+func TestRouteOverrideJSON(t *testing.T) {
+	const target = `{"serviceName":"user","serviceVersion":"1.0.0"}`
+	const candidate = `{"serviceName":"address","serviceVersion":"1.0.0"}`
+	const rule = `{"httpMethod":"GET","path":"/api/users/addresses","defaultTarget":` + target +
+		`,"canary":{"target":` + candidate + `,"userIds":["42"],"percentage":10}}`
+	const prefix = `{"schemaVersion":2,"services":{},"routeOverrides":`
+	valid := prefix + "[" + rule + "]}"
+	traffic, err := ParseTraffic(valid)
+	if err != nil || len(traffic.RouteOverrides) != 1 || traffic.RouteOverrides[0].Canary.Target.ServiceName != "address" {
+		t.Fatal(traffic, err)
+	}
+	for _, invalid := range []string{
+		strings.Replace(valid, `"schemaVersion":2`, `"schemaVersion":1`, 1),
+		prefix + "null}", prefix + "{}}", prefix + "[null]}", prefix + "[" + rule + "," + rule + "]}",
+		strings.Replace(valid, "httpMethod", "httpmethod", 1), strings.Replace(valid, "GET", "get", 1),
+		strings.Replace(valid, "/api/users/addresses", "/users", 1), strings.Replace(valid, candidate, target, 1),
+		strings.Replace(valid, target, "null", 1), strings.Replace(valid, candidate, "null", 1),
+		strings.Replace(valid, "serviceName", "ServiceName", 1), strings.Replace(valid, "1.0.0", "latest", 1),
+		strings.Replace(valid, `["42"]`, `["42","42"]`, 1), strings.Replace(valid, `"percentage":10`, `"percentage":101`, 1),
+		strings.Replace(valid, `{"target":`+candidate+`,"userIds":["42"],"percentage":10}`, "null", 1),
+	} {
+		if _, err := ParseTraffic(invalid); err == nil {
+			t.Fatal("invalid override accepted", invalid)
+		}
 	}
 }

@@ -48,6 +48,25 @@ class RpcTrafficTest {
     }
 
     @Test
+    void httpEntryMigrationDoesNotChangeInternalRpcSelection() {
+        String traffic = """
+                {"schemaVersion":2,"services":{"user":{"defaultVersion":"1.0.0",
+                "canary":{"version":"1.1.0","userIds":["42"],"percentage":0}}},
+                "routeOverrides":[{"httpMethod":"GET","path":"/api/users/addresses",
+                "defaultTarget":{"serviceName":"address","serviceVersion":"2.0.0"}}]}
+                """;
+        var policies = TrafficPolicy.parse(traffic);
+        assertThat(policies).containsOnlyKeys("user");
+        assertThat(policies.get("user").select("user", 42)).isEqualTo("1.1.0");
+        assertThat(policies.get("user").select("user", 0)).isEqualTo("1.0.0");
+        for (String invalid : new String[]{traffic.replace("schemaVersion\":2", "schemaVersion\":1"),
+                traffic.replace("schemaVersion\":2", "schemaVersion\":3"),
+                "{\"schemaVersion\":2,\"services\":{},\"routeOverrides\":null}"}) {
+            assertThatThrownBy(() -> TrafficPolicy.parse(invalid)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
     void rejectsMalformedOrAmbiguousRules() {
         String valid = rule(SERVICE, "[\"2\"]", 0);
         for (String invalid : new String[]{

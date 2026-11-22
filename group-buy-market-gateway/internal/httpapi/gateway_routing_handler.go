@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// RouteMatcher 由 route.Router 实现；选版前固定本次服务快照。
+// RouteMatcher 由 route.Router 实现；固定本次入口策略及候选契约。
 type RouteMatcher interface {
 	Match(method, path string) (route.VersionSelector, bool)
 }
@@ -74,7 +74,7 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 		return
 	}
 	if selectionFailure != nil {
-		serviceVersion = ""
+		serviceName, serviceVersion = "", ""
 	}
 	span := trace.SpanFromContext(request.Context())
 	span.SetName(request.Method + " " + path)

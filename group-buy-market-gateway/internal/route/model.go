@@ -142,14 +142,21 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 	return manifest, nil
 }
 
-func (route Route) validate() error {
-	if !pathPattern.MatchString(route.Path) {
-		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", route.Path)
+func (key Key) validate() error {
+	if !pathPattern.MatchString(key.Path) {
+		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", key.Path)
 	}
-	switch route.HTTPMethod {
+	switch key.Method {
 	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
 	default:
-		return fmt.Errorf("不支持的 HTTP 方法: %s", route.HTTPMethod)
+		return fmt.Errorf("不支持的 HTTP 方法: %s", key.Method)
+	}
+	return nil
+}
+
+func (route Route) validate() error {
+	if err := (Key{route.HTTPMethod, route.Path}).validate(); err != nil {
+		return err
 	}
 	switch route.Access {
 	case Public, OptionalLogin, Login, Admin:

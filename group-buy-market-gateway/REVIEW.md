@@ -6,7 +6,7 @@
 
 从 `internal/route/model.go`、`backend.go`、`behavior.go` 开始。对应的 Java 模型在 `group-buy-market-common/common.gateway`。
 
-- Manifest 使用 **schema 3**，Catalog 使用 schema 2，Traffic 使用 schema 1。
+- Manifest 使用 **schema 3**，Catalog 使用 schema 2，Traffic 使用 schema 2。
 - Route 的公共信息是 `path / httpMethod / access`。
 - `backend` 是带类型标记的配置，只能选择 `dubbo` 或 `http` 中的一项。
 - `behavior` 指定请求适配器、成功响应适配器、失败响应适配器，以及 `afterAuthorize / beforeInvoke / response` 三个阶段的有序组件列表。
@@ -22,8 +22,8 @@ Dubbo 后端保留接口名、方法名、参数类型、group、version；HTTP 
 
 ```text
 Catalog + 各版 Manifest + Traffic
-  → 解析、校验版本引用和路径归属
-  → 为每条路由查注册表、校验组件参数、编译执行方案
+  → 解析已登记的契约，为每条路由编译执行方案
+  → 根据服务规则和入口规则校验目标，构建入口索引
   → 全部成功后原子替换快照
 ```
 
@@ -36,7 +36,7 @@ Catalog + 各版 Manifest + Traffic
 外层的 `telemetry.HTTP` 建立请求追踪。第二层 [gateway_routing_handler.go](internal/httpapi/gateway_routing_handler.go) 负责路由、选版和鉴权，随后调用第三层 [execution_plan.go](internal/httpapi/execution_plan.go)。每条路由的执行计划持有一个 `protocolPipeline`，进入 [Dubbo 调用流程](internal/httpapi/dubbo_pipeline.go) 或 [HTTP 转发流程](internal/httpapi/http_pipeline.go)。
 
 ```text
-匹配目标服务 → 按需识别灰度身份 → 选择版本与执行方案 → 通用鉴权
+匹配入口规则 → 按需识别灰度身份 → 选择服务、版本与执行方案 → 通用鉴权
   → afterAuthorize 组件（当前为空）
   → 选定协议处理器
       Dubbo：请求适配 → beforeInvoke 组件 → RPC → 成功适配 → response 组件 → 写回

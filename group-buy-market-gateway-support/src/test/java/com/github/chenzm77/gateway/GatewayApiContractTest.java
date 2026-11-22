@@ -16,9 +16,7 @@ import org.xml.sax.InputSource;
 import javax.xml.xpath.XPathFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -87,15 +85,11 @@ class GatewayApiContractTest {
     }
 
     @Test
-    void noDuplicateHttpRoutesAcrossServices() throws Exception {
-        Set<String> keys = new HashSet<>();
-        for (Arguments args : contracts().toList()) {
-            Object[] values = args.get();
-            for (GatewayRoute route : scan((String) values[0], (String) values[1], "1.0.0", "1.0.0").getRoutes()) {
-                assertTrue(keys.add(route.routeKey()), "跨服务路由冲突：" + route.routeKey());
-            }
-        }
-        assertEquals(46, keys.size());
+    void differentServicesMayPublishTheSameHttpEntry() throws Exception {
+        var first = scan("first", EarlyCheckApi.class.getName(), "1.0.0", "1.0.0");
+        var second = scan("second", EarlyCheckApi.class.getName(), "1.0.0", "1.0.0");
+        assertNotEquals(first.getServiceName(), second.getServiceName());
+        assertEquals(first.getRoutes().getFirst().routeKey(), second.getRoutes().getFirst().routeKey());
     }
 
     private String verifyApiCoordinates(String service) throws Exception {

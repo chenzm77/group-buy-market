@@ -112,7 +112,7 @@ bash ./deploy/nacos/init-nacos.sh
 
 外部平台密钥和密码不会以明文写入这些 YAML。配置中只保存 `${ENV_NAME:default}` 占位符，真实值后续由服务进程的环境变量提供。
 
-`configs/gateway/` 包含 schema 2 的空 catalog 和 schema 1 的空 traffic。十二个服务启动后自动创建各自版本的完整契约并登记目录，不再维护逐服务占位文件。普通配置与 Sentinel 的管理方式不变。Go 网关动态加载各版本，traffic 的 `services` 显式指定每个服务的 `defaultVersion` 后才启用相应 HTTP 接口，可再添加 `canary` 配置指定用户和稳定比例灰度；初始化不自动选择版本；已有 schema 1 目录不会被初始化器或新发布器自动覆盖。协议和切换边界见 [网关契约说明](GATEWAY-API.md)。
+`configs/gateway/` 包含 schema 2 的空 catalog 和 schema 2 的空 traffic。十二个服务启动后自动创建各自版本的完整契约并登记目录，不再维护逐服务占位文件。普通配置与 Sentinel 的管理方式不变。Go 网关动态加载各版本，traffic 的 `services` 指定整服务的默认版本，`routeOverrides` 可单独启用或迁移某个 HTTP 入口，可再添加 `canary` 配置指定用户和稳定比例灰度；初始化不自动选择版本；已有 schema 1 目录不会被初始化器或新发布器自动覆盖。协议和切换边界见 [网关契约说明](GATEWAY-API.md)。
 
 ## Sentinel：两处本地保护
 

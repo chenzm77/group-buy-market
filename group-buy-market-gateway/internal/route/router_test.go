@@ -131,26 +131,93 @@ func TestRejectedUpdatesPreserveSnapshotAndRemovalRequiresTrafficChange(t *testi
 	}
 }
 
-func TestCrossServicePathConflictIncludesInactiveVersions(t *testing.T) {
+func TestCrossServiceOverridesResolveOnlyActiveConflicts(t *testing.T) {
 	router := NewRouter()
 	auth, user := authManifest(t, "1.0.0"), authManifest(t, "2.0.0")
 	user.ServiceName = "group-buy-market-user"
-	catalog, incoming := contracts(auth)
-	if err := router.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
+	userV1 := cloneManifest(user)
+	userV1.ServiceVersion = "1.0.0"
+	userV1.Routes[0].HTTPMethod = "GET"
+	catalog, incoming := contracts(auth, userV1, user)
+	traffic := defaultTraffic("1.0.0")
+	traffic.Services[user.ServiceName] = ServiceTrafficPolicy{DefaultVersion: "1.0.0"}
+	if err := router.replace(catalog, incoming, traffic); err != nil {
+		t.Fatal("inactive overlapping manifest should be loadable", err)
+	}
+	key := Key{"POST", auth.Routes[0].Path}
+	pinned, _ := router.Match(key.Method, key.Path)
+	traffic.Services[user.ServiceName] = ServiceTrafficPolicy{DefaultVersion: "1.0.0", Canary: &CanaryRule{Version: "2.0.0"}}
+	if err := router.replace(catalog, incoming, traffic); err == nil {
+		t.Fatal("overlapping enabled services accepted without an entry rule")
+	}
+	if resolved, ok := lookup(router, key.Method, key.Path); !ok || resolved.ServiceName != auth.ServiceName {
+		t.Fatal("invalid update changed live target", resolved)
+	}
+	authTarget := TrafficTarget{auth.ServiceName, auth.ServiceVersion}
+	userTarget := TrafficTarget{user.ServiceName, user.ServiceVersion}
+	override := RouteOverride{HTTPMethod: key.Method, Path: key.Path, DefaultTarget: userTarget,
+		Canary: &RouteCanary{Target: authTarget, UserIDs: []string{"42"}}}
+	traffic.RouteOverrides = []RouteOverride{override}
+	if err := router.replace(catalog, incoming, traffic); err != nil {
 		t.Fatal(err)
 	}
-	catalog, incoming = contracts(auth, user)
-	if err := router.replace(catalog, incoming, defaultTraffic("1.0.0")); err == nil {
-		t.Fatal("ambiguous path owner accepted")
+	selector, _ := router.Match(key.Method, key.Path)
+	override.Canary.UserIDs[0] = "43"
+	for id, want := range map[int64]TrafficTarget{0: userTarget, 42: authTarget, 43: userTarget} {
+		resolved, ok := selector.Select(id)
+		if !ok || resolved.ServiceName != want.ServiceName || resolved.ServiceVersion != want.ServiceVersion {
+			t.Fatal("explicit target was re-selected by a service policy", id, resolved)
+		}
 	}
-	if versions, routes := router.Summary(); versions != 1 || routes != 1 {
-		t.Fatal("rejected update changed snapshot")
+	if old, ok := pinned.Select(43); !ok || old.ServiceName != auth.ServiceName {
+		t.Fatal("in-flight match changed target", old)
 	}
-	// 不同 HTTP 方法可以有不同归属。
-	user.Routes[0].HTTPMethod = "GET"
-	catalog, incoming = contracts(auth, user)
-	if err := router.replace(catalog, incoming, defaultTraffic("1.0.0")); err != nil {
-		t.Fatal(err)
+	if other, ok := lookup(router, "GET", key.Path); !ok || other.ServiceVersion != userV1.ServiceVersion || other.ServiceName != user.ServiceName {
+		t.Fatal("override affected another method", other)
+	}
+	if versions, routes := router.Summary(); versions != 3 || routes != 2 {
+		t.Fatalf("versions=%d routes=%d", versions, routes)
+	}
+	for _, invalid := range []RouteOverride{
+		{HTTPMethod: key.Method, Path: key.Path, DefaultTarget: TrafficTarget{"missing", "1.0.0"}},
+		{HTTPMethod: key.Method, Path: key.Path, DefaultTarget: TrafficTarget{user.ServiceName, "1.0.0"}},
+		{HTTPMethod: key.Method, Path: key.Path, DefaultTarget: userTarget, Canary: &RouteCanary{Target: TrafficTarget{user.ServiceName, "1.0.0"}}},
+		{HTTPMethod: key.Method, Path: key.Path, DefaultTarget: userTarget, Canary: &RouteCanary{Target: TrafficTarget{user.ServiceName, "9.0.0"}}},
+	} {
+		traffic.RouteOverrides = []RouteOverride{invalid}
+		if err := router.replace(catalog, incoming, traffic); err == nil {
+			t.Fatal("override with absent target or route accepted", invalid)
+		}
+		if live, ok := lookup(router, key.Method, key.Path); !ok || live.ServiceName != user.ServiceName {
+			t.Fatal("invalid override displaced live entry", live)
+		}
+	}
+}
+
+func TestEntryPercentageUsesPathBucketAcrossTargetChanges(t *testing.T) {
+	router := NewRouter()
+	base, next, moved := authManifest(t, "1.0.0"), authManifest(t, "1.1.0"), authManifest(t, "2.0.0")
+	moved.ServiceName = "replacement"
+	catalog, incoming := contracts(base, next, moved)
+	for _, candidate := range []Manifest{next, moved} {
+		traffic := Traffic{SchemaVersion: 2, Services: map[string]ServiceTrafficPolicy{}, RouteOverrides: []RouteOverride{{
+			HTTPMethod: "POST", Path: "/api/auth/login", DefaultTarget: TrafficTarget{base.ServiceName, base.ServiceVersion},
+			Canary: &RouteCanary{Target: TrafficTarget{candidate.ServiceName, candidate.ServiceVersion}, Percentage: 40},
+		}}}
+		if err := router.replace(catalog, incoming, traffic); err != nil {
+			t.Fatal(err)
+		}
+		selector, ok := router.Match("POST", "/api/auth/login")
+		if !ok || !selector.NeedsIdentity() {
+			t.Fatal("explicit entry should work without a service policy")
+		}
+		// 此入口的用户 1、42 的桶号为 3625、5248，与目标服务和版本无关。
+		for userID, want := range map[int64]Manifest{0: base, 1: candidate, 42: base} {
+			resolved, ok := selector.Select(userID)
+			if !ok || resolved.ServiceName != want.ServiceName || resolved.ServiceVersion != want.ServiceVersion {
+				t.Fatalf("user %d: got %s@%s, want %s@%s", userID, resolved.ServiceName, resolved.ServiceVersion, want.ServiceName, want.ServiceVersion)
+			}
+		}
 	}
 }
 
