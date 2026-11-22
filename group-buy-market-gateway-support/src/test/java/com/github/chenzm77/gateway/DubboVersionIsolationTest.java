@@ -36,9 +36,10 @@ class DubboVersionIsolationTest {
                     .registry(new RegistryConfig("N/A"))
                     .protocol(protocol).service(oldService).service(newService).start();
             GatewayApiScanner scanner = new GatewayApiScanner();
-            var first = scanner.scan(List.of(oldService), "group-buy-market-user", "1.0.0");
-            var second = scanner.scan(List.of(newService), "group-buy-market-user", "1.1.0");
-            assertNotEquals(first.dataId(), second.dataId());
+            var first = scanner.scan(List.of(oldService), "group-buy-market-user", "2.0.0");
+            var second = scanner.scan(List.of(newService), "group-buy-market-user", "2.1.0");
+            assertEquals("group-buy-market-user-gateway-api-2.0.0.json", first.dataId());
+            assertEquals("group-buy-market-user-gateway-api-2.1.0.json", second.dataId());
             int port = oldService.getExportedUrls().getFirst().getPort();
             assertEquals(port, newService.getExportedUrls().getFirst().getPort());
             oldReference = reference(bootstrap, port, first.getRoutes().getFirst().getBackend().dubbo().dubboVersion());

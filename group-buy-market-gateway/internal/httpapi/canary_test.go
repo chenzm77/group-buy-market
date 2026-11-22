@@ -40,7 +40,7 @@ func demoRoute(access route.Access) route.Route {
 func newCanaryRoutes(t *testing.T, stable, next route.Route, canary *route.CanaryRule, rpcClient RPCInvoker) (*route.Router, *routingConfigSource) {
 	t.Helper()
 	stable, next = route.CloneRoute(stable), route.CloneRoute(next)
-	stable.Backend.Dubbo.DubboVersion, next.Backend.Dubbo.DubboVersion = "1.0.0", "2.0.0"
+	stable.Backend.Dubbo.DubboVersion, next.Backend.Dubbo.DubboVersion = "1.0", "1.1"
 	stable.Backend.Dubbo.ParameterTypes, next.Backend.Dubbo.ParameterTypes = []string{"example.RequestV1"}, []string{"example.RequestV2"}
 	source := &routingConfigSource{values: map[string]string{
 		"catalog.json":                canaryJSON(t, route.Catalog{SchemaVersion: 2, DataIDs: []string{"demo-gateway-api-1.0.0.json", "demo-gateway-api-2.0.0.json"}}),
@@ -111,14 +111,15 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 			}))
 			rpcClient := invokeWithIdentityFunc(func(_ context.Context, resolvedRoute route.ResolvedRoute, args []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 				calls++
-				if resolvedRoute.ServiceVersion != tc.version || resolvedRoute.Route.Backend.Dubbo.DubboVersion != tc.version {
+				if resolvedRoute.ServiceVersion != tc.version {
 					t.Error("wrong version", resolvedRoute)
 				}
-				wantType := "example.RequestV1"
+				wantDubboVersion, wantType := "1.0", "example.RequestV1"
 				if tc.version == "2.0.0" {
-					wantType = "example.RequestV2"
+					wantDubboVersion, wantType = "1.1", "example.RequestV2"
 				}
-				if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != wantType || len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
+				if resolvedRoute.Route.Backend.Dubbo.DubboVersion != wantDubboVersion ||
+					resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != wantType || len(args) != 1 || args[0].(map[string]any)["value"] != "hello" {
 					t.Error("mixed request contract", resolvedRoute, args)
 				}
 

@@ -126,9 +126,6 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 		if err := route.validate(); err != nil {
 			return Manifest{}, err
 		}
-		if route.Backend.Dubbo != nil && route.Backend.Dubbo.DubboVersion != manifest.ServiceVersion {
-			return Manifest{}, fmt.Errorf("路由 %s 的 dubboVersion 必须与 serviceVersion 相同", route.Path)
-		}
 		key := Key{route.HTTPMethod, route.Path}
 		if seen[key] {
 			return Manifest{}, fmt.Errorf("服务内路由重复: %s %s", key.Method, key.Path)

@@ -55,9 +55,10 @@ class GatewayApiManifestTest {
     @Test
     void independentVersionsCanHaveIdenticalRoutesOrNoPublicRoutes() {
         assertEquals("order-gateway-api-1.0.0.json", new GatewayApiManifest(3, "order", "1.0.0", List.of()).dataId());
-        assertEquals("order-gateway-api-2.0.0.json", new GatewayApiManifest(3, "order", "2.0.0", List.of()).dataId());
-        assertThrows(IllegalArgumentException.class, () -> new GatewayApiManifest(3, "order", "2.0.0",
-                List.of(route("/api/orders/detail", GatewayHttpMethod.GET))));
+        var manifest = new GatewayApiManifest(3, "order", "2.0.0",
+                List.of(route("/api/orders/detail", GatewayHttpMethod.GET)));
+        assertEquals("order-gateway-api-2.0.0.json", manifest.dataId());
+        assertEquals("1.0.0", manifest.getRoutes().getFirst().getBackend().dubbo().dubboVersion());
     }
 
     @Test
@@ -100,7 +101,7 @@ class GatewayApiManifestTest {
     void permissionAndHttpMethodMustBeExplicit() {
         assertThrows(NullPointerException.class, () -> route("/api/orders/detail", null));
         assertThrows(NullPointerException.class, () -> new GatewayRoute("/api/orders/detail",
-                GatewayHttpMethod.GET, null, "sample.OrderService", "", "", "query", List.of()));
+                GatewayHttpMethod.GET, null, "sample.OrderService", "", "1.0.0", "query", List.of()));
         assertArrayEquals(new GatewayAccess[]{GatewayAccess.PUBLIC, GatewayAccess.OPTIONAL_LOGIN, GatewayAccess.LOGIN, GatewayAccess.ADMIN},
                 GatewayAccess.values());
     }

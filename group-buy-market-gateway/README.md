@@ -74,7 +74,7 @@ Traffic → 每个服务的默认版本、可选灰度规则
 请求：HTTP 方法 + 路径 → 固定服务快照 → 按需识别用户 → 选版本 → 该版完整 Route
 ```
 
-`route/model.go` 对齐 Java 的 schema 3 契约，`serviceVersion` 同时标识服务与契约，Dubbo 后端必须等于 `backend.dubbo.dubboVersion`，HTTP Nacos 实例按 `metadata.serviceVersion` 过滤。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 与路由内的 Dubbo group 不是一回事。
+`route/model.go` 对齐 Java 的 schema 3 契约，`serviceVersion` 同时标识服务发布版本与路由清单。Dubbo 引用使用单条路由的 `backend.dubbo.dubboVersion`，HTTP Nacos 实例按 `metadata.serviceVersion` 过滤。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 用于定位配置和注册记录，路由内的 Dubbo group 用于匹配 RPC 接口。
 
 `Synchronizer` 对 catalog、traffic 和版本契约先监听再读取；回调只发变化通知，单个更新流程重新读取当前配置。请求只查本机 Map，不访问 Nacos。
 

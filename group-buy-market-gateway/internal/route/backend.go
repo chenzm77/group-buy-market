@@ -38,6 +38,9 @@ func (backend Backend) validate() error {
 		if !validText(dubboBackend.InterfaceName) || !validText(dubboBackend.MethodName) || len(dubboBackend.ParameterTypes) > 1 {
 			return fmt.Errorf("RPC 接口无效，或参数不是零参数/单 DTO")
 		}
+		if !validText(dubboBackend.DubboVersion) {
+			return fmt.Errorf("Dubbo 接口版本无效")
+		}
 		if strings.Contains(dubboBackend.DubboGroup, "${") || strings.Contains(dubboBackend.DubboVersion, "${") {
 			return fmt.Errorf("Dubbo 坐标包含未解析占位符")
 		}

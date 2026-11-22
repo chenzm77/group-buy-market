@@ -31,9 +31,6 @@ public final class GatewayApiManifest {
                         .thenComparing(route -> route.getHttpMethod().name())).toList();
         Set<String> keys = new HashSet<>();
         for (GatewayRoute route : routes) {
-            if (route.getBackend().dubbo() != null && !serviceVersion.equals(route.getBackend().dubbo().dubboVersion())) {
-                throw new IllegalArgumentException("路由 Dubbo version 与服务版本不一致：" + route.routeKey());
-            }
             if (!keys.add(route.routeKey())) {
                 throw new IllegalArgumentException("本服务存在重复 HTTP 路由：" + route.routeKey());
             }

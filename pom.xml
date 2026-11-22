@@ -19,6 +19,7 @@
     <modules>
         <module>group-buy-market-common</module>
         <module>group-buy-market-gateway-support</module>
+        <module>group-buy-market-rpc-support</module>
         <module>group-buy-market-user</module>
         <module>group-buy-market-auth</module>
         <module>group-buy-market-goods</module>
@@ -70,6 +71,11 @@
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-gateway-support</artifactId>
+                <version>${platform.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-rpc-support</artifactId>
                 <version>${platform.version}</version>
             </dependency>
             <!-- RPC、配置与流量治理 -->

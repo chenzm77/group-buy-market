@@ -46,11 +46,11 @@ class GatewayApiContractTest {
     @MethodSource("contracts")
     void scansExactlyThePublicContractAndSerializesIt(String service, String interfaceName, List<String> expected) throws Exception {
         Class<?> contract = Class.forName(interfaceName);
-        String apiVersion = (String) contract.getField("VERSION").get(null);
-        assertApiCoordinates(service, apiVersion);
-        String versionPackage = "v" + apiVersion.replace("-", "__").replace('.', '_');
+        String dubboVersion = (String) contract.getField("VERSION").get(null);
+        String serviceVersion = verifyApiCoordinates(service);
+        String versionPackage = "v" + serviceVersion.replace("-", "__").replace('.', '_');
         assertEquals("com.github.chenzm77." + service + ".api." + versionPackage, contract.getPackageName());
-        GatewayApiManifest manifest = scan(service, interfaceName, apiVersion);
+        GatewayApiManifest manifest = scan(service, interfaceName, serviceVersion, dubboVersion);
         List<String> actual = manifest.getRoutes().stream().map(route ->
                 route.getHttpMethod() + " " + route.getPath() + " " + route.getAccess() + " " + route.getBackend().dubbo().methodName())
                 .sorted().toList();
@@ -60,7 +60,7 @@ class GatewayApiContractTest {
             assertTrue(route.getBehavior().afterAuthorize().isEmpty(), route.routeKey());
             assertEquals(interfaceName, route.getBackend().dubbo().interfaceName());
             assertEquals("resolved-group", route.getBackend().dubbo().dubboGroup());
-            assertEquals(apiVersion, route.getBackend().dubbo().dubboVersion());
+            assertEquals(dubboVersion, route.getBackend().dubbo().dubboVersion());
             assertTrue(route.getBackend().dubbo().parameterTypes().size() <= 1);
             for (String parameterType : route.getBackend().dubbo().parameterTypes()) {
                 Class<?> parameterClass = Class.forName(parameterType);
@@ -78,7 +78,7 @@ class GatewayApiContractTest {
 
     @Test
     void publishesAfterAuthorizeInItsOwnStage() throws Exception {
-        GatewayApiManifest manifest = scan("test", EarlyCheckApi.class.getName(), "1.0.0");
+        GatewayApiManifest manifest = scan("test", EarlyCheckApi.class.getName(), "1.0.0", "1.0.0");
         var behavior = NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest))
                 .getRoutes().getFirst().getBehavior();
         assertEquals(1, behavior.afterAuthorize().size());
@@ -91,14 +91,14 @@ class GatewayApiContractTest {
         Set<String> keys = new HashSet<>();
         for (Arguments args : contracts().toList()) {
             Object[] values = args.get();
-            for (GatewayRoute route : scan((String) values[0], (String) values[1], "1.0.0").getRoutes()) {
+            for (GatewayRoute route : scan((String) values[0], (String) values[1], "1.0.0", "1.0.0").getRoutes()) {
                 assertTrue(keys.add(route.routeKey()), "跨服务路由冲突：" + route.routeKey());
             }
         }
         assertEquals(46, keys.size());
     }
 
-    private void assertApiCoordinates(String service, String version) throws Exception {
+    private String verifyApiCoordinates(String service) throws Exception {
         Path base = Path.of(System.getProperty("basedir", ".")).toAbsolutePath();
         Path root = Files.isDirectory(base.resolve("deploy/nacos")) ? base : base.getParent();
         Path serviceDirectory = root.resolve("group-buy-market-" + service);
@@ -106,19 +106,20 @@ class GatewayApiContractTest {
         var xpath = XPathFactory.newInstance().newXPath();
         try (var parent = Files.newInputStream(serviceDirectory.resolve("pom.xml"));
              var api = Files.newInputStream(serviceDirectory.resolve(apiModule).resolve("pom.xml"))) {
-            assertEquals(version, xpath.evaluate("/*/*[local-name()='version']", new InputSource(parent)), service);
-            assertEquals(apiModule + "-v" + version,
+            String serviceVersion = xpath.evaluate("/*/*[local-name()='version']", new InputSource(parent));
+            assertEquals(apiModule + "-v" + serviceVersion,
                     xpath.evaluate("/*/*[local-name()='artifactId']", new InputSource(api)), apiModule);
+            return serviceVersion;
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private GatewayApiManifest scan(String service, String interfaceName, String version) throws Exception {
+    private GatewayApiManifest scan(String service, String interfaceName, String serviceVersion, String dubboVersion) throws Exception {
         ServiceConfig<?> config = mock(ServiceConfig.class);
         doReturn(Class.forName(interfaceName)).when(config).getInterfaceClass();
         when(config.isExported()).thenReturn(true);
         when(config.getExportedUrls()).thenReturn(List.of(URL.valueOf(
-                "dubbo://127.0.0.1:20880/" + interfaceName + "?group=resolved-group&version=" + version)));
-        return new GatewayApiScanner().scan(List.of(config), "group-buy-market-" + service, version);
+                "dubbo://127.0.0.1:20880/" + interfaceName + "?group=resolved-group&version=" + dubboVersion)));
+        return new GatewayApiScanner().scan(List.of(config), "group-buy-market-" + service, serviceVersion);
     }
 }

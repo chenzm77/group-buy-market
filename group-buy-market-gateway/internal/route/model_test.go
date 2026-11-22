@@ -109,7 +109,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 		"null args":                strings.Replace(authJSON, `["com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO"]`, "null", 1),
 		"missing version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0",`, "", 1),
 		"invalid version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "latest"`, 1),
-		"mismatched dubbo version": strings.Replace(authJSON, `"dubboVersion": "1.0.0"`, `"dubboVersion": "2.0.0"`, 1),
+		"mismatched release field": strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "2.0.0"`, 1),
 		"empty dubbo version":      strings.Replace(authJSON, `"dubboVersion": "1.0.0"`, `"dubboVersion": ""`, 1),
 		"legacy revision":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "1.0.0", "releaseRevision": 1`, 1),
 		"wrong service":            strings.Replace(authJSON, `"serviceName": "group-buy-market-auth"`, `"serviceName": "group-buy-market-user"`, 1),

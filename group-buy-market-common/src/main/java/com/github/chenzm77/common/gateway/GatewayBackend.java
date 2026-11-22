@@ -19,7 +19,7 @@ public record GatewayBackend(String type, Dubbo dubbo, Http http) {
                 if (!validText(value)) throw new IllegalArgumentException("Dubbo 接口和方法不能为空");
             }
             Objects.requireNonNull(dubboGroup);
-            Objects.requireNonNull(dubboVersion);
+            if (!validText(dubboVersion)) throw new IllegalArgumentException("Dubbo 接口版本无效");
             if (dubboGroup.contains("${") || dubboVersion.contains("${"))
                 throw new IllegalArgumentException("Dubbo 坐标包含占位符");
             parameterTypes = List.copyOf(parameterTypes);

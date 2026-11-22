@@ -48,11 +48,6 @@ public class GatewayApiScanner {
             URL url = urls.getFirst();
             String group = url.getParameter("group", "");
             String version = url.getParameter("version", "");
-            // 内部 RPC 同样检查：整个服务导出的接口必须属于同一发布版本。
-            if (!serviceVersion.equals(version)) {
-                throw new IllegalStateException("实际导出的 Dubbo version 与服务版本不一致："
-                        + rpcInterface.getName() + ", expected=" + serviceVersion + ", actual=" + version);
-            }
             if (urls.stream().anyMatch(other -> !group.equals(other.getParameter("group", ""))
                     || !version.equals(other.getParameter("version", "")))) {
                 throw new IllegalStateException("同一导出接口存在不一致的 group/version：" + rpcInterface.getName());

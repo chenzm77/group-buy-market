@@ -13,6 +13,11 @@
     <artifactId>group-buy-market-groupbuy-infrastructure</artifactId>
 
     <dependencies>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-rpc-support</artifactId>
+        </dependency>
+
         <!-- 只使用上下文和 W3C 传播 API，版本跟随 Boot BOM；采集和导出仍由 Java Agent 提供。 -->
         <dependency>
             <groupId>io.opentelemetry</groupId>
