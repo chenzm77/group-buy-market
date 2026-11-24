@@ -285,7 +285,7 @@ RPC 框架也经常提供高效的编码、连接复用和通信机制。这些�
 UserResponseDTO queryUserById(Long userId) throws AppException;
 ```
 
-接口和 `UserResponseDTO` 的字段一起，说明调用什么、传什么、返回什么。调用方引入 API JAR 后，编译器就能检查方法和类型，IDE 也能提供提示。[User RPC 接口](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-api/src/main/java/com/github/chenzm77/user/api/v1_0_0/IUserService.java:11)
+接口和 `UserResponseDTO` 的字段一起，说明调用什么、传什么、返回什么。调用方引入 API JAR 后，编译器就能检查方法和类型，IDE 也能提供提示。[User RPC 接口](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-api/src/main/java/com/github/chenzm77/user/api/IUserService.java:11)
 
 **这是一种用 Java 类型系统声明、再通过 JAR 分发契约的方式。** 它并非 Dubbo 独占，经典 Dubbo Java 开发采用它尤其自然。调用方只需要接口与模型，不需要把提供方的业务实现引进来。
 

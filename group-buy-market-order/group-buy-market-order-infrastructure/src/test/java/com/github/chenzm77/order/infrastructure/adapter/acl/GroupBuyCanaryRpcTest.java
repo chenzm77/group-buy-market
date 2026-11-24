@@ -3,27 +3,25 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.alibaba.cloud.nacos.NacosConfigManager;
 import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.config.listener.Listener;
-import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TryReserveGroupSeatRequestDTO;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TryReserveGroupSeatResponseDTO;
+import com.github.chenzm77.groupbuy.api.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatResponseDTO;
 import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
 import com.github.chenzm77.rpc.traffic.RpcTrafficAutoConfiguration;
-import com.github.chenzm77.rpc.traffic.RpcTrafficRouter;
 import org.apache.dubbo.config.ApplicationConfig;
 import org.apache.dubbo.config.ProtocolConfig;
 import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.config.RegistryConfig;
 import org.apache.dubbo.config.ServiceConfig;
 import org.apache.dubbo.config.bootstrap.DubboBootstrap;
+import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.apache.dubbo.rpc.RpcContext;
 import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.Map;
+import org.springframework.context.annotation.Configuration;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -38,19 +36,18 @@ class GroupBuyCanaryRpcTest {
         String reserve(long orderId);
     }
 
+    @Configuration(proxyBeanMethods = false)
+    @EnableDubbo(scanBasePackages = "com.github.chenzm77.order.infrastructure.adapter.acl")
+    static class DubboConsumer {}
+
     @Test
     void orderCallsTwoTypedGroupBuyReleasesOverTcpAndCanRollBackLive() throws Exception {
-        var bootstrap = DubboBootstrap.newInstance(new FrameworkModel());
-        IGroupBuyService stable = mock(IGroupBuyService.class);
-        when(stable.tryReserveGroupSeat(any())).thenAnswer(call -> {
-            var request = call.<TryReserveGroupSeatRequestDTO>getArgument(0);
-            return TryReserveGroupSeatResponseDTO.builder().orderId(request.getOrderId())
-                    .status(reply("old", request.getOrderId())).build();
-        });
-        var stableService = service(IGroupBuyService.class, IGroupBuyService.VERSION, stable);
-        var candidateType = com.github.chenzm77.groupbuy.api.v1_0_1.IGroupBuyService.class;
-        String candidateVersion = com.github.chenzm77.groupbuy.api.v1_0_1.IGroupBuyService.VERSION;
-        var candidateService = service(candidateType, candidateVersion, orderId -> reply("new", orderId));
+        var framework = new FrameworkModel();
+        var bootstrap = DubboBootstrap.newInstance(framework);
+        var stableService = groupBuyRelease("1.0.0", "old");
+        var candidateService = groupBuyRelease("1.0.1", "new");
+        String addressKey = IGroupBuyService.class.getName();
+        String previousAddress = System.getProperty(addressKey);
 
         ConfigService nacos = mock(ConfigService.class);
         NacosConfigManager manager = mock(NacosConfigManager.class);
@@ -60,25 +57,20 @@ class GroupBuyCanaryRpcTest {
             var protocol = new ProtocolConfig("dubbo", -1);
             protocol.setHost("127.0.0.1");
             protocol.setSerialization("hessian2");
-            bootstrap.application(new ApplicationConfig("order-canary-test")).registry(new RegistryConfig("N/A"))
+            bootstrap.application(new ApplicationConfig(SERVICE)).registry(new RegistryConfig("N/A"))
                     .protocol(protocol).service(stableService).service(candidateService).start();
             int port = stableService.getExportedUrls().getFirst().getPort();
-            var stableAdapter = new GroupBuyProviderImpl();
-            ReflectionTestUtils.setField(stableAdapter, "groupBuyService",
-                    reference(bootstrap, IGroupBuyService.class, IGroupBuyService.VERSION, port));
-            var candidateReference = reference(bootstrap, candidateType, candidateVersion, port);
-            GroupBuyProvider candidateAdapter = (orderId, userId, spuId, activityId, action, team, count, expiry) ->
-                    GroupBuyProvider.GroupTryResult.builder().status(candidateReference.tryReserveGroupSeat(orderId)).build();
+            System.setProperty(addressKey, "dubbo://127.0.0.1:" + port);
 
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(RpcTrafficAutoConfiguration.class))
-                    .withPropertyValues("spring.application.name=group-buy-market-order")
+            new ApplicationContextRunner().withUserConfiguration(DubboConsumer.class, RpcClientConfiguration.class)
+                    .withConfiguration(AutoConfigurations.of(RpcTrafficAutoConfiguration.class))
+                    .withPropertyValues("spring.application.name=group-buy-market-order",
+                            "dubbo.application.name=group-buy-market-order", "dubbo.registry.address=N/A")
                     .withBean(NacosConfigManager.class, () -> manager)
                     .run(context -> {
-                        var router = context.getBean(RpcTrafficRouter.class);
-                        RpcTrafficRouter.Target<GroupBuyProvider> target = router.bind(SERVICE, IGroupBuyService.VERSION,
-                                Map.of(IGroupBuyService.VERSION, stableAdapter, candidateVersion, candidateAdapter));
+                        var groupBuy = context.getBean(GroupBuyProvider.class);
                         var orderService = service(OrderEntry.class, "1.0.0", orderId ->
-                                target.current().tryReserveGroupSeat(orderId, null, null, null, null, null, null, null).getStatus());
+                                groupBuy.tryReserveGroupSeat(orderId, null, null, null, null, null, null, null).getStatus());
                         bootstrap.service(orderService);
                         orderService.export();
                         var order = reference(bootstrap, OrderEntry.class, "1.0.0", orderService.getExportedUrls().getFirst().getPort());
@@ -97,37 +89,24 @@ class GroupBuyCanaryRpcTest {
                     });
         } finally {
             RpcContext.removeClientAttachment();
+            if (previousAddress == null) {
+                System.clearProperty(addressKey);
+            } else {
+                System.setProperty(addressKey, previousAddress);
+            }
             bootstrap.stop();
+            framework.destroy();
         }
     }
 
-    @Test
-    void springInjectsVersionSelectingPortAndValidatesItsBindingsOnStartup() throws Exception {
-        ConfigService nacos = mock(ConfigService.class);
-        var manager = mock(NacosConfigManager.class);
-        when(manager.getConfigService()).thenReturn(nacos);
-        var stable = mock(GroupBuyProviderImpl.class);
-        var runner = new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(RpcTrafficAutoConfiguration.class))
-                .withUserConfiguration(RpcClientConfiguration.class)
-                .withPropertyValues("spring.application.name=group-buy-market-order")
-                .withBean(NacosConfigManager.class, () -> manager)
-                .withBean(GroupBuyProviderImpl.class, () -> stable)
-                .withBean(GoodsProviderImpl.class, () -> mock(GoodsProviderImpl.class))
-                .withBean(InventoryProviderImpl.class, () -> mock(InventoryProviderImpl.class))
-                .withBean(MarketingProviderImpl.class, () -> mock(MarketingProviderImpl.class));
-        when(nacos.getConfigAndSignListener(anyString(), anyString(), anyLong(), any())).thenReturn(EMPTY);
-        runner.run(context -> {
-            GroupBuyProvider port = context.getBean(GroupBuyProvider.class);
-            assertNotSame(stable, port);
-            port.tryReserveGroupSeat(9L, 42L, 3L, 4L, "JOIN", 5L, 2, 60L);
-            verify(stable).tryReserveGroupSeat(9L, 42L, 3L, 4L, "JOIN", 5L, 2, 60L);
+    private static ServiceConfig<IGroupBuyService> groupBuyRelease(String version, String label) {
+        IGroupBuyService impl = mock(IGroupBuyService.class);
+        when(impl.tryReserveGroupSeat(any())).thenAnswer(call -> {
+            var request = call.<TryReserveGroupSeatRequestDTO>getArgument(0);
+            return TryReserveGroupSeatResponseDTO.builder().orderId(request.getOrderId())
+                    .status(reply(label, request.getOrderId())).build();
         });
-        when(nacos.getConfigAndSignListener(anyString(), anyString(), anyLong(), any())).thenReturn("""
-                {"schemaVersion":1,"services":{"group-buy-market-groupbuy":{"defaultVersion":"1.0.1"}}}
-                """);
-        runner.run(context -> org.assertj.core.api.Assertions.assertThat(context.getStartupFailure())
-                .hasRootCauseMessage(SERVICE + " 缺少 1.0.1 的 RPC 适配器，已有 [1.0.0]"));
+        return service(IGroupBuyService.class, version, impl);
     }
 
     private static String reserve(OrderEntry order, String userId) {

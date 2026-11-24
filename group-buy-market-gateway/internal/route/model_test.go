@@ -19,9 +19,9 @@ const authJSON = `{
   "routes": [{
     "path": "/api/auth/login", "httpMethod": "POST", "access": "PUBLIC",
     "backend": {"type": "dubbo", "dubbo": {
-      "interfaceName": "com.github.chenzm77.auth.api.v1_0_0.IAuthService",
+      "interfaceName": "com.github.chenzm77.auth.api.IAuthService",
       "dubboGroup": "", "dubboVersion": "1.0.0", "methodName": "login",
-      "parameterTypes": ["com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO"]
+      "parameterTypes": ["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]
     }},
     "behavior": {
       "requestAdapter": "single-dto.v1", "responseAdapter": "issue-auth-cookies.v1", "errorAdapter": "json-error.v1",
@@ -88,7 +88,7 @@ func TestAuthContractAndZeroParameterRoute(t *testing.T) {
 	manifest := authManifest(t, "1.0.0")
 	route := manifest.Routes[0]
 	if route.Access != Public || route.Backend.Dubbo.MethodName != "login" || route.Backend.Dubbo.DubboGroup != "" ||
-		route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO" {
+		route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" {
 		t.Fatalf("unexpected contract: %+v", route)
 	}
 	manifest.Routes[0].Backend.Dubbo.ParameterTypes = []string{}
@@ -106,7 +106,7 @@ func TestInvalidManifestRejected(t *testing.T) {
 		"null permission":          strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": null`, 1),
 		"duplicate permission":     strings.Replace(authJSON, `"access": "PUBLIC"`, `"access": "ADMIN", "access": "PUBLIC"`, 1),
 		"missing group":            strings.Replace(authJSON, `"dubboGroup": "",`, "", 1),
-		"null args":                strings.Replace(authJSON, `["com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO"]`, "null", 1),
+		"null args":                strings.Replace(authJSON, `["com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO"]`, "null", 1),
 		"missing version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0",`, "", 1),
 		"invalid version":          strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "latest"`, 1),
 		"mismatched release field": strings.Replace(authJSON, `"serviceVersion": "1.0.0"`, `"serviceVersion": "2.0.0"`, 1),

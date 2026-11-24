@@ -25,18 +25,18 @@ import static org.mockito.Mockito.*;
 class GatewayApiContractTest {
     static Stream<Arguments> contracts() {
         return Stream.of(
-                Arguments.of("auth", "com.github.chenzm77.auth.api.v1_0_0.IAuthService", List.of("POST /api/auth/verify-code PUBLIC sendVerifyCode", "POST /api/auth/login PUBLIC login", "POST /api/auth/refresh PUBLIC refresh", "POST /api/auth/logout PUBLIC logout")),
-                Arguments.of("user", "com.github.chenzm77.user.api.v1_0_0.IUserService", List.of("GET /api/users/profile LOGIN getProfile", "PATCH /api/users/profile LOGIN updateProfile", "GET /api/users/addresses LOGIN listAddresses", "POST /api/users/addresses LOGIN addAddress", "PUT /api/users/addresses/update LOGIN updateAddress", "DELETE /api/users/addresses/delete LOGIN deleteAddress", "POST /api/users/addresses/default LOGIN setDefaultAddress")),
-                Arguments.of("goods", "com.github.chenzm77.goods.api.v1_0_0.IGoodsService", List.of("GET /api/goods/detail OPTIONAL_LOGIN queryProductDetail", "POST /api/admin/goods/spus/create ADMIN createSpu", "PUT /api/admin/goods/spus/update ADMIN updateSpu", "PUT /api/admin/goods/spus/specs ADMIN replaceSpuSpecs", "DELETE /api/admin/goods/spus/delete ADMIN deleteSpu", "POST /api/admin/goods/skus/create ADMIN createSku", "PUT /api/admin/goods/skus/update ADMIN updateSku", "DELETE /api/admin/goods/skus/delete ADMIN deleteSku", "POST /api/admin/goods/activities/create ADMIN createActivity", "PUT /api/admin/goods/activities/update ADMIN updateActivity", "DELETE /api/admin/goods/activities/delete ADMIN deleteActivity", "POST /api/admin/goods/activity-items/create ADMIN createActivityItem", "PUT /api/admin/goods/activity-items/update ADMIN updateActivityItem", "DELETE /api/admin/goods/activity-items/delete ADMIN deleteActivityItem")),
-                Arguments.of("inventory", "com.github.chenzm77.inventory.api.v1_0_0.IInventoryService", List.of()),
-                Arguments.of("groupbuy", "com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService", List.of()),
-                Arguments.of("marketing", "com.github.chenzm77.marketing.api.v1_0_0.IMarketingService", List.of("POST /api/marketing/draw LOGIN draw")),
-                Arguments.of("order", "com.github.chenzm77.order.api.v1_0_0.IOrderService", List.of("POST /api/orders/create LOGIN createOrder", "GET /api/orders/detail LOGIN queryOrder", "POST /api/orders/cancel LOGIN cancelOrder")),
-                Arguments.of("payment", "com.github.chenzm77.payment.api.v1_0_0.IPaymentService", List.of("POST /api/payments/create LOGIN createPayment", "GET /api/payments/detail LOGIN queryPayment", "POST /api/payments/alipay/notify PUBLIC handleAlipayNotify")),
-                Arguments.of("fulfillment", "com.github.chenzm77.fulfillment.api.v1_0_0.IFulfillmentService", List.of("POST /api/admin/fulfillments/ship ADMIN shipFulfillment", "POST /api/admin/fulfillments/arrive ADMIN arriveFulfillment", "GET /api/admin/fulfillments/detail ADMIN queryFulfillment")),
-                Arguments.of("refund", "com.github.chenzm77.refund.api.v1_0_0.IRefundService", List.of("POST /api/refunds/apply LOGIN applyForRefundOrder", "POST /api/admin/refunds/approve ADMIN approveRefund", "POST /api/admin/refunds/reject ADMIN rejectRefund", "POST /api/refunds/ship LOGIN shipRefundGoods", "POST /api/admin/refunds/execute ADMIN executeRefund", "GET /api/refunds/detail LOGIN queryRefund")),
-                Arguments.of("search", "com.github.chenzm77.search.api.v1_0_0.ISearchService", List.of("GET /api/search/products PUBLIC searchProducts")),
-                Arguments.of("media", "com.github.chenzm77.media.api.v1_0_0.IMediaService", List.of("POST /api/media/uploads/create LOGIN createUpload", "POST /api/media/uploads/confirm LOGIN confirmUpload", "POST /api/media/download-url LOGIN createDownloadUrl", "DELETE /api/media/assets/delete LOGIN deleteAsset"))
+                Arguments.of("auth", "com.github.chenzm77.auth.api.IAuthService", List.of("POST /api/auth/verify-code PUBLIC sendVerifyCode", "POST /api/auth/login PUBLIC login", "POST /api/auth/refresh PUBLIC refresh", "POST /api/auth/logout PUBLIC logout")),
+                Arguments.of("user", "com.github.chenzm77.user.api.IUserService", List.of("GET /api/users/profile LOGIN getProfile", "PATCH /api/users/profile LOGIN updateProfile", "GET /api/users/addresses LOGIN listAddresses", "POST /api/users/addresses LOGIN addAddress", "PUT /api/users/addresses/update LOGIN updateAddress", "DELETE /api/users/addresses/delete LOGIN deleteAddress", "POST /api/users/addresses/default LOGIN setDefaultAddress")),
+                Arguments.of("goods", "com.github.chenzm77.goods.api.IGoodsService", List.of("GET /api/goods/detail OPTIONAL_LOGIN queryProductDetail", "POST /api/admin/goods/spus/create ADMIN createSpu", "PUT /api/admin/goods/spus/update ADMIN updateSpu", "PUT /api/admin/goods/spus/specs ADMIN replaceSpuSpecs", "DELETE /api/admin/goods/spus/delete ADMIN deleteSpu", "POST /api/admin/goods/skus/create ADMIN createSku", "PUT /api/admin/goods/skus/update ADMIN updateSku", "DELETE /api/admin/goods/skus/delete ADMIN deleteSku", "POST /api/admin/goods/activities/create ADMIN createActivity", "PUT /api/admin/goods/activities/update ADMIN updateActivity", "DELETE /api/admin/goods/activities/delete ADMIN deleteActivity", "POST /api/admin/goods/activity-items/create ADMIN createActivityItem", "PUT /api/admin/goods/activity-items/update ADMIN updateActivityItem", "DELETE /api/admin/goods/activity-items/delete ADMIN deleteActivityItem")),
+                Arguments.of("inventory", "com.github.chenzm77.inventory.api.IInventoryService", List.of()),
+                Arguments.of("groupbuy", "com.github.chenzm77.groupbuy.api.IGroupBuyService", List.of()),
+                Arguments.of("marketing", "com.github.chenzm77.marketing.api.IMarketingService", List.of("POST /api/marketing/draw LOGIN draw")),
+                Arguments.of("order", "com.github.chenzm77.order.api.IOrderService", List.of("POST /api/orders/create LOGIN createOrder", "GET /api/orders/detail LOGIN queryOrder", "POST /api/orders/cancel LOGIN cancelOrder")),
+                Arguments.of("payment", "com.github.chenzm77.payment.api.IPaymentService", List.of("POST /api/payments/create LOGIN createPayment", "GET /api/payments/detail LOGIN queryPayment", "POST /api/payments/alipay/notify PUBLIC handleAlipayNotify")),
+                Arguments.of("fulfillment", "com.github.chenzm77.fulfillment.api.IFulfillmentService", List.of("POST /api/admin/fulfillments/ship ADMIN shipFulfillment", "POST /api/admin/fulfillments/arrive ADMIN arriveFulfillment", "GET /api/admin/fulfillments/detail ADMIN queryFulfillment")),
+                Arguments.of("refund", "com.github.chenzm77.refund.api.IRefundService", List.of("POST /api/refunds/apply LOGIN applyForRefundOrder", "POST /api/admin/refunds/approve ADMIN approveRefund", "POST /api/admin/refunds/reject ADMIN rejectRefund", "POST /api/refunds/ship LOGIN shipRefundGoods", "POST /api/admin/refunds/execute ADMIN executeRefund", "GET /api/refunds/detail LOGIN queryRefund")),
+                Arguments.of("search", "com.github.chenzm77.search.api.ISearchService", List.of("GET /api/search/products PUBLIC searchProducts")),
+                Arguments.of("media", "com.github.chenzm77.media.api.IMediaService", List.of("POST /api/media/uploads/create LOGIN createUpload", "POST /api/media/uploads/confirm LOGIN confirmUpload", "POST /api/media/download-url LOGIN createDownloadUrl", "DELETE /api/media/assets/delete LOGIN deleteAsset"))
         );
     }
 
@@ -44,10 +44,9 @@ class GatewayApiContractTest {
     @MethodSource("contracts")
     void scansExactlyThePublicContractAndSerializesIt(String service, String interfaceName, List<String> expected) throws Exception {
         Class<?> contract = Class.forName(interfaceName);
-        String dubboVersion = (String) contract.getField("VERSION").get(null);
         String serviceVersion = verifyApiCoordinates(service);
-        String versionPackage = "v" + serviceVersion.replace("-", "__").replace('.', '_');
-        assertEquals("com.github.chenzm77." + service + ".api." + versionPackage, contract.getPackageName());
+        String dubboVersion = serviceVersion;
+        assertEquals("com.github.chenzm77." + service + ".api", contract.getPackageName());
         GatewayApiManifest manifest = scan(service, interfaceName, serviceVersion, dubboVersion);
         List<String> actual = manifest.getRoutes().stream().map(route ->
                 route.getHttpMethod() + " " + route.getPath() + " " + route.getAccess() + " " + route.getBackend().dubbo().methodName())
@@ -101,8 +100,11 @@ class GatewayApiContractTest {
         try (var parent = Files.newInputStream(serviceDirectory.resolve("pom.xml"));
              var api = Files.newInputStream(serviceDirectory.resolve(apiModule).resolve("pom.xml"))) {
             String serviceVersion = xpath.evaluate("/*/*[local-name()='version']", new InputSource(parent));
-            assertEquals(apiModule + "-v" + serviceVersion,
-                    xpath.evaluate("/*/*[local-name()='artifactId']", new InputSource(api)), apiModule);
+            var apiPom = new InputSource(api);
+            var document = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(apiPom);
+            assertEquals(apiModule, xpath.evaluate("/project/artifactId", document));
+            assertEquals("group-buy-market", xpath.evaluate("/project/parent/artifactId", document));
+            assertFalse(xpath.evaluate("/project/version", document).isBlank(), apiModule);
             return serviceVersion;
         }
     }

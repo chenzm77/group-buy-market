@@ -1,24 +1,25 @@
 package com.github.chenzm77.search.infrastructure.adapter.acl;
 
-import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.CouponPriceResultDTO;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.SpuPriceContextDTO;
+import com.github.chenzm77.marketing.api.IMarketingService;
+import com.github.chenzm77.marketing.api.dto.CouponPriceResultDTO;
+import com.github.chenzm77.marketing.api.dto.SpuPriceContextDTO;
 import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
 import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
-import org.apache.dubbo.config.annotation.DubboReference;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-@Component
 public class MarketingPriceProviderImpl implements MarketingPriceProvider {
 
-    @DubboReference(version = IMarketingService.VERSION, check = false)
-    private IMarketingService marketingService;
+    private final Supplier<IMarketingService> selectedMarketingService;
+
+    public MarketingPriceProviderImpl(Supplier<IMarketingService> selectedMarketingService) {
+        this.selectedMarketingService = selectedMarketingService;
+    }
 
     @Override
     public Map<Long, CouponPriceVO> batchQueryBestPrice(Long userId, List<Long> spuIds,
@@ -34,7 +35,7 @@ public class MarketingPriceProviderImpl implements MarketingPriceProvider {
                         .groupMinPrice(groupMinPriceMap == null ? null : groupMinPriceMap.get(spuId))
                         .build())
                 .collect(Collectors.toList());
-        List<CouponPriceResultDTO> results = marketingService.batchQueryBestCouponPrice(userId, contexts);
+        List<CouponPriceResultDTO> results = selectedMarketingService.get().batchQueryBestCouponPrice(userId, contexts);
         if (results == null) {
             return Collections.emptyMap();
         }

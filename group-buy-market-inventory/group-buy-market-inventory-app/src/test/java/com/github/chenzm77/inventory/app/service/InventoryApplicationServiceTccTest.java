@@ -1,11 +1,11 @@
 package com.github.chenzm77.inventory.app.service;
 
-import com.github.chenzm77.inventory.api.v1_0_0.dto.QueryStockRequestDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.SaleableInventoryDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.StockResponseDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.TryReserveOrderInventoryItemDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.TryReserveOrderInventoryRequestDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.TryReserveOrderInventoryResponseDTO;
+import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
+import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
+import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
+import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO;
+import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO;
+import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryResponseDTO;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;

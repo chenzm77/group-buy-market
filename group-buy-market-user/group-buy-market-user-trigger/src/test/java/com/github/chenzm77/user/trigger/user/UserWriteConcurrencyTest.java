@@ -1,10 +1,10 @@
 package com.github.chenzm77.user.trigger.user;
 
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.user.api.v1_0_0.dto.AddAddressRequestDTO;
-import com.github.chenzm77.user.api.v1_0_0.dto.AddressIdRequestDTO;
-import com.github.chenzm77.user.api.v1_0_0.dto.UpdateAddressRequestDTO;
-import com.github.chenzm77.user.api.v1_0_0.dto.UpdateProfileRequestDTO;
+import com.github.chenzm77.user.api.dto.AddAddressRequestDTO;
+import com.github.chenzm77.user.api.dto.AddressIdRequestDTO;
+import com.github.chenzm77.user.api.dto.UpdateAddressRequestDTO;
+import com.github.chenzm77.user.api.dto.UpdateProfileRequestDTO;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;

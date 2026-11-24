@@ -1,12 +1,12 @@
 package com.github.chenzm77.media.app.asset;
 
-import com.github.chenzm77.media.api.v1_0_0.dto.ConfirmUploadCommandDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.CreateDownloadUrlRequestDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.CreateUploadCommandDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.DeleteMediaAssetCommandDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.DownloadUrlDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.UploadConfirmationDTO;
-import com.github.chenzm77.media.api.v1_0_0.dto.UploadTicketDTO;
+import com.github.chenzm77.media.api.dto.ConfirmUploadCommandDTO;
+import com.github.chenzm77.media.api.dto.CreateDownloadUrlRequestDTO;
+import com.github.chenzm77.media.api.dto.CreateUploadCommandDTO;
+import com.github.chenzm77.media.api.dto.DeleteMediaAssetCommandDTO;
+import com.github.chenzm77.media.api.dto.DownloadUrlDTO;
+import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
+import com.github.chenzm77.media.api.dto.UploadTicketDTO;
 import com.github.chenzm77.media.domain.asset.model.aggregate.MediaAsset;
 import com.github.chenzm77.media.domain.asset.model.vo.DownloadAuthorization;
 import com.github.chenzm77.media.domain.asset.model.vo.MediaUsage;

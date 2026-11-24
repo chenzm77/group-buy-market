@@ -38,7 +38,7 @@ func limitedRoute(method string) route.ResolvedRoute {
 	}}
 	if method == "createOrder" {
 		resolvedRoute.Route.Path, resolvedRoute.Route.Access = "/api/orders/create", route.Login
-		resolvedRoute.Route.Backend.Dubbo.InterfaceName = "com.github.chenzm77.order.api.v1_0_0.IOrderService"
+		resolvedRoute.Route.Backend.Dubbo.InterfaceName = "com.github.chenzm77.order.api.IOrderService"
 	}
 	resolvedRoute.Route.Behavior = authBehavior(method)
 	return resolvedRoute

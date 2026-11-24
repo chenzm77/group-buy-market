@@ -20,17 +20,29 @@
         <module>group-buy-market-common</module>
         <module>group-buy-market-gateway-support</module>
         <module>group-buy-market-rpc-support</module>
+        <module>group-buy-market-user/group-buy-market-user-api</module>
         <module>group-buy-market-user</module>
+        <module>group-buy-market-auth/group-buy-market-auth-api</module>
         <module>group-buy-market-auth</module>
+        <module>group-buy-market-goods/group-buy-market-goods-api</module>
         <module>group-buy-market-goods</module>
+        <module>group-buy-market-inventory/group-buy-market-inventory-api</module>
         <module>group-buy-market-inventory</module>
+        <module>group-buy-market-groupbuy/group-buy-market-groupbuy-api</module>
         <module>group-buy-market-groupbuy</module>
+        <module>group-buy-market-order/group-buy-market-order-api</module>
         <module>group-buy-market-order</module>
+        <module>group-buy-market-payment/group-buy-market-payment-api</module>
         <module>group-buy-market-payment</module>
+        <module>group-buy-market-fulfillment/group-buy-market-fulfillment-api</module>
         <module>group-buy-market-fulfillment</module>
+        <module>group-buy-market-refund/group-buy-market-refund-api</module>
         <module>group-buy-market-refund</module>
+        <module>group-buy-market-search/group-buy-market-search-api</module>
         <module>group-buy-market-search</module>
+        <module>group-buy-market-marketing/group-buy-market-marketing-api</module>
         <module>group-buy-market-marketing</module>
+        <module>group-buy-market-media/group-buy-market-media-api</module>
         <module>group-buy-market-media</module>
     </modules>
 

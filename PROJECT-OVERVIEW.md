@@ -40,13 +40,13 @@
 | 缓存 | Redis（Redisson 3.26.0） |
 | 搜索 | Elasticsearch 8.11.4（仅 search 服务） |
 | 支付 | 支付宝沙箱电脑网站支付（异步 notify 回调为准） |
-| 构建 | Maven 多模块，`com.github.chenzm77` groupId，每个服务及其 API 按服务发布号构建 |
+| 构建 | Maven 多模块，`com.github.chenzm77` groupId，服务按发布号构建，Java API 契约在各自的 POM 中独立定版 |
 
 ---
 
 ## 3. 架构风格：DDD 六模块分层
 
-每个服务的源码按 `{service}-{api|types|domain|infrastructure|app|trigger}` 六个模块组织。API 模块的 Maven 制品名和 Java 包名都带完整发布号。[服务发布号与 RPC 契约共存约定](服务发布号与RPC契约共存约定.md)
+每个服务的源码按 `{service}-{api|types|domain|infrastructure|app|trigger}` 六个模块组织。API 模块的 Maven 制品名和 Java 包名保持稳定，制品坐标中的 version 表示 Java 契约版本。[服务发布号与 RPC 契约共存约定](服务发布号与RPC契约共存约定.md)
 
 ```
 包路径模板：com.github.chenzm77.{service}.{api|types|domain|infrastructure|app|trigger}

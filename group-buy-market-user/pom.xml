@@ -16,7 +16,6 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>group-buy-market-user-api</module>
         <module>group-buy-market-user-types</module>
         <module>group-buy-market-user-domain</module>
         <module>group-buy-market-user-app</module>
@@ -26,13 +25,14 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
+            <!-- API 契约独立发版 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-user-api-v1.0.0</artifactId>
-                <version>${project.version}</version>
+                <artifactId>group-buy-market-user-api</artifactId>
+                <version>1.0.0</version>
             </dependency>
 
+            <!-- 服务实现模块随服务发版 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
                 <artifactId>group-buy-market-user-types</artifactId>

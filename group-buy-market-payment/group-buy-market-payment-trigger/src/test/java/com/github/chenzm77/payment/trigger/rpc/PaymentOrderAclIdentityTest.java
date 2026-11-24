@@ -2,22 +2,19 @@ package com.github.chenzm77.payment.trigger.rpc;
 
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.v1_0_0.IOrderService;
-import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
+import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.payment.infrastructure.adapter.acl.OrderProviderImpl;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PaymentOrderAclIdentityTest {
     private final IOrderService orders = mock(IOrderService.class);
-    private final OrderProviderImpl provider = new OrderProviderImpl();
-
-    PaymentOrderAclIdentityTest() { ReflectionTestUtils.setField(provider, "orderService", orders); }
+    private final OrderProviderImpl provider = new OrderProviderImpl(() -> orders);
 
     @AfterEach
     void clearIdentity() {

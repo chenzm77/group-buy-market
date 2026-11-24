@@ -2,7 +2,7 @@ package com.github.chenzm77.order.infrastructure.gateway;
 
 import com.github.chenzm77.common.gateway.*;
 import com.github.chenzm77.gateway.GatewayApiScanner;
-import com.github.chenzm77.order.api.v1_0_0.IOrderService;
+import com.github.chenzm77.order.api.IOrderService;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.ServiceConfig;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class GatewayApiScannerTest {
                 manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
                 && route.getBackend().dubbo().dubboGroup().equals("resolved-group") && route.getBackend().dubbo().dubboVersion().equals("1.0.0")));
-        assertEquals("com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderCommandDTO",
+        assertEquals("com.github.chenzm77.order.api.dto.CreateOrderCommandDTO",
                 manifest.getRoutes().get(1).getBackend().dubbo().parameterTypes().getFirst());
         verify(service, never()).getRef(); // 不读取目标实例或代理类，所以不会漏掉接口注解。
     }
@@ -83,11 +83,15 @@ class GatewayApiScannerTest {
     }
 
     @Test
-    void rejectsReleaseVersionMismatchEvenForInternalOnlyInterfaces() {
-        assertThrows(IllegalStateException.class,
-                () -> scanner.scan(List.of(exported(InternalApi.class)), "sample", "2.0.0"));
-        assertThrows(IllegalStateException.class,
-                () -> scanner.scan(List.of(exported(IOrderService.class)), "sample", "2.0.0"));
+    void publishesReleaseIdentityAndActualDubboInterfaceVersionIndependently() {
+        var internal = scanner.scan(List.of(exported(InternalApi.class)), "sample", "2.0.0");
+        assertEquals("2.0.0", internal.getServiceVersion());
+        assertTrue(internal.getRoutes().isEmpty());
+
+        var external = scanner.scan(List.of(exported(IOrderService.class)), "sample", "2.0.0");
+        assertEquals("2.0.0", external.getServiceVersion());
+        assertFalse(external.getRoutes().isEmpty());
+        external.getRoutes().forEach(route -> assertEquals("1.0.0", route.getBackend().dubbo().dubboVersion()));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

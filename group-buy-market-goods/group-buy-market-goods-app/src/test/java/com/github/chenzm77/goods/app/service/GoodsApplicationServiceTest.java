@@ -1,10 +1,10 @@
 package com.github.chenzm77.goods.app.service;
 
-import com.github.chenzm77.goods.api.v1_0_0.dto.CreateSkuCommandDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.CreateSpuCommandDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailRequestDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.SpecKeyDefinitionDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.SpecValueDefinitionDTO;
+import com.github.chenzm77.goods.api.dto.CreateSkuCommandDTO;
+import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
+import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.dto.SpecKeyDefinitionDTO;
+import com.github.chenzm77.goods.api.dto.SpecValueDefinitionDTO;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
@@ -103,7 +103,7 @@ class GoodsApplicationServiceTest {
         var result = new GoodsDomainService.ProductDetailResult(
                 spu, null, null, Map.of(), true, 5L, List.of(), true);
 
-        CompletableFuture<com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailDTO> detail;
+        CompletableFuture<com.github.chenzm77.goods.api.dto.ProductDetailDTO> detail;
         try (Scope scope = Context.current().with(key, "request-A").makeCurrent()) {
             detail = service.queryProductDetailAsync(7L, ProductDetailRequestDTO.builder().spuId(100L).build());
         }

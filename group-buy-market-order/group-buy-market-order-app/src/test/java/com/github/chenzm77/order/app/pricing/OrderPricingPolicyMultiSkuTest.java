@@ -1,7 +1,7 @@
 package com.github.chenzm77.order.app.pricing;
 
-import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.domain.acl.MarketingProvider;

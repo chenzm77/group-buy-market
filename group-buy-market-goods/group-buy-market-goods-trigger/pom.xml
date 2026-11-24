@@ -67,7 +67,7 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-goods-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-goods-api</artifactId>
         </dependency>
 
         <dependency>

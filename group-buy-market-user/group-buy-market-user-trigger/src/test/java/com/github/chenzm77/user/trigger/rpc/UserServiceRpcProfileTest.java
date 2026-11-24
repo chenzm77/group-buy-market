@@ -2,8 +2,8 @@ package com.github.chenzm77.user.trigger.rpc;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.chenzm77.user.api.v1_0_0.dto.UserProfileResponseDTO;
-import com.github.chenzm77.user.api.v1_0_0.dto.UserResponseDTO;
+import com.github.chenzm77.user.api.dto.UserProfileResponseDTO;
+import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IUserService;

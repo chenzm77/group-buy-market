@@ -1,21 +1,23 @@
 package com.github.chenzm77.inventory.infrastructure.adapter.acl;
 
 import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;
-import com.github.chenzm77.order.api.v1_0_0.IOrderService;
-import com.github.chenzm77.order.api.v1_0_0.dto.OrderCreationDecisionDTO;
-import org.apache.dubbo.config.annotation.DubboReference;
-import org.springframework.stereotype.Component;
+import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
+
+import java.util.function.Supplier;
 
 /** Order 创建决策 ACL：Dubbo 只读查询，不改变租约 */
-@Component
 public class OrderCreationDecisionProviderImpl implements OrderCreationDecisionProvider {
 
-    @DubboReference(version = IOrderService.VERSION, timeout = 3000, retries = 2)
-    private IOrderService orderService;
+    private final Supplier<IOrderService> selectedOrderService;
+
+    public OrderCreationDecisionProviderImpl(Supplier<IOrderService> selectedOrderService) {
+        this.selectedOrderService = selectedOrderService;
+    }
 
     @Override
     public OrderCreationDecision query(Long orderId) {
-        OrderCreationDecisionDTO dto = orderService.queryOrderCreationDecision(orderId);
+        OrderCreationDecisionDTO dto = selectedOrderService.get().queryOrderCreationDecision(orderId);
         if (dto == null || !Boolean.TRUE.equals(dto.getFound())) {
             return new OrderCreationDecision(false, null, null, null);
         }

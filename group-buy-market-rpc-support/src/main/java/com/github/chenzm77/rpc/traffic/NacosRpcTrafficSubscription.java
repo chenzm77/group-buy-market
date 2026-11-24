@@ -10,7 +10,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 
 import java.util.concurrent.Executor;
 
-/** 所有强类型引用装配好后，读出初始规则并监听同一份配置。 */
+/** 调用端口装配完成后读取初始规则，并订阅后续变更。 */
 final class NacosRpcTrafficSubscription implements SmartInitializingSingleton, DisposableBean, Listener {
     private static final Logger log = LoggerFactory.getLogger(NacosRpcTrafficSubscription.class);
     private final ConfigService client;

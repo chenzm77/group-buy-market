@@ -16,7 +16,6 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>group-buy-market-fulfillment-api</module>
         <module>group-buy-market-fulfillment-types</module>
         <module>group-buy-market-fulfillment-domain</module>
         <module>group-buy-market-fulfillment-app</module>
@@ -33,8 +32,8 @@
             <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-fulfillment-api-v1.0.0</artifactId>
-                <version>${project.version}</version>
+                <artifactId>group-buy-market-fulfillment-api</artifactId>
+                <version>1.0.0</version>
             </dependency>
 
             <dependency>
@@ -63,7 +62,7 @@
             <!-- 调用方选用的下游 API 发布版本 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
+                <artifactId>group-buy-market-order-api</artifactId>
                 <version>1.0.0</version>
             </dependency>
         </dependencies>

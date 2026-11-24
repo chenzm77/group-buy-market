@@ -1,25 +1,26 @@
 package com.github.chenzm77.search.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.api.v1_0_0.IGoodsService;
-import com.github.chenzm77.goods.api.v1_0_0.dto.ProductIndexSnapshotDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.ProductIndexSnapshotRequestDTO;
+import com.github.chenzm77.goods.api.IGoodsService;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotRequestDTO;
 import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
-import org.apache.dubbo.config.annotation.DubboReference;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-@Component
 public class GoodsProviderImpl implements GoodsProvider {
 
-    @DubboReference(version = IGoodsService.VERSION)
-    private IGoodsService goodsService;
+    private final Supplier<IGoodsService> selectedGoodsService;
+
+    public GoodsProviderImpl(Supplier<IGoodsService> selectedGoodsService) {
+        this.selectedGoodsService = selectedGoodsService;
+    }
 
     @Override
     public ProductIndexVO getProductIndexSnapshot(Long spuId) {
-        ProductIndexSnapshotDTO dto = goodsService.queryProductIndexSnapshot(
+        ProductIndexSnapshotDTO dto = selectedGoodsService.get().queryProductIndexSnapshot(
                 ProductIndexSnapshotRequestDTO.builder().spuId(spuId).build());
         if (dto == null) {
             return null;

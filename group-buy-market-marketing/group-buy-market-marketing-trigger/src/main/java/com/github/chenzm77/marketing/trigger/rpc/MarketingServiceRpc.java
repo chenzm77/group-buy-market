@@ -1,7 +1,7 @@
 package com.github.chenzm77.marketing.trigger.rpc;
 
-import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.*;
+import com.github.chenzm77.marketing.api.IMarketingService;
+import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.marketing.trigger.Application;

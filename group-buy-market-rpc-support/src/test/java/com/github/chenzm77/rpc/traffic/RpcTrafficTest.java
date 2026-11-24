@@ -12,8 +12,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -81,7 +79,7 @@ class RpcTrafficTest {
     }
 
     @Test
-    void bootLoadsOnceAndAtomicallyKeepsOrReplacesRulesForLocalTargets() throws Exception {
+    void bootLoadsOnceAndAtomicallyKeepsOrReplacesRules() throws Exception {
         ConfigService nacos = mock(ConfigService.class);
         NacosConfigManager manager = mock(NacosConfigManager.class);
         when(manager.getConfigService()).thenReturn(nacos);
@@ -93,49 +91,46 @@ class RpcTrafficTest {
                 .withBean(NacosConfigManager.class, () -> manager)
                 .run(context -> {
                     RpcTrafficRouter router = context.getBean(RpcTrafficRouter.class);
-                    var target = router.bind(SERVICE, "1.0.0", Map.of("1.0.0", "old", "1.0.1", "new"));
-                    router.bind("inventory", "1.0.0", Map.of("1.0.0", "inventory"));
                     verify(nacos).getConfigAndSignListener(eq(DATA_ID), eq(GROUP), anyLong(), listener.capture());
                     Listener changes = listener.getValue();
                     RpcContext.getServerAttachment().setAttachment("x-gbm-user-id", "9007199254740993");
-                    assertThat(target.current()).isEqualTo("old");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.0");
                     changes.receiveConfigInfo(rule(SERVICE, "[\"9007199254740993\"]", 0));
-                    assertThat(target.current()).isEqualTo("new");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.1");
 
-                    String unsupported = """
+                    String malformed = """
                             {"schemaVersion":1,"services":{"%s":{"defaultVersion":"1.0.0"},
-                            "inventory":{"defaultVersion":"1.0.2"}}}
+                            "inventory":{"defaultVersion":"typo"}}}
                             """.formatted(SERVICE);
-                    changes.receiveConfigInfo(unsupported);
+                    changes.receiveConfigInfo(malformed);
                     changes.receiveConfigInfo(null);
                     changes.receiveConfigInfo("invalid");
-                    assertThat(target.current()).isEqualTo("new");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.1");
 
                     RpcContext.removeServerAttachment();
                     changes.receiveConfigInfo(rule(SERVICE, "[]", 100));
-                    assertThat(target.current()).isEqualTo("old");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.0");
                     changes.receiveConfigInfo(EMPTY);
                     RpcContext.getServerAttachment().setAttachment("x-gbm-user-id", "9007199254740993");
-                    assertThat(target.current()).isEqualTo("old");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.0");
 
                     changes.receiveConfigInfo(rule("unrelated", "[]", 0));
-                    assertThat(target.current()).isEqualTo("old");
-                    assertThatThrownBy(() -> router.bind("unrelated", "1.0.0", Map.of("1.0.0", "one")))
-                            .hasMessageContaining("unrelated").hasMessageContaining("1.0.1");
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.0.0");
+                    changes.receiveConfigInfo(rule(SERVICE, "[]", 0).replace("1.0.0", "1.2.0"));
+                    assertThat(router.selectVersion(SERVICE, "1.0.0")).isEqualTo("1.2.0");
                 });
         verify(nacos).removeListener(DATA_ID, GROUP, listener.getValue());
         verifyNoMoreInteractions(nacos);
     }
 
     @Test
-    void incompatibleInitialPolicyFailsBeforeServingAndUnsubscribes() throws Exception {
+    void invalidInitialPolicyFailsBeforeServingAndUnsubscribes() throws Exception {
         ConfigService nacos = mock(ConfigService.class);
         RpcTrafficRouter router = new RpcTrafficRouter();
-        router.bind(SERVICE, "1.0.0", Map.of("1.0.0", "old"));
         var subscription = new NacosRpcTrafficSubscription(nacos, router, "order", GROUP, DATA_ID);
-        when(nacos.getConfigAndSignListener(DATA_ID, GROUP, 3000, subscription)).thenReturn(rule(SERVICE, "[]", 0));
+        when(nacos.getConfigAndSignListener(DATA_ID, GROUP, 3000, subscription)).thenReturn(rule(SERVICE, "[]", 101));
         assertThatThrownBy(subscription::afterSingletonsInstantiated)
-                .hasMessageContaining("order").hasRootCauseMessage(SERVICE + " 缺少 1.0.1 的 RPC 适配器，已有 [1.0.0]");
+                .hasMessageContaining("order").hasRootCauseInstanceOf(IllegalArgumentException.class);
         verify(nacos).removeListener(DATA_ID, GROUP, subscription);
     }
 }

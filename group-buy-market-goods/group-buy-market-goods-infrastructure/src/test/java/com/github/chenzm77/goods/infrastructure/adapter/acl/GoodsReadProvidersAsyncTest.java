@@ -1,16 +1,15 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupResponseDTO;
-import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.SaleableInventoryDTO;
+import com.github.chenzm77.groupbuy.api.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
+import com.github.chenzm77.inventory.api.IInventoryService;
+import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -30,8 +29,7 @@ class GoodsReadProvidersAsyncTest {
     @Test
     void inventoryUsesNativePendingFutureAndMapsUnderRequestContext() throws Exception {
         IInventoryService rpc = mock(IInventoryService.class);
-        InventoryStockProviderImpl provider = new InventoryStockProviderImpl();
-        ReflectionTestUtils.setField(provider, "inventoryService", rpc);
+        InventoryStockProviderImpl provider = new InventoryStockProviderImpl(() -> rpc);
         CompletableFuture<List<SaleableInventoryDTO>> response = new CompletableFuture<>();
         when(rpc.batchQuerySaleableInventory(List.of(101L), 200L)).thenAnswer(invocation -> {
             assertEquals("true", RpcContext.getServiceContext().getAttachment("async"));
@@ -64,8 +62,7 @@ class GoodsReadProvidersAsyncTest {
     @Test
     void inventoryFailureRemainsExceptionalSoDomainCanMarkItUnavailable() {
         IInventoryService rpc = mock(IInventoryService.class);
-        InventoryStockProviderImpl provider = new InventoryStockProviderImpl();
-        ReflectionTestUtils.setField(provider, "inventoryService", rpc);
+        InventoryStockProviderImpl provider = new InventoryStockProviderImpl(() -> rpc);
         RuntimeException failure = new RuntimeException("unavailable");
         when(rpc.batchQuerySaleableInventory(List.of(101L), null)).thenAnswer(invocation -> {
             RpcContext.getServiceContext().setFuture(CompletableFuture.failedFuture(failure));
@@ -79,8 +76,7 @@ class GoodsReadProvidersAsyncTest {
     @Test
     void groupbuyFailureStillReturnsNullAndNullActivityDoesNotCallRpc() {
         IGroupBuyService rpc = mock(IGroupBuyService.class);
-        GroupBuyActivityStatsProviderImpl provider = new GroupBuyActivityStatsProviderImpl();
-        ReflectionTestUtils.setField(provider, "groupBuyService", rpc);
+        GroupBuyActivityStatsProviderImpl provider = new GroupBuyActivityStatsProviderImpl(() -> rpc);
         assertNull(provider.queryShopDetailAsync(null).join());
         verifyNoInteractions(rpc);
         CompletableFuture<ShopDetailGroupResponseDTO> response = new CompletableFuture<>();

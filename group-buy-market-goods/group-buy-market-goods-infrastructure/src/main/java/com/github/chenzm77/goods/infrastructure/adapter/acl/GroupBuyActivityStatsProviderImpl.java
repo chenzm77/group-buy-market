@@ -3,31 +3,30 @@ package com.github.chenzm77.goods.infrastructure.adapter.acl;
 import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
-import com.github.chenzm77.groupbuy.api.v1_0_0.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupRequestDTO;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.ShopDetailGroupResponseDTO;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TeamDTO;
+import com.github.chenzm77.groupbuy.api.IGroupBuyService;
+import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
+import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
+import com.github.chenzm77.groupbuy.api.dto.TeamDTO;
 import io.opentelemetry.context.Context;
-
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-@Component
 public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsProvider {
 
     private static final Logger log = LoggerFactory.getLogger(GroupBuyActivityStatsProviderImpl.class);
 
-    @DubboReference(version = IGroupBuyService.VERSION, check = false)
+    private final Supplier<IGroupBuyService> selectedGroupBuyService;
 
-    private IGroupBuyService groupBuyService;
+    public GroupBuyActivityStatsProviderImpl(Supplier<IGroupBuyService> selectedGroupBuyService) {
+        this.selectedGroupBuyService = selectedGroupBuyService;
+    }
 
     @Override
     public CompletableFuture<GroupBuyShopDetail> queryShopDetailAsync(Long activityId) {
@@ -35,9 +34,14 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
             return CompletableFuture.completedFuture(null);
         }
         Context requestContext = Context.current();
-        CompletableFuture<ShopDetailGroupResponseDTO> response =
-                RpcContext.getServiceContext().asyncCall(() -> groupBuyService.serveForShopDetail(
-                        ShopDetailGroupRequestDTO.builder().activityId(activityId).build()));
+        CompletableFuture<ShopDetailGroupResponseDTO> response;
+        try {
+            IGroupBuyService groupBuyService = selectedGroupBuyService.get();
+            response = RpcContext.getServiceContext().asyncCall(() -> groupBuyService.serveForShopDetail(
+                    ShopDetailGroupRequestDTO.builder().activityId(activityId).build()));
+        } catch (RuntimeException error) {
+            response = CompletableFuture.failedFuture(error);
+        }
         return response.thenApply(requestContext.wrapFunction(this::toDomain))
                 .exceptionally(requestContext.wrapFunction(error -> {
                     // groupbuy-service 不可用时降级，商品基础详情正常返回。

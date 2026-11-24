@@ -234,7 +234,7 @@ func TestSnapshotDoesNotShareMutableInputOrOutput(t *testing.T) {
 	resolvedRoute, _ := lookup(router, "POST", "/api/auth/login")
 	resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] = "mutated.output"
 	resolvedRoute, _ = lookup(router, "POST", "/api/auth/login")
-	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.v1_0_0.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
+	if resolvedRoute.Route.Backend.Dubbo.ParameterTypes[0] != "com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO" || resolvedRoute.ServiceVersion != "1.0.0" {
 		t.Fatal("caller mutated snapshot", resolvedRoute)
 	}
 }

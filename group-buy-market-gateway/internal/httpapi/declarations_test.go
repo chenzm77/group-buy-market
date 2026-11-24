@@ -5,7 +5,7 @@ import (
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
-const authInterface = "com.github.chenzm77.auth.api.v1_0_0.IAuthService"
+const authInterface = "com.github.chenzm77.auth.api.IAuthService"
 
 func component(name, config string) route.Component {
 	return route.Component{Name: name, Config: json.RawMessage(config)}

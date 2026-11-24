@@ -183,7 +183,7 @@ group-buy-market-goods-trigger-1.0.0.jar
 │   │   ├── application.yml
 │   │   └── logback-spring.xml
 │   └── lib/
-│       ├── group-buy-market-goods-api-v1.0.0-1.0.0.jar
+│       ├── group-buy-market-goods-api-1.0.0.jar
 │       ├── group-buy-market-goods-types-1.0.0.jar
 │       ├── group-buy-market-goods-domain-1.0.0.jar
 │       ├── group-buy-market-goods-app-1.0.0.jar
@@ -313,7 +313,7 @@ JarLauncher 就能在统一 Classpath 中精确加载它。
 六个模块虽然物理上是六个 Maven 工程，但 Java 包统一使用：
 
 ```text
-com.github.chenzm77.goods.api.v1_0_0
+com.github.chenzm77.goods.api
 com.github.chenzm77.goods.types
 com.github.chenzm77.goods.domain
 com.github.chenzm77.goods.app

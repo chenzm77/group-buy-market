@@ -1,8 +1,8 @@
 package com.github.chenzm77.search.app.service;
 
-import com.github.chenzm77.search.api.v1_0_0.dto.ProductItemDTO;
-import com.github.chenzm77.search.api.v1_0_0.dto.ProductSearchRequestDTO;
-import com.github.chenzm77.search.api.v1_0_0.dto.ProductSearchResultDTO;
+import com.github.chenzm77.search.api.dto.ProductItemDTO;
+import com.github.chenzm77.search.api.dto.ProductSearchRequestDTO;
+import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
 import com.github.chenzm77.search.app.integration.inbound.event.ProductChangedEventMessage;
 import com.github.chenzm77.search.app.integration.inbound.event.ProductSalesChangedEventMessage;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;

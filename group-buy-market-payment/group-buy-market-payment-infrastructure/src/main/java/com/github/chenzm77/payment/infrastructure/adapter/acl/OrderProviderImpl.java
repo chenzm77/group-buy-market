@@ -1,22 +1,25 @@
 package com.github.chenzm77.payment.infrastructure.adapter.acl;
 
-import com.github.chenzm77.order.api.v1_0_0.IOrderService;
-import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.payment.domain.acl.OrderProvider;
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
-import org.springframework.stereotype.Component;
 
-@Component
+import java.util.function.Supplier;
+
 public class OrderProviderImpl implements OrderProvider {
 
-    @DubboReference(version = IOrderService.VERSION, check = false)
-    private IOrderService orderService;
+    private final Supplier<IOrderService> selectedOrderService;
+
+    public OrderProviderImpl(Supplier<IOrderService> selectedOrderService) {
+        this.selectedOrderService = selectedOrderService;
+    }
 
     @Override
     public OrderInfo getOrderInfo(Long orderId) {
         String userId = RpcContext.getServerAttachment().getAttachment("x-gbm-user-id");
+        IOrderService orderService = selectedOrderService.get();
         String previous = RpcContext.getClientAttachment().getAttachment("x-gbm-user-id");
         OrderDTO data;
         try {

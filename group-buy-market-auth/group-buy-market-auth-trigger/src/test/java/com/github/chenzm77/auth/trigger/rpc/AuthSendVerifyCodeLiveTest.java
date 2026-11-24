@@ -2,7 +2,7 @@ package com.github.chenzm77.auth.trigger.rpc;
 
 import com.aliyun.dypnsapi20170525.Client;
 import com.aliyun.teaopenapi.models.Config;
-import com.github.chenzm77.auth.api.v1_0_0.dto.SendVerifyCodeRequestDTO;
+import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
 import com.github.chenzm77.auth.domain.service.impl.AuthDomainServiceImpl;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;

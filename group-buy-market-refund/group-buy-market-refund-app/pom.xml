@@ -30,7 +30,7 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-refund-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-refund-api</artifactId>
         </dependency>
 
         <dependency>
@@ -40,27 +40,27 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-order-api</artifactId>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-payment-api</artifactId>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-inventory-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-inventory-api</artifactId>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-groupbuy-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-groupbuy-api</artifactId>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-fulfillment-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-fulfillment-api</artifactId>
         </dependency>
 
         <dependency>

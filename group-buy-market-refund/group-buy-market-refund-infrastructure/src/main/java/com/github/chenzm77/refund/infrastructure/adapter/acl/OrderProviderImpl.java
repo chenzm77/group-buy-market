@@ -1,19 +1,21 @@
 package com.github.chenzm77.refund.infrastructure.adapter.acl;
 
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.v1_0_0.IOrderService;
-import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.IOrderService;
+import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.refund.domain.acl.OrderProvider;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
-import org.springframework.stereotype.Component;
 
-@Component
+import java.util.function.Supplier;
+
 public class OrderProviderImpl implements OrderProvider {
-    @DubboReference(version = IOrderService.VERSION, check = false)
-    private IOrderService orderService;
+    private final Supplier<IOrderService> selectedOrderService;
+
+    public OrderProviderImpl(Supplier<IOrderService> selectedOrderService) {
+        this.selectedOrderService = selectedOrderService;
+    }
 
     @Override
     public void assertOrderOwner(Long orderId, Long userId) {
@@ -21,6 +23,7 @@ public class OrderProviderImpl implements OrderProvider {
             throw denied();
         }
         // 只转发服务已确认的身份，不从请求体读取；调用后恢复原有客户端上下文。
+        IOrderService orderService = selectedOrderService.get();
         String previous = RpcContext.getClientAttachment().getAttachment("x-gbm-user-id");
         try {
             RpcContext.getClientAttachment().setAttachment("x-gbm-user-id", userId.toString());

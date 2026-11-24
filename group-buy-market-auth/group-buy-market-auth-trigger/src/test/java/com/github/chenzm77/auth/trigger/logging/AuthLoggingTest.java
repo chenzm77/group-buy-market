@@ -16,8 +16,8 @@ import com.github.chenzm77.auth.domain.service.impl.AuthDomainServiceImpl;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.UserServiceProfileProvider;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.user.api.v1_0_0.IUserService;
-import com.github.chenzm77.user.api.v1_0_0.dto.UserResponseDTO;
+import com.github.chenzm77.user.api.IUserService;
+import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,8 +117,7 @@ class AuthLoggingTest {
         IUserService rpc = mock(IUserService.class);
         when(rpc.createUserByPhone(PHONE)).thenThrow(new IllegalStateException(PRIVATE_DETAILS));
         when(rpc.queryUserByPhone(PHONE)).thenReturn(UserResponseDTO.builder().id(101L).phone(PHONE).build());
-        UserServiceProfileProvider provider = new UserServiceProfileProvider();
-        ReflectionTestUtils.setField(provider, "userService", rpc);
+        UserServiceProfileProvider provider = new UserServiceProfileProvider(() -> rpc);
 
         assertThat(provider.createByPhone(new PhoneNumber(PHONE)).getUserId()).isEqualTo(101L);
 

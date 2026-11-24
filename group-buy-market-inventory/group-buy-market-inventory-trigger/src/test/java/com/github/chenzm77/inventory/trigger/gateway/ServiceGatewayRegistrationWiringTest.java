@@ -4,7 +4,7 @@ import com.alibaba.nacos.api.config.ConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.gateway.NacosGatewayApiPublisher;
-import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
+import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.trigger.Application;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.config.spring.ServiceBean;

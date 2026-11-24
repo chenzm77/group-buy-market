@@ -3,13 +3,12 @@ package com.github.chenzm77.goods.infrastructure.adapter.acl;
 import com.alibaba.csp.sentinel.slots.block.RuleConstant;
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRule;
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRuleManager;
-import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.AvailableCouponDTO;
+import com.github.chenzm77.marketing.api.IMarketingService;
+import com.github.chenzm77.marketing.api.dto.AvailableCouponDTO;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -27,8 +26,7 @@ class MarketingCouponProviderSentinelTest {
     @BeforeEach
     void setUp() {
         DegradeRuleManager.loadRules(List.of());
-        provider = new MarketingCouponProviderImpl();
-        ReflectionTestUtils.setField(provider, "marketingService", marketing);
+        provider = new MarketingCouponProviderImpl(() -> marketing);
     }
 
     @AfterEach

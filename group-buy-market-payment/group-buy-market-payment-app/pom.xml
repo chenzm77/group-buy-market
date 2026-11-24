@@ -40,7 +40,7 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-payment-api</artifactId>
         </dependency>
         <!-- v2.0：PaymentConfig 迁移到 app，需要支付宝 SDK -->
         <dependency>

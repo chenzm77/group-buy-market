@@ -16,7 +16,6 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>group-buy-market-media-api</module>
         <module>group-buy-market-media-types</module>
         <module>group-buy-market-media-domain</module>
         <module>group-buy-market-media-app</module>
@@ -33,8 +32,8 @@
             <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-media-api-v1.0.0</artifactId>
-                <version>${project.version}</version>
+                <artifactId>group-buy-market-media-api</artifactId>
+                <version>1.0.0</version>
             </dependency>
 
             <dependency>

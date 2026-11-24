@@ -1,6 +1,6 @@
 package com.github.chenzm77.refund.infrastructure.adapter.outbox;
 
-import com.github.chenzm77.refund.api.v1_0_0.dto.*;
+import com.github.chenzm77.refund.api.dto.*;
 import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
 import com.github.chenzm77.refund.app.integration.inbound.event.PaymentRefundedEventMessage;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;

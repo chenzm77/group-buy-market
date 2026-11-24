@@ -59,84 +59,84 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-auth-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-auth-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-user-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-user-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-goods-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-goods-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-inventory-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-inventory-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-groupbuy-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-groupbuy-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-marketing-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-marketing-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-order-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-order-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-payment-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-payment-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-fulfillment-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-fulfillment-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-refund-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-refund-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-search-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-search-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-media-api-v1.0.0</artifactId>
+            <artifactId>group-buy-market-media-api</artifactId>
             <version>1.0.0</version>
             <scope>test</scope>
         </dependency>

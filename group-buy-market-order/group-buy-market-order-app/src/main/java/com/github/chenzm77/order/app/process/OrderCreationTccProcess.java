@@ -1,9 +1,9 @@
 package com.github.chenzm77.order.app.process;
 
 import com.alibaba.fastjson.JSON;
-import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderCommandDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderItemDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.CreateOrderResponseDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
+import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
 import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;

@@ -16,7 +16,6 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>group-buy-market-search-api</module>
         <module>group-buy-market-search-types</module>
         <module>group-buy-market-search-domain</module>
         <module>group-buy-market-search-app</module>
@@ -33,8 +32,8 @@
             <!-- 本服务内部模块；trigger 是最终装配产物，不作为其他模块的依赖 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-search-api-v1.0.0</artifactId>
-                <version>${project.version}</version>
+                <artifactId>group-buy-market-search-api</artifactId>
+                <version>1.0.0</version>
             </dependency>
 
             <dependency>
@@ -63,13 +62,13 @@
             <!-- 调用方选用的下游 API 发布版本 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-goods-api-v1.0.0</artifactId>
+                <artifactId>group-buy-market-goods-api</artifactId>
                 <version>1.0.0</version>
             </dependency>
 
             <dependency>
                 <groupId>com.github.chenzm77</groupId>
-                <artifactId>group-buy-market-marketing-api-v1.0.0</artifactId>
+                <artifactId>group-buy-market-marketing-api</artifactId>
                 <version>1.0.0</version>
             </dependency>
             <!-- 仅本服务使用的 SDK；不提升到项目根层 -->

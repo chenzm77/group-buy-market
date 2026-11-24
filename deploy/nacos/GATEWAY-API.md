@@ -8,12 +8,13 @@ Java 发布端和 Go 网关都使用 schema 3 服务清单。Catalog 使用 sche
 
 ## 服务发布号
 
-每次发布服务都以该服务的发布号发布一份完整路由清单，清单的 `serviceVersion` 和 DataId 中的版本必须一致。仓库中的 Java 服务用父 POM 的 `<version>` 声明发布号，六个子模块继承它。`Application.SERVICE_VERSION` 用于清单发布，当前服务也沿用同一个值作为 Dubbo 接口版本。完整命名规则和内部双引用示例见[服务发布号与 RPC 契约共存约定](../../服务发布号与RPC契约共存约定.md)。
+每次发布服务都以该服务的发布号发布一份完整路由清单，清单的 `serviceVersion` 和 DataId 中的版本必须一致。仓库中的 Java 服务用父 POM 的 `<version>` 声明发布号，实现模块继承它。`Application.SERVICE_VERSION` 用于清单发布，当前服务也沿用同一个值作为 Dubbo 接口版本。各服务的 API 制品版本和出站调用约定见[服务发布号与 RPC 契约共存约定](../../服务发布号与RPC契约共存约定.md)。
 
 - 当前 12 个业务服务的初始发布号统一为 `1.0.0`。
 - Dubbo 接口版本可以独立演进，同一应用的不同接口可以使用各自的版本。扫描器从实际导出的 Dubbo URL 读取每条路由的接口版本。
-- 调用方在自己的父 POM 中固定目标 API 坐标。例如订单 `1.0.0` 依赖 `group-buy-market-groupbuy-api-v1.0.0:1.0.0`，其 `@DubboReference(version = IGroupBuyService.VERSION)` 调用拼团 `1.0.0`。
-- 给单个服务发新版时，同步更新服务父 POM、六个子模块的父版本引用、API 制品名、Java 接口及 DTO 的版本包和接口上的 `VERSION`。部署样例里的 OTel `service.version` 也随该服务更新。更新网关契约测试模块对该 API 的测试依赖，再执行全仓 `mvn clean verify`。选择升级的业务调用方更新其 API 依赖并重新编译。
+- 十二个服务的 Java API 制品都独立发版。服务和调用方各自在父 POM 中固定所需的 API 版本，例如订单依赖 `group-buy-market-groupbuy-api:1.0.0`。只改服务实现时可复用现有 API 制品。
+- 服务发版时更新服务父 POM、实现模块的父版本、启动类的 `SERVICE_VERSION` 和部署中的 OTel 版本。API 模块通过自己的 `<version>` 标识 Java 契约，artifactId、接口和 DTO 的包名保持稳定。
+- 内部 Java 调用方按 traffic 选服务发布号，由 rpc-support 为同一份接口创建并复用对应 Dubbo 版本的引用。仓库中的服务按发布号导出供此机制调用的接口。
 - 新旧部署需要各自接收灰度流量时，每条 route 的 Dubbo 接口全名、group 和版本组合必须能定位到目标部署。例如两版都使用同一个接口全名和 group 时，可以用不同的 Dubbo 接口版本区分提供者。
 - 版本格式为三段数字，可带预发布后缀，例如 `1.0.0`、`1.1.0-rc.1`。版本作为精确身份使用，不比较大小，也不自动选择“最新”。
 
@@ -41,7 +42,7 @@ User 某个版本的契约结构如下，`routes` 在实际发布时包含该版
       "backend": {
         "type": "dubbo",
         "dubbo": {
-          "interfaceName": "com.github.chenzm77.user.api.v1_1_0.IUserService",
+          "interfaceName": "com.github.chenzm77.user.api.IUserService",
           "dubboGroup": "",
           "dubboVersion": "1.1.0",
           "methodName": "getProfile",
@@ -212,7 +213,7 @@ Auth Cookie、支付宝通知和限流所需的适配器或插件均由服务在
 
 已有 traffic schema 1 的服务级配置仍可读取。要使用入口规则，先升级所有网关和订阅 traffic 的 Java 调用方，然后将该 DataId 切换到 schema 2。旧读取器会拒绝 schema 2。初始化模板使用空的 `services`，`routeOverrides` 可省略。
 
-各版本继续保存独立完整契约。若新版修改了客户端协议，参与灰度的客户端必须能使用该协议；网关不会自动把旧请求字段转换成新版字段。专用登录、刷新、退出、支付宝回调仍遵循上文的 HTTP 适配边界。有出站 Dubbo 调用的 Java 服务也订阅同一个 traffic。它们在各自的防腐层按目标服务和可信用户 ID 选版，并校验本地已接入的契约版本。内部 RPC 的基线、接入顺序和回滚操作见[服务发布号与 RPC 契约共存约定](../../服务发布号与RPC契约共存约定.md)。
+各版本继续保存独立完整契约。若新版修改了客户端协议，参与灰度的客户端必须能使用该协议；网关不会自动把旧请求字段转换成新版字段。专用登录、刷新、退出、支付宝回调仍遵循上文的 HTTP 适配边界。有出站 Dubbo 调用的 Java 服务也订阅同一个 traffic。它们在各自的防腐层按目标服务和可信用户 ID 选版，并复用该版本的强类型 Dubbo 引用。内部 RPC 的基线、接入顺序和回滚操作见[服务发布号与 RPC 契约共存约定](../../服务发布号与RPC契约共存约定.md)。
 
 ## 分阶段验证与切换
 

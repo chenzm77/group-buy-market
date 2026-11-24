@@ -7,26 +7,26 @@ import com.alibaba.csp.sentinel.Tracer;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
-import com.github.chenzm77.marketing.api.v1_0_0.IMarketingService;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.AvailableCouponDTO;
+import com.github.chenzm77.marketing.api.IMarketingService;
+import com.github.chenzm77.marketing.api.dto.AvailableCouponDTO;
 import io.opentelemetry.context.Context;
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-@Component
 public class MarketingCouponProviderImpl implements MarketingCouponProvider {
 
     public static final String QUERY_COUPONS_RESOURCE = "goods.queryUserCoupons";
 
-    // 附加信息读调用不自动重试，避免一次请求放大为多次依赖调用。
-    @DubboReference(version = IMarketingService.VERSION, check = false, retries = 0, timeout = 1000)
-    private IMarketingService marketingService;
+    private final Supplier<IMarketingService> selectedMarketingService;
+
+    public MarketingCouponProviderImpl(Supplier<IMarketingService> selectedMarketingService) {
+        this.selectedMarketingService = selectedMarketingService;
+    }
 
     @Override
     public CompletableFuture<List<AvailableCouponInfo>> queryAvailableCouponsAsync(Long userId, Long spuId) {
@@ -42,6 +42,7 @@ public class MarketingCouponProviderImpl implements MarketingCouponProvider {
 
         CompletableFuture<List<AvailableCouponDTO>> response;
         try {
+            IMarketingService marketingService = selectedMarketingService.get();
             response = RpcContext.getServiceContext()
                     .asyncCall(() -> marketingService.queryAvailableCoupons(userId, spuId));
         } catch (RuntimeException e) {

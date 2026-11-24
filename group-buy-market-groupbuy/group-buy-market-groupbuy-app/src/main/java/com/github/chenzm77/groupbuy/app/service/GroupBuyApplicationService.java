@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.app.service;
 
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.*;
+import com.github.chenzm77.groupbuy.api.dto.*;
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.CancelGroupMemberCommandMessage;
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.CloseExpiredTeamCommandMessage;
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.MarkGroupMemberPaidCommandMessage;

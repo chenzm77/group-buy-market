@@ -2,10 +2,10 @@ package com.github.chenzm77.goods.trigger.rpc;
 
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.goods.api.v1_0_0.IGoodsService;
-import com.github.chenzm77.goods.api.v1_0_0.dto.CreateSpuCommandDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailDTO;
-import com.github.chenzm77.goods.api.v1_0_0.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.IGoodsService;
+import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
+import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
+import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import io.opentelemetry.api.GlobalOpenTelemetry;

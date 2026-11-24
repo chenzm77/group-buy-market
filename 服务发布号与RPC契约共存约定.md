@@ -1,73 +1,56 @@
 # 服务发布号与 RPC 契约共存约定
 
-每次发版都以服务发布号发布一份完整的路由清单。网关按服务发布号选清单，再按具体路由记录的接口版本发起 Dubbo 调用。Dubbo 接口版本可以独立管理。
+## Auth 调 User
 
-仓库里的 Java 服务同时按发布号发布 API JAR，并沿用发布号作为 Dubbo 接口版本。即使只修了一个 bug，两个版本的 DTO 字段完全一样，调用方也能在同一个进程里分别使用两版的接口和 DTO。
+Auth 和 User 的初始发布号都是 `1.0.0`。假设 User 改了一条 SQL，准备放量 `1.1.0`。Auth 关心两件事，一是它手里的接口能否继续调用，二是这次请求该去哪个版本。这两件事可以独立决定。
 
-## 一个发布号怎么落到项目里
-
-以 Auth 为例。第一列是仓库当前版本，第二列是假设将来发布的补丁版。
-
-| 项目 | Auth `1.0.0` | Auth `1.0.1` |
+| | User 当前版本 | 假设的兼容新版 |
 |---|---|---|
-| Maven 坐标（groupId 均为 `com.github.chenzm77`） | `group-buy-market-auth-api-v1.0.0:1.0.0` | `group-buy-market-auth-api-v1.0.1:1.0.1` |
-| Java 接口 | `com.github.chenzm77.auth.api.v1_0_0.IAuthService` | `com.github.chenzm77.auth.api.v1_0_1.IAuthService` |
-| 登录入参（相对于各自接口所在包） | `dto.PhoneCodeAuthRequestDTO` | `dto.PhoneCodeAuthRequestDTO` |
-| Dubbo 导出与引用的 version | `1.0.0` | `1.0.1` |
-| Nacos 路由清单 DataId | `group-buy-market-auth-gateway-api-1.0.0.json` | `group-buy-market-auth-gateway-api-1.0.1.json` |
+| 服务发布号、Dubbo 导出版本 | `1.0.0` | `1.1.0` |
+| 网关路由清单 | `group-buy-market-user-gateway-api-1.0.0.json` | `group-buy-market-user-gateway-api-1.1.0.json` |
+| Java API 制品 | `group-buy-market-user-api:1.0.0` | 同一份制品 |
+| Dubbo 接口全名 | `com.github.chenzm77.user.api.IUserService` | 同一个接口 |
 
-**完整版本为什么在 Maven 坐标里写两次？** `artifactId` 带上发布号，让 Maven 可以把两个 JAR 同时放进调用方的 classpath。`version` 记录该制品的实际发布号。Java 类型另靠全限定名区分，所以接口和所属 DTO 一起进入版本包。Java 包名以 `v` 开头，发布号中的点写成一个下划线，连字符写成两个下划线。例如 `1.0.1-rc.1` 对应 `v1_0_1__rc_1`。
+十二个服务的 API 都使用固定的 artifactId，例如 `group-buy-market-user-api`。接口和 DTO 的 Java 包名也保持稳定。API POM 的 `<version>` 表示这份 Java 契约的版本。
 
-仓库目录仍叫 `group-buy-market-auth-api/`，它是存放当前源码的固定位置。发布出去的名字由模块 POM 的 `artifactId` 决定。契约测试按服务父 POM 的发布号核对 API 制品名与 Java 包名，并单独核对扫描到的 Dubbo 接口版本。[Auth API 模块](group-buy-market-auth/group-buy-market-auth-api/pom.xml) · [Auth 接口与 DTO](group-buy-market-auth/group-buy-market-auth-api/src/main/java/com/github/chenzm77/auth/api/v1_0_0/)
+服务发版时，更新服务父 POM、实现模块的父版本、启动类的 `SERVICE_VERSION` 和部署中的 OTel 版本。服务启动后仍按发布号上报一份完整路由。API 模块在自己的 POM 中声明版本，由根 POM 单独聚合，服务和调用方分别固定所需的 API 版本。只改实现时可以单独发布服务。修改 API 模块中的接口、DTO 或路由注解时才发布新的 API 制品。
 
-## 一个上游怎么同时调两版
+## 一次调用怎么选版
 
-假设一个上游要给 Auth 登录做灰度，它在自己的 POM 中同时依赖表里的两个坐标，再声明两个强类型引用。
+Auth 在 `RpcClientConfiguration` 中只装配一次 `IUserService.class`、目标服务名和缺省版本 `1.0.0`。调用方使用一份 `UserServiceProfileProvider` 做 DTO 转换。它在发起调用时取一次强类型代理，创建用户遇到异常时，补查也走刚才选中的版本。[Auth 调用方装配](group-buy-market-auth/group-buy-market-auth-infrastructure/src/main/java/com/github/chenzm77/auth/infrastructure/adapter/acl/RpcClientConfiguration.java)
 
-```java
-@DubboReference(version = com.github.chenzm77.auth.api.v1_0_0.IAuthService.VERSION)
-private com.github.chenzm77.auth.api.v1_0_0.IAuthService stableAuth;
-
-@DubboReference(version = com.github.chenzm77.auth.api.v1_0_1.IAuthService.VERSION)
-private com.github.chenzm77.auth.api.v1_0_1.IAuthService canaryAuth;
-```
-
-灰度命中时，构造 `v1_0_1.dto.PhoneCodeAuthRequestDTO` 交给 `canaryAuth.login(...)`。其余请求使用 `v1_0_0` 的 DTO 和 `stableAuth`。两个 DTO 即使字段相同，也是不同的 Java 类型，传错会在编译时被发现。完成切换后，上游可以一起移除旧引用和旧依赖。只调用一个版本的服务始终只需引入那一版。
-
-网关在入口选中服务版本后，直接使用该版路由清单里的接口全名、参数全名和 Dubbo 版本发起泛化调用。内部 RPC 的调用方按同一份 traffic 中的 `services` 规则选择自己登记的强类型引用。当前 12 个服务均为 `1.0.0`，上面的 `1.0.1` 仅用于演示新契约的接入方式。
-
-## 订单如何决定调用哪一版拼团
-
-订单只需运行一个版本。它的 `RpcClientConfiguration` 为 `GroupBuyProvider` 建立“拼团发布号 → 该版防腐层实现”的表。领域和应用层照常调用 `tryReserveGroupSeat`。每次调用先执行 `target.current()`，选中的适配器负责构造自己版本的 DTO 并调用自己的 `@DubboReference`。[订单出站 RPC 装配](group-buy-market-order/group-buy-market-order-infrastructure/src/main/java/com/github/chenzm77/order/infrastructure/adapter/acl/RpcClientConfiguration.java)
-
-例如给拼团发布 `1.0.1`，只让用户 42 试用，可以按以下顺序操作。
-
-1. 发布拼团新版的 API 和服务实例，保留旧版。服务自动登记当版的路由清单，纯内部服务也可以登记空清单。
-2. 订单、商品等调用拼团的服务分别引入新版 API，增加一个实现各自领域端口的新版适配器。在该端口的 `router.bind` 中并列登记两版适配器，发布这些调用方。此时已有流量继续走旧版。
-3. 在现有 `group-buy-market-gateway-traffic.json` 的 `services` 中新增或更新拼团这一项。如果已配置其他服务，保留原有条目。只配置拼团时，完整文件如下。
+沿用已有 Nacos traffic。例如只给用户 42 放量，只配置 User 时，完整示例如下。已有其他条目时一并保留。
 
 ```json
 {
   "schemaVersion": 2,
   "services": {
-    "group-buy-market-groupbuy": {
+    "group-buy-market-user": {
       "defaultVersion": "1.0.0",
-      "canary": { "version": "1.0.1", "userIds": ["42"], "percentage": 0 }
+      "canary": { "version": "1.1.0", "userIds": ["42"], "percentage": 0 }
     }
   }
 }
 ```
 
-4. 配置到达订单实例后，用户 42 的订单调用新版拼团，其他用户、匿名请求和无用户身份的后台任务调用默认版。调用库存时独立使用库存自己的规则。删除拼团的 `canary` 即可撤回，切换只影响随后发起的调用。
-5. 全量提升时，把 `defaultVersion` 设为新版并删除 `canary`。待调用方都已切换、在途调用结束后再下线旧版，后续发版同步更新本地基线并清理旧引用。
+1. 先部署兼容的 User 新版，保留旧实例。Dubbo 使用相同接口全名、不同导出版本区分它们。
+2. 更新 traffic。Auth 根据入站 Dubbo 附件中的可信用户 ID 选版，无身份请求使用配置的默认版。整项 User 规则缺省时使用 Auth 装配的基线。
+3. `rpc-support` 用接口类型和选中的精确版本创建 Dubbo 引用，沿用当前应用的注册中心配置。相同目标的后续调用复用引用，引用随调用方进程关闭释放。目标不可用时该次调用失败。
+4. 删除 `canary` 可撤回灰度。需要全量切换时将 `defaultVersion` 改为新版。以上规则变更都可以在同一个运行中的 Auth 进程内生效。[动态引用](group-buy-market-rpc-support/src/main/java/com/github/chenzm77/rpc/traffic/VersionedDubboReferences.java)
 
-有出站 RPC 的服务各自订阅一次 traffic。每份新配置先校验格式，再检查本实例调用的每个下游是否备齐默认版和灰度版适配器，校验通过才整体替换内存规则。启动时需要能读到有效的配置文件，初始化模板 `{"schemaVersion":2,"services":{}}` 即可。运行中收到无效配置会记录原因并继续用旧规则。各实例独立收到变更，发布期间可能短暂使用不同快照。
+## 契约变了，上游怎么办
 
-规则按网关已验证、经 Dubbo 传递的 `x-gbm-user-id` 分桶，算法和 Go 网关一致。商品详情的异步读在发起 RPC 时选版，完成回调只处理结果。PUBLIC 接口沿用现有身份策略。服务在 traffic 中没有条目时，内部 RPC 使用调用方登记的本地基线，网关只开放被 `routeOverrides` 显式选中的入口。MQ 消费和定时任务没有入站用户身份时发起的 RPC 使用默认版。[公共选版组件](group-buy-market-rpc-support/src/main/java/com/github/chenzm77/rpc/traffic/RpcTrafficRouter.java)
+| User 的变化 | Auth 如何接入 |
+|---|---|
+| 只改查询实现，原接口行为兼容 | 继续使用现有 API 包。部署 User 后更新 traffic，运行中的 Auth 即可切换。 |
+| API 包新增方法，Auth 继续调用原方法 | User 可以发布新 API 制品。已有方法仍兼容时，Auth 可以继续依赖旧制品。 |
+| Auth 需要新增的方法或新的 DTO | Auth 更新同一 artifactId 的 Maven 依赖版本，调整防腐层并发版。调用新增能力前，确保它可能选中的 User 部署都支持该能力。 |
+| User 删除或改变了 Auth 仍在使用的方法 | 先让 User 同时支持旧调用，再迁移 Auth，最后下线旧契约。如果两套契约必须直接切换，需要分别部署相匹配的上下游并隔离其流量。 |
 
-## 下次发版改哪里
+每个上游实例对同一个下游只依赖一份 Java API。修改 traffic 会影响所有使用这份服务规则的调用方，切换前要确认仍在运行的消费者可以调用目标版本。`bind` 的缺省版本只在 traffic 没有该服务规则时生效。项目当前的内部路由按目标服务选版，成对隔离不同代的上下游需要单独安排。
 
-1. 提供方更新服务父 POM 的项目版本和各子模块的父版本引用。更新 API 的 `artifactId`、本服务内对该制品的依赖，以及接口上的 `VERSION`。将接口和 DTO 移到新版本包，更新本服务的导入。
-2. 从该版源码构建服务与 API，将新坐标及所需父 POM 发布到制品仓库，保留已发布的旧坐标。同步更新本版部署的 OTel `service.version`。服务启动时沿用现有机制，用实际导出的接口发布本版路由并登记 catalog。
-3. 需要接入新版的调用方显式添加新 API 坐标。灰度期间保留仍在使用的旧坐标、对应引用和可用的旧实例。入口和内部 RPC 的放量比例都由 Nacos traffic 控制。
-4. 更新网关契约测试模块对当前 API 的测试依赖与用例，运行 `mvn clean verify`。共享路由样例有变化时，也在 `group-buy-market-gateway/` 运行 `go test ./...`。[网关契约测试](group-buy-market-gateway-support/src/test/java/com/github/chenzm77/gateway/GatewayApiContractTest.java) · [路由发布细节](deploy/nacos/GATEWAY-API.md)
+## 内部 RPC 的接入范围
+
+十个有出站 RPC 的服务都在自己的 `RpcClientConfiguration` 中按防腐层端口装配下游引用。User 和 Media 只提供入站 RPC。订单调拼团、库存和营销时仍保留 3 秒超时和 1 次重试。商品详情查营销券时使用 1 秒超时和 0 次重试。配置作用于这个调用方引用的每一个兼容发布版本。[订单出站装配](group-buy-market-order/group-buy-market-order-infrastructure/src/main/java/com/github/chenzm77/order/infrastructure/adapter/acl/RpcClientConfiguration.java) · [商品出站装配](group-buy-market-goods/group-buy-market-goods-infrastructure/src/main/java/com/github/chenzm77/goods/infrastructure/adapter/acl/RpcClientConfiguration.java)
+
+Java 内部 RPC 使用 traffic 的 `services` 部分。网关独立处理 `routeOverrides` 中按 HTTP 方法和路径配置的入口规则。仓库里的内部 RPC 以所选服务发布号作为 Dubbo 引用版本，因此供这些调用方使用的接口要按相应发布号导出。网关发起泛化调用时则直接读取该条路由的 `dubboVersion`。

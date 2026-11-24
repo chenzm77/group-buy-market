@@ -274,7 +274,7 @@ User 这个上下文的业务相对简单，但它仍然有明确的模型主权
 
 | 入口 | 阅读目的 |
 | --- | --- |
-| [RPC 契约 IUserService](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-api/src/main/java/com/github/chenzm77/user/api/v1_0_0/IUserService.java) | 查看上下文对外公开的十二个用例，以及七条网关路由 |
+| [RPC 契约 IUserService](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-api/src/main/java/com/github/chenzm77/user/api/IUserService.java) | 查看上下文对外公开的十二个用例，以及七条网关路由 |
 | [UserApplicationService](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-app/src/main/java/com/github/chenzm77/user/app/user/UserApplicationService.java) | 查看 DTO 转换、用例委托与事务边界 |
 | [UserEntity](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-domain/src/main/java/com/github/chenzm77/user/domain/user/model/entity/UserEntity.java) | 查看用户状态、初始化和资料修改规则 |
 | [AddressEntity](/Users/zhemengchen/group-buy-market/group-buy-market-user/group-buy-market-user-domain/src/main/java/com/github/chenzm77/user/domain/user/model/entity/AddressEntity.java) | 查看地址身份、用户归属和收件信息 |

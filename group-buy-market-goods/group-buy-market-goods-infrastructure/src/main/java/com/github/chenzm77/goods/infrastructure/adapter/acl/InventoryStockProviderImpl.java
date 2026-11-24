@@ -2,30 +2,37 @@ package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
 import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
-import com.github.chenzm77.inventory.api.v1_0_0.IInventoryService;
-import com.github.chenzm77.inventory.api.v1_0_0.dto.SaleableInventoryDTO;
+import com.github.chenzm77.inventory.api.IInventoryService;
+import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
 import io.opentelemetry.context.Context;
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcContext;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-@Component
 public class InventoryStockProviderImpl implements InventoryStockProvider {
 
-    @DubboReference(version = IInventoryService.VERSION, check = false)
-    private IInventoryService inventoryService;
+    private final Supplier<IInventoryService> selectedInventoryService;
+
+    public InventoryStockProviderImpl(Supplier<IInventoryService> selectedInventoryService) {
+        this.selectedInventoryService = selectedInventoryService;
+    }
 
     @Override
     public CompletableFuture<List<SaleableInventoryVO>> batchQuerySaleableInventoryAsync(
             List<Long> skuIds, Long activityId) {
         Context requestContext = Context.current();
-        CompletableFuture<List<SaleableInventoryDTO>> response = RpcContext.getServiceContext()
-                .asyncCall(() -> inventoryService.batchQuerySaleableInventory(skuIds, activityId));
+        CompletableFuture<List<SaleableInventoryDTO>> response;
+        try {
+            IInventoryService inventoryService = selectedInventoryService.get();
+            response = RpcContext.getServiceContext().asyncCall(
+                    () -> inventoryService.batchQuerySaleableInventory(skuIds, activityId));
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
+        }
         return response.thenApply(requestContext.wrapFunction(this::toDomain));
     }
 

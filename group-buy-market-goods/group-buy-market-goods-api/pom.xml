@@ -6,11 +6,13 @@
 
     <parent>
         <groupId>com.github.chenzm77</groupId>
-        <artifactId>group-buy-market-goods</artifactId>
+        <artifactId>group-buy-market</artifactId>
         <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
-    <artifactId>group-buy-market-goods-api-v1.0.0</artifactId>
+    <artifactId>group-buy-market-goods-api</artifactId>
+    <version>1.0.0</version>
     <!-- 对外 RPC 契约只依赖公共契约与必要的声明工具，不依赖服务实现模块。 -->
 
     <dependencies>

@@ -1,7 +1,7 @@
 package com.github.chenzm77.marketing.app.service;
 
-import com.github.chenzm77.marketing.api.v1_0_0.dto.DrawRequestDTO;
-import com.github.chenzm77.marketing.api.v1_0_0.dto.DrawResponseDTO;
+import com.github.chenzm77.marketing.api.dto.DrawRequestDTO;
+import com.github.chenzm77.marketing.api.dto.DrawResponseDTO;
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
 import com.github.chenzm77.marketing.domain.service.MarketingDomainService;
 import com.github.chenzm77.marketing.types.common.Constants;

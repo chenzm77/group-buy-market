@@ -5,27 +5,29 @@ import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.user.api.v1_0_0.IUserService;
-import com.github.chenzm77.user.api.v1_0_0.dto.UserResponseDTO;
+import com.github.chenzm77.user.api.IUserService;
+import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.dubbo.config.annotation.DubboReference;
-import org.springframework.stereotype.Component;
+
+import java.util.function.Supplier;
 
 @Slf4j
-@Component
 public class UserServiceProfileProvider implements UserProfileProvider {
 
-    @DubboReference(version = IUserService.VERSION, check = false)
-    private IUserService userService;
+    private final Supplier<IUserService> selectedUserService;
+
+    public UserServiceProfileProvider(Supplier<IUserService> selectedUserService) {
+        this.selectedUserService = selectedUserService;
+    }
 
     @Override
     public UserPrincipal findByPhone(PhoneNumber phoneNumber) {
-        return toPrincipal(userService.queryUserByPhone(phoneNumber.getValue()));
+        return toPrincipal(selectedUserService.get().queryUserByPhone(phoneNumber.getValue()));
     }
 
     @Override
     public UserPrincipal findById(Long userId) {
-        UserResponseDTO dto = userService.queryUserById(userId);
+        UserResponseDTO dto = selectedUserService.get().queryUserById(userId);
         if (dto == null) {
             throw new AppException(
                     ResponseCode.USER_NOT_FOUND.getCode(),
@@ -37,11 +39,12 @@ public class UserServiceProfileProvider implements UserProfileProvider {
 
     @Override
     public UserPrincipal createByPhone(PhoneNumber phoneNumber) {
+        IUserService userService = selectedUserService.get();
         try {
             return toPrincipal(userService.createUserByPhone(phoneNumber.getValue()));
         } catch (Exception e) {
             log.warn("event=auth.user_creation.retry_lookup exceptionType={}", e.getClass().getSimpleName());
-            UserPrincipal retry = findByPhone(phoneNumber);
+            UserPrincipal retry = toPrincipal(userService.queryUserByPhone(phoneNumber.getValue()));
             if (retry != null) return retry;
             throw new AppException(
                     ResponseCode.SYSTEM_ERROR.getCode(),

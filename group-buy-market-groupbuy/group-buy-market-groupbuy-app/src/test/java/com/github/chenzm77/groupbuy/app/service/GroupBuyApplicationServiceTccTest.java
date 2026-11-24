@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.app.service;
 
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TryReserveGroupSeatRequestDTO;
-import com.github.chenzm77.groupbuy.api.v1_0_0.dto.TryReserveGroupSeatResponseDTO;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatResponseDTO;
 import com.github.chenzm77.groupbuy.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.groupbuy.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.groupbuy.app.port.IntegrationMessagePublisher;

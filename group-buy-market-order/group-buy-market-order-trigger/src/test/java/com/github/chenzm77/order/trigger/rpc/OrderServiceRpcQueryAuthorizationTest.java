@@ -2,8 +2,8 @@ package com.github.chenzm77.order.trigger.rpc;
 
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.order.api.v1_0_0.dto.OrderDTO;
-import com.github.chenzm77.order.api.v1_0_0.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import org.junit.jupiter.api.Test;

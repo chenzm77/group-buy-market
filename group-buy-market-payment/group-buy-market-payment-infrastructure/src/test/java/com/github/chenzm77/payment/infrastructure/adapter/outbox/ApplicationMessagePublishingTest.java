@@ -1,7 +1,7 @@
 package com.github.chenzm77.payment.infrastructure.adapter.outbox;
 
-import com.github.chenzm77.payment.api.v1_0_0.dto.AlipayNotifyCommandDTO;
-import com.github.chenzm77.payment.api.v1_0_0.dto.RefundPaymentCommandDTO;
+import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
+import com.github.chenzm77.payment.api.dto.RefundPaymentCommandDTO;
 import com.github.chenzm77.payment.app.integration.inbound.command.RefundPaymentCommandMessage;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
 import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;
