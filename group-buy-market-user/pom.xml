@@ -32,6 +32,12 @@
                 <version>1.0.0</version>
             </dependency>
 
+            <dependency>
+                <groupId>com.github.chenzm77</groupId>
+                <artifactId>group-buy-market-auth-api</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+
             <!-- 服务实现模块随服务发版 -->
             <dependency>
                 <groupId>com.github.chenzm77</groupId>

@@ -20,9 +20,5 @@ public class UserPrincipal implements Serializable {
     private String nickname;
     private String avatar;
     private String role;
-    private Integer status;
-
-    public boolean isBanned() {
-        return status != null && status == 0;
-    }
+    private boolean banned;
 }

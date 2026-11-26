@@ -51,6 +51,6 @@ Auth 在 `RpcClientConfiguration` 中只装配一次 `IUserService.class`、目�
 
 ## 内部 RPC 的接入范围
 
-十个有出站 RPC 的服务都在自己的 `RpcClientConfiguration` 中按防腐层端口装配下游引用。User 和 Media 只提供入站 RPC。订单调拼团、库存和营销时仍保留 3 秒超时和 1 次重试。商品详情查营销券时使用 1 秒超时和 0 次重试。配置作用于这个调用方引用的每一个兼容发布版本。[订单出站装配](group-buy-market-order/group-buy-market-order-infrastructure/src/main/java/com/github/chenzm77/order/infrastructure/adapter/acl/RpcClientConfiguration.java) · [商品出站装配](group-buy-market-goods/group-buy-market-goods-infrastructure/src/main/java/com/github/chenzm77/goods/infrastructure/adapter/acl/RpcClientConfiguration.java)
+有出站 RPC 的服务通过各自的 `RpcClientConfiguration` 装配下游引用。User 在提交账户封禁后调用 Auth，接收该调用的 Auth 版本需提供 `recordAccountBan`。订单调拼团、库存和营销时仍保留 3 秒超时和 1 次重试。商品详情查营销券时使用 1 秒超时和 0 次重试。配置作用于这个调用方引用的每一个兼容发布版本。[订单出站装配](group-buy-market-order/group-buy-market-order-infrastructure/src/main/java/com/github/chenzm77/order/infrastructure/adapter/acl/RpcClientConfiguration.java) · [商品出站装配](group-buy-market-goods/group-buy-market-goods-infrastructure/src/main/java/com/github/chenzm77/goods/infrastructure/adapter/acl/RpcClientConfiguration.java)
 
 Java 内部 RPC 使用 traffic 的 `services` 部分。网关独立处理 `routeOverrides` 中按 HTTP 方法和路径配置的入口规则。仓库里的内部 RPC 以所选服务发布号作为 Dubbo 引用版本，因此供这些调用方使用的接口要按相应发布号导出。网关发起泛化调用时则直接读取该条路由的 `dubboVersion`。

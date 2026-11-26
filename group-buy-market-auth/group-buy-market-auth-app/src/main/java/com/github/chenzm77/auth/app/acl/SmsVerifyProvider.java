@@ -1,4 +1,4 @@
-package com.github.chenzm77.auth.domain.acl;
+package com.github.chenzm77.auth.app.acl;
 
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 

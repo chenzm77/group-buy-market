@@ -19,5 +19,7 @@ public interface UserMapper {
 
     int updateProfile(User user);
 
+    int banUser(@Param("userId") Long userId, @Param("bannedStatus") int bannedStatus);
+
     List<User> selectByIds(@Param("ids") List<Long> ids);
 }

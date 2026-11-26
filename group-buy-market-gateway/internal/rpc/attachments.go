@@ -32,9 +32,6 @@ func requestAttachments(ctx context.Context, session *auth.Session, cookieSessio
 		sessionID = session.SessionID
 		attachments["x-gbm-user-id"] = strconv.FormatInt(session.UserID, 10)
 		attachments["x-gbm-role"] = session.Role
-		if session.Phone != "" {
-			attachments["x-gbm-phone"] = session.Phone
-		}
 	}
 	if sessionID != "" {
 		attachments["x-gbm-session-id"] = sessionID

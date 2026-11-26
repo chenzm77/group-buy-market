@@ -6,6 +6,7 @@ import com.github.chenzm77.user.infrastructure.dao.mapper.UserMapper;
 import com.github.chenzm77.user.infrastructure.dao.po.User;
 import com.github.chenzm77.user.infrastructure.util.segment.SegmentBizTag;
 import com.github.chenzm77.user.infrastructure.util.segment.SegmentIdGenerator;
+import com.github.chenzm77.user.types.common.Constants;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Repository;
 
@@ -63,6 +64,11 @@ public class UserRepository implements IUserRepository {
         User user = new User();
         BeanUtils.copyProperties(userEntity, user);
         return userDao.updateProfile(user) > 0;
+    }
+
+    @Override
+    public void banUser(Long userId) {
+        userDao.banUser(userId, Constants.UserStatus.BANNED);
     }
 
     @Override

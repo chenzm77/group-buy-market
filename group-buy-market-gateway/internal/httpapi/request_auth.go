@@ -14,6 +14,7 @@ type requestAuth struct {
 	request       *http.Request
 	authenticator *auth.Authenticator
 	loaded        bool
+	accountBanned bool
 	session       *auth.Session
 	failure       *requestFailure
 }
@@ -29,6 +30,11 @@ func (authentication *requestAuth) identify() (*auth.Session, *requestFailure) {
 		return nil, failure
 	}
 	session, err := authentication.authenticator.Authenticate(authentication.request.Context(), route.OptionalLogin, sessionID)
+	if errors.Is(err, auth.ErrAccountBanned) {
+		// 封禁账号按匿名身份选版，由最终路由的访问策略决定是否拒绝。
+		authentication.accountBanned = true
+		return nil, nil
+	}
 	authentication.session, authentication.failure = session, identityFailure(err)
 	return authentication.session, authentication.failure
 }
@@ -45,6 +51,9 @@ func (authentication *requestAuth) authorize(access route.Access) (*auth.Session
 	session, failure := authentication.identify()
 	if failure != nil {
 		return nil, failure
+	}
+	if authentication.accountBanned && access != route.OptionalLogin {
+		return nil, fail(http.StatusForbidden, "USER_BANNED", "用户已禁用")
 	}
 
 	session, err := auth.Authorize(access, session)

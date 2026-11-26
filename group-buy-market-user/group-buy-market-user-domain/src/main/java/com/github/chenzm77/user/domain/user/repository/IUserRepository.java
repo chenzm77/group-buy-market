@@ -17,5 +17,7 @@ public interface IUserRepository {
 
     boolean updateProfile(UserEntity userEntity);
 
+    void banUser(Long userId);
+
     java.util.List<UserEntity> batchQueryUsers(java.util.List<Long> userIds);
 }

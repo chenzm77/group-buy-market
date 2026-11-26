@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 )
 
-// 使用真实客户端的命令 Hook 替代网络，只测试 GET 坐标、期限和 JSON 解码。
+// 使用客户端的命令 Hook 检查 Redis 键、期限和 JSON 解码。
 type readHook struct {
 	t       *testing.T
 	content string
@@ -23,16 +24,51 @@ func (h readHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.Proc
 }
 func (h readHook) ProcessHook(_ redis.ProcessHook) redis.ProcessHook {
 	return func(ctx context.Context, cmd redis.Cmder) error {
-		if cmd.Name() != "get" || cmd.Args()[1] != "session:test-session" {
-			h.t.Fatalf("unexpected Redis command: %v", cmd.Args())
-		}
 		deadline, ok := ctx.Deadline()
 		if !ok || time.Until(deadline) > sessionTimeout {
-			h.t.Fatal("Session GET has no bounded deadline")
+			h.t.Fatal("Session check has no bounded deadline")
 		}
-		cmd.(*redis.StringCmd).SetVal(h.content)
-		cmd.SetErr(h.err)
-		return h.err
+		switch cmd.Name() {
+		case "get":
+			if cmd.Args()[1] == "session:test-session" {
+				cmd.(*redis.StringCmd).SetVal(h.content)
+				cmd.SetErr(h.err)
+				return h.err
+			}
+		case "exists":
+			if cmd.Args()[1] == "auth:banned-user:9007199254740993" {
+				cmd.(*redis.IntCmd).SetVal(0)
+				return nil
+			}
+		}
+		h.t.Fatalf("unexpected Redis command: %v", cmd.Args())
+		return nil
+	}
+}
+
+func TestBanTakesEffectForAllExistingSessions(t *testing.T) {
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	defer client.Close()
+	store := NewRedisSessionStore(client)
+	if err := server.Set("session:first", `{"sessionId":"first","userId":7,"role":"USER"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.Set("session:second", `{"sessionId":"second","userId":7,"role":"ADMIN"}`); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	if session, err := store.Find(ctx, "first"); err != nil || session == nil {
+		t.Fatalf("session was not valid before ban: %v, %v", session, err)
+	}
+	if err := server.Set("auth:banned-user:7", "1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, sessionID := range []string{"first", "second"} {
+		if session, err := store.Find(ctx, sessionID); session != nil || !errors.Is(err, ErrAccountBanned) {
+			t.Fatalf("session %s was not blocked: %v, %v", sessionID, session, err)
+		}
 	}
 }
 

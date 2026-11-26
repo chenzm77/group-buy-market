@@ -56,4 +56,9 @@
         </set>
         WHERE id = #{id}
     </update>
+    <update id="banUser">
+        UPDATE t_user
+        SET status = #{bannedStatus}, update_time = NOW()
+        WHERE id = #{userId} AND status &lt;&gt; #{bannedStatus}
+    </update>
 </mapper>

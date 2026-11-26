@@ -102,7 +102,9 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 | LOGIN | 必须有有效 Session，否则 401；USER、ADMIN 均可 |
 | ADMIN | 必须登录，且 role=ADMIN；未登录 401，角色不符 403 |
 
-认证只读取 Cookie `sessionId`，对应 Redis key `session:<sessionId>`。查询结果中取 `sessionId/userId/phone/role`，由鉴权返回的 `*auth.Session` 直接交给执行计划，进入 RPC 时写成 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-phone`、`x-gbm-role` 的 Dubbo attachment；不相信 HTTP 自报的身份 Header。每请求创建独立 Map，不把用户身份放进共享 GenericService。没有本地 Session 缓存，不修改或续期 Redis TTL。连接池上限 32，查询期限 1 秒，不额外重试。
+认证从 Cookie `sessionId` 读取 Redis 的 `session:<sessionId>`，取得 `sessionId/userId/role`，再按 `userId` 检查 `auth:banned-user:<userId>`。User 的管理员封禁用例先提交数据库，再调用 Auth 写入标记。同一账号的既有 Session 在下次鉴权时被拦截。LOGIN/ADMIN 返回 403，OPTIONAL_LOGIN 和灰度选版将封禁账号视作匿名。两次读取共用 1 秒期限，结果在单次请求内复用。
+
+Dubbo 后端接收网关确认的 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-role` attachments，HTTP 后端接收网关注入的用户 ID 和角色。每个请求使用独立身份上下文。
 
 `requestAuth` 为每个请求复用一次 Session 查询的结果，选入灰度也必须满足该版本的 LOGIN/ADMIN 权限。有生效灰度时，缺失或过期 Session 使用默认版本；100% 只覆盖有效登录用户，全量发布需要修改 defaultVersion。灰度响应禁止缓存并标记 Vary: Cookie。
 
@@ -196,7 +198,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 - login/refresh：校验 Auth 返回的 `user + credential`，JSON 只输出 `{user: ...}`（AuthUserDTO 的五个公开字段）；将 `sessionId`、`refreshTokenId` 分别写为 `sessionId`、`refreshToken` Cookie，Max-Age 使用 Auth 返回的两个 TTL。先完成全部校验和 JSON 编码再写 Header，结果缺字段/凭证非法时返回安全 502，不设置半套 Cookie。
 - logout：Auth 的 void RPC 成功后清除两个 Cookie，返回 `200 + null`；RPC 失败不清除 Cookie，保留重试撤销的机会。登录/刷新失败也不改写已有 Cookie。
-- Cookie 均为 host-only、`Path=/`、`HttpOnly`、`SameSite=Lax`，签发与删除使用相同属性。根路径使路由别名、refresh 和 logout 均可取得凭证；前处理仍仅在 Auth refresh/logout 向 RPC 透传 refreshToken。Auth 三类响应均设置 `Cache-Control: no-store`。
+- Cookie 均为 host-only、`HttpOnly`、`SameSite=Lax`。`sessionId` 使用 `Path=/`，`refreshToken` 使用 `Path=/api/auth`，因此依赖刷新凭证的路由需要位于该路径下。签发和退出时会清除旧根路径的 `refreshToken`。Auth 三类响应均设置 `Cache-Control: no-store`。
 - `server.cookie-secure` 默认 false 供本地 HTTP 使用；公网 HTTPS **必须设置 `GATEWAY_COOKIE_SECURE=true`**，即使 HTTPS 在 Nginx 终止。网关不信任请求自报的 `X-Forwarded-Proto` 来决定 Secure。配置只在启动时装配，修改后重启。
 - 支付通知：仅当 Payment 的 RPC 正常返回字符串 `success` 时，输出 `200 + text/plain + success`，不带引号或换行。参数错误、RPC 异常、超时、未知返回值均输出相应非 2xx 状态和纯文本 `failure`，不把内部错误交给支付宝，不伪造成功确认。
 

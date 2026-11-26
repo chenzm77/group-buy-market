@@ -4,7 +4,7 @@ public class Constants {
 
     public static class RedisKey {
         public static final String SESSION_PREFIX = "session:";
-        public static final String REFRESH_TOKEN_PREFIX = "refresh_token:";
+        public static final String BANNED_USER_PREFIX = "auth:banned-user:";
     }
 
     public static class Cookie {

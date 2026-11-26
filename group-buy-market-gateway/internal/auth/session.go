@@ -13,11 +13,10 @@ import (
 type Session struct {
 	SessionID string `json:"sessionId"`
 	UserID    int64  `json:"userId"`
-	Phone     string `json:"phone"`
 	Role      string `json:"role"`
 }
 
-// SessionStore 的 nil, nil 表示 Session 不存在/已过期；error 表示查询或数据故障。
+// SessionStore 区分过期、账号封禁和存储故障。
 type SessionStore interface {
 	Find(context.Context, string) (*Session, error)
 }
@@ -25,6 +24,7 @@ type SessionStore interface {
 var (
 	ErrUnauthenticated = errors.New("未登录或登录已过期")
 	ErrForbidden       = errors.New("需要管理员身份")
+	ErrAccountBanned   = errors.New("用户已禁用")
 	ErrUnavailable     = errors.New("身份服务暂不可用")
 	ErrInvalidAccess   = errors.New("未知访问要求")
 )
@@ -54,6 +54,9 @@ func (authenticator *Authenticator) Authenticate(ctx context.Context, access rou
 		}
 		var err error
 		session, err = authenticator.sessions.Find(ctx, sessionID)
+		if errors.Is(err, ErrAccountBanned) {
+			return nil, ErrAccountBanned
+		}
 		if err != nil {
 			return nil, ErrUnavailable // Redis/编码错误不能伪装成“已过期”。
 		}

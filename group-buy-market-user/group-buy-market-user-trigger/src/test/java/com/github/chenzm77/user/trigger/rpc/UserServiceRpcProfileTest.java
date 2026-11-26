@@ -2,19 +2,24 @@ package com.github.chenzm77.user.trigger.rpc;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.user.api.dto.BanUserRequestDTO;
 import com.github.chenzm77.user.api.dto.UserProfileResponseDTO;
 import com.github.chenzm77.user.api.dto.UserResponseDTO;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IUserService;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
+import com.github.chenzm77.user.types.enums.ResponseCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** 只检查 RPC 出口的数据边界，不启动 Spring、Dubbo 或外部组件。 */
@@ -57,6 +62,21 @@ class UserServiceRpcProfileTest {
         assertThat(json.has("id")).isFalse();
         assertThat(json.has("userId")).isFalse();
         verify(users).getProfile(USER_ID);
+    }
+
+    @Test
+    void onlyAnAdminCanBanAUser() {
+        var request = BanUserRequestDTO.builder().publicUserId(PUBLIC_USER_ID).build();
+        when(userContext.getUserIdRequired()).thenReturn(42L);
+        var denied = assertThrows(AppException.class, () -> rpc.banUser(request));
+        assertThat(denied.getCode()).isEqualTo(ResponseCode.ADMIN_REQUIRED.getCode());
+        verifyNoInteractions(users);
+
+        var userApplicationService = mock(UserApplicationService.class);
+        ReflectionTestUtils.setField(rpc, "userApplicationService", userApplicationService);
+        when(userContext.isAdmin()).thenReturn(true);
+        rpc.banUser(request);
+        verify(userApplicationService).banUser(42L, request);
     }
 
     @Test

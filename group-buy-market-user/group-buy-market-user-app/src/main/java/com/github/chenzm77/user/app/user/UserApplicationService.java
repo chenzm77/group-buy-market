@@ -2,17 +2,20 @@ package com.github.chenzm77.user.app.user;
 
 import com.github.chenzm77.user.api.dto.*;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
+import com.github.chenzm77.user.domain.user.acl.AccountBanSynchronizer;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IAddressService;
 import com.github.chenzm77.user.domain.user.service.IUserService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 用户用例入口：接收 RPC DTO，调用领域服务，并组装公开或内部响应。 */
+@Slf4j
 @Service
 public class UserApplicationService {
 
@@ -24,6 +27,9 @@ public class UserApplicationService {
 
     @Resource
     private UserProfileProperties userProfileProperties;
+
+    @Resource
+    private AccountBanSynchronizer accountBanSynchronizer;
 
     public UserProfileResponseDTO getProfile(Long userId) {
         return toUserProfileDTO(userService.getProfile(userId));
@@ -49,6 +55,13 @@ public class UserApplicationService {
     @Transactional(rollbackFor = Exception.class)
     public void updateProfile(Long userId, UpdateProfileRequestDTO request) {
         userService.updateProfile(userId, request.getNickname(), request.getAvatar());
+    }
+
+    public void banUser(Long adminId, BanUserRequestDTO request) {
+        Long userId = userService.banUser(request == null ? null : request.getPublicUserId());
+        // 数据库状态已提交。重复封禁时也需要补发网关标记。
+        accountBanSynchronizer.synchronize(userId);
+        log.info("event=user.account_banned adminId={} userId={}", adminId, userId);
     }
 
     public List<AddressResponseDTO> listAddresses(Long userId) {

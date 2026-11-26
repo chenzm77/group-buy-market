@@ -9,7 +9,7 @@ import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponse;
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponseBody;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teautil.models.RuntimeOptions;
-import com.github.chenzm77.auth.domain.acl.SmsVerifyProvider;
+import com.github.chenzm77.auth.app.acl.SmsVerifyProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;

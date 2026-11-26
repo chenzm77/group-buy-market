@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
 
-const sessionPrefix = "session:" // 与 Auth Constants.RedisKey.SESSION_PREFIX 一致。
+// 键前缀与 Auth 服务的 Constants.RedisKey 一致。
+const sessionPrefix = "session:"
+const bannedUserPrefix = "auth:banned-user:"
 const sessionTimeout = time.Second
 
 // RedisSessionStore 是 Session 存取的包装，不创建 Redis 客户端或连接池。
@@ -30,7 +33,7 @@ func (s *RedisSessionStore) Find(ctx context.Context, sessionID string) (*Sessio
 	defer cancel()
 	content, err := s.client.Get(ctx, sessionPrefix+sessionID).Bytes()
 	if errors.Is(err, redis.Nil) {
-		return nil, nil // Redis 的 TTL 已负责到期，不用自己计算 loginTime。
+		return nil, nil // Redis 的 TTL 负责 Session 到期。
 	}
 	if err != nil {
 		return nil, err
@@ -43,6 +46,13 @@ func (s *RedisSessionStore) Find(ctx context.Context, sessionID string) (*Sessio
 	if session.SessionID != sessionID || session.UserID <= 0 ||
 		(session.Role != "USER" && session.Role != "ADMIN") {
 		return nil, errors.New("Session 身份字段不完整或不匹配")
+	}
+	banned, err := s.client.Exists(ctx, bannedUserPrefix+strconv.FormatInt(session.UserID, 10)).Result()
+	if err != nil {
+		return nil, err
+	}
+	if banned > 0 {
+		return nil, ErrAccountBanned
 	}
 	return &session, nil
 }

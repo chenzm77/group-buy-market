@@ -3,7 +3,7 @@ package com.github.chenzm77.auth.infrastructure.adapter.acl;
 import com.alibaba.cloud.nacos.NacosConfigManager;
 import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.config.listener.Listener;
-import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
+import com.github.chenzm77.auth.app.acl.UserProfileProvider;
 import com.github.chenzm77.rpc.traffic.RpcTrafficAutoConfiguration;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
 import com.github.chenzm77.user.api.IUserService;

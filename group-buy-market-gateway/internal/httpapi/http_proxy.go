@@ -130,7 +130,6 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 			if routeRequest.session != nil {
 				proxyRequest.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(routeRequest.session.UserID, 10))
 				proxyRequest.Out.Header.Set("X-Gbm-Role", routeRequest.session.Role)
-				proxyRequest.Out.Header.Set("X-Gbm-Phone", routeRequest.session.Phone)
 			}
 		},
 		ModifyResponse: func(upstreamResponse *http.Response) error {

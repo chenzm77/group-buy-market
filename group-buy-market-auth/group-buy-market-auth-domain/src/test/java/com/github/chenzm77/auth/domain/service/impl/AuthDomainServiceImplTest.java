@@ -1,106 +1,79 @@
 package com.github.chenzm77.auth.domain.service.impl;
 
-import com.github.chenzm77.auth.domain.model.aggregate.RefreshToken;
-import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
+import com.github.chenzm77.auth.domain.model.aggregate.LoginSession;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
-import com.github.chenzm77.auth.domain.repository.AuthSessionRepository;
-import com.github.chenzm77.auth.domain.acl.SmsVerifyProvider;
-import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
-import com.github.chenzm77.auth.domain.model.aggregate.AuthSession;
-import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
-import com.github.chenzm77.auth.domain.repository.RefreshTokenRepository;
+import com.github.chenzm77.auth.domain.repository.LoginSessionRepository;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class AuthDomainServiceImplTest {
+    private final LoginSessionRepository repository = mock(LoginSessionRepository.class);
+    private final AuthDomainServiceImpl service = new AuthDomainServiceImpl(repository);
+    private final UserPrincipal account = UserPrincipal.builder().userId(1L).role("USER").build();
 
-    @Mock private SmsVerifyProvider smsVerifyProvider;
-    @Mock private UserProfileProvider userProfileProvider;
-    @Mock private AuthSessionRepository authSessionRepository;
-    @Mock private RefreshTokenRepository refreshTokenRepository;
+    @Test
+    void loginStoresOneAggregateWithBothCredentials() {
+        LoginSession login = service.login(account);
 
-    private AuthDomainServiceImpl service;
-
-    @BeforeEach
-    void setUp() {
-        service = new AuthDomainServiceImpl();
-        ReflectionTestUtils.setField(service, "smsVerifyProvider", smsVerifyProvider);
-        ReflectionTestUtils.setField(service, "userProfileProvider", userProfileProvider);
-        ReflectionTestUtils.setField(service, "authSessionRepository", authSessionRepository);
-        ReflectionTestUtils.setField(service, "refreshTokenRepository", refreshTokenRepository);
+        assertEquals(1L, login.userId());
+        assertEquals("USER", login.role());
+        assertNotNull(login.id());
+        assertNotNull(login.sessionId());
+        assertNotNull(login.refreshTokenId());
+        verify(repository).create(login);
     }
 
     @Test
-    void failedVerificationDoesNotLookUpUserOrIssueCredentials() {
-        when(smsVerifyProvider.checkVerifyCode(any(PhoneNumber.class), eq("123456"))).thenReturn(false);
+    void refreshKeepsTheLoginAndRotatesBothCredentials() {
+        LoginSession previous = LoginSession.start(account);
+        when(repository.findByRefreshToken(previous.refreshTokenId())).thenReturn(previous);
+        when(repository.rotate(eq(previous), any())).thenReturn(true);
+        account.setRole("ADMIN");
 
-        AppException error = assertThrows(AppException.class, () -> service.login("13800000000", "123456"));
+        LoginSession renewed = service.refresh(service.requireRefreshableLogin(previous.refreshTokenId()), account);
 
-        assertEquals(ResponseCode.VERIFY_CODE_ERROR.getCode(), error.getCode());
-        verifyNoInteractions(userProfileProvider, authSessionRepository, refreshTokenRepository);
+        assertEquals(previous.id(), renewed.id());
+        assertNotEquals(previous.sessionId(), renewed.sessionId());
+        assertNotEquals(previous.refreshTokenId(), renewed.refreshTokenId());
+        assertEquals("ADMIN", renewed.role());
+        verify(repository).rotate(previous, renewed);
     }
 
     @Test
-    void loginIssuesAndStoresIndependentCredentials() {
-        UserPrincipal principal = principal();
-        when(smsVerifyProvider.checkVerifyCode(any(PhoneNumber.class), eq("123456"))).thenReturn(true);
-        when(userProfileProvider.findByPhone(any(PhoneNumber.class))).thenReturn(principal);
+    void bannedAccountCannotRenewTheLogin() {
+        LoginSession previous = LoginSession.start(account);
+        account.setBanned(true);
 
-        IssuedCredentials issued = service.login("13072092157", "123456");
+        AppException error = assertThrows(AppException.class, () -> service.refresh(previous, account));
 
-        assertNotNull(issued.getAuthSession().getSessionId());
-        assertNotNull(issued.getRefreshToken().getRefreshTokenId());
-        assertEquals(principal.getUserId(), issued.getAuthSession().getUserId());
-        assertEquals(principal.getUserId(), issued.getRefreshToken().getUserId());
-        verify(authSessionRepository).saveSession(issued.getAuthSession(), 1800L);
-        verify(refreshTokenRepository).save(issued.getRefreshToken(), 604800L);
+        assertEquals(ResponseCode.USER_BANNED.getCode(), error.getCode());
+        verifyNoInteractions(repository);
     }
 
     @Test
-    void refreshRotatesRefreshTokenAndIssuesNewSession() {
-        RefreshToken oldToken = RefreshToken.builder()
-                .refreshTokenId("old-token")
-                .userId(1L)
-                .issuedAt(1L)
-                .build();
-        when(refreshTokenRepository.findById("old-token")).thenReturn(oldToken);
-        when(userProfileProvider.findById(1L)).thenReturn(principal());
+    void refreshCannotReturnCredentialsWhenPreviousTokenWasConsumed() {
+        LoginSession previous = LoginSession.start(account);
 
-        IssuedCredentials issued = service.refresh("old-token");
+        AppException error = assertThrows(AppException.class, () -> service.refresh(previous, account));
 
-        verify(refreshTokenRepository).deleteById("old-token");
-        verify(authSessionRepository).saveSession(any(AuthSession.class), eq(1800L));
-        ArgumentCaptor<RefreshToken> tokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
-        verify(refreshTokenRepository).save(tokenCaptor.capture(), eq(604800L));
-        assertNotEquals("old-token", tokenCaptor.getValue().getRefreshTokenId());
-        assertEquals(tokenCaptor.getValue(), issued.getRefreshToken());
+        assertEquals(ResponseCode.REFRESH_TOKEN_INVALID.getCode(), error.getCode());
+        verify(repository).rotate(eq(previous), any());
     }
 
-    private UserPrincipal principal() {
-        return UserPrincipal.builder()
-                .userId(1L)
-                .phone("13072092157")
-                .nickname("tester")
-                .role("USER")
-                .status(1)
-                .build();
+    @Test
+    void logoutAllowsEitherCredentialToLocateTheLogin() {
+        service.logout("session-id", null);
+        service.logout(null, "refresh-id");
+        service.logout(null, null);
+
+        verify(repository).revoke("session-id", "");
+        verify(repository).revoke("", "refresh-id");
+        verifyNoMoreInteractions(repository);
     }
 }

@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+const refreshTokenCookiePath = "/api/auth"
+
 // 两个响应适配器共用部署环境的 Cookie 属性。
 type authCookieResponseAdapters struct {
 	secure bool
@@ -23,9 +25,11 @@ func (adapters authCookieResponseAdapters) clearAuthCookies(value any) (response
 	if err != nil {
 		return response{}, err
 	}
-	for _, name := range []string{"sessionId", "refreshToken"} {
-		cookie := credentialResponseCookie(name, "", -1, adapters.secure)
-		cookie.Expires = time.Unix(1, 0).UTC()
+	for _, cookie := range []*http.Cookie{
+		expiredCredentialCookie("sessionId", "/", adapters.secure),
+		expiredCredentialCookie("refreshToken", refreshTokenCookiePath, adapters.secure),
+		expiredCredentialCookie("refreshToken", "/", adapters.secure),
+	} {
 		result.headers.Add("Set-Cookie", cookie.String())
 	}
 	return result, nil
@@ -62,11 +66,11 @@ func (adapters authCookieResponseAdapters) issueAuthCookies(value any) (response
 	if id, _ := publicUser["publicUserId"].(string); id == "" {
 		return response{}, errors.New("登录响应缺少用户标识")
 	}
-	sessionCookie, err := issuedCredentialCookie("sessionId", credential["sessionId"], credential["sessionTtlSeconds"], adapters.secure)
+	sessionCookie, err := issuedCredentialCookie("sessionId", "/", credential["sessionId"], credential["sessionTtlSeconds"], adapters.secure)
 	if err != nil {
 		return response{}, err
 	}
-	refreshCookie, err := issuedCredentialCookie("refreshToken", credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], adapters.secure)
+	refreshCookie, err := issuedCredentialCookie("refreshToken", refreshTokenCookiePath, credential["refreshTokenId"], credential["refreshTokenTtlSeconds"], adapters.secure)
 	if err != nil {
 		return response{}, err
 	}
@@ -75,17 +79,19 @@ func (adapters authCookieResponseAdapters) issueAuthCookies(value any) (response
 	if err != nil {
 		return response{}, err
 	}
+	// 清除旧根路径凭证，避免浏览器同时发送两个同名 Cookie。
+	oldRefreshCookie := expiredCredentialCookie("refreshToken", "/", adapters.secure)
 	return response{
 		status: http.StatusOK,
 		headers: http.Header{
 			"Content-Type": {"application/json; charset=utf-8"},
-			"Set-Cookie":   {sessionCookie.String(), refreshCookie.String()},
+			"Set-Cookie":   {sessionCookie.String(), refreshCookie.String(), oldRefreshCookie.String()},
 		},
 		body: body,
 	}, nil
 }
 
-func issuedCredentialCookie(name string, rawToken, rawTTL any, secure bool) (*http.Cookie, error) {
+func issuedCredentialCookie(name, path string, rawToken, rawTTL any, secure bool) (*http.Cookie, error) {
 	token, ok := rawToken.(string)
 	if !ok || token == "" || len(token) > 256 {
 		return nil, errors.New("登录凭证格式不正确")
@@ -95,15 +101,20 @@ func issuedCredentialCookie(name string, rawToken, rawTTL any, secure bool) (*ht
 	if !ok || seconds <= 0 || int64(int(seconds)) != seconds {
 		return nil, errors.New("登录凭证有效期不正确")
 	}
-	cookie := credentialResponseCookie(name, token, int(seconds), secure)
+	cookie := credentialResponseCookie(name, token, path, int(seconds), secure)
 	if err := cookie.Valid(); err != nil {
 		return nil, errors.New("登录凭证不能安全写入 Cookie")
 	}
 	return cookie, nil
 }
 
-func credentialResponseCookie(name, token string, maxAge int, secure bool) *http.Cookie {
-	// 签发与清除均使用 host-only 和根路径，确保浏览器操作同一份 Cookie。
-	return &http.Cookie{Name: name, Value: token, Path: "/", MaxAge: maxAge,
+func expiredCredentialCookie(name, path string, secure bool) *http.Cookie {
+	cookie := credentialResponseCookie(name, "", path, -1, secure)
+	cookie.Expires = time.Unix(1, 0).UTC()
+	return cookie
+}
+
+func credentialResponseCookie(name, token, path string, maxAge int, secure bool) *http.Cookie {
+	return &http.Cookie{Name: name, Value: token, Path: path, MaxAge: maxAge,
 		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}
 }

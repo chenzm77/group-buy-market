@@ -1,9 +1,11 @@
 package com.github.chenzm77.user.trigger.rpc;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.user.api.IUserService;
 import com.github.chenzm77.user.api.dto.*;
 import com.github.chenzm77.user.app.user.UserApplicationService;
 import com.github.chenzm77.user.trigger.context.RpcUserContext;
+import com.github.chenzm77.user.types.enums.ResponseCode;
 import jakarta.annotation.Resource;
 import java.util.List;
 import org.apache.dubbo.config.annotation.DubboService;
@@ -60,6 +62,12 @@ public class UserServiceRpc implements IUserService {
     public void setDefaultAddress(AddressIdRequestDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
         userApplicationService.setDefaultAddress(userId, request);
+    }
+
+    @Override
+    public void banUser(BanUserRequestDTO request) {
+        Long adminId = rpcUserContext.getUserIdRequired();
+        userApplicationService.banUser(adminId, request);
     }
 
     // ===== 内部查询接口：显式传 userId =====

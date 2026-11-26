@@ -3,10 +3,12 @@ package com.github.chenzm77.user.trigger.user;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.user.api.dto.AddAddressRequestDTO;
 import com.github.chenzm77.user.api.dto.AddressIdRequestDTO;
+import com.github.chenzm77.user.api.dto.BanUserRequestDTO;
 import com.github.chenzm77.user.api.dto.UpdateAddressRequestDTO;
 import com.github.chenzm77.user.api.dto.UpdateProfileRequestDTO;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
 import com.github.chenzm77.user.app.user.UserApplicationService;
+import com.github.chenzm77.user.domain.user.acl.AccountBanSynchronizer;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.impl.AddressServiceImpl;
@@ -29,6 +31,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.sql.DataSource;
 import java.nio.file.Files;
@@ -56,6 +59,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** 使用真实应用事务、领域服务和 Mapper；H2 验证并发结果与回滚，不替代 MySQL 验收。 */
@@ -64,6 +69,7 @@ class UserWriteConcurrencyTest {
     private final ExecutorService requests = Executors.newFixedThreadPool(8);
     private final UserRepository users = spy(new UserRepository());
     private final AddressRepository addresses = spy(new AddressRepository());
+    private final AccountBanSynchronizer accountBanSynchronizer = mock(AccountBanSynchronizer.class);
     private AnnotationConfigApplicationContext context;
     private JdbcTemplate jdbc;
     private UserApplicationService application;
@@ -102,6 +108,7 @@ class UserWriteConcurrencyTest {
         context.registerBean(AddressMapper.class, () -> sql.getMapper(AddressMapper.class));
         context.registerBean(SegmentIdGenerator.class, () -> ids);
         context.registerBean(UserRepository.class, () -> users);
+        context.registerBean(AccountBanSynchronizer.class, () -> accountBanSynchronizer);
         context.registerBean(AddressRepository.class, () -> addresses);
         context.register(UserServiceImpl.class, AddressServiceImpl.class,
                 UserProfileProperties.class, UserApplicationService.class);
@@ -115,6 +122,29 @@ class UserWriteConcurrencyTest {
         assertTrue(requests.awaitTermination(10, TimeUnit.SECONDS));
         if (context != null) context.close();
         if (jdbc != null) jdbc.execute("SHUTDOWN");
+    }
+
+    @Test
+    void aFailedBanPublicationCanBeRetriedAfterTheDatabaseCommit() {
+        String publicUserId = jdbc.queryForObject("SELECT public_user_id FROM t_user WHERE id = ?",
+                String.class, USER_ID);
+        var request = BanUserRequestDTO.builder().publicUserId(publicUserId).build();
+        var attempts = new AtomicInteger();
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(jdbc.queryForObject("SELECT status FROM t_user WHERE id = ?", Integer.class, USER_ID))
+                    .isZero();
+            if (attempts.incrementAndGet() == 1) {
+                throw new IllegalStateException("Auth unavailable");
+            }
+            return null;
+        }).when(accountBanSynchronizer).synchronize(USER_ID);
+
+        assertThatThrownBy(() -> application.banUser(42L, request)).hasMessage("Auth unavailable");
+        application.banUser(42L, request);
+
+        verify(users).banUser(USER_ID);
+        verify(accountBanSynchronizer, times(2)).synchronize(USER_ID);
     }
 
     @Test

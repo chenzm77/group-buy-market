@@ -2,6 +2,7 @@ package com.github.chenzm77.user.trigger.gateway;
 
 import com.alibaba.nacos.api.config.ConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.chenzm77.common.gateway.GatewayAccess;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.gateway.NacosGatewayApiPublisher;
 import com.github.chenzm77.user.api.IUserService;
@@ -52,7 +53,10 @@ class ServiceGatewayRegistrationWiringTest {
             GatewayApiManifest manifest = new ObjectMapper().readValue(content.getValue(), GatewayApiManifest.class);
             assertEquals(UserGatewayApiRegistration.SERVICE_NAME, manifest.getServiceName());
             assertEquals(Application.SERVICE_VERSION, manifest.getServiceVersion());
-            assertEquals(7, manifest.getRoutes().size());
+            assertEquals(8, manifest.getRoutes().size());
+            assertTrue(manifest.getRoutes().stream().anyMatch(route ->
+                    "/api/admin/users/ban".equals(route.getPath())
+                            && route.getAccess() == GatewayAccess.ADMIN));
             ArgumentCaptor<String> catalog = ArgumentCaptor.forClass(String.class);
             verify(client, times(1)).publishConfigCas(eq("group-buy-market-gateway-catalog.json"),
                     eq("GROUP_BUY_MARKET"), catalog.capture(), anyString(), eq("json"));

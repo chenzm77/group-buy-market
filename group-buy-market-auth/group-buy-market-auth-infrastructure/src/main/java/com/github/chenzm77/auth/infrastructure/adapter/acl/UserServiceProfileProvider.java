@@ -1,6 +1,6 @@
 package com.github.chenzm77.auth.infrastructure.adapter.acl;
 
-import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
+import com.github.chenzm77.auth.app.acl.UserProfileProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
@@ -58,7 +58,7 @@ public class UserServiceProfileProvider implements UserProfileProvider {
         return UserPrincipal.builder()
                 .userId(dto.getId()).publicUserId(dto.getPublicUserId()).phone(dto.getPhone())
                 .nickname(dto.getNickname()).avatar(dto.getAvatar())
-                .role(dto.getRole()).status(dto.getStatus())
+                .role(dto.getRole()).banned(Integer.valueOf(0).equals(dto.getStatus()))
                 .build();
     }
 }

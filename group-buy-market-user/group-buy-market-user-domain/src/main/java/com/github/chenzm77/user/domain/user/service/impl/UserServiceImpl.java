@@ -130,6 +130,19 @@ public class UserServiceImpl implements IUserService {
     }
 
     @Override
+    public Long banUser(String publicUserId) {
+        if (publicUserId == null || publicUserId.isBlank() || publicUserId.length() > 32) {
+            throw new AppException(ResponseCode.PARAM_ERROR.getCode(),
+                    ResponseCode.PARAM_ERROR.getInfo(), ResponseCode.PARAM_ERROR.getCategory());
+        }
+        UserEntity user = queryUserByPublicId(publicUserId);
+        if (!user.isBanned()) {
+            userRepository.banUser(user.getId());
+        }
+        return user.getId();
+    }
+
+    @Override
     public List<UserEntity> batchQueryUsers(List<Long> userIds) {
         List<UserEntity> users = userRepository.batchQueryUsers(userIds);
         log.debug("event=user.batch_queried requestedCount={} returnedCount={}",

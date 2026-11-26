@@ -37,6 +37,9 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 		{"optional-redis-failure", route.OptionalLogin, "sid", "", errors.New("SECRET"), 503, 1},
 		{"login-missing", route.Login, "", "", nil, 401, 0},
 		{"login-expired", route.Login, "sid", "", nil, 401, 1},
+		{"login-banned", route.Login, "sid", "", auth.ErrAccountBanned, 403, 1},
+		{"admin-banned", route.Admin, "sid", "", auth.ErrAccountBanned, 403, 1},
+		{"optional-banned", route.OptionalLogin, "sid", "", auth.ErrAccountBanned, 200, 1},
 		{"login-user", route.Login, "sid", "USER", nil, 200, 1},
 		{"login-admin", route.Login, "sid", "ADMIN", nil, 200, 1},
 		{"admin-missing", route.Admin, "", "", nil, 401, 0},
@@ -54,7 +57,7 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 				if test.storeErr != nil || test.role == "" {
 					return nil, test.storeErr
 				}
-				storedSession = &auth.Session{SessionID: id, UserID: 9007199254740993, Phone: "13800000000", Role: test.role}
+				storedSession = &auth.Session{SessionID: id, UserID: 9007199254740993, Role: test.role}
 				return storedSession, nil
 			}))
 			resolvedRoute := publicQuery()
@@ -88,6 +91,10 @@ func TestIdentityPoliciesInHTTPHandler(t *testing.T) {
 			newSingleRouteHandler(t, resolvedRoute, authenticator, NewRegistry(false, nil, rpcClient, nil)).ServeHTTP(response, request)
 			if response.Code != test.status || reads != test.reads || (calls == 1) != (test.status == 200) {
 				t.Fatalf("status=%d reads=%d calls=%d body=%s", response.Code, reads, calls, response.Body.String())
+			}
+			if test.status == 403 && errors.Is(test.storeErr, auth.ErrAccountBanned) &&
+				!strings.Contains(response.Body.String(), "USER_BANNED") {
+				t.Fatalf("wrong account ban response: %s", response.Body.String())
 			}
 			if previous["x-gbm-user-id"] != "forged" || strings.Contains(response.Body.String(), "SECRET") {
 				t.Fatal("mutated parent context or leaked error")

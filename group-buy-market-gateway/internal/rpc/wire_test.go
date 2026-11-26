@@ -51,7 +51,7 @@ func (wireSessions) Find(_ context.Context, id string) (*auth.Session, error) {
 	if id != "wire-session" {
 		return nil, nil
 	}
-	return &auth.Session{SessionID: id, UserID: 9007199254740993, Role: "USER", Phone: "13800000000"}, nil
+	return &auth.Session{SessionID: id, UserID: 9007199254740993, Role: "USER"}, nil
 }
 
 func (r wireRoutes) Match(method, path string) (route.VersionSelector, bool) {
@@ -281,7 +281,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		case fields := <-received:
 			attachments := fields[8].(map[any]any)
 			if attachments["x-gbm-user-id"] != "9007199254740993" || attachments["x-gbm-role"] != "USER" ||
-				attachments["x-gbm-session-id"] != "wire-session" || attachments["x-gbm-phone"] != "13800000000" ||
+				attachments["x-gbm-session-id"] != "wire-session" ||
 				attachments["x-gbm-refresh-token"] != nil {
 				t.Fatalf("incorrect trusted wire identity: %#v", attachments)
 			}

@@ -18,5 +18,7 @@ public interface IUserService {
 
     void updateProfile(Long userId, String nickname, String avatar);
 
+    Long banUser(String publicUserId);
+
     List<UserEntity> batchQueryUsers(List<Long> userIds);
 }

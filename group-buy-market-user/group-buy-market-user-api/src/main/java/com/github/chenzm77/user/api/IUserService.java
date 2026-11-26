@@ -39,6 +39,9 @@ public interface IUserService {
     @GatewayApi(path = "/api/users/addresses/default", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     void setDefaultAddress(AddressIdRequestDTO request) throws AppException;
 
+    @GatewayApi(path = "/api/admin/users/ban", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void banUser(BanUserRequestDTO request) throws AppException;
+
     // ===== 内部查询接口（显式传 userId）=====
 
     UserResponseDTO queryUserById(Long userId) throws AppException;

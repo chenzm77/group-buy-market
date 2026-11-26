@@ -1,15 +1,14 @@
 package com.github.chenzm77.auth.domain.service;
 
-import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
+import com.github.chenzm77.auth.domain.model.aggregate.LoginSession;
+import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
 
 public interface AuthDomainService {
+    LoginSession login(UserPrincipal account);
 
-    void sendVerifyCode(String phone);
+    LoginSession requireRefreshableLogin(String refreshTokenId);
 
-    /** 验证码登录，用户不存在则自动注册 */
-    IssuedCredentials login(String phone, String code);
-
-    IssuedCredentials refresh(String refreshTokenId);
+    LoginSession refresh(LoginSession previous, UserPrincipal account);
 
     void logout(String sessionId, String refreshTokenId);
 }

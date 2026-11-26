@@ -5,13 +5,15 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.aliyun.dypnsapi20170525.Client;
-import com.github.chenzm77.auth.domain.acl.SmsVerifyProvider;
-import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
+import com.github.chenzm77.auth.app.acl.SmsVerifyProvider;
+import com.github.chenzm77.auth.app.acl.UserProfileProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
-import com.github.chenzm77.auth.domain.model.vo.IssuedCredentials;
+import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
+import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
+import com.github.chenzm77.auth.app.port.AccountBanWriter;
+import com.github.chenzm77.auth.app.session.AuthApplicationService;
 import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
-import com.github.chenzm77.auth.domain.repository.AuthSessionRepository;
-import com.github.chenzm77.auth.domain.repository.RefreshTokenRepository;
+import com.github.chenzm77.auth.domain.repository.LoginSessionRepository;
 import com.github.chenzm77.auth.domain.service.impl.AuthDomainServiceImpl;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.UserServiceProfileProvider;
@@ -45,7 +47,7 @@ class AuthLoggingTest {
     @BeforeEach
     void capture() {
         events.start();
-        for (Class<?> type : List.of(AuthDomainServiceImpl.class, AliyunPnvsSmsVerifyProvider.class,
+        for (Class<?> type : List.of(AuthApplicationService.class, AuthDomainServiceImpl.class, AliyunPnvsSmsVerifyProvider.class,
                 UserServiceProfileProvider.class)) {
             Logger logger = (Logger) LoggerFactory.getLogger(type);
             levels.put(logger, logger.getLevel());
@@ -72,24 +74,24 @@ class AuthLoggingTest {
         UserProfileProvider users = mock(UserProfileProvider.class);
         when(sms.checkVerifyCode(any(), eq(CODE))).thenReturn(true);
         when(users.findByPhone(any())).thenReturn(UserPrincipal.builder()
-                .userId(101L).phone(PHONE).role("USER").status(1).build());
-        AuthDomainServiceImpl service = domain(sms, users);
+                .userId(101L).phone(PHONE).role("USER").build());
+        AuthApplicationService service = application(sms, users);
 
-        IssuedCredentials result = service.login(PHONE, CODE);
+        AuthTokenIssueResultDTO result = service.login(loginRequest());
 
-        assertThat(result.getAuthSession().getUserId()).isEqualTo(101L);
+        assertThat(result.getUser().getPhone()).isEqualTo(PHONE);
         assertEvent(Level.INFO, "event=auth.login.completed userId=101");
-        assertThat(messages()).doesNotContain(result.getAuthSession().getSessionId(),
-                result.getRefreshToken().getRefreshTokenId());
+        assertThat(messages()).doesNotContain(result.getCredential().getSessionId(),
+                result.getCredential().getRefreshTokenId());
         assertPrivateDataAbsent();
     }
 
     @Test
     void rejectedCodeRemainsABusinessExceptionAndDoesNotCreateSession() {
         UserProfileProvider users = mock(UserProfileProvider.class);
-        AuthDomainServiceImpl service = domain(mock(SmsVerifyProvider.class), users);
+        AuthApplicationService service = application(mock(SmsVerifyProvider.class), users);
 
-        assertThatThrownBy(() -> service.login(PHONE, CODE)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.login(loginRequest())).isInstanceOf(AppException.class);
 
         assertEvent(Level.WARN, "event=auth.login.rejected reason=verification_failed");
         verifyNoInteractions(users);
@@ -126,13 +128,13 @@ class AuthLoggingTest {
         assertPrivateDataAbsent();
     }
 
-    private AuthDomainServiceImpl domain(SmsVerifyProvider sms, UserProfileProvider users) {
-        AuthDomainServiceImpl service = new AuthDomainServiceImpl();
-        ReflectionTestUtils.setField(service, "smsVerifyProvider", sms);
-        ReflectionTestUtils.setField(service, "userProfileProvider", users);
-        ReflectionTestUtils.setField(service, "authSessionRepository", mock(AuthSessionRepository.class));
-        ReflectionTestUtils.setField(service, "refreshTokenRepository", mock(RefreshTokenRepository.class));
-        return service;
+    private AuthApplicationService application(SmsVerifyProvider sms, UserProfileProvider users) {
+        return new AuthApplicationService(new AuthDomainServiceImpl(mock(LoginSessionRepository.class)),
+                sms, users, mock(AccountBanWriter.class));
+    }
+
+    private PhoneCodeAuthRequestDTO loginRequest() {
+        return PhoneCodeAuthRequestDTO.builder().phone(PHONE).code(CODE).build();
     }
 
     private void assertEvent(Level level, String message) {

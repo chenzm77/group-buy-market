@@ -4,7 +4,6 @@ import com.aliyun.dypnsapi20170525.Client;
 import com.aliyun.teaopenapi.models.Config;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
-import com.github.chenzm77.auth.domain.service.impl.AuthDomainServiceImpl;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -16,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 class AuthSendVerifyCodeLiveTest {
 
     @Test
-    void sendsVerifyCodeThroughRpcApplicationDomainAndAliyunProvider() throws Exception {
+    void sendsVerifyCodeThroughRpcApplicationAndAliyunProvider() throws Exception {
         Client client = new Client(new Config()
                 .setAccessKeyId(requiredEnv("ALIYUN_RAM_ACCESS_KEY_ID"))
                 .setAccessKeySecret(requiredEnv("ALIYUN_RAM_ACCESS_KEY_SECRET"))
@@ -31,11 +30,7 @@ class AuthSendVerifyCodeLiveTest {
         ReflectionTestUtils.setField(provider, "templateParam",
                 envOrDefault("ALIYUN_PNVS_TEMPLATE_PARAM", "{\"code\":\"##code##\",\"min\":\"5\"}"));
 
-        AuthDomainServiceImpl domainService = new AuthDomainServiceImpl();
-        ReflectionTestUtils.setField(domainService, "smsVerifyProvider", provider);
-
-        AuthApplicationService applicationService = new AuthApplicationService();
-        ReflectionTestUtils.setField(applicationService, "authDomainService", domainService);
+        AuthApplicationService applicationService = new AuthApplicationService(null, provider, null, null);
 
         AuthServiceRpc rpc = new AuthServiceRpc();
         ReflectionTestUtils.setField(rpc, "authApplicationService", applicationService);

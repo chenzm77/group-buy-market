@@ -61,6 +61,11 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-auth-app</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-auth-domain</artifactId>
         </dependency>
 

@@ -81,17 +81,22 @@ func TestLoginAndRefreshWriteOnlyPublicUserAndCookies(t *testing.T) {
 					t.Fatalf("unexpected public body/headers: %s %v", response.Body.String(), response.Header())
 				}
 				cookies := response.Result().Cookies()
-				if len(cookies) != 2 {
+				wantCookies := []struct {
+					name, path, value string
+					maxAge            int
+				}{
+					{"sessionId", "/", "SECRET-session", 1800},
+					{"refreshToken", "/api/auth", "SECRET-refresh", 604800},
+					{"refreshToken", "/", "", -1},
+				}
+				if len(cookies) != len(wantCookies) {
 					t.Fatalf("cookies = %v", cookies)
 				}
-				for _, cookie := range cookies {
-					wantTTL, wantValue := 1800, "SECRET-session"
-					if cookie.Name == "refreshToken" {
-						wantTTL, wantValue = 604800, "SECRET-refresh"
-					} else if cookie.Name != "sessionId" {
-						t.Fatal("wrong cookie name")
-					}
-					if cookie.Value != wantValue || cookie.MaxAge != wantTTL || cookie.Path != "/" || cookie.Domain != "" || !cookie.HttpOnly || cookie.Secure != secure || cookie.SameSite != http.SameSiteLaxMode {
+				for i, cookie := range cookies {
+					want := wantCookies[i]
+					if cookie.Name != want.name || cookie.Path != want.path || cookie.Value != want.value ||
+						cookie.MaxAge != want.maxAge || cookie.Domain != "" || !cookie.HttpOnly ||
+						cookie.Secure != secure || cookie.SameSite != http.SameSiteLaxMode {
 						t.Fatalf("wrong cookie attributes: %v", cookie)
 					}
 				}
@@ -158,11 +163,14 @@ func TestLogoutClearsCookiesOnlyAfterSuccessfulVoidRPC(t *testing.T) {
 			}
 			continue
 		}
-		if len(cookies) != 2 || response.Body.String() != "null" {
+		wantCookies := [][2]string{{"sessionId", "/"}, {"refreshToken", "/api/auth"}, {"refreshToken", "/"}}
+		if len(cookies) != len(wantCookies) || response.Body.String() != "null" {
 			t.Fatal("wrong logout response")
 		}
-		for _, cookie := range cookies {
-			if cookie.MaxAge != -1 || !cookie.Expires.Before(time.Now()) || cookie.Path != "/" || cookie.Domain != "" || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode {
+		for i, cookie := range cookies {
+			if cookie.Name != wantCookies[i][0] || cookie.Path != wantCookies[i][1] ||
+				cookie.MaxAge != -1 || !cookie.Expires.Before(time.Now()) || cookie.Domain != "" ||
+				!cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode {
 				t.Fatalf("wrong deletion cookie: %v", cookie)
 			}
 		}
@@ -219,6 +227,9 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 	defer server.Close()
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar, Timeout: 3 * time.Second}
+	authURL, _ := url.Parse(server.URL + "/api/auth/refresh")
+	businessURL, _ := url.Parse(server.URL + "/api/orders/create")
+	jar.SetCookies(businessURL, []*http.Cookie{{Name: "refreshToken", Value: "legacy-token", Path: "/"}})
 	for _, operation := range []string{"login", "refresh", "logout"} {
 		body := ""
 		if operation == "login" {
@@ -233,13 +244,19 @@ func TestAuthCookieRoundTripThroughHTTP(t *testing.T) {
 		if err != nil || response.StatusCode != 200 || strings.Contains(string(data), "SECRET") {
 			t.Fatalf("%s: %d %s %v", operation, response.StatusCode, data, err)
 		}
-		cookieURL, _ := url.Parse(server.URL + "/api/auth/refresh")
-		count := 2
+		authCookies := jar.Cookies(authURL)
+		businessCookies := jar.Cookies(businessURL)
 		if operation == "logout" {
-			count = 0
+			if len(authCookies) != 0 || len(businessCookies) != 0 {
+				t.Fatal("logout did not delete credentials")
+			}
+			continue
 		}
-		if len(jar.Cookies(cookieURL)) != count {
-			t.Fatalf("%s: cookies not applied/deleted", operation)
+		if len(authCookies) != 2 {
+			t.Fatalf("%s: expected session and a single refresh token on auth requests", operation)
+		}
+		if len(businessCookies) != 1 || businessCookies[0].Name != "sessionId" {
+			t.Fatalf("%s: business requests should carry only the session cookie", operation)
 		}
 	}
 	if calls.Load() != 3 {

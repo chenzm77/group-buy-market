@@ -14,6 +14,7 @@ public enum ResponseCode {
 
     USER_NOT_FOUND("1001", "用户不存在", ErrorCategory.NOT_FOUND),
     USER_BANNED("1002", "用户已禁用", ErrorCategory.FORBIDDEN),
+    ADMIN_REQUIRED("ADMIN_REQUIRED", "需要管理员身份", ErrorCategory.FORBIDDEN),
     USER_ALREADY_EXISTS("1003", "用户已存在", ErrorCategory.CONFLICT),
 
     ADDRESS_NOT_FOUND("2001", "地址不存在", ErrorCategory.NOT_FOUND),

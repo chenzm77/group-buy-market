@@ -88,6 +88,8 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 		{"anonymous-ignores-forgery", all, route.Public, route.Login, "", "", false, false, 200, 0, "1.0.0"},
 		{"expired-session", all, route.Public, route.Login, "sessionId=sid", "USER", true, false, 200, 1, "1.0.0"},
 		{"expired-login", all, route.Login, route.Public, "sessionId=sid", "USER", true, false, 401, 1, ""},
+		{"banned-as-anonymous", allowlisted, route.Public, route.Login, "sessionId=banned", "", false, false, 200, 1, "1.0.0"},
+		{"banned-login-rejected-after-selection", allowlisted, route.Login, route.Public, "sessionId=banned", "", false, false, 403, 1, ""},
 		{"allowlist-single-read", allowlisted, route.Admin, route.Login, "sessionId=sid", "USER", false, false, 200, 1, "2.0.0"},
 		{"percentage-single-read", all, route.Public, route.Login, "sessionId=sid", "USER", false, false, 200, 1, "2.0.0"},
 		{"gray-does-not-grant-admin", allowlisted, route.Public, route.Admin, "sessionId=sid", "USER", false, false, 403, 1, ""},
@@ -99,8 +101,11 @@ func TestCanaryIdentityAndSelectedVersionAuthorization(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reads, calls := 0, 0
-			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
+			authenticator := auth.New(sessionFinder(func(_ context.Context, sessionID string) (*auth.Session, error) {
 				reads++
+				if sessionID == "banned" {
+					return nil, auth.ErrAccountBanned
+				}
 				if tc.broken {
 					return nil, errors.New("SECRET redis failure")
 				}

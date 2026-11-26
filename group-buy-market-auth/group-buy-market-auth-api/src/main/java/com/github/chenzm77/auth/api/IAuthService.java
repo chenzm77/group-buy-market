@@ -34,4 +34,7 @@ public interface IAuthService {
             beforeInvoke = {@GatewayPlugin(name = "attach-cookie-credentials.v1", config = "{\"optional\":[\"refreshToken\",\"sessionId\"]}")},
             responsePlugins = {@GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-store\"}}")})
     void logout() throws AppException;
+
+    /** User 已持久化封禁后，同步更新网关使用的封禁标记。 */
+    void recordAccountBan(Long userId) throws AppException;
 }

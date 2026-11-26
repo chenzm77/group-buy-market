@@ -5,13 +5,15 @@ import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
 import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
+import com.github.chenzm77.auth.trigger.Application;
 import com.github.chenzm77.auth.trigger.context.RpcAuthContext;
+import com.github.chenzm77.auth.types.enums.ResponseCode;
+import com.github.chenzm77.common.exception.AppException;
 import jakarta.annotation.Resource;
 import org.apache.dubbo.config.annotation.DubboService;
-import com.github.chenzm77.auth.trigger.Application;
 
 /**
- * Auth v2.0 RPC 实现。
+ * Auth RPC 实现。
  * login 内部自动注册用户，refresh/logout 从 RpcAuthContext 取上下文。
  * 不写 Cookie，不返回 Set-Cookie attachment。
  */
@@ -45,5 +47,15 @@ public class AuthServiceRpc implements IAuthService {
         String sessionId = rpcAuthContext.getSessionId();
         String refreshToken = rpcAuthContext.getRefreshToken();
         authApplicationService.logout(sessionId, refreshToken);
+    }
+
+    @Override
+    public void recordAccountBan(Long userId) {
+        rpcAuthContext.getUserIdRequired();
+        if (!"ADMIN".equals(rpcAuthContext.getRole())) {
+            throw new AppException(ResponseCode.ADMIN_REQUIRED.getCode(),
+                    ResponseCode.ADMIN_REQUIRED.getInfo(), ResponseCode.ADMIN_REQUIRED.getCategory());
+        }
+        authApplicationService.recordAccountBan(userId);
     }
 }

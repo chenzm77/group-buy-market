@@ -1,6 +1,6 @@
 package com.github.chenzm77.auth.infrastructure.adapter.acl;
 
-import com.github.chenzm77.auth.domain.acl.UserProfileProvider;
+import com.github.chenzm77.auth.app.acl.UserProfileProvider;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
 import com.github.chenzm77.user.api.IUserService;
 import org.springframework.context.annotation.Bean;

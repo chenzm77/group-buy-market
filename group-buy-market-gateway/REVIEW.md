@@ -96,7 +96,7 @@ Catalog + 各版 Manifest + Traffic
 
 超时范围为 1–300000 ms，不包括此前的 Session 读取和调用前插件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
 
-HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID/role/phone；PUBLIC 不注入身份。原始业务 Cookie 仍转发。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
+HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID 和 role；PUBLIC 不注入身份。原始业务 Cookie 仍转发。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
 
 网关根据入口路径和方法找到服务，再按 Traffic 选版本。HTTP 转发使用选中的服务名和版本。同一服务的所有接口共用一次 Nacos 实例订阅。服务扩缩容时，Nacos 推送更新本地实例列表，路由契约继续有效。
 
