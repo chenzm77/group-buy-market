@@ -1,8 +1,8 @@
 package com.github.chenzm77.user.app.user;
 
 import com.github.chenzm77.user.api.dto.*;
+import com.github.chenzm77.user.app.acl.AccountBanSynchronizer;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
-import com.github.chenzm77.user.domain.user.acl.AccountBanSynchronizer;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
 import com.github.chenzm77.user.domain.user.service.IAddressService;

@@ -1,4 +1,4 @@
-package com.github.chenzm77.auth.infrastructure.adapter.acl;
+package com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun;
 
 import com.aliyun.dypnsapi20170525.Client;
 import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeRequest;
@@ -13,36 +13,26 @@ import com.github.chenzm77.auth.app.acl.SmsVerifyProvider;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AliyunPnvsSmsVerifyProvider implements SmsVerifyProvider {
 
-    @Resource
-    private Client aliyunPnvsClient;
-
-    @Value("${aliyun.pnvs.sign-name}")
-    private String signName;
-
-    @Value("${aliyun.pnvs.template-code}")
-    private String templateCode;
-
-    @Value("${aliyun.pnvs.template-param}")
-    private String templateParam;
+    private final Client aliyunPnvsClient;
+    private final AliyunPnvsProperties properties;
 
     @Override
     public void sendVerifyCode(PhoneNumber phoneNumber) {
         try {
             SendSmsVerifyCodeRequest request = new SendSmsVerifyCodeRequest();
             request.setPhoneNumber(phoneNumber.getValue());
-            request.setSignName(signName);
-            request.setTemplateCode(templateCode);
-            request.setTemplateParam(templateParam);
+            request.setSignName(properties.getSignName());
+            request.setTemplateCode(properties.getTemplateCode());
+            request.setTemplateParam(properties.getTemplateParam());
             SendSmsVerifyCodeResponse response = aliyunPnvsClient.sendSmsVerifyCodeWithOptions(request, new RuntimeOptions());
             SendSmsVerifyCodeResponseBody body = response == null ? null : response.getBody();
             if (body == null || !Boolean.TRUE.equals(body.getSuccess())) {

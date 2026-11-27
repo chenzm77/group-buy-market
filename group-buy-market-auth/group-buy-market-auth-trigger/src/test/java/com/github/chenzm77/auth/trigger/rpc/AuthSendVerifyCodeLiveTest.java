@@ -1,10 +1,10 @@
 package com.github.chenzm77.auth.trigger.rpc;
 
-import com.aliyun.dypnsapi20170525.Client;
-import com.aliyun.teaopenapi.models.Config;
 import com.github.chenzm77.auth.api.dto.SendVerifyCodeRequestDTO;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
-import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsConfig;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsProperties;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsSmsVerifyProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -16,19 +16,16 @@ class AuthSendVerifyCodeLiveTest {
 
     @Test
     void sendsVerifyCodeThroughRpcApplicationAndAliyunProvider() throws Exception {
-        Client client = new Client(new Config()
-                .setAccessKeyId(requiredEnv("ALIYUN_RAM_ACCESS_KEY_ID"))
-                .setAccessKeySecret(requiredEnv("ALIYUN_RAM_ACCESS_KEY_SECRET"))
-                .setEndpoint(envOrDefault("ALIYUN_PNVS_ENDPOINT", "dypnsapi.aliyuncs.com")));
-
-        AliyunPnvsSmsVerifyProvider provider = new AliyunPnvsSmsVerifyProvider();
-        ReflectionTestUtils.setField(provider, "aliyunPnvsClient", client);
-        ReflectionTestUtils.setField(provider, "signName",
-                envOrDefault("ALIYUN_PNVS_SIGN_NAME", "恒创联众"));
-        ReflectionTestUtils.setField(provider, "templateCode",
-                envOrDefault("ALIYUN_PNVS_TEMPLATE_CODE", "100001"));
-        ReflectionTestUtils.setField(provider, "templateParam",
+        AliyunPnvsProperties properties = new AliyunPnvsProperties();
+        properties.setAccessKeyId(requiredEnv("ALIYUN_RAM_ACCESS_KEY_ID"));
+        properties.setAccessKeySecret(requiredEnv("ALIYUN_RAM_ACCESS_KEY_SECRET"));
+        properties.setEndpoint(envOrDefault("ALIYUN_PNVS_ENDPOINT", "dypnsapi.aliyuncs.com"));
+        properties.setSignName(envOrDefault("ALIYUN_PNVS_SIGN_NAME", "恒创联众"));
+        properties.setTemplateCode(envOrDefault("ALIYUN_PNVS_TEMPLATE_CODE", "100001"));
+        properties.setTemplateParam(
                 envOrDefault("ALIYUN_PNVS_TEMPLATE_PARAM", "{\"code\":\"##code##\",\"min\":\"5\"}"));
+        var client = new AliyunPnvsConfig().aliyunPnvsClient(properties);
+        AliyunPnvsSmsVerifyProvider provider = new AliyunPnvsSmsVerifyProvider(client, properties);
 
         AuthApplicationService applicationService = new AuthApplicationService(null, provider, null, null);
 

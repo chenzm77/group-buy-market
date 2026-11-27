@@ -13,7 +13,10 @@ public record LoginSession(String id, long userId, String sessionId, String role
 
     public static LoginSession start(UserPrincipal account) {
         ensureMaySignIn(account);
-        return issue(UUID.randomUUID().toString(), account);
+        String loginId = UUID.randomUUID().toString();
+        String sessionId = UUID.randomUUID().toString();
+        String refreshTokenId = UUID.randomUUID().toString();
+        return new LoginSession(loginId, account.getUserId(), sessionId, account.getRole(), refreshTokenId);
     }
 
     public LoginSession renew(UserPrincipal account) {
@@ -21,12 +24,10 @@ public record LoginSession(String id, long userId, String sessionId, String role
         if (account.getUserId() != userId) {
             throw failure(ResponseCode.REFRESH_TOKEN_INVALID);
         }
-        return issue(id, account);
-    }
 
-    private static LoginSession issue(String id, UserPrincipal account) {
-        return new LoginSession(id, account.getUserId(), UUID.randomUUID().toString(), account.getRole(),
-                UUID.randomUUID().toString());
+        String newSessionId = UUID.randomUUID().toString();
+        String newRefreshTokenId = UUID.randomUUID().toString();
+        return new LoginSession(id, userId, newSessionId, account.getRole(), newRefreshTokenId);
     }
 
     private static void ensureMaySignIn(UserPrincipal account) {

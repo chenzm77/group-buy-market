@@ -7,21 +7,25 @@ import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeResponseBody;
 import com.aliyun.dypnsapi20170525.models.CheckSmsVerifyCodeResponseBody.CheckSmsVerifyCodeResponseBodyModel;
 import com.aliyun.teautil.models.RuntimeOptions;
 import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsConfig;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsProperties;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsSmsVerifyProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** 仅模拟 SDK 返回值，不启动 Spring、不连接阿里云，也不发送短信。 */
+/** 使用本地配置和模拟 SDK 验证短信适配器。 */
 class AliyunPnvsSmsVerifyProviderTest {
     private Client client;
     private AliyunPnvsSmsVerifyProvider provider;
@@ -29,8 +33,28 @@ class AliyunPnvsSmsVerifyProviderTest {
     @BeforeEach
     void setUp() {
         client = mock(Client.class);
-        provider = new AliyunPnvsSmsVerifyProvider();
-        ReflectionTestUtils.setField(provider, "aliyunPnvsClient", client);
+        provider = new AliyunPnvsSmsVerifyProvider(client, new AliyunPnvsProperties());
+    }
+
+    @Test
+    void configuresSmsProviderFromOnePropertiesBean() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(AliyunPnvsConfig.class, AliyunPnvsSmsVerifyProvider.class)
+                .withPropertyValues("aliyun.pnvs.access-key-id=test-id",
+                        "aliyun.pnvs.access-key-secret=test-secret",
+                        "aliyun.pnvs.endpoint=dypnsapi.aliyuncs.com",
+                        "aliyun.pnvs.sign-name=test-sign",
+                        "aliyun.pnvs.template-code=SMS_TEST",
+                        "aliyun.pnvs.template-param=test-param")
+                .run(context -> {
+                    assertThat(context).hasSingleBean(AliyunPnvsSmsVerifyProvider.class)
+                            .hasSingleBean(Client.class)
+                            .hasSingleBean(AliyunPnvsProperties.class);
+                    var properties = context.getBean(AliyunPnvsProperties.class);
+                    assertEquals("test-sign", properties.getSignName());
+                    assertEquals("SMS_TEST", properties.getTemplateCode());
+                    assertEquals("test-param", properties.getTemplateParam());
+                });
     }
 
     @ParameterizedTest

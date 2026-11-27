@@ -50,6 +50,7 @@ public interface IUserService {
 
     UserResponseDTO queryUserByPhone(String phone) throws AppException;
 
+    /** 按手机号返回已有用户；不存在时创建并返回。同一手机号的并发请求返回同一用户。 */
     UserResponseDTO createUserByPhone(String phone) throws AppException;
 
     List<UserResponseDTO> batchQueryUsers(List<Long> userIds) throws AppException;

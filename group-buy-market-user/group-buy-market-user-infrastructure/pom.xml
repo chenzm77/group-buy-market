@@ -46,6 +46,11 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-user-app</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-user-domain</artifactId>
         </dependency>
     </dependencies>

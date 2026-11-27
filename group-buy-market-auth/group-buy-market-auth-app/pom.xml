@@ -39,11 +39,6 @@
         </dependency>
 
         <dependency>
-            <groupId>com.aliyun</groupId>
-            <artifactId>dypnsapi20170525</artifactId>
-        </dependency>
-
-        <dependency>
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-auth-api</artifactId>
         </dependency>

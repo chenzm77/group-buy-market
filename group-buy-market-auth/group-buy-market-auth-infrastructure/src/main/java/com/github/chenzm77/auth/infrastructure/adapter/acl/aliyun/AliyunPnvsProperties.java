@@ -1,11 +1,11 @@
-package com.github.chenzm77.auth.app.config;
+package com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
-@Data
-@Component
+@Getter
+@Setter
 @ConfigurationProperties(prefix = "aliyun.pnvs")
 public class AliyunPnvsProperties {
 

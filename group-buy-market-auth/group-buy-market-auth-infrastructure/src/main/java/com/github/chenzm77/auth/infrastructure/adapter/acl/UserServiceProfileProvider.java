@@ -7,11 +7,9 @@ import com.github.chenzm77.auth.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.user.api.IUserService;
 import com.github.chenzm77.user.api.dto.UserResponseDTO;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.function.Supplier;
 
-@Slf4j
 public class UserServiceProfileProvider implements UserProfileProvider {
 
     private final Supplier<IUserService> selectedUserService;
@@ -21,8 +19,8 @@ public class UserServiceProfileProvider implements UserProfileProvider {
     }
 
     @Override
-    public UserPrincipal findByPhone(PhoneNumber phoneNumber) {
-        return toPrincipal(selectedUserService.get().queryUserByPhone(phoneNumber.getValue()));
+    public UserPrincipal findOrCreateByPhone(PhoneNumber phoneNumber) {
+        return toPrincipal(selectedUserService.get().createUserByPhone(phoneNumber.getValue()));
     }
 
     @Override
@@ -35,22 +33,6 @@ public class UserServiceProfileProvider implements UserProfileProvider {
                     ResponseCode.USER_NOT_FOUND.getCategory());
         }
         return toPrincipal(dto);
-    }
-
-    @Override
-    public UserPrincipal createByPhone(PhoneNumber phoneNumber) {
-        IUserService userService = selectedUserService.get();
-        try {
-            return toPrincipal(userService.createUserByPhone(phoneNumber.getValue()));
-        } catch (Exception e) {
-            log.warn("event=auth.user_creation.retry_lookup exceptionType={}", e.getClass().getSimpleName());
-            UserPrincipal retry = toPrincipal(userService.queryUserByPhone(phoneNumber.getValue()));
-            if (retry != null) return retry;
-            throw new AppException(
-                    ResponseCode.SYSTEM_ERROR.getCode(),
-                    ResponseCode.SYSTEM_ERROR.getInfo(),
-                    ResponseCode.SYSTEM_ERROR.getCategory());
-        }
     }
 
     private UserPrincipal toPrincipal(UserResponseDTO dto) {

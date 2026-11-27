@@ -5,26 +5,26 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.aliyun.dypnsapi20170525.Client;
-import com.github.chenzm77.auth.app.acl.SmsVerifyProvider;
-import com.github.chenzm77.auth.app.acl.UserProfileProvider;
-import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.api.dto.AuthTokenIssueResultDTO;
 import com.github.chenzm77.auth.api.dto.PhoneCodeAuthRequestDTO;
+import com.github.chenzm77.auth.app.acl.SmsVerifyProvider;
+import com.github.chenzm77.auth.app.acl.UserProfileProvider;
 import com.github.chenzm77.auth.app.port.AccountBanWriter;
 import com.github.chenzm77.auth.app.session.AuthApplicationService;
-import com.github.chenzm77.auth.domain.model.vo.UserPrincipal;
+import com.github.chenzm77.auth.domain.model.vo.PhoneNumber;
 import com.github.chenzm77.auth.domain.repository.LoginSessionRepository;
 import com.github.chenzm77.auth.domain.service.impl.AuthDomainServiceImpl;
-import com.github.chenzm77.auth.infrastructure.adapter.acl.AliyunPnvsSmsVerifyProvider;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsProperties;
+import com.github.chenzm77.auth.infrastructure.adapter.acl.aliyun.AliyunPnvsSmsVerifyProvider;
 import com.github.chenzm77.auth.infrastructure.adapter.acl.UserServiceProfileProvider;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.user.api.IUserService;
 import com.github.chenzm77.user.api.dto.UserResponseDTO;
+import org.apache.dubbo.rpc.RpcException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashMap;
 import java.util.List;
@@ -47,8 +47,8 @@ class AuthLoggingTest {
     @BeforeEach
     void capture() {
         events.start();
-        for (Class<?> type : List.of(AuthApplicationService.class, AuthDomainServiceImpl.class, AliyunPnvsSmsVerifyProvider.class,
-                UserServiceProfileProvider.class)) {
+        for (Class<?> type : List.of(AuthApplicationService.class, AuthDomainServiceImpl.class,
+                AliyunPnvsSmsVerifyProvider.class)) {
             Logger logger = (Logger) LoggerFactory.getLogger(type);
             levels.put(logger, logger.getLevel());
             additive.put(logger, logger.isAdditive());
@@ -69,17 +69,19 @@ class AuthLoggingTest {
     }
 
     @Test
-    void loginLogsUserIdButNeverCredentialsOrPhone() {
+    void loginCallsUserOnceAndLogsUserIdWithoutCredentialsOrPhone() {
         SmsVerifyProvider sms = mock(SmsVerifyProvider.class);
-        UserProfileProvider users = mock(UserProfileProvider.class);
+        IUserService rpc = mock(IUserService.class);
         when(sms.checkVerifyCode(any(), eq(CODE))).thenReturn(true);
-        when(users.findByPhone(any())).thenReturn(UserPrincipal.builder()
-                .userId(101L).phone(PHONE).role("USER").build());
-        AuthApplicationService service = application(sms, users);
+        when(rpc.createUserByPhone(PHONE)).thenReturn(UserResponseDTO.builder()
+                .id(101L).phone(PHONE).role("USER").build());
+        AuthApplicationService service = application(sms, new UserServiceProfileProvider(() -> rpc));
 
         AuthTokenIssueResultDTO result = service.login(loginRequest());
 
         assertThat(result.getUser().getPhone()).isEqualTo(PHONE);
+        verify(rpc).createUserByPhone(PHONE);
+        verifyNoMoreInteractions(rpc);
         assertEvent(Level.INFO, "event=auth.login.completed userId=101");
         assertThat(messages()).doesNotContain(result.getCredential().getSessionId(),
                 result.getCredential().getRefreshTokenId());
@@ -103,8 +105,7 @@ class AuthLoggingTest {
         Client client = mock(Client.class);
         when(client.sendSmsVerifyCodeWithOptions(any(), any()))
                 .thenThrow(new IllegalStateException(PRIVATE_DETAILS));
-        AliyunPnvsSmsVerifyProvider provider = new AliyunPnvsSmsVerifyProvider();
-        ReflectionTestUtils.setField(provider, "aliyunPnvsClient", client);
+        AliyunPnvsSmsVerifyProvider provider = new AliyunPnvsSmsVerifyProvider(client, new AliyunPnvsProperties());
 
         assertThatThrownBy(() -> provider.sendVerifyCode(new PhoneNumber(PHONE)))
                 .isInstanceOf(AppException.class);
@@ -115,17 +116,16 @@ class AuthLoggingTest {
     }
 
     @Test
-    void createUserFallbackLogsWarningWithoutChangingTheRetry() {
+    void userRpcFailurePropagatesWithoutAnExtraLookup() {
         IUserService rpc = mock(IUserService.class);
-        when(rpc.createUserByPhone(PHONE)).thenThrow(new IllegalStateException(PRIVATE_DETAILS));
-        when(rpc.queryUserByPhone(PHONE)).thenReturn(UserResponseDTO.builder().id(101L).phone(PHONE).build());
+        RpcException failure = new RpcException("User unavailable");
+        when(rpc.createUserByPhone(PHONE)).thenThrow(failure);
         UserServiceProfileProvider provider = new UserServiceProfileProvider(() -> rpc);
 
-        assertThat(provider.createByPhone(new PhoneNumber(PHONE)).getUserId()).isEqualTo(101L);
+        assertThatThrownBy(() -> provider.findOrCreateByPhone(new PhoneNumber(PHONE))).isSameAs(failure);
 
-        assertEvent(Level.WARN, "event=auth.user_creation.retry_lookup exceptionType=IllegalStateException");
-        verify(rpc).queryUserByPhone(PHONE);
-        assertPrivateDataAbsent();
+        verify(rpc).createUserByPhone(PHONE);
+        verifyNoMoreInteractions(rpc);
     }
 
     private AuthApplicationService application(SmsVerifyProvider sms, UserProfileProvider users) {

@@ -135,8 +135,8 @@ User 上下文内部包含两个主要业务模型：
 | --- | --- |
 | `queryUserById` | 按内部 ID 查询；不存在时抛出用户不存在异常 |
 | `queryUserByPublicId` | 按公开 ID 查询；不存在时抛出用户不存在异常 |
-| `queryUserByPhone` | 按手机号查找；不存在时返回 null，供调用方判断是否需要创建 |
-| `createUserByPhone` | 已存在则复用，否则初始化并创建；并发创建收敛到同一用户 |
+| `queryUserByPhone` | 按手机号查找；不存在时返回 null |
+| `createUserByPhone` | 已存在则复用，否则初始化并创建；Auth 验证码通过后直接调用此接口，并发创建收敛到同一用户 |
 | `batchQueryUsers` | 根据一组内部 ID 批量返回查到的用户 |
 
 这五个接口没有声明网关路由。它们服务于内部上下文协作。

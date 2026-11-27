@@ -2,7 +2,7 @@ package com.github.chenzm77.user.infrastructure.adapter.acl;
 
 import com.github.chenzm77.auth.api.IAuthService;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
-import com.github.chenzm77.user.domain.user.acl.AccountBanSynchronizer;
+import com.github.chenzm77.user.app.acl.AccountBanSynchronizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

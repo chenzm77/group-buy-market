@@ -41,12 +41,9 @@ public class AuthApplicationService {
             throw failure(ResponseCode.VERIFY_CODE_ERROR);
         }
 
-        UserPrincipal account = userProfileProvider.findByPhone(phone);
+        UserPrincipal account = userProfileProvider.findOrCreateByPhone(phone);
         if (account == null) {
-            account = userProfileProvider.createByPhone(phone);
-            if (account == null) {
-                throw failure(ResponseCode.SYSTEM_ERROR);
-            }
+            throw failure(ResponseCode.SYSTEM_ERROR);
         }
         return toResponse(account, authDomainService.login(account));
     }

@@ -18,6 +18,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+/** 保存登录记录、网关会话，以及从凭证查找登录 ID 的索引。 */
 @Repository
 @RequiredArgsConstructor
 public class RedisLoginSessionRepository implements LoginSessionRepository {
@@ -32,17 +33,20 @@ public class RedisLoginSessionRepository implements LoginSessionRepository {
 
     @Override
     public void create(LoginSession login) {
-        save(login, "");
+        // 空字符串表示首次签发，Lua 直接写入这次登录。
+        saveLogin(login, "");
     }
 
     @Override
     public boolean rotate(LoginSession previous, LoginSession renewed) {
-        return save(renewed, previous.refreshTokenId());
+        // Lua 在同一次执行中检查旧凭证是否仍然有效，并替换成新凭证。
+        return saveLogin(renewed, previous.refreshTokenId());
     }
 
     @Override
     public LoginSession findByRefreshToken(String refreshTokenId) {
-        String loginId = redis.<String>getBucket(credentialIndex(refreshTokenId), StringCodec.INSTANCE).get();
+        String refreshIndexKey = CREDENTIAL_PREFIX + refreshTokenId;
+        String loginId = redis.<String>getBucket(refreshIndexKey, StringCodec.INSTANCE).get();
         if (loginId == null) {
             return null;
         }
@@ -53,34 +57,35 @@ public class RedisLoginSessionRepository implements LoginSessionRepository {
 
     @Override
     public void revoke(String sessionId, String refreshTokenId) {
-        eval(REVOKE_LOGIN, List.of(credentialIndex(refreshTokenId), credentialIndex(sessionId)),
-                LOGIN_PREFIX, RedisKey.SESSION_PREFIX);
+        // Lua 优先按刷新凭证定位登录，再尝试短期会话凭证。
+        List<Object> credentialKeys = List.of(
+                CREDENTIAL_PREFIX + refreshTokenId,
+                CREDENTIAL_PREFIX + sessionId);
+        RScript script = redis.getScript(StringCodec.INSTANCE);
+        script.eval(RScript.Mode.READ_WRITE, REVOKE_LOGIN, RScript.ReturnType.BOOLEAN,
+                credentialKeys, LOGIN_PREFIX, RedisKey.SESSION_PREFIX);
     }
 
-    private boolean save(LoginSession login, String expectedRefreshToken) {
-        var access = new AccessSession(login.sessionId(), login.userId(), login.role());
+    private boolean saveLogin(LoginSession login, String expectedRefreshTokenId) {
+        AccessSession accessSession = new AccessSession(login.sessionId(), login.userId(), login.role());
+        // 先编码完整登录记录和网关所需的会话，再交给 Lua 一次写入。
+        String loginJson = encode(login);
+        String sessionJson = encode(accessSession);
         List<Object> keys = List.of(
                 LOGIN_PREFIX + login.id(),
                 RedisKey.SESSION_PREFIX + login.sessionId(),
-                credentialIndex(login.sessionId()),
-                credentialIndex(login.refreshTokenId()));
-        return eval(SAVE_LOGIN, keys,
-                encode(login),
-                encode(access),
+                CREDENTIAL_PREFIX + login.sessionId(),
+                CREDENTIAL_PREFIX + login.refreshTokenId());
+
+        RScript script = redis.getScript(StringCodec.INSTANCE);
+        return script.eval(RScript.Mode.READ_WRITE, SAVE_LOGIN, RScript.ReturnType.BOOLEAN, keys,
+                loginJson,
+                sessionJson,
                 login.id(),
                 LoginSession.SESSION_TTL_SECONDS,
                 LoginSession.REFRESH_TOKEN_TTL_SECONDS,
-                expectedRefreshToken,
+                expectedRefreshTokenId,
                 RedisKey.SESSION_PREFIX);
-    }
-
-    private boolean eval(String script, List<Object> keys, Object... arguments) {
-        return redis.getScript(StringCodec.INSTANCE)
-                .<Boolean>eval(RScript.Mode.READ_WRITE, script, RScript.ReturnType.BOOLEAN, keys, arguments);
-    }
-
-    private static String credentialIndex(String credentialId) {
-        return CREDENTIAL_PREFIX + credentialId;
     }
 
     private static String encode(Object value) {
