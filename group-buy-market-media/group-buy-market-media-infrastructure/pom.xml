@@ -20,6 +20,11 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-media-app</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-media-domain</artifactId>
         </dependency>
 

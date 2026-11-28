@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.util.Map;
 
 @Data
 @Builder
@@ -17,4 +18,5 @@ public class UploadTicketDTO implements Serializable {
     private String assetId;
     private String uploadUrl;
     private Long expiresAt;
+    private Map<String, String> requiredHeaders;
 }

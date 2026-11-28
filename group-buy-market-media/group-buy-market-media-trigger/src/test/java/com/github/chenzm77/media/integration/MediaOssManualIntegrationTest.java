@@ -27,7 +27,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -83,12 +85,17 @@ class MediaOssManualIntegrationTest {
                             .build());
 
             System.out.println("assetId  : " + ticket.getAssetId());
-            uploadWithCurl(imagePath, contentType, ticket.getUploadUrl());
+            String uploadResponse = uploadWithCurl(imagePath, ticket);
+            assertTrue(uploadResponse.endsWith("HTTP_STATUS:200"), "curl upload failed: " + uploadResponse);
 
             UploadConfirmationDTO confirmation = mediaApplicationService.confirmUpload(
                     ownerId, ConfirmUploadCommandDTO.builder().assetId(ticket.getAssetId()).build());
 
             assertEquals(ticket.getAssetId(), confirmation.getAssetId());
+            String repeatedUpload = uploadWithCurl(imagePath, ticket);
+            assertTrue(repeatedUpload.endsWith("HTTP_STATUS:409")
+                    && repeatedUpload.contains("<Code>FileAlreadyExists</Code>"),
+                    "OSS should reject overwriting the confirmed object: " + repeatedUpload);
             System.out.println("confirmed: true");
             if (storageScope == StorageScope.PUBLIC) {
                 assertTrue(confirmation.getPublicUrl().startsWith(publicBaseUrl + "/"));
@@ -136,35 +143,35 @@ class MediaOssManualIntegrationTest {
         ReflectionTestUtils.setField(storageProvider, "uploadUrlTtlSeconds", 600L);
         ReflectionTestUtils.setField(storageProvider, "downloadUrlTtlSeconds", 300L);
 
-        MediaDomainServiceImpl domainService = new MediaDomainServiceImpl();
-        ReflectionTestUtils.setField(domainService, "mediaAssetRepository", new InMemoryMediaAssetRepository());
-        ReflectionTestUtils.setField(domainService, "objectStorageProvider", storageProvider);
-
-        MediaApplicationService applicationService = new MediaApplicationService();
-        ReflectionTestUtils.setField(applicationService, "mediaDomainService", domainService);
-        return applicationService;
+        MediaDomainServiceImpl domainService = new MediaDomainServiceImpl(new InMemoryMediaAssetRepository());
+        return new MediaApplicationService(domainService, storageProvider);
     }
 
-    private void uploadWithCurl(Path imagePath, String contentType, String uploadUrl)
+    private String uploadWithCurl(Path imagePath, UploadTicketDTO ticket)
             throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(
+        List<String> command = new ArrayList<>(List.of(
                 environmentOrDefault("CURL_EXECUTABLE", "curl.exe"),
                 "--silent",
                 "--show-error",
                 "--connect-timeout", "15",
                 "--max-time", "120",
-                "--request", "PUT",
-                "--header", "Content-Type: " + contentType,
+                "--request", "PUT"));
+        ticket.getRequiredHeaders().forEach((name, value) -> {
+            command.add("--header");
+            command.add(name + ": " + value);
+        });
+        command.addAll(List.of(
                 "--upload-file", imagePath.toString(),
                 "--write-out", "\nHTTP_STATUS:%{http_code}",
-                uploadUrl)
+                ticket.getUploadUrl()));
+        Process process = new ProcessBuilder(command)
                 .redirectErrorStream(true)
                 .start();
 
         String output = readOutput(process.getInputStream());
         int exitCode = process.waitFor();
         assertEquals(0, exitCode, "curl command failed: " + output);
-        assertTrue(output.endsWith("HTTP_STATUS:200"), "curl upload failed: " + output);
+        return output;
     }
 
     private void downloadAndCompareWithCurl(Path expectedFile, String downloadUrl)

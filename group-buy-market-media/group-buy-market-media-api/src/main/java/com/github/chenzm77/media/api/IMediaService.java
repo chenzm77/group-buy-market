@@ -17,7 +17,7 @@ public interface IMediaService {
 
     /**
      * 申请文件上传。Media 校验文件元数据、按 usage 选择公共或私有 Bucket，
-        * 创建 PENDING 资产并返回 assetId、短期 PUT 预签名 URL 及过期时间。
+     * 创建 PENDING 资产并返回上传凭证。前端 PUT 时须原样携带 requiredHeaders。
      */
     @GatewayApi(path = "/api/media/uploads/create", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     UploadTicketDTO createUpload(CreateUploadCommandDTO request) throws AppException;

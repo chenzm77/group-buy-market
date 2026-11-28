@@ -6,11 +6,10 @@ import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSException;
 import com.aliyun.oss.model.GeneratePresignedUrlRequest;
 import com.aliyun.oss.model.ObjectMetadata;
-import com.github.chenzm77.media.domain.acl.ObjectStorageProvider;
-import com.github.chenzm77.media.domain.asset.model.vo.DownloadAuthorization;
+import com.github.chenzm77.media.app.acl.ObjectStorageProvider;
+import com.github.chenzm77.media.app.acl.SignedUrl;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageScope;
 import com.github.chenzm77.media.domain.asset.model.vo.StorageObjectMetadata;
-import com.github.chenzm77.media.domain.asset.model.vo.UploadAuthorization;
 import com.github.chenzm77.media.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +20,8 @@ import jakarta.annotation.Resource;
 import java.net.URL;
 import java.time.Instant;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -42,15 +43,18 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
     private long downloadUrlTtlSeconds;
 
     @Override
-    public UploadAuthorization authorizeUpload(StorageScope storageScope, String objectKey, String contentType) {
+    public SignedUrl authorizeUpload(StorageScope storageScope, String objectKey, String contentType) {
         try {
             long expiresAt = Instant.now().getEpochSecond() + uploadUrlTtlSeconds;
+            Map<String, String> requiredHeaders = new LinkedHashMap<>();
+            requiredHeaders.put("Content-Type", contentType);
+            requiredHeaders.put("x-oss-forbid-overwrite", "true");
             GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
                     bucketName(storageScope), objectKey, HttpMethod.PUT);
             request.setExpiration(Date.from(Instant.ofEpochSecond(expiresAt)));
-            request.setContentType(contentType);
+            requiredHeaders.forEach(request::addHeader);
             URL url = ossClient.generatePresignedUrl(request);
-            return new UploadAuthorization(url.toString(), expiresAt);
+            return new SignedUrl(url.toString(), expiresAt, requiredHeaders);
         } catch (OSSException | ClientException e) {
             log.error("OSS authorize upload failed, storageScope={}, objectKey={}", storageScope, objectKey, e);
             throw new AppException(
@@ -100,7 +104,7 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
     }
 
     @Override
-    public DownloadAuthorization authorizeDownload(StorageScope storageScope, String objectKey) {
+    public SignedUrl authorizeDownload(StorageScope storageScope, String objectKey) {
         if (storageScope != StorageScope.PRIVATE) {
             throw new AppException(
                     ResponseCode.ASSET_NOT_PRIVATE.getCode(),
@@ -113,7 +117,7 @@ public class AliyunOssObjectStorageProvider implements ObjectStorageProvider {
                     privateBucketName, objectKey, HttpMethod.GET);
             request.setExpiration(Date.from(Instant.ofEpochSecond(expiresAt)));
             URL url = ossClient.generatePresignedUrl(request);
-            return new DownloadAuthorization(url.toString(), expiresAt);
+            return new SignedUrl(url.toString(), expiresAt, Map.of());
         } catch (OSSException | ClientException e) {
             log.error("OSS authorize download failed, objectKey={}", objectKey, e);
             throw new AppException(
