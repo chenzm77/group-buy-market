@@ -38,7 +38,7 @@ public interface IGoodsService {
     void deleteSku(IdCommandDTO request) throws AppException;
 
     @GatewayApi(path = "/api/admin/goods/activities/create", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
-    void createActivity(ActivityCommandDTO request) throws AppException;
+    Long createActivity(ActivityCommandDTO request) throws AppException;
 
     @GatewayApi(path = "/api/admin/goods/activities/update", method = GatewayHttpMethod.PUT, access = GatewayAccess.ADMIN)
     void updateActivity(ActivityCommandDTO request) throws AppException;

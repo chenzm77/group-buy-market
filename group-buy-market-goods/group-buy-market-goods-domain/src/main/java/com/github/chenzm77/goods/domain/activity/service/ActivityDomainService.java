@@ -7,13 +7,17 @@ public interface ActivityDomainService {
 
     Activity getCurrentActivity(Long spuId);
 
+    Activity findByCreationRequestId(String requestId);
+
     void createActivity(Activity activity);
+
+    boolean finishInitialization(Long activityId, int status);
 
     void updateActivity(Activity activity);
 
     void deleteActivity(Long activityId);
 
-    void createActivityItem(ActivityItem item);
+    void createActivityItem(ActivityItem item, Long spuId);
 
     void updateActivityItem(ActivityItem item);
 

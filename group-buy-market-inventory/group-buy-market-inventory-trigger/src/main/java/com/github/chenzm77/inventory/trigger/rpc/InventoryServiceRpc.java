@@ -8,6 +8,7 @@ import com.github.chenzm77.inventory.trigger.Application;
 
 import jakarta.annotation.Resource;
 import java.util.List;
+import java.util.Map;
 
 @DubboService(version = Application.SERVICE_VERSION)
 public class InventoryServiceRpc implements IInventoryService {
@@ -18,6 +19,11 @@ public class InventoryServiceRpc implements IInventoryService {
     @Override
     public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         return inventoryApplicationService.batchQuerySaleableInventory(skuIds, activityId);
+    }
+
+    @Override
+    public void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas) {
+        inventoryApplicationService.initializeActivityQuotas(activityId, quotas);
     }
 
     @Override

@@ -65,9 +65,12 @@ CREATE TABLE IF NOT EXISTS activity (
     start_time BIGINT NOT NULL COMMENT '活动开始时间（Unix秒）',
     end_time BIGINT NOT NULL COMMENT '活动结束时间（Unix秒）',
     group_size INT NOT NULL COMMENT '拼团成团人数',
-    status TINYINT NOT NULL DEFAULT 0 COMMENT '活动状态：0禁用、1启用',
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '活动状态：0禁用、1启用、2初始化额度中',
+    creation_request_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '创建请求幂等标识',
+    creation_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '创建请求内容摘要',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     PRIMARY KEY (id),
+    UNIQUE KEY uk_activity_creation_request (creation_request_id),
     KEY idx_activity_spu_effective (spu_id, status, start_time, end_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品拼团活动配置表';
 

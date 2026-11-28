@@ -5,6 +5,8 @@
 
     <resultMap id="ActivityResultMap" type="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
         <id column="id" property="id"/>
+        <result column="creation_request_id" property="creationRequestId"/>
+        <result column="creation_fingerprint" property="creationFingerprint"/>
         <result column="spu_id" property="spuId"/>
         <result column="name" property="name"/>
         <result column="start_time" property="startTime"/>
@@ -30,10 +32,24 @@
         WHERE id = #{id}
     </select>
 
+    <select id="selectByCreationRequestId" resultMap="ActivityResultMap">
+        SELECT id, spu_id, name, start_time, end_time, group_size, status, create_time,
+               creation_request_id, creation_fingerprint
+        FROM activity
+        WHERE creation_request_id = #{requestId}
+    </select>
+
     <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
-        INSERT INTO activity (id, spu_id, name, start_time, end_time, group_size, status, create_time)
-        VALUES (#{id}, #{spuId}, #{name}, #{startTime}, #{endTime}, #{groupSize}, #{status}, #{createTime})
+        INSERT INTO activity (id, spu_id, name, start_time, end_time, group_size, status, create_time,
+                              creation_request_id, creation_fingerprint)
+        VALUES (#{id}, #{spuId}, #{name}, #{startTime}, #{endTime}, #{groupSize}, #{status}, #{createTime},
+                #{creationRequestId}, #{creationFingerprint})
     </insert>
+
+    <update id="finishInitialization">
+        UPDATE activity SET status = #{status}
+        WHERE id = #{activityId} AND status = #{initializing}
+    </update>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO">
         UPDATE activity

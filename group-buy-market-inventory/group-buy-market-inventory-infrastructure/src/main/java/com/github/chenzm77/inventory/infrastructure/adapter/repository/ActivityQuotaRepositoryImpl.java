@@ -27,8 +27,8 @@ public class ActivityQuotaRepositoryImpl implements ActivityQuotaRepository {
     }
 
     @Override
-    public void save(ActivityQuota quota) {
-        activityQuotaMapper.insert(toPO(quota));
+    public void saveIfAbsent(ActivityQuota quota) {
+        activityQuotaMapper.insertIfAbsent(toPO(quota));
     }
 
     @Override

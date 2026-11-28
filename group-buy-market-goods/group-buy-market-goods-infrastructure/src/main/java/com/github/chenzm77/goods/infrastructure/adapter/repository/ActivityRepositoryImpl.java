@@ -41,6 +41,11 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     }
 
     @Override
+    public Activity findByCreationRequestId(String requestId) {
+        return toEntity(activityMapper.selectByCreationRequestId(requestId));
+    }
+
+    @Override
     public void save(Activity activity) {
         if (activity.getId() == null) activity.setId(segmentIdGenerator.nextId(SegmentBizTag.ACTIVITY));
         activityMapper.insert(toPO(activity));
@@ -50,6 +55,11 @@ public class ActivityRepositoryImpl implements ActivityRepository {
                 activityItemMapper.insert(toPO(item));
             });
         }
+    }
+
+    @Override
+    public boolean finishInitialization(Long activityId, int status) {
+        return activityMapper.finishInitialization(activityId, Activity.INITIALIZING, status) == 1;
     }
 
     @Override
@@ -84,6 +94,8 @@ public class ActivityRepositoryImpl implements ActivityRepository {
         List<ActivityItemPO> itemPOS = activityItemMapper.selectByActivityId(po.getId());
         return Activity.builder()
                 .id(po.getId())
+                .creationRequestId(po.getCreationRequestId())
+                .creationFingerprint(po.getCreationFingerprint())
                 .spuId(po.getSpuId())
                 .name(po.getName())
                 .startTime(po.getStartTime())
@@ -108,6 +120,8 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     private ActivityPO toPO(Activity activity) {
         ActivityPO po = new ActivityPO();
         po.setId(activity.getId());
+        po.setCreationRequestId(activity.getCreationRequestId());
+        po.setCreationFingerprint(activity.getCreationFingerprint());
         po.setSpuId(activity.getSpuId());
         po.setName(activity.getName());
         po.setStartTime(activity.getStartTime());

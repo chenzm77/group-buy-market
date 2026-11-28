@@ -15,6 +15,8 @@ import java.util.List;
 public class ActivityCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** 创建请求的幂等标识，重试时沿用。 */
+    private String requestId;
     private Long activityId;
     private Long spuId;
     private String name;

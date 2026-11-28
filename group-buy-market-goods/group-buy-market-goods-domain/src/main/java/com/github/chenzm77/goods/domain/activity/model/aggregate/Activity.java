@@ -17,7 +17,11 @@ import java.util.List;
 public class Activity implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    public static final int INITIALIZING = 2;
+
     private Long id;
+    private String creationRequestId;
+    private String creationFingerprint;
     private Long spuId;
     private String name;
     private Long startTime;
@@ -30,6 +34,10 @@ public class Activity implements Serializable {
     public void create() {
         this.createTime = Instant.now().getEpochSecond();
         this.status = status == null ? 0 : status;
+    }
+
+    public boolean isInitializing() {
+        return Integer.valueOf(INITIALIZING).equals(status);
     }
 
     public void enable() {

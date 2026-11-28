@@ -18,14 +18,15 @@
         SELECT * FROM t_activity_quota WHERE activity_id = #{activityId} AND sku_id = #{skuId}
     </select>
 
-    <select id="selectByActivityIdAndSkuIds" resultType="com.github.chenzm77.inventory.infrastructure.dao.po.ActivityQuotaPO">
+    <select id="selectByActivityIdAndSkuIds" resultMap="QuotaResult">
         SELECT * FROM t_activity_quota WHERE activity_id = #{activityId} AND sku_id IN
         <foreach collection="skuIds" item="skuId" open="(" separator="," close=")">#{skuId}</foreach>
     </select>
 
-    <insert id="insert">
+    <insert id="insertIfAbsent">
         INSERT INTO t_activity_quota (activity_id, sku_id, total_quota, available_quota, locked_quota, used_quota, create_time, update_time)
         VALUES (#{activityId}, #{skuId}, #{totalQuota}, #{availableQuota}, #{lockedQuota}, #{usedQuota}, #{createTime}, #{updateTime})
+        ON DUPLICATE KEY UPDATE sku_id = t_activity_quota.sku_id
     </insert>
 
     <update id="updateLockQuota">

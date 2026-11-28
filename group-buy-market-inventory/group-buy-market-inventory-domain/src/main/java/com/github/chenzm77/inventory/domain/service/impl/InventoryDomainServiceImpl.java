@@ -95,6 +95,36 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     @Override
+    @Transactional
+    public void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas) {
+        if (activityId == null || activityId <= 0 || quotas == null || quotas.isEmpty()
+                || quotas.entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey() <= 0
+                        || entry.getValue() == null || entry.getValue() <= 0)) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(),
+                    "活动 ID、SKU ID 和活动总额度必须为正数", ResponseCode.INVALID_PARAMETER.getCategory());
+        }
+
+        long now = java.time.Instant.now().getEpochSecond();
+        List<Long> skuIds = quotas.keySet().stream().sorted().toList();
+        for (Long skuId : skuIds) {
+            int totalQuota = quotas.get(skuId);
+            activityQuotaRepository.saveIfAbsent(ActivityQuota.builder()
+                    .activityId(activityId).skuId(skuId)
+                    .totalQuota(totalQuota).availableQuota(totalQuota).lockedQuota(0).usedQuota(0)
+                    .createTime(now).updateTime(now).build());
+        }
+        Map<Long, Integer> savedTotals = activityQuotaRepository.findByActivityIdAndSkuIds(activityId, skuIds)
+                .stream().collect(Collectors.toMap(ActivityQuota::getSkuId, ActivityQuota::getTotalQuota));
+        for (Long skuId : skuIds) {
+            if (!Objects.equals(savedTotals.get(skuId), quotas.get(skuId))) {
+                throw new AppException(ResponseCode.BIZ_KEY_DUPLICATE.getCode(),
+                        "SKU 活动额度与本次初始化不一致 skuId=" + skuId,
+                        ResponseCode.BIZ_KEY_DUPLICATE.getCategory());
+            }
+        }
+    }
+
+    @Override
     public StockWithQuotaView queryStockWithQuota(Long skuId, Long activityId) {
         Stock stock = getStock(skuId);
         StockWithQuotaView.StockWithQuotaViewBuilder builder = StockWithQuotaView.builder()

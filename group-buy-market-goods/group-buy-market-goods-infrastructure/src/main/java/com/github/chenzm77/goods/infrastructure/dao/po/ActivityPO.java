@@ -5,6 +5,8 @@ import lombok.Data;
 @Data
 public class ActivityPO {
     private Long id;
+    private String creationRequestId;
+    private String creationFingerprint;
     private Long spuId;
     private String name;
     private Long startTime;

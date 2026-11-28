@@ -16,6 +16,7 @@ import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQ
 import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
 import jakarta.annotation.Resource;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,10 @@ public class InventoryApplicationService {
         return inventoryDomainService.batchQuerySaleableInventory(skuIds, activityId).stream()
                 .map(this::toSaleableInventoryDTO)
                 .collect(Collectors.toList());
+    }
+
+    public void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas) {
+        inventoryDomainService.initializeActivityQuotas(activityId, quotas);
     }
 
     public StockResponseDTO queryStock(QueryStockRequestDTO request) {

@@ -1,5 +1,6 @@
 package com.github.chenzm77.inventory.domain.service.impl;
 
+import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
 import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
@@ -18,6 +19,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,6 +46,24 @@ class InventoryDomainServiceImplTest {
         inject("orderInventoryItemRepository", itemRepository);
         inject("stockRepository", stockRepository);
         inject("activityQuotaRepository", quotaRepository);
+    }
+
+    @Test
+    void quotaInitializationUsesTheSameTotalOnRetryAndRejectsAChangedTotal() {
+        ActivityQuota existing = ActivityQuota.builder()
+                .activityId(300L).skuId(201L).totalQuota(20)
+                .availableQuota(16).lockedQuota(2).usedQuota(2).build();
+        when(quotaRepository.findByActivityIdAndSkuIds(300L, List.of(201L))).thenReturn(List.of(existing));
+
+        service.initializeActivityQuotas(300L, Map.of(201L, 20));
+
+        ArgumentCaptor<ActivityQuota> newQuota = ArgumentCaptor.forClass(ActivityQuota.class);
+        verify(quotaRepository).saveIfAbsent(newQuota.capture());
+        assertEquals(20, newQuota.getValue().getAvailableQuota());
+        assertEquals(0, newQuota.getValue().getLockedQuota());
+        assertEquals(0, newQuota.getValue().getUsedQuota());
+        assertEquals(16, existing.getAvailableQuota());
+        assertThrows(AppException.class, () -> service.initializeActivityQuotas(300L, Map.of(201L, 21)));
     }
 
     @Test

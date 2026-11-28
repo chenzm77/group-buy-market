@@ -1,5 +1,6 @@
 package com.github.chenzm77.goods.app.service;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.api.dto.ActivityCommandDTO;
 import com.github.chenzm77.goods.api.dto.ActivityDTO;
 import com.github.chenzm77.goods.api.dto.ActivityItemCommandDTO;
@@ -25,6 +26,7 @@ import com.github.chenzm77.goods.api.dto.UpdateSpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.WaitingTeamDTO;
 import com.github.chenzm77.goods.app.integration.outbound.event.ProductChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
@@ -40,16 +42,26 @@ import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.service.GoodsDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
+import com.github.chenzm77.goods.types.enums.ResponseCode;
 import io.opentelemetry.context.Context;
 import jakarta.annotation.Resource;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
 @Service
@@ -66,6 +78,12 @@ public class GoodsApplicationService {
 
     @Resource
     private GoodsDomainService goodsDomainService;
+
+    @Resource
+    private InventoryStockProvider inventoryStockProvider;
+
+    @Resource
+    private PlatformTransactionManager transactionManager;
 
     public CompletableFuture<ProductDetailDTO> queryProductDetailAsync(Long userId, ProductDetailRequestDTO request) {
         Context requestContext = Context.current();
@@ -157,14 +175,119 @@ public class GoodsApplicationService {
         publishProductChanged(spuId, "SKU_DELETED");
     }
 
-    @Transactional
-    public void createActivity(ActivityCommandDTO request) {
-        activityDomainService.createActivity(toActivity(request));
-        publishProductChanged(request.getSpuId(), "ACTIVITY_CREATED");
+    public Long createActivity(ActivityCommandDTO request) {
+        Map<Long, Integer> quotas = validateActivityCreation(request);
+        int finalStatus = request.getStatus() == null ? 1 : request.getStatus();
+        Activity activity = toActivity(request);
+        activity.setCreationRequestId(request.getRequestId());
+        activity.setCreationFingerprint(activityCreationFingerprint(activity, finalStatus, quotas));
+        activity.setStatus(Activity.INITIALIZING);
+
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        Activity savedActivity = saveActivityForInitialization(transactions, activity);
+        if (!activity.getCreationFingerprint().equals(savedActivity.getCreationFingerprint())) {
+            throw new AppException(ResponseCode.DUPLICATE_KEY.getCode(),
+                    "同一 requestId 已用于另一份活动配置", ResponseCode.DUPLICATE_KEY.getCategory());
+        }
+        Long activityId = savedActivity.getId();
+        if (savedActivity.isInitializing()) {
+            // 草稿先提交。RPC 超时后，同一请求可以继续初始化原活动。
+            inventoryStockProvider.initializeActivityQuotas(activityId, quotas);
+            transactions.executeWithoutResult(transaction -> {
+                if (activityDomainService.finishInitialization(activityId, finalStatus)) {
+                    publishProductChanged(savedActivity.getSpuId(), "ACTIVITY_CREATED");
+                }
+            });
+        }
+        return activityId;
+    }
+
+    private Activity saveActivityForInitialization(TransactionTemplate transactions, Activity activity) {
+        Activity existing = activityDomainService.findByCreationRequestId(activity.getCreationRequestId());
+        if (existing != null) {
+            return existing;
+        }
+        try {
+            transactions.executeWithoutResult(transaction -> activityDomainService.createActivity(activity));
+            return activity;
+        } catch (DuplicateKeyException conflict) {
+            Activity concurrentActivity = activityDomainService.findByCreationRequestId(activity.getCreationRequestId());
+            if (concurrentActivity == null) {
+                throw conflict;
+            }
+            return concurrentActivity;
+        }
+    }
+
+    private Map<Long, Integer> validateActivityCreation(ActivityCommandDTO request) {
+        if (request == null || request.getRequestId() == null
+                || !request.getRequestId().matches("[A-Za-z0-9._-]{1,64}")) {
+            throw invalidActivity("创建活动需要有效的 requestId");
+        }
+        if (request.getActivityId() != null || request.getSpuId() == null || request.getSpuId() <= 0
+                || request.getName() == null || request.getName().isBlank() || request.getName().length() > 255
+                || request.getGroupSize() == null || request.getGroupSize() < 2
+                || request.getStartTime() == null || request.getStartTime() <= 0
+                || request.getEndTime() == null || request.getEndTime() <= request.getStartTime()) {
+            throw invalidActivity("活动需要有效的商品、名称、起止时间和至少两人成团");
+        }
+        validateActivityStatus(request.getStatus());
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw invalidActivity("至少配置一个参与活动的 SKU");
+        }
+
+        Map<Long, Integer> quotas = new TreeMap<>();
+        for (ActivityItemCommandDTO item : request.getItems()) {
+            validateNewActivityItem(item);
+            if (quotas.putIfAbsent(item.getSkuId(), item.getTotalQuota()) != null) {
+                throw invalidActivity("活动 SKU 重复 skuId=" + item.getSkuId());
+            }
+        }
+        return quotas;
+    }
+
+    private String activityCreationFingerprint(Activity activity, int finalStatus, Map<Long, Integer> quotas) {
+        StringBuilder configuration = new StringBuilder()
+                .append(activity.getSpuId()).append('|')
+                .append(activity.getStartTime()).append('|').append(activity.getEndTime()).append('|')
+                .append(activity.getGroupSize()).append('|').append(finalStatus).append('|')
+                .append(activity.getItems().size()).append('|');
+        activity.getItems().stream().sorted(Comparator.comparing(ActivityItem::getSkuId)).forEach(item ->
+                configuration.append(item.getSkuId()).append(':').append(item.getSeckillPrice()).append(':')
+                        .append(item.getPerUserLimit()).append(':').append(quotas.get(item.getSkuId())).append('|'));
+        configuration.append(activity.getName());
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(configuration.toString().getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 不可用", error);
+        }
+    }
+
+    private void validateActivityStatus(Integer status) {
+        if (status != null && status != 0 && status != 1) {
+            throw invalidActivity("活动状态只允许禁用或启用");
+        }
+    }
+
+    private void validateNewActivityItem(ActivityItemCommandDTO item) {
+        if (item == null || item.getSkuId() == null || item.getSkuId() <= 0
+                || item.getSeckillPrice() == null || item.getSeckillPrice() <= 0
+                || item.getTotalQuota() == null || item.getTotalQuota() <= 0
+                || (item.getPerUserLimit() != null && item.getPerUserLimit() < 0)) {
+            throw invalidActivity("SKU ID、拼团价和活动总额度必须为正数，每人限购量不能为负数");
+        }
+    }
+
+    private AppException invalidActivity(String message) {
+        return new AppException(ResponseCode.INVALID_PARAMETER.getCode(), message,
+                ResponseCode.INVALID_PARAMETER.getCategory());
     }
 
     @Transactional
     public void updateActivity(ActivityCommandDTO request) {
+        validateActivityStatus(request.getStatus());
         activityDomainService.updateActivity(toActivity(request));
         publishProductChanged(request.getSpuId(), "ACTIVITY_UPDATED");
     }
@@ -179,12 +302,21 @@ public class GoodsApplicationService {
 
     @Transactional
     public void createActivityItem(ActivityItemCommandDTO request) {
-        activityDomainService.createActivityItem(toActivityItem(request));
+        validateNewActivityItem(request);
+        if (request.getActivityId() == null || request.getSpuId() == null) {
+            throw invalidActivity("新增活动 SKU 需要 activityId 和 spuId");
+        }
+        activityDomainService.createActivityItem(toActivityItem(request), request.getSpuId());
+        inventoryStockProvider.initializeActivityQuotas(request.getActivityId(),
+                Map.of(request.getSkuId(), request.getTotalQuota()));
         publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_CREATED");
     }
 
     @Transactional
     public void updateActivityItem(ActivityItemCommandDTO request) {
+        if (request.getTotalQuota() != null) {
+            throw invalidActivity("活动总额度只在新增活动 SKU 时配置");
+        }
         activityDomainService.updateActivityItem(toActivityItem(request));
         publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_UPDATED");
     }
@@ -300,7 +432,7 @@ public class GoodsApplicationService {
                 .activityId(request.getActivityId())
                 .skuId(request.getSkuId())
                 .seckillPrice(request.getSeckillPrice())
-                .perUserLimit(request.getPerUserLimit())
+                .perUserLimit(request.getPerUserLimit() == null ? 0 : request.getPerUserLimit())
                 .build();
     }
 

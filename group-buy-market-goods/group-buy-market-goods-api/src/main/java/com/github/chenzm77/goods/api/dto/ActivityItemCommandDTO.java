@@ -20,4 +20,6 @@ public class ActivityItemCommandDTO implements Serializable {
 
     private Long seckillPrice;
     private Integer perUserLimit;
+    /** 新建活动 SKU 时配置的活动总额度。 */
+    private Integer totalQuota;
 }

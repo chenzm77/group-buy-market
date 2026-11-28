@@ -86,8 +86,8 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
-    public void createActivity(ActivityCommandDTO request) {
-        goodsApplicationService.createActivity(request);
+    public Long createActivity(ActivityCommandDTO request) {
+        return goodsApplicationService.createActivity(request);
     }
 
     @Override

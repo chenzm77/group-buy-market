@@ -1,10 +1,20 @@
 package com.github.chenzm77.goods.domain.activity.service.impl;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
+import com.github.chenzm77.goods.domain.product.model.entity.Sku;
+import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
+import com.github.chenzm77.goods.types.enums.ResponseCode;
 import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.annotation.Resource;
 
@@ -14,39 +24,84 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     @Resource
     private ActivityRepository activityRepository;
 
+    @Resource
+    private ProductDomainService productDomainService;
+
     @Override
     public Activity getCurrentActivity(Long spuId) {
         return activityRepository.findCurrentBySpuId(spuId);
     }
 
     @Override
+    public Activity findByCreationRequestId(String requestId) {
+        return activityRepository.findByCreationRequestId(requestId);
+    }
+
+    @Override
     public void createActivity(Activity activity) {
+        requireActivitySkus(activity.getSpuId(), activity.getItems());
         activity.create();
+        activity.getItems().forEach(item -> item.setCreateTime(activity.getCreateTime()));
         activityRepository.save(activity);
     }
 
     @Override
+    public boolean finishInitialization(Long activityId, int status) {
+        return activityRepository.finishInitialization(activityId, status);
+    }
+
+    @Override
     public void updateActivity(Activity activity) {
+        requireConfigurable(activity.getId(), activity.getSpuId());
         activityRepository.update(activity);
     }
 
     @Override
     public void deleteActivity(Long activityId) {
+        requireConfigurable(activityId, null);
         activityRepository.delete(activityId);
     }
 
     @Override
-    public void createActivityItem(ActivityItem item) {
+    public void createActivityItem(ActivityItem item, Long spuId) {
+        requireConfigurable(item.getActivityId(), spuId);
+        requireActivitySkus(spuId, List.of(item));
+        item.setCreateTime(Instant.now().getEpochSecond());
         activityRepository.saveItem(item);
     }
 
     @Override
     public void updateActivityItem(ActivityItem item) {
+        requireConfigurable(item.getActivityId(), null);
         activityRepository.updateItem(item);
     }
 
     @Override
     public void deleteActivityItem(Long activityId, Long skuId) {
+        requireConfigurable(activityId, null);
         activityRepository.deleteItem(activityId, skuId);
+    }
+
+    private void requireActivitySkus(Long spuId, List<ActivityItem> items) {
+        Set<Long> skuIds = productDomainService.requireSpu(spuId).getSkus().stream()
+                .map(Sku::getId).collect(Collectors.toSet());
+        for (ActivityItem item : items) {
+            if (!skuIds.contains(item.getSkuId())) {
+                throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(),
+                        "SKU 不属于活动商品 skuId=" + item.getSkuId(), ResponseCode.SKU_NOT_FOUND.getCategory());
+            }
+        }
+    }
+
+    private void requireConfigurable(Long activityId, Long spuId) {
+        Activity activity = activityRepository.findById(activityId);
+        if (activity == null || (spuId != null && !Objects.equals(spuId, activity.getSpuId()))) {
+            throw new AppException(ResponseCode.ACTIVITY_NOT_FOUND.getCode(),
+                    ResponseCode.ACTIVITY_NOT_FOUND.getInfo(), ResponseCode.ACTIVITY_NOT_FOUND.getCategory());
+        }
+        if (activity.isInitializing()) {
+            throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
+                    "活动额度初始化中，请先重试创建活动", ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
+        }
     }
 }

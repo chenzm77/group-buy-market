@@ -9,7 +9,11 @@ public interface ActivityRepository {
 
     Activity findById(Long activityId);
 
+    Activity findByCreationRequestId(String requestId);
+
     void save(Activity activity);
+
+    boolean finishInitialization(Long activityId, int status);
 
     void update(Activity activity);
 

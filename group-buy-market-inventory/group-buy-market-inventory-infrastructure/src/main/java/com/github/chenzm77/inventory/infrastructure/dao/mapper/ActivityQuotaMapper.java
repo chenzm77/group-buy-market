@@ -10,7 +10,7 @@ public interface ActivityQuotaMapper {
     /** 批量查询活动限额 */
     java.util.List<ActivityQuotaPO> selectByActivityIdAndSkuIds(@Param("activityId") Long activityId, @Param("skuIds") java.util.List<Long> skuIds);
 
-    void insert(ActivityQuotaPO po);
+    void insertIfAbsent(ActivityQuotaPO po);
 
     int updateLockQuota(@Param("activityId") Long activityId, @Param("skuId") Long skuId, @Param("quantity") Integer quantity);
 

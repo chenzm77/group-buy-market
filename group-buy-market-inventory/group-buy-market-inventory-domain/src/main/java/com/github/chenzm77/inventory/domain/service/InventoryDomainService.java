@@ -8,6 +8,7 @@ import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQ
 import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Inventory 限界上下文的跨聚合领域服务。
@@ -24,6 +25,8 @@ public interface InventoryDomainService {
 
     /** 批量查询可售库存/活动限额（商品详情页）。 */
     List<SaleableInventoryView> batchQuerySaleableInventory(List<Long> skuIds, Long activityId);
+
+    void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas);
 
     /** 单 SKU 库存查询，activityId 非空时附活动额度。 */
     StockWithQuotaView queryStockWithQuota(Long skuId, Long activityId);

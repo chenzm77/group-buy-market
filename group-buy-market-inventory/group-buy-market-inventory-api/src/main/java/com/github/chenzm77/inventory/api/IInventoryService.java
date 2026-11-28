@@ -10,6 +10,9 @@ public interface IInventoryService {
     /** 批量查询可售库存/活动限额（商品详情页） */
     java.util.List<SaleableInventoryDTO> batchQuerySaleableInventory(java.util.List<Long> skuIds, Long activityId) throws AppException;
 
+    /** 批量初始化 SKU 活动额度，重复提交同一额度幂等。 */
+    void initializeActivityQuotas(Long activityId, java.util.Map<Long, Integer> quotas) throws AppException;
+
     // ===== TCC 创建链路（orderId 幂等） =====
     /** 按 orderId 原子预留多 SKU 库存；无同步 Confirm/Cancel，走 MQ 决策事件 */
     TryReserveOrderInventoryResponseDTO tryReserveOrderInventory(TryReserveOrderInventoryRequestDTO request) throws AppException;

@@ -9,6 +9,7 @@ import org.apache.dubbo.rpc.RpcContext;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -19,6 +20,11 @@ public class InventoryStockProviderImpl implements InventoryStockProvider {
 
     public InventoryStockProviderImpl(Supplier<IInventoryService> selectedInventoryService) {
         this.selectedInventoryService = selectedInventoryService;
+    }
+
+    @Override
+    public void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas) {
+        selectedInventoryService.get().initializeActivityQuotas(activityId, quotas);
     }
 
     @Override

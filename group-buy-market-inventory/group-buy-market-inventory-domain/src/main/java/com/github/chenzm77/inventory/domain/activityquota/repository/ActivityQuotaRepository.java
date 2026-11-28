@@ -9,7 +9,7 @@ public interface ActivityQuotaRepository {
     /** 批量查询活动限额 */
     java.util.List<ActivityQuota> findByActivityIdAndSkuIds(Long activityId, java.util.List<Long> skuIds);
 
-    void save(ActivityQuota quota);
+    void saveIfAbsent(ActivityQuota quota);
 
     int lockQuota(Long activityId, Long skuId, Integer quantity);
 
