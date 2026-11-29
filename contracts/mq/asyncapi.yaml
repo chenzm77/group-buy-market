@@ -3,7 +3,7 @@ info:
   title: group-buy-market MQ contract
   version: '1.0.0'
   description: >-
-    v2.1 目标态 13 Topic / 35 messageType。Schema 强契约 + Java 弱耦合；
+    13 个 Topic、32 类消息，生产者和消费者遵循同一份 JSON Schema。
     messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。Body 为裸 payload，元数据在 Header。
 channels:
   fulfillment_command_topic:
@@ -330,13 +330,13 @@ channels:
 components:
   schemas:
     CancelGroupMember:
-      $ref: "schema/groupbuy/CancelGroupMember-v2.json"
+      $ref: "schema/groupbuy/CancelGroupMember-v1.json"
     CancelUnpaidOrder:
       $ref: "schema/order/CancelUnpaidOrder-v1.json"
     CloseExpiredTeam:
       $ref: "schema/groupbuy/CloseExpiredTeam-v1.json"
     ConfirmInventory:
-      $ref: "schema/inventory/ConfirmInventory-v2.json"
+      $ref: "schema/inventory/ConfirmInventory-v1.json"
     CreateFulfillment:
       $ref: "schema/fulfillment/CreateFulfillment-v1.json"
     CreateSystemRefund:
@@ -346,15 +346,15 @@ components:
     FulfillmentShipped:
       $ref: "schema/fulfillment/FulfillmentShipped-v1.json"
     MarkGroupMemberPaid:
-      $ref: "schema/groupbuy/MarkGroupMemberPaid-v2.json"
+      $ref: "schema/groupbuy/MarkGroupMemberPaid-v1.json"
     OrderCreationAborted:
       $ref: "schema/order/OrderCreationAborted-v1.json"
     OrderCreationCommitted:
       $ref: "schema/order/OrderCreationCommitted-v1.json"
     OrderReadyToShip:
-      $ref: "schema/order/OrderReadyToShip-v2.json"
+      $ref: "schema/order/OrderReadyToShip-v1.json"
     OrderRefunded:
-      $ref: "schema/order/OrderRefunded-v2.json"
+      $ref: "schema/order/OrderRefunded-v1.json"
     PaymentRefunded:
       $ref: "schema/payment/PaymentRefunded-v1.json"
     PaymentSucceeded:
@@ -372,9 +372,9 @@ components:
     RefundFulfillment:
       $ref: "schema/fulfillment/RefundFulfillment-v1.json"
     RefundGroupMember:
-      $ref: "schema/groupbuy/RefundGroupMember-v2.json"
+      $ref: "schema/groupbuy/RefundGroupMember-v1.json"
     RefundInventory:
-      $ref: "schema/inventory/RefundInventory-v2.json"
+      $ref: "schema/inventory/RefundInventory-v1.json"
     RefundPayment:
       $ref: "schema/payment/RefundPayment-v1.json"
     RefundRejected:
@@ -382,14 +382,14 @@ components:
     RefundSucceeded:
       $ref: "schema/refund/RefundSucceeded-v1.json"
     ReleaseCoupon:
-      $ref: "schema/marketing/ReleaseCoupon-v2.json"
+      $ref: "schema/marketing/ReleaseCoupon-v1.json"
     ReleaseInventory:
-      $ref: "schema/inventory/ReleaseInventory-v2.json"
+      $ref: "schema/inventory/ReleaseInventory-v1.json"
     RestoreCoupon:
-      $ref: "schema/marketing/RestoreCoupon-v2.json"
+      $ref: "schema/marketing/RestoreCoupon-v1.json"
     TeamClosed:
-      $ref: "schema/groupbuy/TeamClosed-v2.json"
+      $ref: "schema/groupbuy/TeamClosed-v1.json"
     TeamSucceeded:
-      $ref: "schema/groupbuy/TeamSucceeded-v2.json"
+      $ref: "schema/groupbuy/TeamSucceeded-v1.json"
     UseCoupon:
-      $ref: "schema/marketing/UseCoupon-v2.json"
+      $ref: "schema/marketing/UseCoupon-v1.json"

@@ -48,12 +48,12 @@ public interface InventoryDomainService {
     /** 创建 Cancel：无记录插墓碑；RESERVED 释放资源并 CAS 到 CREATION_CANCELLED；后继状态协议冲突。 */
     void cancelOrderCreation(Long orderId);
 
-    /** ConfirmInventory v2：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold）。 */
+    /** ConfirmInventory：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold）。 */
     void markOrderInventorySold(Long orderId);
 
-    /** ReleaseInventory v2：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available）。 */
+    /** ReleaseInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available）。 */
     void releaseOrderInventory(Long orderId, String reason);
 
-    /** RefundInventory v2：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available）。 */
+    /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available）。 */
     void refundOrderInventory(String refundId, Long orderId);
 }

@@ -322,7 +322,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
     }
 
-    /** ConfirmInventory v2：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
+    /** ConfirmInventory：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
     @Transactional
     @Override
     public void markOrderInventorySold(Long orderId) {
@@ -360,7 +360,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
     }
 
-    /** ReleaseInventory v2：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
+    /** ReleaseInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
     @Transactional
     @Override
     public void releaseOrderInventory(Long orderId, String reason) {
@@ -392,7 +392,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
     }
 
-    /** RefundInventory v2：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
+    /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
     @Transactional
     @Override
     public void refundOrderInventory(String refundId, Long orderId) {

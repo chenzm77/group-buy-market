@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-group-buy-market v2.1 MQ 契约 + 代码一致性校验（无第三方依赖）。
+group-buy-market MQ 契约 + 代码一致性校验（无第三方依赖）。
 
 用法：python contracts/mq/check.py
 退出码：0 = 全部通过；非 0 = 有违反项（并打印清单）。
 
 检查项：
   1. 每个 messageType 的 AsyncAPI 活跃引用都有 Schema、内嵌样例、producer、consumer；
-  2. Schema 的 $id、版本与 AsyncAPI 活跃引用一致；x-consumers 与代码消费者组一致；
+  2. Schema 目录只包含 AsyncAPI 引用的现行文件，$id 与文件路径一致，x-consumers 与代码消费者组一致；
   3. Topic/Tag/messageType 与 asyncapi 注册表一致；
   4. 所有 @RocketMQMessageListener 均有非 '*' 的 selectorExpression；
   5. 不存在 RocketMQListener<Object> / RocketMQListener<Map>；
@@ -129,6 +129,11 @@ def main():
     if not reg:
         problems.append("asyncapi.yaml 无法解析出 messageType 注册表")
         reg = {}
+
+    referenced_files = {os.path.normpath(os.path.join(HERE, ref)) for ref in reg.values()}
+    schema_files = set(list_files(os.path.join(HERE, "schema", "**", "*.json")))
+    for path in sorted(schema_files - referenced_files):
+        problems.append("[contract] schema not referenced by asyncapi.yaml: %s" % os.path.relpath(path, HERE))
 
     # 1-2. 只认 AsyncAPI components 当前指向的版本，避免“目录里随便有个旧 Schema”也通过。
     active_schemas = {}

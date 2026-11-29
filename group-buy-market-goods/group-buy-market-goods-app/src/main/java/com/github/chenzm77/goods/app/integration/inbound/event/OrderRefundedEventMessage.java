@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** v2：订单退款事实（销量 totalQuantity，删除单 SKU） */
+/** 订单退款事实（销量 totalQuantity） */
 @Data
 @Builder
 @NoArgsConstructor

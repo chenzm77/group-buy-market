@@ -2,26 +2,31 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/groupbuy/CancelGroupMember-v1.json",
   "title": "CancelGroupMember",
-  "description": "CancelGroupMember (Command groupbuy schemaVersion=1)",
+  "description": "CancelGroupMember (Command groupbuy)",
   "type": "object",
   "required": [
     "orderId",
-    "teamId",
-    "teamMemberId",
     "reason"
   ],
   "properties": {
     "orderId": {
       "type": "integer"
     },
-    "teamId": {
-      "type": "integer"
-    },
-    "teamMemberId": {
-      "type": "integer"
-    },
     "reason": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "groupbuy-cancel-member-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "CancelGroupMember:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "reason": "USER_CANCEL"
+    }
+  ]
 }

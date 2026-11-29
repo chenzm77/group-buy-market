@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** v2 契约：inventory.command.topic:ConfirmInventory（只信 orderId，明细从本地总表读取） */
+/** inventory.command.topic:ConfirmInventory（只信 orderId，明细从本地总表读取） */
 @Data
 @Builder
 @NoArgsConstructor

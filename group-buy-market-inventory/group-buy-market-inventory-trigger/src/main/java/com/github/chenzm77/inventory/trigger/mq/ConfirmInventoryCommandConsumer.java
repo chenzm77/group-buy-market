@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.INVENTORY_COMMAND,
         selectorExpression = Constants.MqTag.CONFIRM_INVENTORY,
-        consumerGroup = "inventory-confirm-v2")
+        consumerGroup = "inventory-confirm-v1")
 public class ConfirmInventoryCommandConsumer implements RocketMQListener<ConfirmInventoryCommandMessage> {
     @Resource private InventoryApplicationService inventoryApplicationService;
     @Override public void onMessage(ConfirmInventoryCommandMessage message) {

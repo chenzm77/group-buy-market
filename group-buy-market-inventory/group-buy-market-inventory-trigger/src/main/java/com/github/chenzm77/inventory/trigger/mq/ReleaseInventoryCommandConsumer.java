@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.INVENTORY_COMMAND,
         selectorExpression = Constants.MqTag.RELEASE_INVENTORY,
-        consumerGroup = "inventory-release-v2")
+        consumerGroup = "inventory-release-v1")
 public class ReleaseInventoryCommandConsumer implements RocketMQListener<ReleaseInventoryCommandMessage> {
     @Resource private InventoryApplicationService inventoryApplicationService;
     @Override public void onMessage(ReleaseInventoryCommandMessage message) {

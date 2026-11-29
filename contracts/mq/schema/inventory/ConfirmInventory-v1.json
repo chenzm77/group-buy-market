@@ -2,25 +2,26 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/inventory/ConfirmInventory-v1.json",
   "title": "ConfirmInventory",
-  "description": "ConfirmInventory (Command inventory schemaVersion=1)",
+  "description": "ConfirmInventory (Command inventory)",
   "type": "object",
   "required": [
-    "orderId",
-    "skuId",
-    "quantity"
+    "orderId"
   ],
   "properties": {
     "orderId": {
       "type": "integer"
-    },
-    "skuId": {
-      "type": "integer"
-    },
-    "activityId": {
-      "type": "integer"
-    },
-    "quantity": {
-      "type": "integer"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-confirm-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "ConfirmInventory:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001
+    }
+  ]
 }

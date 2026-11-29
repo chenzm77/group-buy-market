@@ -2,15 +2,16 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/groupbuy/TeamClosed-v1.json",
   "title": "TeamClosed",
-  "description": "TeamClosed (Event groupbuy schemaVersion=1)",
+  "description": "TeamClosed (Event groupbuy)",
   "type": "object",
   "required": [
     "teamId",
     "activityId",
-    "skuId",
+    "spuId",
     "reason",
     "cancelOrderIds",
-    "refundOrderIds"
+    "refundOrderIds",
+    "occurredAt"
   ],
   "properties": {
     "teamId": {
@@ -19,23 +20,42 @@
     "activityId": {
       "type": "integer"
     },
-    "skuId": {
+    "spuId": {
       "type": "integer"
     },
     "reason": {
       "type": "string"
     },
     "cancelOrderIds": {
-      "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "type": "array"
     },
     "refundOrderIds": {
-      "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "type": "array"
+    },
+    "occurredAt": {
+      "type": "integer"
     }
-  }
+  },
+  "x-producer": "groupbuy",
+  "x-consumers": [
+    "order-team-closed-v1"
+  ],
+  "x-business-key": "teamId",
+  "x-idempotency": "TeamClosed:{teamId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "teamId": 10,
+      "activityId": 300,
+      "spuId": 100,
+      "reason": "TIMEOUT",
+      "cancelOrderIds": [
+        10001
+      ],
+      "refundOrderIds": [
+        10002
+      ],
+      "occurredAt": 1786000000000
+    }
+  ]
 }

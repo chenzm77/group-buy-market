@@ -2,14 +2,14 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/order/OrderReadyToShip-v1.json",
   "title": "OrderReadyToShip",
-  "description": "OrderReadyToShip (Event order schemaVersion=1)",
+  "description": "OrderReadyToShip (Event order)",
   "type": "object",
   "required": [
     "orderId",
     "spuId",
-    "skuId",
     "orderType",
-    "quantity"
+    "totalQuantity",
+    "occurredAt"
   ],
   "properties": {
     "orderId": {
@@ -18,17 +18,34 @@
     "spuId": {
       "type": "integer"
     },
-    "skuId": {
-      "type": "integer"
-    },
     "activityId": {
       "type": "integer"
     },
     "orderType": {
       "type": "string"
     },
-    "quantity": {
+    "totalQuantity": {
+      "type": "integer"
+    },
+    "occurredAt": {
       "type": "integer"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "goods-order-ready-to-ship-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "OrderReadyToShip:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "spuId": 100,
+      "activityId": 300,
+      "orderType": "NORMAL",
+      "totalQuantity": 3,
+      "occurredAt": 1786000000000
+    }
+  ]
 }

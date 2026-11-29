@@ -2,22 +2,32 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/marketing/UseCoupon-v1.json",
   "title": "UseCoupon",
-  "description": "UseCoupon (Command marketing schemaVersion=1)",
+  "description": "UseCoupon (Command marketing)",
   "type": "object",
   "required": [
     "orderId",
-    "userCouponId",
     "usedAt"
   ],
   "properties": {
     "orderId": {
       "type": "integer"
     },
-    "userCouponId": {
-      "type": "integer"
-    },
     "usedAt": {
-      "type": "integer"
+      "type": "integer",
+      "description": "epoch 毫秒"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "marketing-use-coupon-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "UseCoupon:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "usedAt": 1786000000000
+    }
+  ]
 }

@@ -12,7 +12,7 @@ import jakarta.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = "marketing.command.topic",
         selectorExpression = "RestoreCoupon",
-        consumerGroup = "marketing-restore-coupon-v2")
+        consumerGroup = "marketing-restore-coupon-v1")
 public class RestoreCouponCommandConsumer implements RocketMQListener<RestoreCouponCommandMessage> {
 
     @Resource

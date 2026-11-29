@@ -14,7 +14,7 @@ import jakarta.annotation.Resource;
 @Component
 @RocketMQMessageListener(topic = "marketing.command.topic",
         selectorExpression = "ReleaseCoupon",
-        consumerGroup = "marketing-release-coupon-v2")
+        consumerGroup = "marketing-release-coupon-v1")
 public class ReleaseCouponCommandConsumer implements RocketMQListener<ReleaseCouponCommandMessage> {
 
     @Resource

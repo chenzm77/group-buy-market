@@ -2,12 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/marketing/RestoreCoupon-v1.json",
   "title": "RestoreCoupon",
-  "description": "RestoreCoupon (Command marketing schemaVersion=1)",
+  "description": "RestoreCoupon (Command marketing)",
   "type": "object",
   "required": [
     "refundId",
     "orderId",
-    "userCouponId",
     "reason"
   ],
   "properties": {
@@ -17,11 +16,22 @@
     "orderId": {
       "type": "integer"
     },
-    "userCouponId": {
-      "type": "integer"
-    },
     "reason": {
       "type": "string"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "marketing-restore-coupon-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RestoreCoupon:{refundId}:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundId": "R1",
+      "orderId": 10001,
+      "reason": "ORDER_REFUNDED"
+    }
+  ]
 }

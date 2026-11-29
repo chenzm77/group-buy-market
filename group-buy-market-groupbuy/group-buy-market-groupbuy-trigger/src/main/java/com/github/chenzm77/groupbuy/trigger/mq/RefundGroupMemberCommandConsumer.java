@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
         selectorExpression = Constants.MqTag.REFUND_GROUP_MEMBER,
-        consumerGroup = "groupbuy-refund-member-v2")
+        consumerGroup = "groupbuy-refund-member-v1")
 public class RefundGroupMemberCommandConsumer implements RocketMQListener<RefundGroupMemberCommandMessage> {
 
     @Resource

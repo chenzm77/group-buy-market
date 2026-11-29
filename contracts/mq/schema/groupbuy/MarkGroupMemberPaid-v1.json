@@ -2,26 +2,32 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/groupbuy/MarkGroupMemberPaid-v1.json",
   "title": "MarkGroupMemberPaid",
-  "description": "MarkGroupMemberPaid (Command groupbuy schemaVersion=1)",
+  "description": "MarkGroupMemberPaid (Command groupbuy)",
   "type": "object",
   "required": [
     "orderId",
-    "teamId",
-    "teamMemberId",
     "paidAt"
   ],
   "properties": {
     "orderId": {
       "type": "integer"
     },
-    "teamId": {
-      "type": "integer"
-    },
-    "teamMemberId": {
-      "type": "integer"
-    },
     "paidAt": {
-      "type": "integer"
+      "type": "integer",
+      "description": "epoch 毫秒"
     }
-  }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "groupbuy-member-paid-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "MarkGroupMemberPaid:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "paidAt": 1786000000000
+    }
+  ]
 }

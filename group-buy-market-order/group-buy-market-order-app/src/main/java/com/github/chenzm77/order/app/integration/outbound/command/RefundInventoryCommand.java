@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** v2：inventory.command.topic:RefundInventory（只信 orderId，明细从库存总表读取） */
+/** inventory.command.topic:RefundInventory（只信 orderId，明细从库存总表读取） */
 @Data
 @Builder
 @NoArgsConstructor

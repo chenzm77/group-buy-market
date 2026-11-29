@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.INVENTORY_COMMAND,
         selectorExpression = Constants.MqTag.REFUND_INVENTORY,
-        consumerGroup = "inventory-refund-v2")
+        consumerGroup = "inventory-refund-v1")
 public class RefundInventoryCommandConsumer implements RocketMQListener<RefundInventoryCommandMessage> {
     @Resource private InventoryApplicationService inventoryApplicationService;
     @Override public void onMessage(RefundInventoryCommandMessage message) {

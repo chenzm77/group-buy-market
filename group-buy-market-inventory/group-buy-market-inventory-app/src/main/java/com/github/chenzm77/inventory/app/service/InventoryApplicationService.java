@@ -111,14 +111,14 @@ public class InventoryApplicationService {
         log.info("event=inventory.creation.cancel.handled orderId={}", orderId);
     }
 
-    /** ConfirmInventory v2：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
+    /** ConfirmInventory：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
     public void markOrderInventorySold(ConfirmInventoryCommandMessage message) {
         Long orderId = message.getOrderId();
         inventoryDomainService.markOrderInventorySold(orderId);
         log.info("event=inventory.sold.handled orderId={}", orderId);
     }
 
-    /** ReleaseInventory v2：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
+    /** ReleaseInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
     public void releaseOrderInventory(ReleaseInventoryCommandMessage message) {
         Long orderId = message.getOrderId();
         String reason = message.getReason();
@@ -126,7 +126,7 @@ public class InventoryApplicationService {
         log.info("event=inventory.release.handled orderId={}", orderId);
     }
 
-    /** RefundInventory v2：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
+    /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
     public void refundOrderInventory(RefundInventoryCommandMessage message) {
         String refundId = message.getRefundId();
         Long orderId = message.getOrderId();

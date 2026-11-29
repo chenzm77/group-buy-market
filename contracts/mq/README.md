@@ -12,7 +12,7 @@
 
 这意味着 `MessageBuilder.withPayload(payloadJson)` 发送的是业务 Body；`setHeader(...)` 添加的是消息元数据，二者不会混成消费者的业务对象。
 
-全部六个业务消息生产者（Order、Goods、Groupbuy、Payment、Refund、Fulfillment）统一使用本地 Outbox，并移除 Outbox 表和消息头中的 `schemaVersion`。契约目录中的 v1/v2 仍是文档的结构版本，不要求消息携带版本号。各服务将 `traceparent`、`tracestate` 保存到 Outbox，逐条发送前恢复上下文，结束后恢复线程原上下文；RocketMQ 发送 Span 和传播上下文注入交给 Java Agent。无追踪上下文时仍正常投递，重试不改写已保存的上下文，业务 Body 和消费者接收方式不变。
+全部六个业务消息生产者（Order、Goods、Groupbuy、Payment、Refund、Fulfillment）统一使用本地 Outbox。Schema 文件名记录各消息当前的结构版本。各服务将 `traceparent`、`tracestate` 保存到 Outbox，逐条发送前恢复上下文，结束后恢复线程原上下文；RocketMQ 发送 Span 和传播上下文注入交给 Java Agent。无追踪上下文时仍正常投递，重试不改写已保存的上下文，业务 Body 和消费者接收方式不变。
 
 Payment、Refund、Fulfillment 的消息发布端口统一为 Application 层的 `IntegrationMessagePublisher`，Infrastructure 的 `OutboxIntegrationMessagePublisher` 负责委托 Writer。业务状态和消息在同一本地事务提交；提交后立即尝试派发，5 秒一次的扫描任务每批补发 100 条。
 
@@ -27,19 +27,17 @@ contracts/mq/
 └─ check.py                   # 契约与 Java 消费者的一致性检查
 ```
 
-判断某条消息当前是 v1 还是 v2，只看 `asyncapi.yaml` 的 `components.schemas.$ref`。目录中保留旧版本 Schema，不代表代码仍在使用旧版本。
+每类消息只保留一份现行 Schema，由 `asyncapi.yaml` 的 `components.schemas.$ref` 指向。首次正式发布前，所有消息使用 `v1`，开发阶段的改动通过 Git 追溯。
 
 早期“Body 统一信封”的生成器、公共信封和外置样例已经删除，避免与当前线协议并存。合法样例直接内嵌在每个活跃 Schema 的 `examples` 中。
 
-## 当前版本边界
+## 当前契约
 
-当前注册表是 **13 Topic / 35 messageType**。
+当前注册表包含 **13 个 Topic 和 32 类消息**。
 
-- 下单最终决策：`OrderCreationCommitted / OrderCreationAborted` 仍为 v1。
-- 库存、券、团成员的订单生命周期命令为 v2，只携带 `orderId`。
-- `TeamSucceeded / TeamClosed` 为 v2，商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
-- `OrderReadyToShip / OrderRefunded` 为 v2，销量按订单明细合计数量投影。
-- 其余未发生破坏性字段变化的消息继续使用 v1。
+- 库存确认命令 `ConfirmInventory` 只携带 `orderId`。释放库存命令 `ReleaseInventory` 还需要 `reason`，退款归还库存命令 `RefundInventory` 还需要 `refundId`。
+- `TeamSucceeded / TeamClosed` 的商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
+- `OrderReadyToShip / OrderRefunded` 按订单明细的合计数量投影销量。
 
 ## 可靠性职责
 
@@ -50,8 +48,8 @@ contracts/mq/
 
 ## 修改规则
 
-1. 新增或破坏性修改消息时，先新增 `*-vN.json`，禁止原地改变已发布版本语义。
-2. 在 `asyncapi.yaml` 切换活跃 `$ref`。
+1. 新增消息时，添加由对应服务负责的 `*-v1.json`，并在 `asyncapi.yaml` 登记。
+2. 在首次正式发布前，消息结构变更直接更新 `v1` 文件。
 3. Schema 的 `x-producer` 与 `x-consumers` 必须写真实服务和真实消费者组。
 4. 生产者和消费者的 payload 结构必须与活跃 `$ref` 对齐，不依赖消息中的版本头做分支。
 5. 生产者和全部消费者各自维护本地消息类，字段与 Schema 对齐。
@@ -61,4 +59,4 @@ contracts/mq/
 python contracts/mq/check.py
 ```
 
-检查会验证活跃 Schema、`$id`、内嵌样例、精确 Tag、消费者类型，以及 Schema 声明的消费者组是否和 Java 代码一致。
+检查会验证 Schema 目录与注册表引用一致，并检查 `$id`、内嵌样例、精确 Tag、消费者类型和消费者组。

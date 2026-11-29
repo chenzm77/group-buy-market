@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_COMMAND,
         selectorExpression = Constants.MqTag.CANCEL_GROUP_MEMBER,
-        consumerGroup = "groupbuy-cancel-member-v2")
+        consumerGroup = "groupbuy-cancel-member-v1")
 public class CancelGroupMemberCommandConsumer implements RocketMQListener<CancelGroupMemberCommandMessage> {
 
     @Resource

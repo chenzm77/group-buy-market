@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** v2：订单首次进入 WAIT_SHIP 事实（销量 totalQuantity，删除单 SKU） */
+/** 订单首次进入 WAIT_SHIP 事实（销量 totalQuantity） */
 @Data
 @Builder
 @NoArgsConstructor

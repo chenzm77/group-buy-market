@@ -2,14 +2,15 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/groupbuy/TeamSucceeded-v1.json",
   "title": "TeamSucceeded",
-  "description": "TeamSucceeded (Event groupbuy schemaVersion=1)",
+  "description": "TeamSucceeded (Event groupbuy)",
   "type": "object",
   "required": [
     "teamId",
     "activityId",
-    "skuId",
+    "spuId",
     "teamSize",
-    "orderIds"
+    "orderIds",
+    "occurredAt"
   ],
   "properties": {
     "teamId": {
@@ -18,17 +19,38 @@
     "activityId": {
       "type": "integer"
     },
-    "skuId": {
+    "spuId": {
       "type": "integer"
     },
     "teamSize": {
       "type": "integer"
     },
     "orderIds": {
-      "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "type": "array"
+    },
+    "occurredAt": {
+      "type": "integer"
     }
-  }
+  },
+  "x-producer": "groupbuy",
+  "x-consumers": [
+    "order-team-succeeded-v1"
+  ],
+  "x-business-key": "teamId",
+  "x-idempotency": "TeamSucceeded:{teamId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "teamId": 10,
+      "activityId": 300,
+      "spuId": 100,
+      "teamSize": 3,
+      "orderIds": [
+        10001,
+        10002,
+        10003
+      ],
+      "occurredAt": 1786000000000
+    }
+  ]
 }
