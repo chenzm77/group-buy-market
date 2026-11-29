@@ -1,8 +1,8 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
+import com.github.chenzm77.goods.app.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.app.acl.GroupBuyShopDetail;
+import com.github.chenzm77.goods.app.acl.GroupBuyTeamBrief;
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupResponseDTO;
@@ -42,7 +42,7 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
         } catch (RuntimeException error) {
             response = CompletableFuture.failedFuture(error);
         }
-        return response.thenApply(requestContext.wrapFunction(this::toDomain))
+        return response.thenApply(requestContext.wrapFunction(this::toShopDetail))
                 .exceptionally(requestContext.wrapFunction(error -> {
                     // groupbuy-service 不可用时降级，商品基础详情正常返回。
                     log.warn("Failed to query group-buy shop detail, activityId={}", activityId, error);
@@ -50,7 +50,7 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
                 }));
     }
 
-    private GroupBuyShopDetail toDomain(ShopDetailGroupResponseDTO response) {
+    private GroupBuyShopDetail toShopDetail(ShopDetailGroupResponseDTO response) {
         if (response == null) {
             return null;
         }
@@ -61,11 +61,11 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
                 .activeTeamCount(response.getActiveTeamCount())
                 .successMemberCount(response.getSuccessMemberCount())
                 .joinedMemberCount(response.getJoinedMemberCount())
-                .topWaitingTeams(toDomainTeams(response.getTopWaitingTeams()))
+                .topWaitingTeams(toTeamBriefs(response.getTopWaitingTeams()))
                 .build();
     }
 
-    private List<GroupBuyTeamBrief> toDomainTeams(List<TeamDTO> teamDTOs) {
+    private List<GroupBuyTeamBrief> toTeamBriefs(List<TeamDTO> teamDTOs) {
         if (teamDTOs == null) {
             return Collections.emptyList();
         }

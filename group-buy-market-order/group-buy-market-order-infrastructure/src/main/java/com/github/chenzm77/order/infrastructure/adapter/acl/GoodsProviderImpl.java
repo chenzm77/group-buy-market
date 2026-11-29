@@ -1,13 +1,14 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.order.domain.acl.GoodsProvider;
 import com.github.chenzm77.order.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
 
 import java.time.Instant;
+import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
 
 public class GoodsProviderImpl implements GoodsProvider {
@@ -20,8 +21,7 @@ public class GoodsProviderImpl implements GoodsProvider {
 
     @Override
     public ProductInfo validateProduct(Long spuId, Long skuId, Long activityId) {
-        ProductDetailDTO detail = selectedGoodsService.get().queryProductDetail(
-                ProductDetailRequestDTO.builder().spuId(spuId).build());
+        ProductDetailDTO detail = queryProductDetail(spuId);
 
         boolean spuOnShelf = detail.getStatus() != null && detail.getStatus() == 1;
 
@@ -63,5 +63,21 @@ public class GoodsProviderImpl implements GoodsProvider {
                 .spuOnShelf(spuOnShelf).activityValid(activityValid)
                 .groupSize(detail.getActivity() == null ? null : detail.getActivity().getGroupSize())
                 .build();
+    }
+
+    private ProductDetailDTO queryProductDetail(Long spuId) {
+        try {
+            return selectedGoodsService.get().queryProductDetail(
+                    ProductDetailRequestDTO.builder().spuId(spuId).build()).join();
+        } catch (CompletionException error) {
+            // 保持同步端口原有的异常语义，包括业务 AppException。
+            if (error.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            if (error.getCause() instanceof Error cause) {
+                throw cause;
+            }
+            throw error;
+        }
     }
 }

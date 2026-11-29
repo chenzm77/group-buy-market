@@ -11,7 +11,9 @@ import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -28,6 +30,7 @@ import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
 import org.apache.dubbo.rpc.RpcContext;
 import org.apache.dubbo.rpc.model.FrameworkModel;
+import org.apache.dubbo.rpc.service.GenericService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -35,10 +38,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** 使用真实 TCP 和 DTO 契约；加 Agent 运行时同时检查异步 Server Span 的生命周期。 */
+/** 使用真实 TCP 验证 Future 契约。加 Agent 时检查 Server Span 的生命周期。 */
 class GoodsDetailDubboAsyncTest {
     @Test
-    void dtoContractSupportsAsyncProviderAndBothKindsOfConsumer() throws Exception {
+    void futureContractReturnsDtoToTypedAndGenericClients() throws Exception {
         GoodsApplicationService application = mock(GoodsApplicationService.class);
         GoodsServiceRpc rpc = new GoodsServiceRpc();
         ReflectionTestUtils.setField(rpc, "goodsApplicationService", application);
@@ -56,6 +59,7 @@ class GoodsDetailDubboAsyncTest {
         var consumerModel = framework.newApplication();
         ServiceConfig<IGoodsService> service = new ServiceConfig<>(providerModel.getDefaultModule());
         ReferenceConfig<IGoodsService> reference = new ReferenceConfig<>(consumerModel.getDefaultModule());
+        ReferenceConfig<GenericService> genericReference = new ReferenceConfig<>(consumerModel.getDefaultModule());
         try {
             service.setApplication(applicationConfig("goods-async-test-provider"));
             service.setRegistry(new RegistryConfig("N/A"));
@@ -81,7 +85,7 @@ class GoodsDetailDubboAsyncTest {
             IGoodsService client = reference.get();
             ProductDetailDTO expected = ProductDetailDTO.builder().spuId(100L).sales(5L).build();
 
-            // 调用方选择异步，API 方法仍声明 DTO。
+            // 强类型调用直接获得尚未完成的 Future。
             PendingQuery asynchronous = new PendingQuery();
             nextQuery.set(asynchronous);
             Span requestSpan = GlobalOpenTelemetry.getTracer("goods-async-test")
@@ -89,7 +93,7 @@ class GoodsDetailDubboAsyncTest {
             try {
                 CompletableFuture<ProductDetailDTO> response;
                 try (Scope scope = requestSpan.makeCurrent()) {
-                    response = RpcContext.getServiceContext().asyncCall(() -> client.queryProductDetail(request()));
+                    response = client.queryProductDetail(request());
                 }
                 assertTrue(asynchronous.received.await(3, TimeUnit.SECONDS));
                 assertFalse(response.isDone());
@@ -100,7 +104,7 @@ class GoodsDetailDubboAsyncTest {
                     assertNotEquals(requestSpan.getSpanContext().getSpanId(), server.getSpanContext().getSpanId());
                     // 方法早已返回，但结果仍未完成，Server Span 必须继续计时。
                     Thread.sleep(150);
-                    assertTrue(server.isRecording(), "AsyncContext 尚未写回，Server Span 不应提前结束");
+                    assertTrue(server.isRecording(), "Future 尚未完成，Server Span 应继续记录");
                     Span clientSpan = ClientSpanProbe.current.get();
                     assertTrue(clientSpan.getSpanContext().isValid());
                     assertEquals(requestSpan.getSpanContext().getTraceId(), clientSpan.getSpanContext().getTraceId());
@@ -121,22 +125,44 @@ class GoodsDetailDubboAsyncTest {
                 requestSpan.end();
             }
 
-            // Order 一类同步调用方继续直接拿 DTO，不会看到服务端的 null 占位返回。
+            // Order 在同步防腐层显式等待结果。
             PendingQuery synchronous = new PendingQuery();
             nextQuery.set(synchronous);
             try (var executor = Executors.newSingleThreadExecutor()) {
-                var response = executor.submit(() -> client.queryProductDetail(request()));
+                var response = executor.submit(() -> client.queryProductDetail(request()).join());
                 assertTrue(synchronous.received.await(3, TimeUnit.SECONDS));
                 assertFalse(response.isDone());
                 synchronous.result.complete(expected);
                 assertEquals(5L, response.get(3, TimeUnit.SECONDS).getSales());
             }
 
-            // 下游已完成时也必须写回 DTO，不能把方法中的 null 占位值发给调用方。
+            // 调用返回前已经完成的 Future 同样回传 DTO。
             PendingQuery completed = new PendingQuery();
             completed.result.complete(expected);
             nextQuery.set(completed);
-            assertEquals(100L, client.queryProductDetail(request()).getSpuId());
+            assertEquals(100L, client.queryProductDetail(request()).get(3, TimeUnit.SECONDS).getSpuId());
+
+            // 模拟网关同步泛化调用，响应值仍是 DTO 字段。
+            genericReference.setInterface(IGoodsService.class.getName());
+            genericReference.setGeneric("true");
+            genericReference.setInjvm(false);
+            genericReference.setRetries(0);
+            genericReference.setTimeout(5000);
+            genericReference.setUrl(service.getExportedUrls().getFirst().toFullString());
+            GenericService genericClient = genericReference.get();
+            PendingQuery generic = new PendingQuery();
+            nextQuery.set(generic);
+            try (var executor = Executors.newSingleThreadExecutor()) {
+                var response = executor.submit(() -> genericClient.$invoke("queryProductDetail",
+                        new String[]{ProductDetailRequestDTO.class.getName()},
+                        new Object[]{Map.of("spuId", 100L)}));
+                assertTrue(generic.received.await(3, TimeUnit.SECONDS));
+                assertFalse(response.isDone());
+                generic.result.complete(expected);
+                var detail = assertInstanceOf(Map.class, response.get(3, TimeUnit.SECONDS));
+                assertEquals(100L, detail.get("spuId"));
+                assertEquals(5L, detail.get("sales"));
+            }
 
             // 同一个 Dubbo Service 的其他同步方法仍按原方式执行和结束追踪。
             AtomicReference<Span> synchronousSpan = new AtomicReference<>();
@@ -150,28 +176,20 @@ class GoodsDetailDubboAsyncTest {
                 assertFalse(synchronousSpan.get().isRecording());
             }
 
-            // 异步业务异常穿过网络后，原来的同步调用方仍能直接 catch AppException。
+            // 异步业务异常穿过网络后，Future 保留 AppException 作为失败原因。
             PendingQuery rejected = new PendingQuery();
             nextQuery.set(rejected);
-            try (var executor = Executors.newSingleThreadExecutor()) {
-                var response = executor.submit(() -> {
-                    try {
-                        client.queryProductDetail(request());
-                        fail("should throw AppException");
-                        return null;
-                    } catch (AppException error) {
-                        return error;
-                    }
-                });
-                assertTrue(rejected.received.await(3, TimeUnit.SECONDS));
-                rejected.result.completeExceptionally(
-                        new AppException("TEST_NOT_FOUND", "商品不存在", ErrorCategory.NOT_FOUND));
-                AppException error = response.get(3, TimeUnit.SECONDS);
-                assertEquals("TEST_NOT_FOUND", error.getCode());
-                assertEquals(ErrorCategory.NOT_FOUND, error.getCategory());
-            }
+            CompletableFuture<ProductDetailDTO> rejectedResponse = client.queryProductDetail(request());
+            assertTrue(rejected.received.await(3, TimeUnit.SECONDS));
+            rejected.result.completeExceptionally(
+                    new CompletionException(new AppException("TEST_NOT_FOUND", "商品不存在", ErrorCategory.NOT_FOUND)));
+            AppException error = assertInstanceOf(AppException.class,
+                    assertThrows(CompletionException.class, rejectedResponse::join).getCause());
+            assertEquals("TEST_NOT_FOUND", error.getCode());
+            assertEquals(ErrorCategory.NOT_FOUND, error.getCategory());
         } finally {
             RpcContext.removeContext();
+            genericReference.destroy();
             reference.destroy();
             service.unexport();
             framework.destroy();

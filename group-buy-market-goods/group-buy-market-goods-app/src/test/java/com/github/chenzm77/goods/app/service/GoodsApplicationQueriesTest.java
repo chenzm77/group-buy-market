@@ -1,20 +1,23 @@
-package com.github.chenzm77.goods.domain.service;
+package com.github.chenzm77.goods.app.service;
 
-import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
-import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
-import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
+import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
+import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
+import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotRequestDTO;
+import com.github.chenzm77.goods.app.acl.AvailableCouponInfo;
+import com.github.chenzm77.goods.app.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.app.acl.GroupBuyShopDetail;
+import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
+import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
+import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
-import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
-import com.github.chenzm77.goods.domain.product.model.vo.ProductIndexSnapshot;
-import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
-import com.github.chenzm77.goods.domain.sales.repository.ProductSalesRepository;
-import com.github.chenzm77.goods.domain.service.impl.GoodsDomainServiceImpl;
+import com.github.chenzm77.goods.domain.sales.service.SalesDomainService;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
@@ -31,42 +34,46 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class GoodsDomainServiceImplTest {
+class GoodsApplicationQueriesTest {
     private final ProductDomainService products = mock(ProductDomainService.class);
     private final ActivityDomainService activities = mock(ActivityDomainService.class);
     private final GroupBuyActivityStatsProvider groupbuy = mock(GroupBuyActivityStatsProvider.class);
     private final InventoryStockProvider inventory = mock(InventoryStockProvider.class);
     private final MarketingCouponProvider marketing = mock(MarketingCouponProvider.class);
-    private final ProductSalesRepository sales = mock(ProductSalesRepository.class);
-    private GoodsDomainServiceImpl service;
+    private final SalesDomainService sales = mock(SalesDomainService.class);
+    private static final ProductDetailRequestDTO DETAIL_REQUEST =
+            ProductDetailRequestDTO.builder().spuId(100L).build();
+    private static final ProductIndexSnapshotRequestDTO INDEX_REQUEST =
+            ProductIndexSnapshotRequestDTO.builder().spuId(100L).build();
+    private GoodsApplicationService service;
 
     @BeforeEach
     void setUp() {
         reset(products, activities, groupbuy, inventory, marketing, sales);
-        service = new GoodsDomainServiceImpl();
+        service = new GoodsApplicationService();
         ReflectionTestUtils.setField(service, "productDomainService", products);
         ReflectionTestUtils.setField(service, "activityDomainService", activities);
         ReflectionTestUtils.setField(service, "groupBuyActivityStatsProvider", groupbuy);
         ReflectionTestUtils.setField(service, "inventoryStockProvider", inventory);
         ReflectionTestUtils.setField(service, "marketingCouponProvider", marketing);
-        ReflectionTestUtils.setField(service, "productSalesRepository", sales);
+        ReflectionTestUtils.setField(service, "salesDomainService", sales);
         when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(Collections.emptyList()).build());
     }
 
     @Test
     void detailUsesSalesProjectionAndUserCoupons() {
-        when(sales.findBySpuId(100L)).thenReturn(ProductSalesStats.builder()
+        when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
                 .spuId(100L).effectiveSaleQuantity(8L).refundedQuantity(3L).version(2L).build());
         when(marketing.queryAvailableCouponsAsync(7L, 100L)).thenReturn(CompletableFuture.completedFuture(
                 Collections.singletonList(AvailableCouponInfo.builder()
                         .userCouponId(9L).spuId(100L).discountAmount(200L).build())));
 
-        GoodsDomainService.ProductDetailResult result = service.queryProductDetailAsync(7L, 100L).join();
+        ProductDetailDTO result = service.queryProductDetailAsync(7L, DETAIL_REQUEST).join();
 
         assertEquals(5L, result.getSales());
         assertEquals(1, result.getAvailableCoupons().size());
-        assertTrue(result.isCouponInfoAvailable());
+        assertTrue(result.getCouponInfoAvailable());
     }
 
     @Test
@@ -74,18 +81,37 @@ class GoodsDomainServiceImplTest {
         when(marketing.queryAvailableCouponsAsync(7L, 100L))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("unavailable")));
 
-        GoodsDomainService.ProductDetailResult result = service.queryProductDetailAsync(7L, 100L).join();
+        ProductDetailDTO result = service.queryProductDetailAsync(7L, DETAIL_REQUEST).join();
 
-        assertFalse(result.isCouponInfoAvailable());
+        assertFalse(result.getCouponInfoAvailable());
         assertTrue(result.getAvailableCoupons().isEmpty());
     }
 
     @Test
     void indexSnapshotNeverFallsBackToLegacySpuSales() {
-        ProductIndexSnapshot result = service.queryProductIndexSnapshot(100L);
+        ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
         assertEquals(0L, result.getSales().getNet());
         assertEquals(0L, result.getSales().getVersion());
+    }
+
+    @Test
+    void indexSnapshotUsesLocalSkuPricesActivityAndSales() {
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
+                .skus(List.of(Sku.builder().id(101L).price(4900L).status(1).build())).build());
+        when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).status(1)
+                .items(List.of(ActivityItem.builder().skuId(101L).seckillPrice(2900L).build())).build());
+        when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
+                .effectiveSaleQuantity(8L).refundedQuantity(3L).version(2L).build());
+
+        ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
+
+        assertEquals(4900L, result.getSkuPrices().getFirst().getPrice());
+        assertEquals(200L, result.getActivity().getActivityId());
+        assertEquals(2900L, result.getActivity().getItems().getFirst().getActivityPrice());
+        assertEquals(5L, result.getSales().getNet());
+        assertEquals(2L, result.getSales().getVersion());
+        verifyNoInteractions(groupbuy, inventory, marketing);
     }
 
     @Test
@@ -101,20 +127,24 @@ class GoodsDomainServiceImplTest {
         when(marketing.queryAvailableCouponsAsync(7L, 100L)).thenReturn(coupons);
 
         ContextKey<String> requestKey = ContextKey.named("goods-test-request");
-        CompletableFuture<GoodsDomainService.ProductDetailResult> detail;
+        CompletableFuture<ProductDetailDTO> detail;
         try (Scope scope = Context.current().with(requestKey, "request-A").makeCurrent()) {
-            detail = service.queryProductDetailAsync(7L, 100L);
+            detail = service.queryProductDetailAsync(7L, DETAIL_REQUEST);
         }
         verify(groupbuy).queryShopDetailAsync(200L);
         verify(inventory).batchQuerySaleableInventoryAsync(List.of(101L), 200L);
         verify(marketing).queryAvailableCouponsAsync(7L, 100L);
-        verify(sales).findBySpuId(100L);
+        verify(sales).findStatsBySpuId(100L);
         assertFalse(detail.isDone());
 
         SaleableInventoryVO item = mock(SaleableInventoryVO.class);
         when(item.getSkuId()).thenAnswer(invocation -> {
             assertEquals("request-A", Context.current().get(requestKey));
             return 101L;
+        });
+        when(item.getAvailableStock()).thenAnswer(invocation -> {
+            assertEquals("request-A", Context.current().get(requestKey));
+            return 4;
         });
         stock.complete(List.of(item));
         coupons.complete(List.of());
@@ -131,10 +161,10 @@ class GoodsDomainServiceImplTest {
             }).get(3, TimeUnit.SECONDS);
         }
         var result = detail.get(3, TimeUnit.SECONDS);
-        assertSame(item, result.getStockMap().get(101L));
-        assertEquals(200L, result.getGroupBuyDetail().getActivityId());
-        assertTrue(result.isInventoryAvailable());
-        assertTrue(result.isCouponInfoAvailable());
+        assertEquals(4, result.getSkus().getFirst().getAvailableStock());
+        assertEquals(200L, result.getActivityStats().getActivityId());
+        assertTrue(result.getInventoryAvailable());
+        assertTrue(result.getCouponInfoAvailable());
     }
 
     @Test
@@ -145,27 +175,27 @@ class GoodsDomainServiceImplTest {
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("inventory unavailable")));
         when(marketing.queryAvailableCouponsAsync(7L, 100L))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("marketing unavailable")));
-        when(sales.findBySpuId(100L)).thenReturn(ProductSalesStats.builder()
+        when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
                 .effectiveSaleQuantity(8L).refundedQuantity(3L).build());
 
-        var result = service.queryProductDetailAsync(7L, 100L).join();
+        var result = service.queryProductDetailAsync(7L, DETAIL_REQUEST).join();
 
-        assertEquals(100L, result.getSpu().getId());
+        assertEquals(100L, result.getSpuId());
         assertEquals(5L, result.getSales());
-        assertFalse(result.isInventoryAvailable());
-        assertTrue(result.getStockMap().isEmpty());
-        assertFalse(result.isCouponInfoAvailable());
+        assertFalse(result.getInventoryAvailable());
+        assertNull(result.getSkus().getFirst().getAvailableStock());
+        assertFalse(result.getCouponInfoAvailable());
         assertTrue(result.getAvailableCoupons().isEmpty());
     }
 
     @Test
     void anonymousDetailWithoutActivityOrSkusDoesNotMakeRemoteCalls() {
-        var result = service.queryProductDetailAsync(null, 100L).join();
+        var result = service.queryProductDetailAsync(null, DETAIL_REQUEST).join();
 
         verifyNoInteractions(groupbuy, inventory, marketing);
-        assertTrue(result.isCouponInfoAvailable());
-        assertTrue(result.isInventoryAvailable());
-        assertNull(result.getGroupBuyDetail());
+        assertTrue(result.getCouponInfoAvailable());
+        assertTrue(result.getInventoryAvailable());
+        assertNull(result.getActivityStats());
     }
 
     @Test
@@ -174,7 +204,7 @@ class GoodsDomainServiceImplTest {
         when(products.requireSpu(100L)).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class,
-                () -> service.queryProductDetailAsync(7L, 100L)));
+                () -> service.queryProductDetailAsync(7L, DETAIL_REQUEST)));
         verifyNoInteractions(groupbuy, inventory, marketing, sales);
     }
 }

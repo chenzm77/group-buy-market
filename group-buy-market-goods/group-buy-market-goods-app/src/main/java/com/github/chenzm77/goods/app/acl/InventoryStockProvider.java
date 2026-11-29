@@ -1,12 +1,10 @@
-package com.github.chenzm77.goods.domain.acl;
-
-import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
+package com.github.chenzm77.goods.app.acl;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/** 库存服务防腐层（批量查询可售库存/活动限额） */
+/** 初始化拼团额度并查询 SKU 的可售库存和剩余额度。 */
 public interface InventoryStockProvider {
 
     void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas);

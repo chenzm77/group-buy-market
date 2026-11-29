@@ -5,8 +5,8 @@ import com.alibaba.csp.sentinel.EntryType;
 import com.alibaba.csp.sentinel.SphU;
 import com.alibaba.csp.sentinel.Tracer;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
-import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
-import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
+import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
+import com.github.chenzm77.goods.app.acl.AvailableCouponInfo;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.AvailableCouponDTO;
 import io.opentelemetry.context.Context;
@@ -61,10 +61,10 @@ public class MarketingCouponProviderImpl implements MarketingCouponProvider {
             } finally {
                 entry.exit();
             }
-        })).thenApply(requestContext.wrapFunction(this::toDomain));
+        })).thenApply(requestContext.wrapFunction(this::toCouponViews));
     }
 
-    private List<AvailableCouponInfo> toDomain(List<AvailableCouponDTO> coupons) {
+    private List<AvailableCouponInfo> toCouponViews(List<AvailableCouponDTO> coupons) {
         if (coupons == null) {
             return Collections.emptyList();
         }

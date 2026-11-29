@@ -21,6 +21,11 @@ public class SalesDomainServiceImpl implements SalesDomainService {
     private ProductSalesRepository productSalesRepository;
 
     @Override
+    public ProductSalesStats findStatsBySpuId(Long spuId) {
+        return productSalesRepository.findBySpuId(spuId);
+    }
+
+    @Override
     public ProductSalesStats applyReadyToShip(Long orderId, Long spuId, Integer quantity) {
         return apply(orderId, spuId, quantity, TYPE_READY_TO_SHIP, true);
     }

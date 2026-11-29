@@ -1,4 +1,4 @@
-package com.github.chenzm77.goods.domain.product.model.vo;
+package com.github.chenzm77.goods.app.acl;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

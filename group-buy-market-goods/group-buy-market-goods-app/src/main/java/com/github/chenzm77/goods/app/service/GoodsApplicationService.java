@@ -24,9 +24,15 @@ import com.github.chenzm77.goods.api.dto.SpecValueDefinitionDTO;
 import com.github.chenzm77.goods.api.dto.UpdateSkuCommandDTO;
 import com.github.chenzm77.goods.api.dto.UpdateSpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.WaitingTeamDTO;
+import com.github.chenzm77.goods.app.acl.AvailableCouponInfo;
+import com.github.chenzm77.goods.app.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.app.acl.GroupBuyShopDetail;
+import com.github.chenzm77.goods.app.acl.GroupBuyTeamBrief;
+import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
+import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.goods.app.integration.outbound.event.ProductChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
-import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
@@ -34,13 +40,9 @@ import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecKey;
 import com.github.chenzm77.goods.domain.product.model.entity.SpecValue;
-import com.github.chenzm77.goods.domain.product.model.vo.AvailableCouponInfo;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyTeamBrief;
-import com.github.chenzm77.goods.domain.product.model.vo.ProductIndexSnapshot;
-import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
-import com.github.chenzm77.goods.domain.service.GoodsDomainService;
+import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
+import com.github.chenzm77.goods.domain.sales.service.SalesDomainService;
 import com.github.chenzm77.goods.types.common.Constants;
 import com.github.chenzm77.goods.types.enums.ResponseCode;
 import io.opentelemetry.context.Context;
@@ -50,11 +52,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -77,54 +81,94 @@ public class GoodsApplicationService {
     private IntegrationMessagePublisher integrationMessagePublisher;
 
     @Resource
-    private GoodsDomainService goodsDomainService;
+    private SalesDomainService salesDomainService;
 
     @Resource
     private InventoryStockProvider inventoryStockProvider;
+
+    @Resource
+    private GroupBuyActivityStatsProvider groupBuyActivityStatsProvider;
+
+    @Resource
+    private MarketingCouponProvider marketingCouponProvider;
 
     @Resource
     private PlatformTransactionManager transactionManager;
 
     public CompletableFuture<ProductDetailDTO> queryProductDetailAsync(Long userId, ProductDetailRequestDTO request) {
         Context requestContext = Context.current();
-        return goodsDomainService.queryProductDetailAsync(userId, request.getSpuId())
-                .thenApply(requestContext.wrapFunction(result -> {
-                    log.debug("event=goods.detail.queried spuId={} userId={}", request.getSpuId(), userId);
-                    return toDetailDTO(result);
+        Long spuId = request.getSpuId();
+        Spu spu = productDomainService.requireSpu(spuId);
+        Activity activity = activityDomainService.getCurrentActivity(spuId);
+        Long activityId = activity == null ? null : activity.getId();
+
+        // 三个 RPC 独立发起，本地销量查询与它们并行推进。
+        CompletableFuture<GroupBuyShopDetail> groupBuyFuture = activity == null
+                ? CompletableFuture.completedFuture(null)
+                : groupBuyActivityStatsProvider.queryShopDetailAsync(activityId);
+        List<Long> skuIds = spu.getSkus() == null ? Collections.emptyList()
+                : spu.getSkus().stream().map(Sku::getId).toList();
+        CompletableFuture<List<SaleableInventoryVO>> inventoryFuture = skuIds.isEmpty()
+                ? CompletableFuture.completedFuture(Collections.emptyList())
+                : inventoryStockProvider.batchQuerySaleableInventoryAsync(skuIds, activityId);
+        CompletableFuture<List<AvailableCouponInfo>> couponFuture = userId == null
+                ? CompletableFuture.completedFuture(Collections.emptyList())
+                : marketingCouponProvider.queryAvailableCouponsAsync(userId, spuId);
+
+        ProductSalesStats salesStats = salesDomainService.findStatsBySpuId(spuId);
+        long sales = salesStats == null ? 0L : salesStats.net();
+        return CompletableFuture.allOf(groupBuyFuture, inventoryFuture, couponFuture)
+                .handle(requestContext.wrapFunction((ignored, error) -> {
+                    ProductDetailDTO detail = assembleProductDetail(userId, spu, activity, sales,
+                            groupBuyFuture, inventoryFuture, couponFuture);
+                    log.debug("event=goods.detail.queried spuId={} userId={}", spuId, userId);
+                    return detail;
                 }));
     }
 
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
         Long spuId = request.getSpuId();
-        ProductIndexSnapshot snap = goodsDomainService.queryProductIndexSnapshot(spuId);
+        Spu spu = productDomainService.requireSpu(spuId);
+        Activity activity = activityDomainService.getCurrentActivity(spuId);
+        ProductSalesStats stats = salesDomainService.findStatsBySpuId(spuId);
+        ProductIndexSnapshotDTO snapshot = ProductIndexSnapshotDTO.builder()
+                .spuId(spu.getId()).name(spu.getName()).tags(spu.getTags())
+                .mainImage(spu.getMainImage()).status(spu.getStatus()).createTime(spu.getCreateTime())
+                .skuPrices(spu.getSkus() == null ? Collections.emptyList()
+                        : spu.getSkus().stream()
+                                .map(sku -> ProductIndexSnapshotDTO.SkuPriceItem.builder()
+                                        .skuId(sku.getId()).price(sku.getPrice()).status(sku.getStatus()).build())
+                                .collect(Collectors.toList()))
+                .activity(toIndexActivity(activity))
+                .sales(toIndexSales(stats))
+                .build();
         log.debug("event=goods.index_snapshot.queried spuId={}", spuId);
-        return ProductIndexSnapshotDTO.builder()
-                .spuId(snap.getSpuId()).name(snap.getName()).tags(snap.getTags())
-                .mainImage(snap.getMainImage()).status(snap.getStatus()).createTime(snap.getCreateTime())
-                .skuPrices(snap.getSkuPrices() == null ? java.util.Collections.emptyList()
-                        : snap.getSkuPrices().stream()
-                                .map(s -> ProductIndexSnapshotDTO.SkuPriceItem.builder()
-                                        .skuId(s.getSkuId()).price(s.getPrice()).status(s.getStatus()).build())
-                                .collect(java.util.stream.Collectors.toList()))
-                .activity(snap.getActivity() == null ? null
-                        : ProductIndexSnapshotDTO.ActivitySnapshot.builder()
-                                .activityId(snap.getActivity().getActivityId())
-                                .status(snap.getActivity().getStatus())
-                                .startTime(snap.getActivity().getStartTime())
-                                .endTime(snap.getActivity().getEndTime())
-                                .items(snap.getActivity().getItems() == null ? java.util.Collections.emptyList()
-                                        : snap.getActivity().getItems().stream()
-                                                .map(i -> ProductIndexSnapshotDTO.ActivityItemSnapshot.builder()
-                                                        .skuId(i.getSkuId()).activityPrice(i.getActivityPrice()).build())
-                                                .collect(java.util.stream.Collectors.toList()))
-                                .build())
-                .sales(snap.getSales() == null ? null
-                        : ProductIndexSnapshotDTO.SalesSnapshot.builder()
-                                .effective(snap.getSales().getEffective())
-                                .refunded(snap.getSales().getRefunded())
-                                .net(snap.getSales().getNet())
-                                .version(snap.getSales().getVersion())
-                                .build())
+        return snapshot;
+    }
+
+    private ProductIndexSnapshotDTO.ActivitySnapshot toIndexActivity(Activity activity) {
+        if (activity == null) {
+            return null;
+        }
+        return ProductIndexSnapshotDTO.ActivitySnapshot.builder()
+                .activityId(activity.getId()).status(activity.getStatus())
+                .startTime(activity.getStartTime()).endTime(activity.getEndTime())
+                .items(activity.getItems() == null ? Collections.emptyList()
+                        : activity.getItems().stream()
+                                .map(item -> ProductIndexSnapshotDTO.ActivityItemSnapshot.builder()
+                                        .skuId(item.getSkuId()).activityPrice(item.getSeckillPrice()).build())
+                                .collect(Collectors.toList()))
+                .build();
+    }
+
+    private ProductIndexSnapshotDTO.SalesSnapshot toIndexSales(ProductSalesStats stats) {
+        return ProductIndexSnapshotDTO.SalesSnapshot.builder()
+                .effective(stats == null || stats.getEffectiveSaleQuantity() == null
+                        ? 0L : stats.getEffectiveSaleQuantity())
+                .refunded(stats == null || stats.getRefundedQuantity() == null
+                        ? 0L : stats.getRefundedQuantity())
+                .net(stats == null ? 0L : stats.net())
+                .version(stats == null || stats.getVersion() == null ? 0L : stats.getVersion())
                 .build();
     }
 
@@ -436,11 +480,38 @@ public class GoodsApplicationService {
                 .build();
     }
 
-    private ProductDetailDTO toDetailDTO(GoodsDomainService.ProductDetailResult result) {
-        Spu spu = result.getSpu();
-        Activity activity = result.getActivity();
-        GroupBuyShopDetail groupBuyDetail = result.getGroupBuyDetail();
-        Map<Long, SaleableInventoryVO> stockMap = result.getStockMap();
+    private ProductDetailDTO assembleProductDetail(Long userId, Spu spu, Activity activity, long sales,
+                                                   CompletableFuture<GroupBuyShopDetail> groupBuyFuture,
+                                                   CompletableFuture<List<SaleableInventoryVO>> inventoryFuture,
+                                                   CompletableFuture<List<AvailableCouponInfo>> couponFuture) {
+        // 仅在 allOf 完成后调用；这些 join 只取已完成结果，不会阻塞线程。
+        GroupBuyShopDetail groupBuyDetail = groupBuyFuture.join();
+        Map<Long, SaleableInventoryVO> stockMap = new HashMap<>();
+        boolean inventoryAvailable = true;
+        try {
+            List<SaleableInventoryVO> list = inventoryFuture.join();
+            if (list != null) {
+                for (SaleableInventoryVO v : list) {
+                    stockMap.put(v.getSkuId(), v);
+                }
+            }
+        } catch (Exception e) {
+            inventoryAvailable = false;
+            log.warn("event=goods.detail.inventory_unavailable spuId={} exceptionType={}",
+                    spu.getId(), failureType(e));
+        }
+
+        List<AvailableCouponInfo> coupons = Collections.emptyList();
+        boolean couponInfoAvailable = true;
+        try {
+            List<AvailableCouponInfo> queried = couponFuture.join();
+            coupons = queried == null ? Collections.emptyList() : queried;
+        } catch (Exception e) {
+            // 券只影响个性化展示。Marketing 短暂不可用时保留商品详情，并显式告诉调用方本块已降级。
+            couponInfoAvailable = false;
+            log.warn("event=goods.detail.coupon_unavailable spuId={} userId={} exceptionType={}",
+                    spu.getId(), userId, failureType(e));
+        }
         return ProductDetailDTO.builder()
                 .spuId(spu.getId())
                 .spuName(spu.getName())
@@ -448,7 +519,7 @@ public class GoodsApplicationService {
                 .carouselImages(spu.getCarouselImages())
                 .detailImages(spu.getDetailImages())
                 .tags(spu.getTags())
-                .sales(result.getSales())
+                .sales(sales)
                 .status(spu.getStatus())
                 .specKeys(toSpecKeyDTOs(spu.getSpecKeys()))
                 .skus(toSkuDTOs(spu.getSkus(), stockMap))
@@ -456,11 +527,18 @@ public class GoodsApplicationService {
                 .activityStats(toActivityStatsDTO(groupBuyDetail))
                 .topWaitingTeams(toWaitingTeamDTOs(
                         groupBuyDetail == null ? null : groupBuyDetail.getTopWaitingTeams()))
-                .availableCoupons(toCouponDTOs(result.getAvailableCoupons()))
-                .inventoryAvailable(result.isInventoryAvailable())
+                .availableCoupons(toCouponDTOs(coupons))
+                .inventoryAvailable(inventoryAvailable)
                 .groupbuyStatsAvailable(groupBuyDetail != null)
-                .couponInfoAvailable(result.isCouponInfoAvailable())
+                .couponInfoAvailable(couponInfoAvailable)
                 .build();
+    }
+
+    private String failureType(Throwable error) {
+        while (error instanceof CompletionException && error.getCause() != null) {
+            error = error.getCause();
+        }
+        return error.getClass().getSimpleName();
     }
 
     private List<CouponInfoDTO> toCouponDTOs(List<AvailableCouponInfo> coupons) {

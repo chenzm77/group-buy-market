@@ -54,3 +54,12 @@ Auth 在 `RpcClientConfiguration` 中只装配一次 `IUserService.class`、目�
 有出站 RPC 的服务通过各自的 `RpcClientConfiguration` 装配下游引用。User 在提交账户封禁后调用 Auth，接收该调用的 Auth 版本需提供 `recordAccountBan`。订单调拼团、库存和营销时仍保留 3 秒超时和 1 次重试。商品详情查营销券时使用 1 秒超时和 0 次重试。配置作用于这个调用方引用的每一个兼容发布版本。[订单出站装配](group-buy-market-order/group-buy-market-order-infrastructure/src/main/java/com/github/chenzm77/order/infrastructure/adapter/acl/RpcClientConfiguration.java) · [商品出站装配](group-buy-market-goods/group-buy-market-goods-infrastructure/src/main/java/com/github/chenzm77/goods/infrastructure/adapter/acl/RpcClientConfiguration.java)
 
 Java 内部 RPC 使用 traffic 的 `services` 部分。网关独立处理 `routeOverrides` 中按 HTTP 方法和路径配置的入口规则。仓库里的内部 RPC 以所选服务发布号作为 Dubbo 引用版本，因此供这些调用方使用的接口要按相应发布号导出。网关发起泛化调用时则直接读取该条路由的 `dubboVersion`。
+
+## Dubbo 单响应接口与异步执行
+
+**Java API 可以声明业务返回类型 `T` 或 `CompletableFuture<T>`。** 前者允许两端分别选择异步，后者直接给 Java 调用方提供可组合的 Future。
+
+1. **声明 `T`。** 服务端可以通过 `AsyncContext` 延迟回包，调用方也可以通过 Dubbo 的 `asyncCall(...)` 并行发起查询。商品详情调用库存、拼团和营销时仍用这种调用方式。 [Goods 商品详情编排](/Users/zhemengchen/group-buy-market/group-buy-market-goods/group-buy-market-goods-app/src/main/java/com/github/chenzm77/goods/app/service/GoodsApplicationService.java:98)
+2. **声明 `CompletableFuture<T>`。** Goods 商品详情直接返回应用层 Future，由 Dubbo 在完成后返回结果。Order 在防腐层用 `join()` 等待 DTO，Go 网关继续同步泛化调用。已发布方法从 `T` 切换到 `CompletableFuture<T>` 时，Java 强类型调用方需要适配。 [Goods RPC 入口](/Users/zhemengchen/group-buy-market/group-buy-market-goods/group-buy-market-goods-trigger/src/main/java/com/github/chenzm77/goods/trigger/rpc/GoodsServiceRpc.java:24)
+
+评估异步化收益时，要看原线程是否能在 I/O 等待期间交还，以及独立查询是否能重叠。同步工作全部完成后再包装成 Future，原线程仍承担此前的执行时间。 [Dubbo 异步调用](https://dubbo.apache.org/en/overview/mannual/java-sdk/tasks/framework/async/)

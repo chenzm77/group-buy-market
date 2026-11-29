@@ -1,13 +1,8 @@
-package com.github.chenzm77.goods.domain.acl;
+package com.github.chenzm77.goods.app.acl;
 
-import com.github.chenzm77.goods.domain.product.model.vo.GroupBuyShopDetail;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * ACL for querying group-buy detail data from the group-buy service.
- * v2.0 short-term: goods service acts as temporary proxy.
- * Long-term: Gateway/BFF aggregates goods + group-buy services.
- */
+/** 商品详情使用的拼团统计与可参团队列。 */
 public interface GroupBuyActivityStatsProvider {
 
     /**

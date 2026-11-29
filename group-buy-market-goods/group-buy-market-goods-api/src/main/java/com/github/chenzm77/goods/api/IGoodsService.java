@@ -7,11 +7,13 @@ import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
 import com.github.chenzm77.goods.api.dto.*;
 
+import java.util.concurrent.CompletableFuture;
+
 /** Goods RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IGoodsService {
 
     @GatewayApi(path = "/api/goods/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.OPTIONAL_LOGIN)
-    ProductDetailDTO queryProductDetail(ProductDetailRequestDTO request) throws AppException;
+    CompletableFuture<ProductDetailDTO> queryProductDetail(ProductDetailRequestDTO request) throws AppException;
 
     /** v2.1：搜索索引专用快照（不调用 groupbuy/marketing/inventory） */
     ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) throws AppException;

@@ -1,8 +1,8 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.domain.acl.GroupBuyActivityStatsProvider;
-import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
-import com.github.chenzm77.goods.domain.acl.MarketingCouponProvider;
+import com.github.chenzm77.goods.app.acl.GroupBuyActivityStatsProvider;
+import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.marketing.api.IMarketingService;

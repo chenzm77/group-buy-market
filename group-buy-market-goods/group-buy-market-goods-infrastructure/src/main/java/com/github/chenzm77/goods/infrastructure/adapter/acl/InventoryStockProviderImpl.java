@@ -1,7 +1,7 @@
 package com.github.chenzm77.goods.infrastructure.adapter.acl;
 
-import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
-import com.github.chenzm77.goods.domain.product.model.vo.SaleableInventoryVO;
+import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.SaleableInventoryDTO;
 import io.opentelemetry.context.Context;
@@ -39,10 +39,10 @@ public class InventoryStockProviderImpl implements InventoryStockProvider {
         } catch (RuntimeException error) {
             return CompletableFuture.failedFuture(error);
         }
-        return response.thenApply(requestContext.wrapFunction(this::toDomain));
+        return response.thenApply(requestContext.wrapFunction(this::toStockViews));
     }
 
-    private List<SaleableInventoryVO> toDomain(List<SaleableInventoryDTO> list) {
+    private List<SaleableInventoryVO> toStockViews(List<SaleableInventoryDTO> list) {
         if (list == null) {
             return Collections.emptyList();
         }

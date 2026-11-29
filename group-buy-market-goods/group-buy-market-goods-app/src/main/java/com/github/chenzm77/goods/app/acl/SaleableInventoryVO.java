@@ -1,4 +1,4 @@
-package com.github.chenzm77.goods.domain.product.model.vo;
+package com.github.chenzm77.goods.app.acl;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 商品详情页每 SKU 的可售库存/活动限额（防腐层返回的 domain VO） */
+/** 商品详情需要的 SKU 库存和活动额度。 */
 @Data
 @Builder
 @NoArgsConstructor

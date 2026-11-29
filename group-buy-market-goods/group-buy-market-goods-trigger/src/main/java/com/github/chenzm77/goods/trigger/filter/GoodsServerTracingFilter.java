@@ -13,7 +13,7 @@ import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
 
 /**
- * Goods RPC 的 Server Span，覆盖同步处理及 AsyncContext 的最终响应。
+ * Goods RPC 的 Server Span 持续到 Dubbo 响应完成。
  *
  * Agent 2.32.0 的 Dubbo 服务端埋点会在 invoke 返回时结束 Span，早于异步响应完成。
  * 本 Filter 由 GoodsServiceRpc 显式启用，并在该服务排除 Agent 的 opentelemetryserver，
@@ -49,7 +49,7 @@ public class GoodsServerTracingFilter implements Filter {
         Context serverContext = parent.with(span);
         try (Scope scope = serverContext.makeCurrent()) {
             Result result = invoker.invoke(invocation);
-            // Result 是 Dubbo 内部响应，不改变对外 DTO 契约；回调等待真正的异步响应。
+            // 等 Dubbo 响应完成后结束 Span。
             return result.whenCompleteWithContext(serverContext.wrapConsumer((response, error) ->
                     finish(span, error == null ? response.getException() : error)));
         } catch (RuntimeException | Error error) {

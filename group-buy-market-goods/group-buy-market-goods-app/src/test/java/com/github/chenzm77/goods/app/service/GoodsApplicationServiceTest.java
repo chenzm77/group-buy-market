@@ -5,27 +5,19 @@ import com.github.chenzm77.goods.api.dto.ActivityCommandDTO;
 import com.github.chenzm77.goods.api.dto.ActivityItemCommandDTO;
 import com.github.chenzm77.goods.api.dto.CreateSkuCommandDTO;
 import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
-import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.api.dto.SpecKeyDefinitionDTO;
 import com.github.chenzm77.goods.api.dto.SpecValueDefinitionDTO;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
-import com.github.chenzm77.goods.domain.acl.InventoryStockProvider;
+import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
-import com.github.chenzm77.goods.domain.service.GoodsDomainService;
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.context.Scope;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -149,35 +141,5 @@ class GoodsApplicationServiceTest {
 
         item.setTotalQuota(21);
         assertThrows(AppException.class, () -> service.createActivity(command));
-    }
-
-    @Test
-    void detailMappingRestoresRequestContextOnAnotherThread() throws Exception {
-        GoodsDomainService domain = mock(GoodsDomainService.class);
-        ReflectionTestUtils.setField(service, "goodsDomainService", domain);
-        CompletableFuture<GoodsDomainService.ProductDetailResult> pending = new CompletableFuture<>();
-        when(domain.queryProductDetailAsync(7L, 100L)).thenReturn(pending);
-        ContextKey<String> key = ContextKey.named("goods-app-test-request");
-        Spu spu = mock(Spu.class);
-        when(spu.getId()).thenAnswer(invocation -> {
-            assertEquals("request-A", Context.current().get(key));
-            return 100L;
-        });
-        var result = new GoodsDomainService.ProductDetailResult(
-                spu, null, null, Map.of(), true, 5L, List.of(), true);
-
-        CompletableFuture<com.github.chenzm77.goods.api.dto.ProductDetailDTO> detail;
-        try (Scope scope = Context.current().with(key, "request-A").makeCurrent()) {
-            detail = service.queryProductDetailAsync(7L, ProductDetailRequestDTO.builder().spuId(100L).build());
-        }
-        org.junit.jupiter.api.Assertions.assertFalse(detail.isDone());
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            executor.submit(() -> {
-                pending.complete(result);
-                assertNull(Context.current().get(key));
-            }).get(3, TimeUnit.SECONDS);
-        }
-        assertEquals(100L, detail.get(3, TimeUnit.SECONDS).getSpuId());
-        assertEquals(5L, detail.join().getSales());
     }
 }
