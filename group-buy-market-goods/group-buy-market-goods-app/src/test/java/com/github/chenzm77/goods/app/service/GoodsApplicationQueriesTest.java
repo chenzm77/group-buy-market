@@ -1,5 +1,7 @@
 package com.github.chenzm77.goods.app.service;
 
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.goods.api.dto.OrderProductRequestDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
@@ -59,6 +61,50 @@ class GoodsApplicationQueriesTest {
         ReflectionTestUtils.setField(service, "salesDomainService", sales);
         when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(Collections.emptyList()).build());
+    }
+
+    @Test
+    void orderProductChecksMultipleSkusLocallyAndReturnsTheirActivityPrices() {
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1)
+                .skus(List.of(Sku.builder().id(101L).status(1).price(800L).build(),
+                        Sku.builder().id(102L).status(1).price(900L).build())).build());
+        when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).groupSize(3)
+                .items(List.of(ActivityItem.builder().skuId(101L).seckillPrice(500L).build(),
+                        ActivityItem.builder().skuId(102L).seckillPrice(600L).build())).build());
+
+        var result = service.queryOrderProduct(OrderProductRequestDTO.builder().spuId(100L)
+                .skuIds(List.of(101L, 102L)).activityId(200L).build());
+
+        assertEquals(3, result.getGroupSize());
+        assertEquals(2, result.getSkuPrices().size());
+        assertEquals(101L, result.getSkuPrices().getFirst().getSkuId());
+        assertEquals(800L, result.getSkuPrices().getFirst().getSkuPrice());
+        assertEquals(600L, result.getSkuPrices().getLast().getActivityPrice());
+        verifyNoInteractions(groupbuy, inventory, marketing, sales);
+    }
+
+    @Test
+    void orderProductRejectsAnExpiredActivityIdAndOrdinaryOrdersDuringAnActivity() {
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1).build());
+        when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).build());
+
+        var request = OrderProductRequestDTO.builder().spuId(100L).skuIds(List.of(101L))
+                .activityId(199L).build();
+        assertEquals("拼团活动已变更或结束",
+                assertThrows(AppException.class, () -> service.queryOrderProduct(request)).getMessage());
+        request.setActivityId(null);
+        assertEquals("商品正在拼团，须按活动下单",
+                assertThrows(AppException.class, () -> service.queryOrderProduct(request)).getMessage());
+    }
+
+    @Test
+    void orderProductRejectsADisabledSku() {
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1)
+                .skus(List.of(Sku.builder().id(101L).status(0).price(800L).build())).build());
+        var request = OrderProductRequestDTO.builder().spuId(100L).skuIds(List.of(101L)).build();
+
+        assertEquals("SKU 不可售 skuId=101",
+                assertThrows(AppException.class, () -> service.queryOrderProduct(request)).getMessage());
     }
 
     @Test

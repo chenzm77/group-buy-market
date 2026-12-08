@@ -23,7 +23,25 @@
           AND status = 1
           AND start_time &lt;= UNIX_TIMESTAMP()
           AND end_time &gt;= UNIX_TIMESTAMP()
+        ORDER BY start_time DESC, id DESC
         LIMIT 1
+    </select>
+
+    <select id="selectOverlappingEnabledId" resultType="java.lang.Long">
+        SELECT id
+        FROM activity
+        WHERE spu_id = #{spuId}
+          AND status = 1
+          AND start_time &lt;= #{endTime}
+          AND end_time &gt;= #{startTime}
+          <if test="activityId != null">
+            AND id != #{activityId}
+          </if>
+          <if test="creationRequestId != null">
+            AND (creation_request_id IS NULL OR creation_request_id != #{creationRequestId})
+          </if>
+        LIMIT 1
+        FOR UPDATE
     </select>
 
     <select id="selectById" resultMap="ActivityResultMap">

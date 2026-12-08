@@ -5,6 +5,7 @@ import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
 import com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityItemMapper;
 import com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityMapper;
+import com.github.chenzm77.goods.infrastructure.dao.mapper.SpuMapper;
 import com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO;
 import com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO;
 import org.springframework.stereotype.Repository;
@@ -26,6 +27,9 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     private ActivityItemMapper activityItemMapper;
 
     @Resource
+    private SpuMapper spuMapper;
+
+    @Resource
     private SegmentIdGenerator segmentIdGenerator;
 
     @Override
@@ -43,6 +47,17 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     @Override
     public Activity findByCreationRequestId(String requestId) {
         return toEntity(activityMapper.selectByCreationRequestId(requestId));
+    }
+
+    @Override
+    public boolean lockSpu(Long spuId) {
+        return spuMapper.lockById(spuId) != null;
+    }
+
+    @Override
+    public boolean hasOverlappingEnabledActivity(Activity activity) {
+        return activityMapper.selectOverlappingEnabledId(activity.getSpuId(), activity.getId(), activity.getCreationRequestId(),
+                activity.getStartTime(), activity.getEndTime()) != null;
     }
 
     @Override

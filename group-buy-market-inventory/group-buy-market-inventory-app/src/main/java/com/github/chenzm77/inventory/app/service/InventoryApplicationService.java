@@ -14,6 +14,7 @@ import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryRese
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.SaleableInventoryView;
 import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQuotaView;
 import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
+import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,14 @@ public class InventoryApplicationService {
 
     @Resource
     private OrderCreationDecisionProvider orderCreationDecisionProvider;
+
+    public StockResponseDTO setSkuStock(SetSkuStockCommandDTO request) {
+        Stock stock = inventoryDomainService.setSkuStock(request == null ? null : request.getSkuId(),
+                request == null ? null : request.getTotalStock());
+        return StockResponseDTO.builder().skuId(stock.getSkuId()).totalStock(stock.getTotalStock())
+                .availableStock(stock.getAvailableStock()).lockedStock(stock.getLockedStock())
+                .soldStock(stock.getSoldStock()).build();
+    }
 
     public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         log.debug("event=inventory.query.batch requestedCount={} activityId={}",

@@ -12,6 +12,9 @@ public interface StockMapper {
 
     void insert(StockPO po);
 
+    void setTotalStock(@Param("skuId") Long skuId, @Param("totalStock") int totalStock,
+                       @Param("updateTime") long updateTime);
+
     /** CAS: available = available - quantity, locked = locked + quantity, WHERE available >= quantity */
     int updateLockStock(@Param("skuId") Long skuId, @Param("quantity") Integer quantity);
 

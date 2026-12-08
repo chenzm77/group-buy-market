@@ -21,6 +21,10 @@
         WHERE id = #{id}
     </select>
 
+    <select id="lockById" resultType="java.lang.Long">
+        SELECT id FROM spu WHERE id = #{id} FOR UPDATE
+    </select>
+
     <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpuPO">
         INSERT INTO spu (id, name, main_image, carousel_images, detail_images, tags, status, create_time, update_time)
         VALUES (#{id}, #{name}, #{mainImage}, #{carouselImages}, #{detailImages}, #{tags}, #{status}, #{createTime}, #{updateTime})

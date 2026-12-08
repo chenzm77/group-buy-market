@@ -11,6 +11,9 @@ public interface StockRepository {
 
     void save(Stock stock);
 
+    /** 原子初始化库存或调整总量，保留已锁定和已售数量。 */
+    void setTotalStock(Long skuId, int totalStock, long updateTime);
+
     /** CAS更新: 锁定库存 availableStock-quantity, lockedStock+quantity */
     int lockStock(Long skuId, Integer quantity);
 

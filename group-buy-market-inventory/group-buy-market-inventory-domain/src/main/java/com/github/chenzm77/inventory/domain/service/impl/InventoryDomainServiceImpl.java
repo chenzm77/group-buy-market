@@ -64,6 +64,22 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     @Override
+    @Transactional
+    public Stock setSkuStock(Long skuId, Integer totalStock) {
+        if (skuId == null || skuId <= 0 || totalStock == null || totalStock < 0) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "SKU ID 必须为正数，库存总量不能为负数",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
+        }
+        stockRepository.setTotalStock(skuId, totalStock, java.time.Instant.now().getEpochSecond());
+        Stock stock = getStock(skuId);
+        if (totalStock < (long) stock.getLockedStock() + stock.getSoldStock()) {
+            throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "库存总量不能小于已锁定和已售数量之和",
+                    ResponseCode.STOCK_INSUFFICIENT.getCategory());
+        }
+        return stock;
+    }
+
+    @Override
     public List<SaleableInventoryView> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         if (skuIds == null || skuIds.isEmpty()) {
             return java.util.Collections.emptyList();

@@ -26,6 +26,17 @@
         VALUES (#{skuId}, #{totalStock}, #{availableStock}, #{lockedStock}, #{soldStock}, #{createTime}, #{updateTime})
     </insert>
 
+    <insert id="setTotalStock">
+        INSERT INTO t_sku_stock (sku_id, total_stock, available_stock, locked_stock, sold_stock, create_time, update_time)
+        VALUES (#{skuId}, #{totalStock}, #{totalStock}, 0, 0, #{updateTime}, #{updateTime})
+        ON DUPLICATE KEY UPDATE
+            available_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock
+                                   THEN #{totalStock} - locked_stock - sold_stock ELSE available_stock END,
+            update_time = CASE WHEN #{totalStock} >= locked_stock + sold_stock AND #{totalStock} != total_stock
+                               THEN #{updateTime} ELSE update_time END,
+            total_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock THEN #{totalStock} ELSE total_stock END
+    </insert>
+
     <update id="updateLockStock">
         UPDATE t_sku_stock
         SET available_stock = available_stock - #{quantity},

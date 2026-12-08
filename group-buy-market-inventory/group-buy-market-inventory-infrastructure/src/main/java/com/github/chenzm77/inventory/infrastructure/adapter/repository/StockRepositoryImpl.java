@@ -32,6 +32,11 @@ public class StockRepositoryImpl implements StockRepository {
     }
 
     @Override
+    public void setTotalStock(Long skuId, int totalStock, long updateTime) {
+        stockMapper.setTotalStock(skuId, totalStock, updateTime);
+    }
+
+    @Override
     public int lockStock(Long skuId, Integer quantity) {
         return stockMapper.updateLockStock(skuId, quantity);
     }

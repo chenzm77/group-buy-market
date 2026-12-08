@@ -9,7 +9,7 @@ public interface ActivityDomainService {
 
     Activity findByCreationRequestId(String requestId);
 
-    void createActivity(Activity activity);
+    void createActivity(Activity activity, int finalStatus);
 
     boolean finishInitialization(Long activityId, int status);
 

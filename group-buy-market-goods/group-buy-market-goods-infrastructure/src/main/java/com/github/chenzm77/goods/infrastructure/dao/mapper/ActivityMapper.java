@@ -7,6 +7,9 @@ public interface ActivityMapper {
     ActivityPO selectCurrentBySpuId(Long spuId);
     ActivityPO selectById(Long id);
     ActivityPO selectByCreationRequestId(String requestId);
+    Long selectOverlappingEnabledId(@Param("spuId") Long spuId, @Param("activityId") Long activityId,
+                                    @Param("creationRequestId") String creationRequestId,
+                                    @Param("startTime") Long startTime, @Param("endTime") Long endTime);
     void insert(ActivityPO po);
     int finishInitialization(@Param("activityId") Long activityId, @Param("initializing") int initializing,
                              @Param("status") int status);

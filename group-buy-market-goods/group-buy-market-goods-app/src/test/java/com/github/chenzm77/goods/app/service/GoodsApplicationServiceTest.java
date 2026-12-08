@@ -112,7 +112,7 @@ class GoodsApplicationServiceTest {
             activity.setId(10L);
             draft.set(activity);
             return null;
-        }).when(activities).createActivity(any(Activity.class));
+        }).when(activities).createActivity(any(Activity.class), eq(1));
         doThrow(new IllegalStateException("Inventory timeout")).doNothing()
                 .when(inventory).initializeActivityQuotas(10L, Map.of(51L, 20));
         when(activities.finishInitialization(10L, 1)).thenAnswer(invocation -> {
@@ -132,7 +132,7 @@ class GoodsApplicationServiceTest {
         assertEquals(10L, service.createActivity(command));
         assertEquals(10L, service.createActivity(command));
         var steps = inOrder(activities, transactions, inventory, publisher);
-        steps.verify(activities).createActivity(any(Activity.class));
+        steps.verify(activities).createActivity(any(Activity.class), eq(1));
         steps.verify(transactions).commit(any());
         steps.verify(inventory, org.mockito.Mockito.times(2)).initializeActivityQuotas(10L, Map.of(51L, 20));
         steps.verify(activities).finishInitialization(10L, 1);

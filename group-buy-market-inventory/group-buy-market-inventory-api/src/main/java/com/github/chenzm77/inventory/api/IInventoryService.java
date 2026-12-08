@@ -1,11 +1,17 @@
 package com.github.chenzm77.inventory.api;
 
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.common.gateway.GatewayAccess;
+import com.github.chenzm77.common.gateway.GatewayApi;
+import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
 import com.github.chenzm77.inventory.api.dto.*;
 
 /** Inventory RPC 契约。不返回 Response<T>，业务异常通过 AppException 抛出。 */
 public interface IInventoryService {
+
+    @GatewayApi(path = "/api/admin/inventory/stock", method = GatewayHttpMethod.PUT, access = GatewayAccess.ADMIN)
+    StockResponseDTO setSkuStock(SetSkuStockCommandDTO request) throws AppException;
 
     /** 批量查询可售库存/活动限额（商品详情页） */
     java.util.List<SaleableInventoryDTO> batchQuerySaleableInventory(java.util.List<Long> skuIds, Long activityId) throws AppException;

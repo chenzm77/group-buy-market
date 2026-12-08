@@ -26,6 +26,11 @@ public class GoodsServiceRpc implements IGoodsService {
     }
 
     @Override
+    public OrderProductDTO queryOrderProduct(OrderProductRequestDTO request) {
+        return goodsApplicationService.queryOrderProduct(request);
+    }
+
+    @Override
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
         return goodsApplicationService.queryProductIndexSnapshot(request);
     }

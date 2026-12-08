@@ -17,6 +17,11 @@ public class InventoryServiceRpc implements IInventoryService {
     private InventoryApplicationService inventoryApplicationService;
 
     @Override
+    public StockResponseDTO setSkuStock(SetSkuStockCommandDTO request) {
+        return inventoryApplicationService.setSkuStock(request);
+    }
+
+    @Override
     public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
         return inventoryApplicationService.batchQuerySaleableInventory(skuIds, activityId);
     }

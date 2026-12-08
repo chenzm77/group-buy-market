@@ -8,6 +8,7 @@ import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryRese
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryItemRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
+import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
 import com.github.chenzm77.common.exception.AppException;
@@ -46,6 +47,34 @@ class InventoryDomainServiceImplTest {
         inject("orderInventoryItemRepository", itemRepository);
         inject("stockRepository", stockRepository);
         inject("activityQuotaRepository", quotaRepository);
+    }
+
+    @Test
+    void setSkuStockReturnsStockWithExistingCommitments() {
+        Stock stock = Stock.builder().skuId(201L).totalStock(30).availableStock(21)
+                .lockedStock(2).soldStock(7).build();
+        when(stockRepository.findBySkuId(201L)).thenReturn(stock);
+
+        assertSame(stock, service.setSkuStock(201L, 30));
+        var steps = inOrder(stockRepository);
+        steps.verify(stockRepository).setTotalStock(eq(201L), eq(30), anyLong());
+        steps.verify(stockRepository).findBySkuId(201L);
+    }
+
+    @Test
+    void setSkuStockRejectsTotalBelowLockedAndSoldQuantity() {
+        when(stockRepository.findBySkuId(201L)).thenReturn(Stock.builder().skuId(201L)
+                .totalStock(30).availableStock(21).lockedStock(2).soldStock(7).build());
+
+        AppException error = assertThrows(AppException.class, () -> service.setSkuStock(201L, 8));
+        assertEquals("库存总量不能小于已锁定和已售数量之和", error.getMessage());
+    }
+
+    @Test
+    void setSkuStockRejectsInvalidInputBeforeWriting() {
+        assertThrows(AppException.class, () -> service.setSkuStock(201L, -1));
+        assertThrows(AppException.class, () -> service.setSkuStock(null, 20));
+        verifyNoInteractions(stockRepository);
     }
 
     @Test

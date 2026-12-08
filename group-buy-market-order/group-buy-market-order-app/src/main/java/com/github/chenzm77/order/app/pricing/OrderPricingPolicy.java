@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * v2.1 阶段 5-A/5-B：订单权威计价服务。
@@ -45,44 +44,35 @@ public class OrderPricingPolicy {
     }
 
     /**
-     * 多 SKU 权威计价：逐项校验商品/活动价，聚合订单金额，可选券 preview。
+     * 一次获取已校验的商品价格，聚合多 SKU 订单金额，可选券 preview。
      * 金额 Long 分；乘法 Math.multiplyExact，汇总 Math.addExact；payable<=0 拒绝。
      */
     public PriceQuote quote(NormalizedOrderRequest req, Long userId) {
         boolean isGroupBuy = Constants.OrderType.GROUP_BUY.equals(req.getOrderType());
+        var skuIds = req.getItems().stream().map(CreateOrderItemDTO::getSkuId).toList();
+        GoodsProvider.OrderProduct product = goodsProvider.queryOrderProduct(req.getSpuId(), skuIds, req.getActivityId());
+        if (isGroupBuy && (product.groupSize() == null || product.groupSize() < 2)) {
+            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "活动成团人数无效",
+                    ResponseCode.ACTIVITY_INVALID.getCategory());
+        }
         List<PriceQuoteItem> items = new ArrayList<>();
         long goodsOriginalAmount = 0L;
         long activityDiscountAmount = 0L;
         long dealAmount = 0L;
-        Integer groupSize = null;
         for (CreateOrderItemDTO item : req.getItems()) {
-            GoodsProvider.ProductInfo info = goodsProvider.validateProduct(req.getSpuId(), item.getSkuId(), req.getActivityId());
-            if (!Boolean.TRUE.equals(info.getSpuOnShelf())) {
+            GoodsProvider.SkuPrice price = product.skuPrices().get(item.getSkuId());
+            if (price == null || price.skuPrice() == null) {
                 throw new AppException(
-                        ResponseCode.PRODUCT_NOT_FOUND.getCode(),
-                        "商品已下架 skuId=" + item.getSkuId(),
-                        ResponseCode.PRODUCT_NOT_FOUND.getCategory());
-            }
-            if (isGroupBuy && !Boolean.TRUE.equals(info.getActivityValid())) {
-                throw new AppException(
-                        ResponseCode.ACTIVITY_INVALID.getCode(),
-                        "活动无效或已过期",
-                        ResponseCode.ACTIVITY_INVALID.getCategory());
-            }
-            if (isGroupBuy && info.getActivityItemPrice() == null) {
-                throw new AppException(
-                        ResponseCode.ACTIVITY_INVALID.getCode(),
-                        "SKU 未配置到当前拼团活动 skuId=" + item.getSkuId(),
-                        ResponseCode.ACTIVITY_INVALID.getCategory());
-            }
-            Long originalUnitPrice = info.getSkuPrice();
-            if (originalUnitPrice == null) {
-                throw new AppException(
-                        ResponseCode.SKU_NOT_FOUND.getCode(),
-                        "SKU不存在 skuId=" + item.getSkuId(),
+                        ResponseCode.SKU_NOT_FOUND.getCode(), "SKU不存在 skuId=" + item.getSkuId(),
                         ResponseCode.SKU_NOT_FOUND.getCategory());
             }
-            Long dealUnitPrice = isGroupBuy ? info.getActivityItemPrice() : originalUnitPrice;
+            if (isGroupBuy && price.activityPrice() == null) {
+                throw new AppException(
+                        ResponseCode.ACTIVITY_INVALID.getCode(), "SKU 未配置到当前拼团活动 skuId=" + item.getSkuId(),
+                        ResponseCode.ACTIVITY_INVALID.getCategory());
+            }
+            long originalUnitPrice = price.skuPrice();
+            long dealUnitPrice = isGroupBuy ? price.activityPrice() : originalUnitPrice;
             long originalSubtotal = Math.multiplyExact(originalUnitPrice, item.getQuantity());
             long dealSubtotal = Math.multiplyExact(dealUnitPrice, item.getQuantity());
             long itemDiscount = Math.max(0L, originalSubtotal - dealSubtotal);
@@ -94,14 +84,6 @@ public class OrderPricingPolicy {
             goodsOriginalAmount = Math.addExact(goodsOriginalAmount, originalSubtotal);
             activityDiscountAmount = Math.addExact(activityDiscountAmount, itemDiscount);
             dealAmount = Math.addExact(dealAmount, dealSubtotal);
-            if (groupSize == null) {
-                groupSize = info.getGroupSize();
-            } else if (isGroupBuy && !Objects.equals(groupSize, info.getGroupSize())) {
-                throw new AppException(
-                        ResponseCode.ACTIVITY_INVALID.getCode(),
-                        "同一活动下 SKU 成团人数配置不一致 skuId=" + item.getSkuId(),
-                        ResponseCode.ACTIVITY_INVALID.getCategory());
-            }
         }
         long couponDiscount = 0L;
         if (req.getUserCouponId() != null) {
@@ -122,7 +104,7 @@ public class OrderPricingPolicy {
                 .payableAmount(payableAmount)
                 .priceRuleVersion(Constants.PriceRuleVersion.V1)
                 .quotedAt(System.currentTimeMillis())
-                .groupSize(groupSize)
+                .groupSize(product.groupSize())
                 .build();
     }
 

@@ -14,6 +14,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -56,12 +59,16 @@ class OrderPricingPolicyTest {
         return NormalizedOrderRequest.normalize(command, 1L);
     }
 
+    private GoodsProvider.OrderProduct product(Long skuPrice, Long activityPrice, Integer groupSize) {
+        return new GoodsProvider.OrderProduct(Map.of(200L, new GoodsProvider.SkuPrice(skuPrice, activityPrice)),
+                groupSize);
+    }
+
     /** 普通价：originalUnitPrice = dealUnitPrice = skuPrice */
     @Test
     void normalPrice_noCoupon() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
 
         PriceQuote q = pricingService.quote(request(Constants.OrderType.NORMAL, null, null, 3), 1L);
 
@@ -78,9 +85,8 @@ class OrderPricingPolicyTest {
     /** 拼团价：dealUnitPrice = 活动价，activityDiscount > 0 */
     @Test
     void groupPrice_noCoupon() {
-        when(goodsProvider.validateProduct(100L, 200L, 300L)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L).activityItemPrice(800L)
-                        .spuOnShelf(true).activityValid(true).groupSize(3).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), 300L)).thenReturn(
+                product(1000L, 800L, 3));
 
         PriceQuote q = pricingService.quote(
                 request(Constants.OrderType.GROUP_BUY, 300L, null, 2), 1L);
@@ -96,9 +102,8 @@ class OrderPricingPolicyTest {
     /** 普通 + 券：couponDiscount 直减 */
     @Test
     void normalPrice_withCoupon() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
         when(marketingProvider.previewCoupon(1L, 5L, 100L, 1000L)).thenReturn(200L);
 
         PriceQuote q = pricingService.quote(
@@ -111,9 +116,8 @@ class OrderPricingPolicyTest {
     /** 拼团 + 券：活动价基础上再直减券，且不超最低 0 */
     @Test
     void groupPrice_withCoupon() {
-        when(goodsProvider.validateProduct(100L, 200L, 300L)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L).activityItemPrice(800L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), 300L)).thenReturn(
+                product(1000L, 800L, 3));
         when(marketingProvider.previewCoupon(1L, 5L, 100L, 1600L)).thenReturn(500L);
 
         PriceQuote q = pricingService.quote(
@@ -126,9 +130,8 @@ class OrderPricingPolicyTest {
 
     @Test
     void couponEqualsGoodsAmount_isRejected() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
         when(marketingProvider.previewCoupon(1L, 5L, 100L, 1000L)).thenReturn(1000L);
 
         assertThrows(AppException.class, () -> pricingService.quote(
@@ -137,9 +140,8 @@ class OrderPricingPolicyTest {
 
     @Test
     void couponExceedsGoodsAmount_isRejected() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
         when(marketingProvider.previewCoupon(1L, 5L, 100L, 1000L)).thenReturn(1500L);
 
         assertThrows(AppException.class, () -> pricingService.quote(
@@ -149,9 +151,8 @@ class OrderPricingPolicyTest {
     /** 数量：金额 = 单价 * 数量 */
     @Test
     void quantityScalesAmount() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(150L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(150L, null, null));
 
         PriceQuote q = pricingService.quote(
                 request(Constants.OrderType.NORMAL, null, null, 7), 1L);
@@ -163,9 +164,8 @@ class OrderPricingPolicyTest {
     /** 溢出：Math.multiplyExact 在金额溢出时抛 ArithmeticException */
     @Test
     void overflow_throwsArithmeticException() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(Long.MAX_VALUE)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(Long.MAX_VALUE, null, null));
 
         assertThrows(ArithmeticException.class, () -> pricingService.quote(
                 request(Constants.OrderType.NORMAL, null, null, 2), 1L));
@@ -174,9 +174,8 @@ class OrderPricingPolicyTest {
     /** PRICE_CHANGED：expectedPayableAmount 与服务端权威报价不一致 */
     @Test
     void priceChanged_throwsSharedErrorAndRequiresRequote() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
 
         PriceQuote q = pricingService.quote(request(Constants.OrderType.NORMAL, null, null, 1), 1L);
         AppException ex = assertThrows(AppException.class,
@@ -189,9 +188,8 @@ class OrderPricingPolicyTest {
     /** expectedPayableAmount 为空：不校验，视为允许 */
     @Test
     void priceChanged_nullExpected_noThrow() {
-        when(goodsProvider.validateProduct(100L, 200L, null)).thenReturn(
-                GoodsProvider.ProductInfo.builder().spuId(100L).skuId(200L).skuPrice(1000L)
-                        .spuOnShelf(true).activityValid(true).build());
+        when(goodsProvider.queryOrderProduct(100L, List.of(200L), null)).thenReturn(
+                product(1000L, null, null));
 
         PriceQuote q = pricingService.quote(request(Constants.OrderType.NORMAL, null, null, 1), 1L);
         assertDoesNotThrow(() -> pricingService.assertPriceUnchanged(q, null));

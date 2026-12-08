@@ -23,6 +23,8 @@ public interface InventoryDomainService {
     /** 单 SKU 库存查询，找不到抛 STOCK_NOT_FOUND。 */
     Stock getStock(Long skuId);
 
+    Stock setSkuStock(Long skuId, Integer totalStock);
+
     /** 批量查询可售库存/活动限额（商品详情页）。 */
     List<SaleableInventoryView> batchQuerySaleableInventory(List<Long> skuIds, Long activityId);
 

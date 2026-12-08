@@ -15,6 +15,9 @@ public interface IGoodsService {
     @GatewayApi(path = "/api/goods/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.OPTIONAL_LOGIN)
     CompletableFuture<ProductDetailDTO> queryProductDetail(ProductDetailRequestDTO request) throws AppException;
 
+    /** 下单内部接口，按同一 SPU 批量校验 SKU 和当前活动并读取价格。 */
+    OrderProductDTO queryOrderProduct(OrderProductRequestDTO request) throws AppException;
+
     /** v2.1：搜索索引专用快照（不调用 groupbuy/marketing/inventory） */
     ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) throws AppException;
 

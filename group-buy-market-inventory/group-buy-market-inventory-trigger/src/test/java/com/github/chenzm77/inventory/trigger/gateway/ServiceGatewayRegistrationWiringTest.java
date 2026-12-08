@@ -52,7 +52,10 @@ class ServiceGatewayRegistrationWiringTest {
             GatewayApiManifest manifest = new ObjectMapper().readValue(content.getValue(), GatewayApiManifest.class);
             assertEquals(InventoryGatewayApiRegistration.SERVICE_NAME, manifest.getServiceName());
             assertEquals(Application.SERVICE_VERSION, manifest.getServiceVersion());
-            assertEquals(0, manifest.getRoutes().size());
+            assertEquals(1, manifest.getRoutes().size());
+            var stockRoute = manifest.getRoutes().getFirst();
+            assertEquals("/api/admin/inventory/stock", stockRoute.getPath());
+            assertEquals(com.github.chenzm77.common.gateway.GatewayAccess.ADMIN, stockRoute.getAccess());
             ArgumentCaptor<String> catalog = ArgumentCaptor.forClass(String.class);
             verify(client, times(1)).publishConfigCas(eq("group-buy-market-gateway-catalog.json"),
                     eq("GROUP_BUY_MARKET"), catalog.capture(), anyString(), eq("json"));

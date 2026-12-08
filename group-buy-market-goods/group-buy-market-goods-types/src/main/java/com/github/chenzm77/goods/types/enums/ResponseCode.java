@@ -16,6 +16,7 @@ public enum ResponseCode {
     SKU_NOT_FOUND("1002", "SKU不存在", ErrorCategory.NOT_FOUND),
     ACTIVITY_NOT_FOUND("2001", "活动不存在", ErrorCategory.NOT_FOUND),
     ACTIVITY_ITEM_NOT_FOUND("2002", "活动商品不存在", ErrorCategory.NOT_FOUND),
+    ACTIVITY_INVALID("2003", "活动无效", ErrorCategory.CONFLICT),
     PRODUCT_NOT_SALEABLE("3001", "商品不可售", ErrorCategory.CONFLICT),
     PRICE_INVALID("3002", "价格非法", ErrorCategory.INVALID_ARGUMENT),
 

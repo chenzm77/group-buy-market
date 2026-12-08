@@ -10,6 +10,8 @@ import com.github.chenzm77.goods.api.dto.CouponInfoDTO;
 import com.github.chenzm77.goods.api.dto.CreateSkuCommandDTO;
 import com.github.chenzm77.goods.api.dto.CreateSpuCommandDTO;
 import com.github.chenzm77.goods.api.dto.IdCommandDTO;
+import com.github.chenzm77.goods.api.dto.OrderProductDTO;
+import com.github.chenzm77.goods.api.dto.OrderProductRequestDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailDTO;
 import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
@@ -56,6 +58,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -124,6 +127,56 @@ public class GoodsApplicationService {
                     log.debug("event=goods.detail.queried spuId={} userId={}", spuId, userId);
                     return detail;
                 }));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderProductDTO queryOrderProduct(OrderProductRequestDTO request) {
+        if (request == null || request.getSpuId() == null || request.getSpuId() <= 0
+                || request.getSkuIds() == null || request.getSkuIds().isEmpty()
+                || request.getSkuIds().stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "下单商品需要有效的 SPU 和 SKU",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
+        }
+
+        Spu spu = productDomainService.requireSpu(request.getSpuId());
+        if (!spu.isSearchable()) {
+            throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(), "商品未上架",
+                    ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
+        }
+        Activity activity = activityDomainService.getCurrentActivity(spu.getId());
+        Long activeId = activity == null ? null : activity.getId();
+        if (!Objects.equals(activeId, request.getActivityId())) {
+            String message = request.getActivityId() == null ? "商品正在拼团，须按活动下单" : "拼团活动已变更或结束";
+            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), message,
+                    ResponseCode.ACTIVITY_INVALID.getCategory());
+        }
+
+        Map<Long, Sku> skus = spu.getSkus() == null ? Map.of() : spu.getSkus().stream()
+                .collect(Collectors.toMap(Sku::getId, sku -> sku));
+        Map<Long, ActivityItem> activityItems = activity == null || activity.getItems() == null ? Map.of()
+                : activity.getItems().stream().collect(Collectors.toMap(ActivityItem::getSkuId, item -> item));
+        List<OrderProductDTO.SkuPrice> prices = request.getSkuIds().stream().distinct()
+                .map(skuId -> toOrderSkuPrice(skuId, skus.get(skuId), activityItems.get(skuId), activity != null))
+                .toList();
+        return OrderProductDTO.builder().skuPrices(prices)
+                .groupSize(activity == null ? null : activity.getGroupSize()).build();
+    }
+
+    private OrderProductDTO.SkuPrice toOrderSkuPrice(Long skuId, Sku sku, ActivityItem item, boolean groupBuy) {
+        if (sku == null) {
+            throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU 不属于当前商品 skuId=" + skuId,
+                    ResponseCode.SKU_NOT_FOUND.getCategory());
+        }
+        if (!sku.isEnabled() || sku.getPrice() == null || sku.getPrice() <= 0) {
+            throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(), "SKU 不可售 skuId=" + skuId,
+                    ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
+        }
+        if (groupBuy && (item == null || item.getSeckillPrice() == null || item.getSeckillPrice() <= 0)) {
+            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "SKU 未配置有效活动价 skuId=" + skuId,
+                    ResponseCode.ACTIVITY_INVALID.getCategory());
+        }
+        return OrderProductDTO.SkuPrice.builder().skuId(skuId).skuPrice(sku.getPrice())
+                .activityPrice(item == null ? null : item.getSeckillPrice()).build();
     }
 
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
@@ -228,7 +281,7 @@ public class GoodsApplicationService {
         activity.setStatus(Activity.INITIALIZING);
 
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
-        Activity savedActivity = saveActivityForInitialization(transactions, activity);
+        Activity savedActivity = saveActivityForInitialization(transactions, activity, finalStatus);
         if (!activity.getCreationFingerprint().equals(savedActivity.getCreationFingerprint())) {
             throw new AppException(ResponseCode.DUPLICATE_KEY.getCode(),
                     "同一 requestId 已用于另一份活动配置", ResponseCode.DUPLICATE_KEY.getCategory());
@@ -246,13 +299,13 @@ public class GoodsApplicationService {
         return activityId;
     }
 
-    private Activity saveActivityForInitialization(TransactionTemplate transactions, Activity activity) {
+    private Activity saveActivityForInitialization(TransactionTemplate transactions, Activity activity, int finalStatus) {
         Activity existing = activityDomainService.findByCreationRequestId(activity.getCreationRequestId());
         if (existing != null) {
             return existing;
         }
         try {
-            transactions.executeWithoutResult(transaction -> activityDomainService.createActivity(activity));
+            transactions.executeWithoutResult(transaction -> activityDomainService.createActivity(activity, finalStatus));
             return activity;
         } catch (DuplicateKeyException conflict) {
             Activity concurrentActivity = activityDomainService.findByCreationRequestId(activity.getCreationRequestId());
@@ -331,9 +384,13 @@ public class GoodsApplicationService {
 
     @Transactional
     public void updateActivity(ActivityCommandDTO request) {
+        if (request == null || request.getActivityId() == null || request.getStatus() == null) {
+            throw invalidActivity("更新活动需要活动 ID 和状态");
+        }
         validateActivityStatus(request.getStatus());
-        activityDomainService.updateActivity(toActivity(request));
-        publishProductChanged(request.getSpuId(), "ACTIVITY_UPDATED");
+        Activity activity = toActivity(request);
+        activityDomainService.updateActivity(activity);
+        publishProductChanged(activity.getSpuId(), "ACTIVITY_UPDATED");
     }
 
     @Transactional

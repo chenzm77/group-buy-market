@@ -11,6 +11,10 @@ public interface ActivityRepository {
 
     Activity findByCreationRequestId(String requestId);
 
+    boolean lockSpu(Long spuId);
+
+    boolean hasOverlappingEnabledActivity(Activity activity);
+
     void save(Activity activity);
 
     boolean finishInitialization(Long activityId, int status);
