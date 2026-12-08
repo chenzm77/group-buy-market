@@ -18,6 +18,7 @@ public enum ResponseCode {
     ACTIVITY_ITEM_NOT_FOUND("2002", "活动商品不存在", ErrorCategory.NOT_FOUND),
     ACTIVITY_INVALID("2003", "活动无效", ErrorCategory.CONFLICT),
     PRODUCT_NOT_SALEABLE("3001", "商品不可售", ErrorCategory.CONFLICT),
+    PRODUCT_DETAIL_BUSY("3003", "商品详情繁忙，请稍后重试", ErrorCategory.UNAVAILABLE),
     PRICE_INVALID("3002", "价格非法", ErrorCategory.INVALID_ARGUMENT),
 
     SYSTEM_INTERNAL_ERROR("500", "系统内部异常", ErrorCategory.INTERNAL),

@@ -49,6 +49,9 @@ dubbo:
     base-packages: com.github.chenzm77.goods.trigger.rpc
 
 goods:
+  product-cache:
+    # 单实例为商品详情重建和 Redis 故障回源预留的并发查询上限。
+    max-concurrent-loads: ${GOODS_CACHE_MAX_CONCURRENT_LOADS:4}
   search:
     page-size: 20
 

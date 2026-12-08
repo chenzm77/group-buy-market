@@ -2,6 +2,7 @@ package com.github.chenzm77.goods.infrastructure.adapter.repository;
 
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
 import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
 import com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityItemMapper;
 import com.github.chenzm77.goods.infrastructure.dao.mapper.ActivityMapper;
@@ -36,6 +37,11 @@ public class ActivityRepositoryImpl implements ActivityRepository {
     public Activity findCurrentBySpuId(Long spuId) {
         ActivityPO po = activityMapper.selectCurrentBySpuId(spuId);
         return toEntity(po);
+    }
+
+    @Override
+    public List<ScheduledActivityPrice> findScheduledPrices(Long spuId) {
+        return activityMapper.selectScheduledPrices(spuId);
     }
 
     @Override
@@ -127,7 +133,6 @@ public class ActivityRepositoryImpl implements ActivityRepository {
                 .activityId(po.getActivityId())
                 .skuId(po.getSkuId())
                 .seckillPrice(po.getSeckillPrice())
-                .perUserLimit(po.getPerUserLimit())
                 .createTime(po.getCreateTime())
                 .build();
     }
@@ -152,7 +157,6 @@ public class ActivityRepositoryImpl implements ActivityRepository {
         po.setActivityId(item.getActivityId());
         po.setSkuId(item.getSkuId());
         po.setSeckillPrice(item.getSeckillPrice());
-        po.setPerUserLimit(item.getPerUserLimit());
         po.setCreateTime(item.getCreateTime());
         return po;
     }

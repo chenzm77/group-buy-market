@@ -7,25 +7,23 @@
         <id column="activity_id" property="activityId"/>
         <result column="sku_id" property="skuId"/>
         <result column="seckill_price" property="seckillPrice"/>
-        <result column="per_user_limit" property="perUserLimit"/>
         <result column="create_time" property="createTime"/>
     </resultMap>
 
     <select id="selectByActivityId" resultMap="ActivityItemResultMap">
-        SELECT activity_id, sku_id, seckill_price, per_user_limit, create_time
+        SELECT activity_id, sku_id, seckill_price, create_time
         FROM activity_item
         WHERE activity_id = #{activityId}
     </select>
 
     <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO">
-        INSERT INTO activity_item (activity_id, sku_id, seckill_price, per_user_limit, create_time)
-        VALUES (#{activityId}, #{skuId}, #{seckillPrice}, #{perUserLimit}, #{createTime})
+        INSERT INTO activity_item (activity_id, sku_id, seckill_price, create_time)
+        VALUES (#{activityId}, #{skuId}, #{seckillPrice}, #{createTime})
     </insert>
 
     <update id="update" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.ActivityItemPO">
         UPDATE activity_item
-        SET seckill_price  = #{seckillPrice},
-            per_user_limit = #{perUserLimit}
+        SET seckill_price = #{seckillPrice}
         WHERE activity_id = #{activityId} AND sku_id = #{skuId}
     </update>
 

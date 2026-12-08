@@ -23,7 +23,7 @@ public class ProductIndexVO implements Serializable {
     private Integer status;
     private Long createTime;
     private List<SkuPrice> skuPrices;
-    private ActivityIndex activity;
+    private List<ActivityIndex> activities;
     private SalesIndex sales;
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
@@ -36,16 +36,9 @@ public class ProductIndexVO implements Serializable {
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class ActivityIndex implements Serializable {
         private Long activityId;
-        private Integer status;
         private Long startTime;
         private Long endTime;
-        private List<ActivityItemIndex> items;
-    }
-
-    @Data @Builder @NoArgsConstructor @AllArgsConstructor
-    public static class ActivityItemIndex implements Serializable {
-        private Long skuId;
-        private Long activityPrice;
+        private Long minPrice;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

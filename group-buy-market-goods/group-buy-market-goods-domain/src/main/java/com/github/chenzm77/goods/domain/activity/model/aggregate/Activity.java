@@ -1,6 +1,8 @@
 package com.github.chenzm77.goods.domain.activity.model.aggregate;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
+import com.github.chenzm77.goods.types.enums.ResponseCode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -30,6 +32,31 @@ public class Activity implements Serializable {
     private Integer status;
     private Long createTime;
     private List<ActivityItem> items;
+
+    public void configure(String name, Long startTime, Long endTime, Integer groupSize) {
+        if (name == null || name.isBlank() || name.length() > 255) {
+            throw invalidConfiguration("活动名称不能为空且最多 255 个字符");
+        }
+        requireValidWindow(startTime, endTime);
+        if (groupSize == null || groupSize < 2) {
+            throw invalidConfiguration("拼团活动至少两人成团");
+        }
+        this.name = name;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.groupSize = groupSize;
+    }
+
+    public static void requireValidWindow(Long startTime, Long endTime) {
+        if (startTime == null || startTime <= 0 || endTime == null || endTime <= startTime) {
+            throw invalidConfiguration("活动结束时间必须晚于开始时间，开始时间必须为正数");
+        }
+    }
+
+    private static AppException invalidConfiguration(String message) {
+        return new AppException(ResponseCode.INVALID_PARAMETER.getCode(), message,
+                ResponseCode.INVALID_PARAMETER.getCategory());
+    }
 
     public void create() {
         this.createTime = Instant.now().getEpochSecond();

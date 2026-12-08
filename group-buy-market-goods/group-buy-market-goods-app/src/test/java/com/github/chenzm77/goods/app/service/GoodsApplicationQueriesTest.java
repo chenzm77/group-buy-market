@@ -12,7 +12,9 @@ import com.github.chenzm77.goods.app.acl.GroupBuyShopDetail;
 import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
+import com.github.chenzm77.goods.app.port.ProductDetailCache;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
@@ -38,6 +40,7 @@ import static org.mockito.Mockito.*;
 
 class GoodsApplicationQueriesTest {
     private final ProductDomainService products = mock(ProductDomainService.class);
+    private final ProductDetailCache detailCache = mock(ProductDetailCache.class);
     private final ActivityDomainService activities = mock(ActivityDomainService.class);
     private final GroupBuyActivityStatsProvider groupbuy = mock(GroupBuyActivityStatsProvider.class);
     private final InventoryStockProvider inventory = mock(InventoryStockProvider.class);
@@ -54,13 +57,15 @@ class GoodsApplicationQueriesTest {
         reset(products, activities, groupbuy, inventory, marketing, sales);
         service = new GoodsApplicationService();
         ReflectionTestUtils.setField(service, "productDomainService", products);
+        ReflectionTestUtils.setField(service, "productDetailCache", detailCache);
         ReflectionTestUtils.setField(service, "activityDomainService", activities);
         ReflectionTestUtils.setField(service, "groupBuyActivityStatsProvider", groupbuy);
         ReflectionTestUtils.setField(service, "inventoryStockProvider", inventory);
         ReflectionTestUtils.setField(service, "marketingCouponProvider", marketing);
         ReflectionTestUtils.setField(service, "salesDomainService", sales);
-        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
-                .skus(Collections.emptyList()).build());
+        Spu product = Spu.builder().id(100L).skus(Collections.emptyList()).build();
+        when(products.requireSpu(100L)).thenReturn(product);
+        when(detailCache.requireSpu(100L)).thenReturn(product);
     }
 
     @Test
@@ -80,7 +85,7 @@ class GoodsApplicationQueriesTest {
         assertEquals(101L, result.getSkuPrices().getFirst().getSkuId());
         assertEquals(800L, result.getSkuPrices().getFirst().getSkuPrice());
         assertEquals(600L, result.getSkuPrices().getLast().getActivityPrice());
-        verifyNoInteractions(groupbuy, inventory, marketing, sales);
+        verifyNoInteractions(detailCache, groupbuy, inventory, marketing, sales);
     }
 
     @Test
@@ -145,24 +150,27 @@ class GoodsApplicationQueriesTest {
     void indexSnapshotUsesLocalSkuPricesActivityAndSales() {
         when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(List.of(Sku.builder().id(101L).price(4900L).status(1).build())).build());
-        when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).status(1)
-                .items(List.of(ActivityItem.builder().skuId(101L).seckillPrice(2900L).build())).build());
+        when(activities.getScheduledPrices(100L)).thenReturn(List.of(
+                new ScheduledActivityPrice(200L, 10L, 20L, 2900L),
+                new ScheduledActivityPrice(201L, 30L, 40L, 3900L)));
         when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
                 .effectiveSaleQuantity(8L).version(2L).build());
 
         ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
         assertEquals(4900L, result.getSkuPrices().getFirst().getPrice());
-        assertEquals(200L, result.getActivity().getActivityId());
-        assertEquals(2900L, result.getActivity().getItems().getFirst().getActivityPrice());
+        assertEquals(2, result.getActivities().size());
+        assertEquals(200L, result.getActivities().getFirst().getActivityId());
+        assertEquals(2900L, result.getActivities().getFirst().getMinPrice());
+        assertEquals(30L, result.getActivities().getLast().getStartTime());
         assertEquals(8L, result.getSales().getEffective());
         assertEquals(2L, result.getSales().getVersion());
-        verifyNoInteractions(groupbuy, inventory, marketing);
+        verifyNoInteractions(detailCache, groupbuy, inventory, marketing);
     }
 
     @Test
     void startsAllThreeCallsBeforeAnyCompletesAndRestoresContextWhenAssembling() throws Exception {
-        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
+        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(List.of(Sku.builder().id(101L).build())).build());
         when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).build());
         CompletableFuture<GroupBuyShopDetail> group = new CompletableFuture<>();
@@ -215,7 +223,7 @@ class GoodsApplicationQueriesTest {
 
     @Test
     void inventoryAndCouponFailuresOnlyDegradeTheirOwnBlocks() {
-        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
+        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
                 .skus(List.of(Sku.builder().id(101L).build())).build());
         when(inventory.batchQuerySaleableInventoryAsync(List.of(101L), null))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("inventory unavailable")));
@@ -247,7 +255,7 @@ class GoodsApplicationQueriesTest {
     @Test
     void invalidProductFailsBeforeAnyRemoteRequest() {
         IllegalStateException failure = new IllegalStateException("product unavailable");
-        when(products.requireSpu(100L)).thenThrow(failure);
+        when(detailCache.requireSpu(100L)).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> service.queryProductDetailAsync(7L, DETAIL_REQUEST)));

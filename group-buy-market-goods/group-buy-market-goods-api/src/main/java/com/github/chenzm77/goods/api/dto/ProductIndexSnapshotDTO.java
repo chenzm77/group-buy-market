@@ -23,7 +23,7 @@ public class ProductIndexSnapshotDTO implements Serializable {
     private Integer status;
     private Long createTime;
     private List<SkuPriceItem> skuPrices;
-    private ActivitySnapshot activity;
+    private List<ActivitySnapshot> activities;
     private SalesSnapshot sales;
 
     @Data
@@ -42,19 +42,9 @@ public class ProductIndexSnapshotDTO implements Serializable {
     @AllArgsConstructor
     public static class ActivitySnapshot implements Serializable {
         private Long activityId;
-        private Integer status;
         private Long startTime;
         private Long endTime;
-        private List<ActivityItemSnapshot> items;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ActivityItemSnapshot implements Serializable {
-        private Long skuId;
-        private Long activityPrice;
+        private Long minPrice;
     }
 
     @Data

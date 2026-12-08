@@ -78,7 +78,6 @@ CREATE TABLE IF NOT EXISTS activity_item (
     activity_id BIGINT NOT NULL COMMENT '所属活动ID',
     sku_id BIGINT NOT NULL COMMENT '活动关联SKU ID',
     seckill_price BIGINT NOT NULL COMMENT '活动成交单价（分）',
-    per_user_limit INT NOT NULL COMMENT '每个用户限购数量',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     PRIMARY KEY (activity_id, sku_id),
     KEY idx_activity_item_sku (sku_id)

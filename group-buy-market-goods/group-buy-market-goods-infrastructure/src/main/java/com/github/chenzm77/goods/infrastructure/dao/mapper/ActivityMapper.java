@@ -1,10 +1,14 @@
 package com.github.chenzm77.goods.infrastructure.dao.mapper;
 
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
 import com.github.chenzm77.goods.infrastructure.dao.po.ActivityPO;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 public interface ActivityMapper {
     ActivityPO selectCurrentBySpuId(Long spuId);
+    List<ScheduledActivityPrice> selectScheduledPrices(Long spuId);
     ActivityPO selectById(Long id);
     ActivityPO selectByCreationRequestId(String requestId);
     Long selectOverlappingEnabledId(@Param("spuId") Long spuId, @Param("activityId") Long activityId,

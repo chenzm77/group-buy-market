@@ -5,6 +5,10 @@ import com.github.chenzm77.goods.api.dto.ProductDetailRequestDTO;
 import com.github.chenzm77.goods.app.service.GoodsApplicationService;
 import com.github.chenzm77.goods.trigger.context.RpcUserContext;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,22 +37,34 @@ class GoodsServiceRpcAsyncTest {
     }
 
     @Test
-    void returnsApplicationFutureWithTrustedUserIdentity() {
+    void startsDetailOnVirtualThreadWithTrustedUserAndTrace() throws Exception {
         ProductDetailRequestDTO request = ProductDetailRequestDTO.builder().spuId(100L).build();
         CompletableFuture<ProductDetailDTO> pending = new CompletableFuture<>();
-        when(application.queryProductDetailAsync(7L, request)).thenReturn(pending);
-
-        assertSame(pending, service.queryProductDetail(request));
-        assertFalse(pending.isDone());
+        ContextKey<String> trace = ContextKey.named("request");
+        when(application.queryProductDetailAsync(7L, request)).thenAnswer(invocation -> {
+            assertTrue(Thread.currentThread().isVirtual());
+            assertEquals("7", RpcContext.getServerAttachment().getAttachment(RpcUserContext.USER_ID));
+            assertEquals("request-A", Context.current().get(trace));
+            return pending;
+        });
+        CompletableFuture<ProductDetailDTO> response;
+        try (var scope = Context.current().with(trace, "request-A").makeCurrent()) {
+            response = service.queryProductDetail(request);
+        }
+        RpcContext.removeContext();
+        assertFalse(response.isDone());
+        ProductDetailDTO expected = ProductDetailDTO.builder().spuId(100L).build();
+        pending.complete(expected);
+        assertSame(expected, response.get(2, TimeUnit.SECONDS));
     }
 
     @Test
-    void synchronousValidationFailureStillUsesTheNormalExceptionPath() {
+    void applicationFailureIsPreservedInTheResult() {
         ProductDetailRequestDTO request = ProductDetailRequestDTO.builder().spuId(100L).build();
         IllegalArgumentException failure = new IllegalArgumentException("invalid product");
         when(application.queryProductDetailAsync(7L, request)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(IllegalArgumentException.class,
-                () -> service.queryProductDetail(request)));
+        assertSame(failure, assertThrows(CompletionException.class,
+                () -> service.queryProductDetail(request).join()).getCause());
     }
 }

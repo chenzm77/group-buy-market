@@ -41,24 +41,15 @@ public class GoodsProviderImpl implements GoodsProvider {
                                 .map(s -> ProductIndexVO.SkuPrice.builder()
                                         .skuId(s.getSkuId()).price(s.getPrice()).status(s.getStatus()).build())
                                 .collect(Collectors.toList()))
-                .activity(toActivityIndex(dto.getActivity()))
+                .activities(dto.getActivities().stream().map(this::toActivityIndex).toList())
                 .sales(toSalesIndex(dto.getSales()))
                 .build();
     }
 
-    private ProductIndexVO.ActivityIndex toActivityIndex(ProductIndexSnapshotDTO.ActivitySnapshot a) {
-        if (a == null) {
-            return null;
-        }
+    private ProductIndexVO.ActivityIndex toActivityIndex(ProductIndexSnapshotDTO.ActivitySnapshot activity) {
         return ProductIndexVO.ActivityIndex.builder()
-                .activityId(a.getActivityId()).status(a.getStatus())
-                .startTime(a.getStartTime()).endTime(a.getEndTime())
-                .items(a.getItems() == null ? Collections.emptyList()
-                        : a.getItems().stream()
-                                .map(i -> ProductIndexVO.ActivityItemIndex.builder()
-                                        .skuId(i.getSkuId()).activityPrice(i.getActivityPrice()).build())
-                                .collect(Collectors.toList()))
-                .build();
+                .activityId(activity.getActivityId()).startTime(activity.getStartTime())
+                .endTime(activity.getEndTime()).minPrice(activity.getMinPrice()).build();
     }
 
     private ProductIndexVO.SalesIndex toSalesIndex(ProductIndexSnapshotDTO.SalesSnapshot s) {

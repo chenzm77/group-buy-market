@@ -23,6 +23,7 @@ public interface ProductDomainService {
 
     void updateSku(Sku sku);
 
-    void deleteSku(Long skuId);
+    /** 返回被删除 SKU 所属的 SPU，重复删除返回 null。 */
+    Long deleteSku(Long skuId);
 
 }

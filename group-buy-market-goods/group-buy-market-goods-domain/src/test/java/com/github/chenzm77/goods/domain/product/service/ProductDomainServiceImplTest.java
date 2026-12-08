@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -31,6 +32,14 @@ class ProductDomainServiceImplTest {
         reset(repository);
         service = new ProductDomainServiceImpl();
         ReflectionTestUtils.setField(service, "productRepository", repository);
+    }
+
+    @Test
+    void deletingSkuReturnsItsStoredOwner() {
+        when(repository.findSkuById(51L)).thenReturn(Sku.builder().id(51L).spuId(100L).build(), (Sku) null);
+        assertEquals(100L, service.deleteSku(51L));
+        assertNull(service.deleteSku(51L));
+        verify(repository).deleteSku(51L);
     }
 
     @Test

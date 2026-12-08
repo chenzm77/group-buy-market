@@ -27,6 +27,17 @@
         LIMIT 1
     </select>
 
+    <select id="selectScheduledPrices" resultType="com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice">
+        SELECT a.id AS activityId, a.start_time AS startTime, a.end_time AS endTime,
+               MIN(CASE WHEN s.id IS NOT NULL THEN i.seckill_price END) AS minPrice
+        FROM activity a
+        LEFT JOIN activity_item i ON i.activity_id = a.id AND i.seckill_price > 0
+        LEFT JOIN sku s ON s.id = i.sku_id AND s.spu_id = a.spu_id AND s.status = 1 AND s.price > 0
+        WHERE a.spu_id = #{spuId} AND a.status = 1 AND a.end_time &gt;= UNIX_TIMESTAMP()
+        GROUP BY a.id, a.start_time, a.end_time
+        ORDER BY a.start_time
+    </select>
+
     <select id="selectOverlappingEnabledId" resultType="java.lang.Long">
         SELECT id
         FROM activity

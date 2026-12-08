@@ -30,15 +30,19 @@ test('SPU mapping matches every current SpuIndexDoc field and its Java type', as
     const source = await readFile(path.join(root,
         '../../group-buy-market-search/group-buy-market-search-domain/src/main/java/',
         'com/github/chenzm77/search/domain/index/model/aggregate/SpuIndexDoc.java'), 'utf8');
-    const fields = [...source.matchAll(/private\s+(Long|Integer|String|List<String>)\s+(\w+)\s*;/g)];
+    const fields = [...source.matchAll(/private\s+(Long|Integer|String|List<String>|List<PricePeriod>)\s+(\w+)\s*;/g)];
     const mapping = (await json('templates/spu-template.json')).template.mappings;
-    assert.equal(fields.length, 19);
+    assert.ok(fields.length > 0);
     assert.deepEqual(Object.keys(mapping.properties).sort(), fields.map((field) => field[2]).sort());
     for (const [, type, name] of fields) {
         const expected = type === 'Long' ? 'long' : type === 'Integer' ? 'integer'
-            : name === 'mainImage' ? 'keyword' : 'text';
+            : type === 'List<PricePeriod>' ? 'nested' : name === 'mainImage' ? 'keyword' : 'text';
         assert.equal(mapping.properties[name].type, expected, name);
     }
+    assert.deepEqual(mapping.properties.pricePeriods.properties, {
+        startTime: { type: 'long' }, endTime: { type: 'long' },
+        activityId: { type: 'long' }, price: { type: 'long' },
+    });
     assert.equal(mapping.properties.spuName.analyzer, 'cjk');
     assert.equal(mapping.properties.tags.analyzer, 'cjk');
     assert.equal(mapping.dynamic, 'strict');

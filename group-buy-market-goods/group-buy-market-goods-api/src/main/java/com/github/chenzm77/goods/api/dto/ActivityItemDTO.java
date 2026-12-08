@@ -16,7 +16,6 @@ public class ActivityItemDTO implements Serializable {
 
     private Long skuId;
     private Long seckillPrice;
-    private Integer perUserLimit;
     /** v2.1：活动剩余额度 */
     private Integer availableQuota;
     /** v2.1：AVAILABLE / EXHAUSTED */

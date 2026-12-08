@@ -17,7 +17,7 @@
     }
   },
   "x-producer": "goods",
-  "x-consumers": ["search-product-changed-v1"],
+  "x-consumers": ["search-product-changed-v1", "goods-product-detail-cache-v1"],
   "x-business-key": "spuId",
   "x-idempotency": "ProductChanged:{spuId}:{changeType}",
   "x-time-unit": "ms",

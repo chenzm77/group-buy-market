@@ -7,6 +7,5 @@ public class ActivityItemPO {
     private Long activityId;
     private Long skuId;
     private Long seckillPrice;
-    private Integer perUserLimit;
     private Long createTime;
 }

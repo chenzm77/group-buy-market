@@ -19,13 +19,15 @@
         "tags": { "type": "text", "analyzer": "cjk" },
         "mainImage": { "type": "keyword", "index": false, "doc_values": false },
         "minPrice": { "type": "long" },
-        "activityMinPrice": { "type": "long" },
-        "publicSortPrice": { "type": "long" },
-        "sortPrice": { "type": "long" },
-        "activityId": { "type": "long" },
-        "startTime": { "type": "long" },
-        "endTime": { "type": "long" },
-        "activityStatus": { "type": "integer" },
+        "pricePeriods": {
+          "type": "nested",
+          "properties": {
+            "startTime": { "type": "long" },
+            "endTime": { "type": "long" },
+            "activityId": { "type": "long" },
+            "price": { "type": "long" }
+          }
+        },
         "projectionVersion": { "type": "long" },
         "sales": { "type": "long" },
         "status": { "type": "integer" },

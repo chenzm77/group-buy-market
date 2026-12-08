@@ -293,7 +293,12 @@ public class ProductDomainServiceImpl implements ProductDomainService {
     }
 
     @Override
-    public void deleteSku(Long skuId) {
+    public Long deleteSku(Long skuId) {
+        Sku sku = productRepository.findSkuById(skuId);
+        if (sku == null) {
+            return null;
+        }
         productRepository.deleteSku(skuId);
+        return sku.getSpuId();
     }
 }

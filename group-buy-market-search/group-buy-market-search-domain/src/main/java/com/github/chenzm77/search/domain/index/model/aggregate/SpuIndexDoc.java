@@ -20,15 +20,7 @@ public class SpuIndexDoc implements Serializable {
     private List<String> tags;
     private String mainImage;
     private Long minPrice;
-    private Long activityMinPrice;
-    /** v2.1：公共排序价（min(minPrice, 有效活动activityMinPrice)），查询时按活动时效动态取 */
-    private Long publicSortPrice;
-    private Long sortPrice;
-    /** v2.1：活动 id / 活动状态(1启用) / 起止时间（查询时按当前时间判断） */
-    private Long activityId;
-    private Long startTime;
-    private Long endTime;
-    private Integer activityStatus;
+    private List<PricePeriod> pricePeriods;
     /** SPU 累计销量及其投影版本。 */
     private Long projectionVersion;
     private Long sales;

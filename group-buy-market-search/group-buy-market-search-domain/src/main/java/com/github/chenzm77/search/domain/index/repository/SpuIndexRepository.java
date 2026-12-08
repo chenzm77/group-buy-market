@@ -8,12 +8,12 @@ public interface SpuIndexRepository {
 
     void save(SpuIndexDoc doc);
 
-    /** 按 spuId 查文档（销量局部更新用） */
-    SpuIndexDoc findById(Long spuId);
+    /** 只更新销量字段。文档不存在时返回 false，由调用方拉取完整快照。 */
+    boolean updateSalesIfPresent(Long spuId, long sales, long version);
 
     void delete(Long spuId);
 
-    SearchResult search(String keyword, String queryType, Integer page);
+    SearchResult search(String keyword, String queryType, Integer page, long queryTime);
 
     class SearchResult {
         private List<SpuIndexDoc> items;

@@ -3,6 +3,7 @@ package com.github.chenzm77.goods.domain.activity.service.impl;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
 import com.github.chenzm77.goods.domain.activity.repository.ActivityRepository;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
@@ -30,6 +31,11 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     @Override
     public Activity getCurrentActivity(Long spuId) {
         return activityRepository.findCurrentBySpuId(spuId);
+    }
+
+    @Override
+    public List<ScheduledActivityPrice> getScheduledPrices(Long spuId) {
+        return activityRepository.findScheduledPrices(spuId);
     }
 
     @Override
@@ -71,9 +77,10 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     }
 
     @Override
-    public void deleteActivity(Long activityId) {
-        requireConfigurable(activityId, null);
+    public Long deleteActivity(Long activityId) {
+        Activity activity = requireConfigurable(activityId, null);
         activityRepository.delete(activityId);
+        return activity.getSpuId();
     }
 
     @Override
@@ -85,15 +92,17 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     }
 
     @Override
-    public void updateActivityItem(ActivityItem item) {
-        requireConfigurable(item.getActivityId(), null);
+    public Long updateActivityItem(ActivityItem item) {
+        Activity activity = requireConfigurable(item.getActivityId(), null);
         activityRepository.updateItem(item);
+        return activity.getSpuId();
     }
 
     @Override
-    public void deleteActivityItem(Long activityId, Long skuId) {
-        requireConfigurable(activityId, null);
+    public Long deleteActivityItem(Long activityId, Long skuId) {
+        Activity activity = requireConfigurable(activityId, null);
         activityRepository.deleteItem(activityId, skuId);
+        return activity.getSpuId();
     }
 
     private void requireActivitySkus(Long spuId, List<ActivityItem> items) {
@@ -108,11 +117,7 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     }
 
     private void requireNonOverlappingWindow(Activity activity) {
-        if (activity.getStartTime() == null || activity.getEndTime() == null
-                || activity.getStartTime() <= 0 || activity.getEndTime() <= activity.getStartTime()) {
-            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "活动起止时间无效",
-                    ResponseCode.INVALID_PARAMETER.getCategory());
-        }
+        Activity.requireValidWindow(activity.getStartTime(), activity.getEndTime());
         // 同一 SPU 的活动启用按商品行串行，校验与写入在同一事务内。
         if (!activityRepository.lockSpu(activity.getSpuId())) {
             throw new AppException(ResponseCode.SPU_NOT_FOUND.getCode(), ResponseCode.SPU_NOT_FOUND.getInfo(),

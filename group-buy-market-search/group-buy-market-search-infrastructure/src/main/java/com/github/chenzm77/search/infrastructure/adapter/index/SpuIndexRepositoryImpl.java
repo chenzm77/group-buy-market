@@ -1,12 +1,13 @@
 package com.github.chenzm77.search.infrastructure.adapter.index;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import co.elastic.clients.elasticsearch._types.SortOrder;
-import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.types.common.Constants;
@@ -46,16 +47,29 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     @Override
-    public SpuIndexDoc findById(Long spuId) {
+    public boolean updateSalesIfPresent(Long spuId, long sales, long version) {
+        // 销量事件只改自己的字段，避免并发时把旧活动排期整份写回。
         try {
-            co.elastic.clients.elasticsearch.core.GetResponse<SpuIndexDoc> resp = elasticsearchClient.get(
-                    g -> g.index(Constants.EsIndex.SPU_INDEX).id(String.valueOf(spuId)), SpuIndexDoc.class);
-            return resp.found() ? resp.source() : null;
-        } catch (IOException e) {
-            throw new AppException(
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getCode(),
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getInfo(),
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getCategory());
+            elasticsearchClient.update(update -> update.index(Constants.EsIndex.SPU_INDEX).id(spuId.toString())
+                    .retryOnConflict(3).script(script -> script.inline(inline -> inline
+                            .source("""
+                                    if (ctx._source.projectionVersion == null || params.version > ctx._source.projectionVersion) {
+                                        ctx._source.sales = params.sales;
+                                        ctx._source.projectionVersion = params.version;
+                                    } else {
+                                        ctx.op = 'noop';
+                                    }
+                                    """)
+                            .params("sales", JsonData.of(sales)).params("version", JsonData.of(version)))), SpuIndexDoc.class);
+            return true;
+        } catch (ElasticsearchException error) {
+            if ("document_missing_exception".equals(error.error().type())) {
+                return false;
+            }
+            throw error;
+        } catch (IOException error) {
+            throw new AppException(ResponseCode.ES_INDEX_SAVE_ERROR.getCode(), ResponseCode.ES_INDEX_SAVE_ERROR.getInfo(),
+                    ResponseCode.ES_INDEX_SAVE_ERROR.getCategory());
         }
     }
 
@@ -74,9 +88,9 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     @Override
-    public SearchResult search(String keyword, String queryType, Integer page) {
+    public SearchResult search(String keyword, String queryType, Integer page, long queryTime) {
         try {
-            SearchRequest request = buildSearchRequest(keyword, queryType, page);
+            SearchRequest request = buildSearchRequest(keyword, queryType, page, queryTime);
             SearchResponse<SpuIndexDoc> response = elasticsearchClient.search(request, SpuIndexDoc.class);
             List<SpuIndexDoc> items = response.hits().hits().stream()
                     .map(Hit::source)
@@ -92,31 +106,41 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
         }
     }
 
-    private SearchRequest buildSearchRequest(String keyword, String queryType, Integer page) {
+    SearchRequest buildSearchRequest(String keyword, String queryType, Integer page, long queryTime) {
         ProductQueryType type = ProductQueryType.of(queryType);
         int from = (page != null && page > 0 ? page - 1 : 0) * pageSize;
 
-        Query query = buildQuery(keyword, type);
+        Query currentPeriod = currentPricePeriod(queryTime);
+        Query query = buildQuery(keyword, type, currentPeriod);
         SearchRequest.Builder builder = new SearchRequest.Builder()
                 .index(Constants.EsIndex.SPU_INDEX)
                 .query(query)
                 .from(from)
                 .size(pageSize);
 
-        applySort(builder, type);
+        applySort(builder, type, currentPeriod);
         return builder.build();
     }
 
-    private Query buildQuery(String keyword, ProductQueryType type) {
+    private Query currentPricePeriod(long queryTime) {
+        JsonData time = JsonData.of(queryTime);
+        return Query.of(q -> q.bool(b -> b
+                .filter(f -> f.range(r -> r.field("pricePeriods.startTime").lte(time)))
+                .filter(f -> f.range(r -> r.field("pricePeriods.endTime").gte(time)))));
+    }
+
+    private Query buildQuery(String keyword, ProductQueryType type, Query currentPeriod) {
+        if (type != ProductQueryType.HOME && type != ProductQueryType.ACTIVITY_ONLY) {
+            return buildKeywordQuery(keyword);
+        }
+        Query activeGroup = Query.of(q -> q.nested(n -> n.path("pricePeriods").query(inner -> inner.bool(b -> b
+                .filter(currentPeriod).filter(f -> f.exists(e -> e.field("pricePeriods.activityId")))))));
         if (type == ProductQueryType.HOME) {
-            return Query.of(q -> q.matchAll(m -> m));
+            // 一个固定加分把活动商品排在前面，同组再按销量排序。
+            return Query.of(q -> q.bool(b -> b.filter(f -> f.matchAll(m -> m))
+                    .should(clause -> clause.constantScore(c -> c.filter(activeGroup)))));
         }
-        if (type == ProductQueryType.ACTIVITY_ONLY) {
-            return Query.of(q -> q.bool(BoolQuery.of(b -> b
-                    .must(buildKeywordQuery(keyword))
-                    .filter(f -> f.term(t -> t.field("activityStatus").value(1))))));
-        }
-        return buildKeywordQuery(keyword);
+        return Query.of(q -> q.bool(b -> b.must(buildKeywordQuery(keyword)).filter(activeGroup)));
     }
 
     private Query buildKeywordQuery(String keyword) {
@@ -128,23 +152,24 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
                 .fields("spuName", "tags")));
     }
 
-    private void applySort(SearchRequest.Builder builder, ProductQueryType type) {
+    private void applySort(SearchRequest.Builder builder, ProductQueryType type, Query currentPeriod) {
         switch (type) {
             case HOME:
-                builder.sort(s -> s.field(f -> f.field("activityStatus").order(SortOrder.Desc)));
+                builder.sort(s -> s.score(score -> score.order(SortOrder.Desc)));
                 builder.sort(s -> s.field(f -> f.field("sales").order(SortOrder.Desc)));
                 break;
             case SALES_DESC:
                 builder.sort(s -> s.field(f -> f.field("sales").order(SortOrder.Desc)));
                 break;
             case PRICE_DESC:
-                builder.sort(s -> s.field(f -> f.field("sortPrice").order(SortOrder.Desc)));
-                break;
             case PRICE_ASC:
-                builder.sort(s -> s.field(f -> f.field("sortPrice").order(SortOrder.Asc)));
+                SortOrder order = type == ProductQueryType.PRICE_ASC ? SortOrder.Asc : SortOrder.Desc;
+                builder.sort(s -> s.field(f -> f.field("pricePeriods.price").order(order).missing(m -> m.stringValue("_last"))
+                        .nested(n -> n.path("pricePeriods").filter(currentPeriod))));
                 break;
             default:
-                break;
+                builder.sort(s -> s.score(score -> score.order(SortOrder.Desc)));
         }
+        builder.sort(s -> s.field(f -> f.field("spuId").order(SortOrder.Asc)));
     }
 }

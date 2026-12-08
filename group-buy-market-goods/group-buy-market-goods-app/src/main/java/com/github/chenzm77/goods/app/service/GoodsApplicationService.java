@@ -35,6 +35,7 @@ import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.goods.app.integration.outbound.event.ProductChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.goods.app.port.ProductDetailCache;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
@@ -78,6 +79,9 @@ public class GoodsApplicationService {
     private ProductDomainService productDomainService;
 
     @Resource
+    private ProductDetailCache productDetailCache;
+
+    @Resource
     private ActivityDomainService activityDomainService;
 
     @Resource
@@ -99,9 +103,13 @@ public class GoodsApplicationService {
     private PlatformTransactionManager transactionManager;
 
     public CompletableFuture<ProductDetailDTO> queryProductDetailAsync(Long userId, ProductDetailRequestDTO request) {
+        if (request == null || request.getSpuId() == null || request.getSpuId() <= 0) {
+            ResponseCode invalid = ResponseCode.INVALID_PARAMETER;
+            throw new AppException(invalid.getCode(), "商品详情需要有效的 SPU", invalid.getCategory());
+        }
         Context requestContext = Context.current();
         Long spuId = request.getSpuId();
-        Spu spu = productDomainService.requireSpu(spuId);
+        Spu spu = productDetailCache.requireSpu(spuId);
         Activity activity = activityDomainService.getCurrentActivity(spuId);
         Long activityId = activity == null ? null : activity.getId();
 
@@ -179,10 +187,10 @@ public class GoodsApplicationService {
                 .activityPrice(item == null ? null : item.getSeckillPrice()).build();
     }
 
+    @Transactional(readOnly = true)
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
         Long spuId = request.getSpuId();
         Spu spu = productDomainService.requireSpu(spuId);
-        Activity activity = activityDomainService.getCurrentActivity(spuId);
         ProductSalesStats stats = salesDomainService.findStatsBySpuId(spuId);
         ProductIndexSnapshotDTO snapshot = ProductIndexSnapshotDTO.builder()
                 .spuId(spu.getId()).name(spu.getName()).tags(spu.getTags())
@@ -192,26 +200,15 @@ public class GoodsApplicationService {
                                 .map(sku -> ProductIndexSnapshotDTO.SkuPriceItem.builder()
                                         .skuId(sku.getId()).price(sku.getPrice()).status(sku.getStatus()).build())
                                 .collect(Collectors.toList()))
-                .activity(toIndexActivity(activity))
+                .activities(activityDomainService.getScheduledPrices(spuId).stream()
+                        .map(period -> ProductIndexSnapshotDTO.ActivitySnapshot.builder()
+                                .activityId(period.activityId()).startTime(period.startTime())
+                                .endTime(period.endTime()).minPrice(period.minPrice()).build())
+                        .collect(Collectors.toList()))
                 .sales(toIndexSales(stats))
                 .build();
         log.debug("event=goods.index_snapshot.queried spuId={}", spuId);
         return snapshot;
-    }
-
-    private ProductIndexSnapshotDTO.ActivitySnapshot toIndexActivity(Activity activity) {
-        if (activity == null) {
-            return null;
-        }
-        return ProductIndexSnapshotDTO.ActivitySnapshot.builder()
-                .activityId(activity.getId()).status(activity.getStatus())
-                .startTime(activity.getStartTime()).endTime(activity.getEndTime())
-                .items(activity.getItems() == null ? Collections.emptyList()
-                        : activity.getItems().stream()
-                                .map(item -> ProductIndexSnapshotDTO.ActivityItemSnapshot.builder()
-                                        .skuId(item.getSkuId()).activityPrice(item.getSeckillPrice()).build())
-                                .collect(Collectors.toList()))
-                .build();
     }
 
     private ProductIndexSnapshotDTO.SalesSnapshot toIndexSales(ProductSalesStats stats) {
@@ -267,15 +264,17 @@ public class GoodsApplicationService {
     @Transactional
     public void deleteSku(IdCommandDTO request) {
         Long skuId = request.getId();
-        Long spuId = request.getSpuId();
-        productDomainService.deleteSku(skuId);
-        publishProductChanged(spuId, "SKU_DELETED");
+        Long spuId = productDomainService.deleteSku(skuId);
+        if (spuId != null) {
+            publishProductChanged(spuId, "SKU_DELETED");
+        }
     }
 
     public Long createActivity(ActivityCommandDTO request) {
         Map<Long, Integer> quotas = validateActivityCreation(request);
         int finalStatus = request.getStatus() == null ? 1 : request.getStatus();
         Activity activity = toActivity(request);
+        activity.setItems(request.getItems().stream().map(this::toActivityItem).toList());
         activity.setCreationRequestId(request.getRequestId());
         activity.setCreationFingerprint(activityCreationFingerprint(activity, finalStatus, quotas));
         activity.setStatus(Activity.INITIALIZING);
@@ -321,12 +320,8 @@ public class GoodsApplicationService {
                 || !request.getRequestId().matches("[A-Za-z0-9._-]{1,64}")) {
             throw invalidActivity("创建活动需要有效的 requestId");
         }
-        if (request.getActivityId() != null || request.getSpuId() == null || request.getSpuId() <= 0
-                || request.getName() == null || request.getName().isBlank() || request.getName().length() > 255
-                || request.getGroupSize() == null || request.getGroupSize() < 2
-                || request.getStartTime() == null || request.getStartTime() <= 0
-                || request.getEndTime() == null || request.getEndTime() <= request.getStartTime()) {
-            throw invalidActivity("活动需要有效的商品、名称、起止时间和至少两人成团");
+        if (request.getActivityId() != null || request.getSpuId() == null || request.getSpuId() <= 0) {
+            throw invalidActivity("创建活动需要有效的商品 ID，活动 ID 由系统分配");
         }
         validateActivityStatus(request.getStatus());
         if (request.getItems() == null || request.getItems().isEmpty()) {
@@ -351,7 +346,7 @@ public class GoodsApplicationService {
                 .append(activity.getItems().size()).append('|');
         activity.getItems().stream().sorted(Comparator.comparing(ActivityItem::getSkuId)).forEach(item ->
                 configuration.append(item.getSkuId()).append(':').append(item.getSeckillPrice()).append(':')
-                        .append(item.getPerUserLimit()).append(':').append(quotas.get(item.getSkuId())).append('|'));
+                        .append(quotas.get(item.getSkuId())).append('|'));
         configuration.append(activity.getName());
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -370,10 +365,8 @@ public class GoodsApplicationService {
 
     private void validateNewActivityItem(ActivityItemCommandDTO item) {
         if (item == null || item.getSkuId() == null || item.getSkuId() <= 0
-                || item.getSeckillPrice() == null || item.getSeckillPrice() <= 0
-                || item.getTotalQuota() == null || item.getTotalQuota() <= 0
-                || (item.getPerUserLimit() != null && item.getPerUserLimit() < 0)) {
-            throw invalidActivity("SKU ID、拼团价和活动总额度必须为正数，每人限购量不能为负数");
+                || item.getTotalQuota() == null || item.getTotalQuota() <= 0) {
+            throw invalidActivity("SKU ID 和活动总额度必须为正数");
         }
     }
 
@@ -395,9 +388,7 @@ public class GoodsApplicationService {
 
     @Transactional
     public void deleteActivity(IdCommandDTO request) {
-        Long activityId = request.getId();
-        Long spuId = request.getSpuId();
-        activityDomainService.deleteActivity(activityId);
+        Long spuId = activityDomainService.deleteActivity(request.getId());
         publishProductChanged(spuId, "ACTIVITY_DELETED");
     }
 
@@ -418,14 +409,14 @@ public class GoodsApplicationService {
         if (request.getTotalQuota() != null) {
             throw invalidActivity("活动总额度只在新增活动 SKU 时配置");
         }
-        activityDomainService.updateActivityItem(toActivityItem(request));
-        publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_UPDATED");
+        Long spuId = activityDomainService.updateActivityItem(toActivityItem(request));
+        publishProductChanged(spuId, "ACTIVITY_ITEM_UPDATED");
     }
 
     @Transactional
     public void deleteActivityItem(ActivityItemCommandDTO request) {
-        activityDomainService.deleteActivityItem(request.getActivityId(), request.getSkuId());
-        publishProductChanged(request.getSpuId(), "ACTIVITY_ITEM_DELETED");
+        Long spuId = activityDomainService.deleteActivityItem(request.getActivityId(), request.getSkuId());
+        publishProductChanged(spuId, "ACTIVITY_ITEM_DELETED");
     }
 
     private void publishProductChanged(Long spuId, String changeType) {
@@ -509,32 +500,22 @@ public class GoodsApplicationService {
     }
 
     private Activity toActivity(ActivityCommandDTO request) {
-        return Activity.builder()
+        Activity activity = Activity.builder()
                 .id(request.getActivityId())
                 .spuId(request.getSpuId())
-                .name(request.getName())
-                .startTime(request.getStartTime())
-                .endTime(request.getEndTime())
-                .groupSize(request.getGroupSize())
                 .status(request.getStatus())
-                .items(toActivityItems(request.getItems()))
                 .build();
-    }
-
-    private List<ActivityItem> toActivityItems(List<ActivityItemCommandDTO> items) {
-        if (items == null) {
-            return Collections.emptyList();
-        }
-        return items.stream().map(this::toActivityItem).collect(Collectors.toList());
+        activity.configure(request.getName(), request.getStartTime(), request.getEndTime(), request.getGroupSize());
+        return activity;
     }
 
     private ActivityItem toActivityItem(ActivityItemCommandDTO request) {
-        return ActivityItem.builder()
+        ActivityItem item = ActivityItem.builder()
                 .activityId(request.getActivityId())
                 .skuId(request.getSkuId())
-                .seckillPrice(request.getSeckillPrice())
-                .perUserLimit(request.getPerUserLimit() == null ? 0 : request.getPerUserLimit())
                 .build();
+        item.changePrice(request.getSeckillPrice());
+        return item;
     }
 
     private ProductDetailDTO assembleProductDetail(Long userId, Spu spu, Activity activity, long sales,
@@ -731,7 +712,6 @@ public class GoodsApplicationService {
                     return ActivityItemDTO.builder()
                             .skuId(item.getSkuId())
                             .seckillPrice(item.getSeckillPrice())
-                            .perUserLimit(item.getPerUserLimit())
                             .availableQuota(quota)
                             .quotaStatus(quota != null && quota > 0 ? "AVAILABLE" : "EXHAUSTED")
                             .build();

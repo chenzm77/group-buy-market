@@ -2,10 +2,15 @@ package com.github.chenzm77.goods.domain.activity.repository;
 
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
+
+import java.util.List;
 
 public interface ActivityRepository {
 
     Activity findCurrentBySpuId(Long spuId);
+
+    List<ScheduledActivityPrice> findScheduledPrices(Long spuId);
 
     Activity findById(Long activityId);
 

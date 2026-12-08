@@ -2,10 +2,15 @@ package com.github.chenzm77.goods.domain.activity.service;
 
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
+import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
+
+import java.util.List;
 
 public interface ActivityDomainService {
 
     Activity getCurrentActivity(Long spuId);
+
+    List<ScheduledActivityPrice> getScheduledPrices(Long spuId);
 
     Activity findByCreationRequestId(String requestId);
 
@@ -15,11 +20,11 @@ public interface ActivityDomainService {
 
     void updateActivity(Activity activity);
 
-    void deleteActivity(Long activityId);
+    Long deleteActivity(Long activityId);
 
     void createActivityItem(ActivityItem item, Long spuId);
 
-    void updateActivityItem(ActivityItem item);
+    Long updateActivityItem(ActivityItem item);
 
-    void deleteActivityItem(Long activityId, Long skuId);
+    Long deleteActivityItem(Long activityId, Long skuId);
 }

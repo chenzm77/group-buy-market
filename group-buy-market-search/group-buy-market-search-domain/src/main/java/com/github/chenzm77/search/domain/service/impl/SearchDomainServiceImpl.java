@@ -1,6 +1,7 @@
 package com.github.chenzm77.search.domain.service.impl;
 
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
+import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
@@ -24,9 +25,9 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     private GoodsProvider goodsProvider;
 
     @Override
-    public SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page) {
+    public SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page, long queryTime) {
         log.debug("event=search.query page={} keywordProvided={}", page, keyword != null && !keyword.isBlank());
-        return spuIndexRepository.search(keyword, queryType, page);
+        return spuIndexRepository.search(keyword, queryType, page, queryTime);
     }
 
     @Override
@@ -48,9 +49,6 @@ public class SearchDomainServiceImpl implements SearchDomainService {
             return;
         }
         Long minPrice = calculateMinPrice(detail.getSkuPrices());
-        boolean activityActive = isActivityActive(detail.getActivity());
-        Long activityMinPrice = activityActive ? calculateActivityMinPrice(detail.getActivity()) : null;
-        Long publicSortPrice = calculateSortPrice(minPrice, activityMinPrice);
         ProductIndexVO.SalesIndex sales = detail.getSales();
         SpuIndexDoc doc = SpuIndexDoc.builder()
                 .spuId(detail.getSpuId())
@@ -58,13 +56,7 @@ public class SearchDomainServiceImpl implements SearchDomainService {
                 .tags(detail.getTags())
                 .mainImage(detail.getMainImage())
                 .minPrice(minPrice)
-                .activityMinPrice(activityMinPrice)
-                .publicSortPrice(publicSortPrice)
-                .sortPrice(publicSortPrice)
-                .activityId(detail.getActivity() == null ? null : detail.getActivity().getActivityId())
-                .startTime(detail.getActivity() == null ? null : detail.getActivity().getStartTime())
-                .endTime(detail.getActivity() == null ? null : detail.getActivity().getEndTime())
-                .activityStatus(activityActive ? 1 : 0)
+                .pricePeriods(PricePeriod.fromSchedule(minPrice, detail.getActivities()))
                 .projectionVersion(sales == null ? 0L : sales.getVersion())
                 .sales(sales == null ? 0L : sales.getEffective())
                 .status(detail.getStatus())
@@ -83,22 +75,9 @@ public class SearchDomainServiceImpl implements SearchDomainService {
 
     @Override
     public void updateSalesProjection(Long spuId, Long cumulativeSales, Long version) {
-        SpuIndexDoc current = spuIndexRepository.findById(spuId);
-        if (current == null) {
-            log.warn("event=search.sales.index_missing spuId={} action=rebuild", spuId);
-            // 文档不存在 → 触发一次快照 rebuild（配置 rebuild 与销量局部 update 分离）
+        if (!spuIndexRepository.updateSalesIfPresent(spuId, cumulativeSales, version)) {
             rebuildSpuIndex(spuId);
-            return;
         }
-        Long curVersion = current.getProjectionVersion();
-        if (curVersion != null && version != null && version <= curVersion) {
-            log.debug("event=search.sales.ignored spuId={} incomingVersion={} currentVersion={}", spuId, version, curVersion);
-            return; // 旧版本直接忽略
-        }
-        current.setProjectionVersion(version);
-        current.setSales(cumulativeSales);
-        spuIndexRepository.save(current);
-        log.debug("event=search.sales.updated spuId={} projectionVersion={}", spuId, version);
     }
 
     private Long calculateMinPrice(List<ProductIndexVO.SkuPrice> skus) {
@@ -108,40 +87,8 @@ public class SearchDomainServiceImpl implements SearchDomainService {
         return skus.stream()
                 .filter(s -> s.getStatus() != null && s.getStatus() == 1)
                 .map(ProductIndexVO.SkuPrice::getPrice)
+                .filter(price -> price != null && price > 0)
                 .min(Comparator.naturalOrder())
                 .orElse(null);
-    }
-
-    private Long calculateActivityMinPrice(ProductIndexVO.ActivityIndex activity) {
-        if (activity == null || activity.getItems() == null || activity.getItems().isEmpty()) {
-            return null;
-        }
-        return activity.getItems().stream()
-                .map(ProductIndexVO.ActivityItemIndex::getActivityPrice)
-                .min(Comparator.naturalOrder())
-                .orElse(null);
-    }
-
-    private Long calculateSortPrice(Long minPrice, Long activityMinPrice) {
-        if (minPrice == null) {
-            return activityMinPrice;
-        }
-        if (activityMinPrice == null) {
-            return minPrice;
-        }
-        return Math.min(minPrice, activityMinPrice);
-    }
-
-    /** 活动时效：配置 status=启用(1) 且 start<=now<end */
-    private boolean isActivityActive(ProductIndexVO.ActivityIndex activity) {
-        if (activity == null) {
-            return false;
-        }
-        if (activity.getStatus() == null || activity.getStatus() != 1) {
-            return false;
-        }
-        long now = Instant.now().getEpochSecond();
-        return activity.getStartTime() != null && activity.getStartTime() <= now
-                && activity.getEndTime() != null && activity.getEndTime() > now;
     }
 }

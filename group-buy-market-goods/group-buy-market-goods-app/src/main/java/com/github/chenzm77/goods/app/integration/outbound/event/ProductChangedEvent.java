@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 import java.util.UUID;
 
-/** 商品、SKU 或拼团活动配置已经变化，需要 Search 重建该 SPU 文档。 */
+/** 商品配置已变更，供搜索索引和商品详情缓存刷新。 */
 @Data
 @Builder
 @NoArgsConstructor
