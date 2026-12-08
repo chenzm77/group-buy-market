@@ -34,7 +34,7 @@ class SalesProjectionServiceTest {
     void changedProjectionPublishesAbsoluteValueWithVersionDedupKey() {
         when(salesDomainService.applyReadyToShip(1L, 100L, 3)).thenReturn(
                 ProductSalesStats.builder().spuId(100L).effectiveSaleQuantity(5L)
-                        .refundedQuantity(2L).version(7L).build());
+                        .version(7L).build());
 
         service.handleOrderReadyToShip(OrderReadyToShipEventMessage.builder()
                 .orderId(1L).spuId(100L).totalQuantity(3).build());
@@ -43,7 +43,8 @@ class SalesProjectionServiceTest {
                 ArgumentCaptor.forClass(ProductSalesChangedEvent.class);
         verify(publisher).publish(eq("goods.event.topic"), eq("ProductSalesChanged"), event.capture(),
                 eq("100"), eq("ProductSalesChanged:100:7"), eq("100"));
-        assertEquals(3L, event.getValue().getNetSaleQuantity());
+        assertEquals(5L, event.getValue().getEffectiveSaleQuantity());
+        assertEquals(7L, event.getValue().getProjectionVersion());
     }
 
     @Test

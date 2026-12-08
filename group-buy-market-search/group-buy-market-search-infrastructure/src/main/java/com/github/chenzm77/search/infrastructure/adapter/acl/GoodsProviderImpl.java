@@ -66,8 +66,7 @@ public class GoodsProviderImpl implements GoodsProvider {
             return null;
         }
         return ProductIndexVO.SalesIndex.builder()
-                .effective(s.getEffective()).refunded(s.getRefunded())
-                .net(s.getNet()).version(s.getVersion())
+                .effective(s.getEffective()).version(s.getVersion())
                 .build();
     }
 }

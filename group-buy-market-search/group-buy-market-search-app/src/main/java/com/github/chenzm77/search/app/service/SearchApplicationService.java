@@ -107,11 +107,8 @@ public class SearchApplicationService {
 
     public void updateSalesProjection(ProductSalesChangedEventMessage message) {
         Long spuId = message.getSpuId();
-        Long effective = message.getEffectiveSaleQuantity();
-        Long refunded = message.getRefundedQuantity();
-        Long net = message.getNetSaleQuantity();
-        Long version = message.getProjectionVersion();
-        searchDomainService.updateSalesProjection(spuId, effective, refunded, net, version);
+        searchDomainService.updateSalesProjection(spuId, message.getEffectiveSaleQuantity(),
+                message.getProjectionVersion());
     }
 
     private List<ProductItemDTO> toProductItems(List<SpuIndexDoc> docs) {

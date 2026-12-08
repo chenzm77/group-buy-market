@@ -178,7 +178,7 @@ class OrderApplicationServiceTest {
         verify(messagePublisher, never()).publish(anyString(), anyString(), any(), anyString(), anyString(), anyString());
     }
 
-    // ===== 退款成功：changed 才写五类退款 Outbox =====
+    // ===== 退款成功：状态变化后通知库存、拼团、履约和营销 =====
 
     @Test
     void handleRefundSucceeded_changed_writesRefundOutbox() {
@@ -188,8 +188,6 @@ class OrderApplicationServiceTest {
 
         service.handleRefundSucceeded(RefundSucceededEventMessage.builder().orderId(2L).refundId("refund-1").build());
 
-        verify(messagePublisher).publish(eq(Constants.MqTopic.ORDER_EVENT),
-                eq(Constants.MqTag.ORDER_REFUNDED), any(), anyString(), eq("OrderRefunded:refund-1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
                 eq(Constants.MqTag.REFUND_INVENTORY), any(), anyString(), eq("RefundInventory:refund-1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.GROUPBUY_COMMAND),
@@ -198,6 +196,7 @@ class OrderApplicationServiceTest {
                 eq(Constants.MqTag.REFUND_FULFILLMENT), any(), anyString(), eq("RefundFulfillment:refund-1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
                 eq(Constants.MqTag.RESTORE_COUPON), any(), anyString(), eq("RestoreCoupon:refund-1:2"), isNull());
+        verifyNoMoreInteractions(messagePublisher);
     }
 
     @Test

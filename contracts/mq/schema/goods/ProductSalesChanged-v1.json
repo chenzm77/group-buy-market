@@ -2,13 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/goods/ProductSalesChanged-v1.json",
   "title": "ProductSalesChanged",
-  "description": "ProductSalesChanged (Event goods schemaVersion=1)",
+  "description": "SPU 累计售出件数变更，按订单首次进入待发货时的购买件数累计。",
   "type": "object",
   "required": [
     "spuId",
     "effectiveSaleQuantity",
-    "refundedQuantity",
-    "netSaleQuantity",
     "projectionVersion"
   ],
   "properties": {
@@ -16,12 +14,6 @@
       "type": "integer"
     },
     "effectiveSaleQuantity": {
-      "type": "integer"
-    },
-    "refundedQuantity": {
-      "type": "integer"
-    },
-    "netSaleQuantity": {
       "type": "integer"
     },
     "projectionVersion": {
@@ -33,5 +25,5 @@
   "x-business-key": "spuId",
   "x-idempotency": "ProductSalesChanged:{spuId}:{projectionVersion}",
   "x-time-unit": "ms",
-  "examples": [{"spuId": 100, "effectiveSaleQuantity": 30, "refundedQuantity": 2, "netSaleQuantity": 28, "projectionVersion": 7}]
+  "examples": [{"spuId": 100, "effectiveSaleQuantity": 30, "projectionVersion": 7}]
 }

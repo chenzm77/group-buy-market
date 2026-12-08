@@ -17,7 +17,5 @@ public class ProductSalesChangedEvent implements Serializable {
 
     private Long spuId;
     private Long effectiveSaleQuantity;
-    private Long refundedQuantity;
-    private Long netSaleQuantity;
     private Long projectionVersion;
 }

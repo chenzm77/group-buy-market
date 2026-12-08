@@ -3,7 +3,7 @@ info:
   title: group-buy-market MQ contract
   version: '1.0.0'
   description: >-
-    13 个 Topic、32 类消息，生产者和消费者遵循同一份 JSON Schema。
+    13 个 Topic、31 类消息，生产者和消费者遵循同一份 JSON Schema。
     messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。Body 为裸 payload，元数据在 Header。
 channels:
   fulfillment_command_topic:
@@ -219,14 +219,6 @@ channels:
             payload:
               $ref: '#/components/schemas/OrderReadyToShip'
               x-tag: OrderReadyToShip
-          - name: OrderRefunded
-            title: OrderRefunded (event)
-            messageId: OrderRefunded
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/OrderRefunded'
-              x-tag: OrderRefunded
           - name: OrderCreationCommitted
             title: OrderCreationCommitted (event)
             messageId: OrderCreationCommitted
@@ -353,8 +345,6 @@ components:
       $ref: "schema/order/OrderCreationCommitted-v1.json"
     OrderReadyToShip:
       $ref: "schema/order/OrderReadyToShip-v1.json"
-    OrderRefunded:
-      $ref: "schema/order/OrderRefunded-v1.json"
     PaymentRefunded:
       $ref: "schema/payment/PaymentRefunded-v1.json"
     PaymentSucceeded:

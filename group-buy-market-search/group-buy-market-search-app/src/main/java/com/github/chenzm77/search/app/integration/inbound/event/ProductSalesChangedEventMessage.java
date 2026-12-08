@@ -16,7 +16,5 @@ public class ProductSalesChangedEventMessage implements Serializable {
     private static final long serialVersionUID = 1L;
     private Long spuId;
     private Long effectiveSaleQuantity;
-    private Long refundedQuantity;
-    private Long netSaleQuantity;
     private Long projectionVersion;
 }

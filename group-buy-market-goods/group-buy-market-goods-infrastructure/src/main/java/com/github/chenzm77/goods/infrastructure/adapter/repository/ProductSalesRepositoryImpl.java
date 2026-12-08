@@ -23,8 +23,8 @@ public class ProductSalesRepositoryImpl implements ProductSalesRepository {
     }
 
     @Override
-    public ProductSalesStats applyDelta(Long spuId, long effectiveDelta, long refundedDelta, long updateTime) {
-        salesMapper.applyDelta(spuId, effectiveDelta, refundedDelta, updateTime);
+    public ProductSalesStats addSales(Long spuId, long quantity, long updateTime) {
+        salesMapper.addSales(spuId, quantity, updateTime);
         return findBySpuId(spuId);
     }
 
@@ -37,7 +37,6 @@ public class ProductSalesRepositoryImpl implements ProductSalesRepository {
         return ProductSalesStats.builder()
                 .spuId(po.getSpuId())
                 .effectiveSaleQuantity(po.getEffectiveSaleQuantity())
-                .refundedQuantity(po.getRefundedQuantity())
                 .version(po.getVersion())
                 .updateTime(po.getUpdateTime())
                 .build();

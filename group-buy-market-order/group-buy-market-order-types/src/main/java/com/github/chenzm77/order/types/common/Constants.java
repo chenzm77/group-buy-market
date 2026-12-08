@@ -51,7 +51,6 @@ public class Constants {
 
         // order.event.topic
         public static final String ORDER_READY_TO_SHIP = "OrderReadyToShip";
-        public static final String ORDER_REFUNDED = "OrderRefunded";
         public static final String ORDER_CREATION_COMMITTED = "OrderCreationCommitted";
         public static final String ORDER_CREATION_ABORTED = "OrderCreationAborted";
 

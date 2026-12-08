@@ -25,16 +25,16 @@ class SalesDomainServiceImplTest {
     @Test
     void readyToShipCreatesProjectionAndRecordsIdempotencyLog() {
         when(repository.tryInsertEventLog(any())).thenReturn(true);
-        when(repository.applyDelta(eq(100L), eq(2L), eq(0L), anyLong())).thenReturn(
+        when(repository.addSales(eq(100L), eq(2L), anyLong())).thenReturn(
                 ProductSalesStats.builder().spuId(100L).effectiveSaleQuantity(2L)
-                        .refundedQuantity(0L).version(1L).build());
+                        .version(1L).build());
 
         ProductSalesStats result = service.applyReadyToShip(1L, 100L, 2);
 
         assertEquals(2L, result.getEffectiveSaleQuantity());
         assertEquals(1L, result.getVersion());
         verify(repository).tryInsertEventLog(any());
-        verify(repository).applyDelta(eq(100L), eq(2L), eq(0L), anyLong());
+        verify(repository).addSales(eq(100L), eq(2L), anyLong());
     }
 
     @Test
@@ -42,6 +42,6 @@ class SalesDomainServiceImplTest {
         when(repository.tryInsertEventLog(any())).thenReturn(false);
 
         assertNull(service.applyReadyToShip(1L, 100L, 2));
-        verify(repository, never()).applyDelta(anyLong(), anyLong(), anyLong(), anyLong());
+        verify(repository, never()).addSales(anyLong(), anyLong(), anyLong());
     }
 }

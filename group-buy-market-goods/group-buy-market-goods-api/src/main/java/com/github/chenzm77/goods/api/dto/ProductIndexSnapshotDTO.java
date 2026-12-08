@@ -63,8 +63,6 @@ public class ProductIndexSnapshotDTO implements Serializable {
     @AllArgsConstructor
     public static class SalesSnapshot implements Serializable {
         private Long effective;
-        private Long refunded;
-        private Long net;
         private Long version;
     }
 }

@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 public class ProductSalesStatsPO {
     private Long spuId;
     private Long effectiveSaleQuantity;
-    private Long refundedQuantity;
     private Long version;
     private Long updateTime;
 }

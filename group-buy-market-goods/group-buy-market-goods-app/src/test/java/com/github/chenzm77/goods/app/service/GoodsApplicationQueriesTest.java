@@ -62,16 +62,16 @@ class GoodsApplicationQueriesTest {
     }
 
     @Test
-    void detailUsesSalesProjectionAndUserCoupons() {
+    void detailUsesCumulativeSalesAndUserCoupons() {
         when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
-                .spuId(100L).effectiveSaleQuantity(8L).refundedQuantity(3L).version(2L).build());
+                .spuId(100L).effectiveSaleQuantity(8L).version(2L).build());
         when(marketing.queryAvailableCouponsAsync(7L, 100L)).thenReturn(CompletableFuture.completedFuture(
                 Collections.singletonList(AvailableCouponInfo.builder()
                         .userCouponId(9L).spuId(100L).discountAmount(200L).build())));
 
         ProductDetailDTO result = service.queryProductDetailAsync(7L, DETAIL_REQUEST).join();
 
-        assertEquals(5L, result.getSales());
+        assertEquals(8L, result.getSales());
         assertEquals(1, result.getAvailableCoupons().size());
         assertTrue(result.getCouponInfoAvailable());
     }
@@ -91,7 +91,7 @@ class GoodsApplicationQueriesTest {
     void indexSnapshotNeverFallsBackToLegacySpuSales() {
         ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
-        assertEquals(0L, result.getSales().getNet());
+        assertEquals(0L, result.getSales().getEffective());
         assertEquals(0L, result.getSales().getVersion());
     }
 
@@ -102,14 +102,14 @@ class GoodsApplicationQueriesTest {
         when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).status(1)
                 .items(List.of(ActivityItem.builder().skuId(101L).seckillPrice(2900L).build())).build());
         when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
-                .effectiveSaleQuantity(8L).refundedQuantity(3L).version(2L).build());
+                .effectiveSaleQuantity(8L).version(2L).build());
 
         ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
         assertEquals(4900L, result.getSkuPrices().getFirst().getPrice());
         assertEquals(200L, result.getActivity().getActivityId());
         assertEquals(2900L, result.getActivity().getItems().getFirst().getActivityPrice());
-        assertEquals(5L, result.getSales().getNet());
+        assertEquals(8L, result.getSales().getEffective());
         assertEquals(2L, result.getSales().getVersion());
         verifyNoInteractions(groupbuy, inventory, marketing);
     }
@@ -176,12 +176,12 @@ class GoodsApplicationQueriesTest {
         when(marketing.queryAvailableCouponsAsync(7L, 100L))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("marketing unavailable")));
         when(sales.findStatsBySpuId(100L)).thenReturn(ProductSalesStats.builder()
-                .effectiveSaleQuantity(8L).refundedQuantity(3L).build());
+                .effectiveSaleQuantity(8L).build());
 
         var result = service.queryProductDetailAsync(7L, DETAIL_REQUEST).join();
 
         assertEquals(100L, result.getSpuId());
-        assertEquals(5L, result.getSales());
+        assertEquals(8L, result.getSales());
         assertFalse(result.getInventoryAvailable());
         assertNull(result.getSkus().getFirst().getAvailableStock());
         assertFalse(result.getCouponInfoAvailable());

@@ -29,10 +29,7 @@ public class SpuIndexDoc implements Serializable {
     private Long startTime;
     private Long endTime;
     private Integer activityStatus;
-    /** v2.1：销量投影（绝对值 + version 抗乱序） */
-    private Long effective;
-    private Long refunded;
-    private Long net;
+    /** SPU 累计销量及其投影版本。 */
     private Long projectionVersion;
     private Long sales;
     private Integer status;

@@ -86,8 +86,7 @@ CREATE TABLE IF NOT EXISTS activity_item (
 
 CREATE TABLE IF NOT EXISTS product_sales_stats (
     spu_id BIGINT NOT NULL COMMENT 'SPU ID，同时作为统计记录主键',
-    effective_sale_quantity BIGINT NOT NULL DEFAULT 0 COMMENT '有效销售数量累计值',
-    refunded_quantity BIGINT NOT NULL DEFAULT 0 COMMENT '已退款数量累计值',
+    effective_sale_quantity BIGINT NOT NULL DEFAULT 0 COMMENT '订单首次进入待发货时累计的售出件数',
     version BIGINT NOT NULL DEFAULT 1 COMMENT '销量投影版本号',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (spu_id)

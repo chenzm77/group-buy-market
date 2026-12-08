@@ -51,8 +51,6 @@ public class ProductIndexVO implements Serializable {
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class SalesIndex implements Serializable {
         private Long effective;
-        private Long refunded;
-        private Long net;
         private Long version;
     }
 }

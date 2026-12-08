@@ -26,7 +26,6 @@ import com.github.chenzm77.order.app.integration.outbound.command.ReleaseInvento
 import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
-import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -68,9 +67,6 @@ class MqContractRoundTripTest {
         assertRoundTrip(OrderReadyToShipEvent.builder().orderId(1L).spuId(100L)
                 .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
                 "orderId", "orderType", "totalQuantity", "occurredAt");
-        assertRoundTrip(OrderRefundedEvent.builder().refundId("R1").orderId(1L).spuId(100L)
-                .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
-                "refundId", "orderId", "orderType", "totalQuantity");
         assertRoundTrip(CreateSystemRefundCommand.builder().requestId("SYS_REFUND:1").orderId(1L)
                 .userId(1L).refundAmount(1000L).reason("TEAM_TIMEOUT_REFUND").sourceBizId("1")
                 .build(), "requestId", "orderId", "refundAmount", "reason");

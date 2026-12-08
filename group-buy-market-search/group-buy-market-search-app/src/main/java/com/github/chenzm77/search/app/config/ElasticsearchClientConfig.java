@@ -4,6 +4,8 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.transport.ElasticsearchTransport;
 import co.elastic.clients.transport.rest_client.RestClientTransport;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import lombok.Data;
 import org.apache.http.HttpHost;
 import org.elasticsearch.client.RestClient;
@@ -27,7 +29,11 @@ public class ElasticsearchClientConfig {
 
     @Bean
     public ElasticsearchTransport elasticsearchTransport(RestClient elasticsearchRestClient) {
-        return new RestClientTransport(elasticsearchRestClient, new JacksonJsonpMapper());
+        JacksonJsonpMapper mapper = new JacksonJsonpMapper();
+        // 旧商品文档已包含累计销量 sales，可以忽略旧统计字段。
+        mapper.objectMapper().configOverride(SpuIndexDoc.class)
+                .setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("effective", "refunded", "net"));
+        return new RestClientTransport(elasticsearchRestClient, mapper);
     }
 
     @Bean

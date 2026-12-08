@@ -65,9 +65,6 @@ public class SearchDomainServiceImpl implements SearchDomainService {
                 .startTime(detail.getActivity() == null ? null : detail.getActivity().getStartTime())
                 .endTime(detail.getActivity() == null ? null : detail.getActivity().getEndTime())
                 .activityStatus(activityActive ? 1 : 0)
-                .effective(sales == null ? 0L : sales.getEffective())
-                .refunded(sales == null ? 0L : sales.getRefunded())
-                .net(sales == null ? 0L : sales.getNet())
                 .projectionVersion(sales == null ? 0L : sales.getVersion())
                 .sales(sales == null ? 0L : sales.getEffective())
                 .status(detail.getStatus())
@@ -85,7 +82,7 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     }
 
     @Override
-    public void updateSalesProjection(Long spuId, Long effective, Long refunded, Long net, Long version) {
+    public void updateSalesProjection(Long spuId, Long cumulativeSales, Long version) {
         SpuIndexDoc current = spuIndexRepository.findById(spuId);
         if (current == null) {
             log.warn("event=search.sales.index_missing spuId={} action=rebuild", spuId);
@@ -98,11 +95,8 @@ public class SearchDomainServiceImpl implements SearchDomainService {
             log.debug("event=search.sales.ignored spuId={} incomingVersion={} currentVersion={}", spuId, version, curVersion);
             return; // 旧版本直接忽略
         }
-        current.setEffective(effective);
-        current.setRefunded(refunded);
-        current.setNet(net);
         current.setProjectionVersion(version);
-        current.setSales(effective);
+        current.setSales(cumulativeSales);
         spuIndexRepository.save(current);
         log.debug("event=search.sales.updated spuId={} projectionVersion={}", spuId, version);
     }

@@ -8,6 +8,4 @@ public interface SalesDomainService {
     ProductSalesStats findStatsBySpuId(Long spuId);
 
     ProductSalesStats applyReadyToShip(Long orderId, Long spuId, Integer quantity);
-
-    ProductSalesStats applyRefunded(Long orderId, Long spuId, Integer quantity);
 }

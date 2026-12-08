@@ -116,7 +116,7 @@ public class GoodsApplicationService {
                 : marketingCouponProvider.queryAvailableCouponsAsync(userId, spuId);
 
         ProductSalesStats salesStats = salesDomainService.findStatsBySpuId(spuId);
-        long sales = salesStats == null ? 0L : salesStats.net();
+        long sales = cumulativeSales(salesStats);
         return CompletableFuture.allOf(groupBuyFuture, inventoryFuture, couponFuture)
                 .handle(requestContext.wrapFunction((ignored, error) -> {
                     ProductDetailDTO detail = assembleProductDetail(userId, spu, activity, sales,
@@ -163,13 +163,13 @@ public class GoodsApplicationService {
 
     private ProductIndexSnapshotDTO.SalesSnapshot toIndexSales(ProductSalesStats stats) {
         return ProductIndexSnapshotDTO.SalesSnapshot.builder()
-                .effective(stats == null || stats.getEffectiveSaleQuantity() == null
-                        ? 0L : stats.getEffectiveSaleQuantity())
-                .refunded(stats == null || stats.getRefundedQuantity() == null
-                        ? 0L : stats.getRefundedQuantity())
-                .net(stats == null ? 0L : stats.net())
+                .effective(cumulativeSales(stats))
                 .version(stats == null || stats.getVersion() == null ? 0L : stats.getVersion())
                 .build();
+    }
+
+    private long cumulativeSales(ProductSalesStats stats) {
+        return stats == null || stats.getEffectiveSaleQuantity() == null ? 0L : stats.getEffectiveSaleQuantity();
     }
 
     @Transactional

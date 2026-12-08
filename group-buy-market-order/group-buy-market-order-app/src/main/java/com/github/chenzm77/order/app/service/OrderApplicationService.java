@@ -26,7 +26,6 @@ import com.github.chenzm77.order.app.integration.outbound.command.ReleaseInvento
 import com.github.chenzm77.order.app.integration.outbound.command.RestoreCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.UseCouponCommand;
 import com.github.chenzm77.order.app.integration.outbound.event.OrderReadyToShipEvent;
-import com.github.chenzm77.order.app.integration.outbound.event.OrderRefundedEvent;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.order.app.port.OrderCreationProcessRepository;
 import com.github.chenzm77.order.app.process.OrderCreationTccProcess;
@@ -323,18 +322,9 @@ public class OrderApplicationService {
         String refundId = message.getRefundId();
         OrderStateTransition r = orderDomainService.markRefunded(orderId);
         if (!r.isChanged()) {
-            return; // 已退款：幂等 no-op，不重复写五类退款 Outbox
+            return;
         }
         Order order = r.getOrder();
-        messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_REFUNDED,
-                OrderRefundedEvent.builder()
-                        .refundId(refundId).orderId(order.getId()).spuId(order.getSpuId())
-                        .activityId(order.getActivityId()).orderType(order.getOrderType())
-                        .totalQuantity(totalQuantity(order)).occurredAt(System.currentTimeMillis())
-                        .build(),
-                String.valueOf(order.getId()),
-                "OrderRefunded:" + refundId + ":" + order.getId(),
-                null);
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.REFUND_INVENTORY,
                 RefundInventoryCommand.builder().refundId(refundId).orderId(order.getId()).build(),
                 String.valueOf(order.getId()),

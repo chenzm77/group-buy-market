@@ -33,11 +33,11 @@ contracts/mq/
 
 ## 当前契约
 
-当前注册表包含 **13 个 Topic 和 32 类消息**。
+当前注册表包含 **13 个 Topic 和 31 类消息**。
 
 - 库存确认命令 `ConfirmInventory` 只携带 `orderId`。释放库存命令 `ReleaseInventory` 还需要 `reason`，退款归还库存命令 `RefundInventory` 还需要 `refundId`。
 - `TeamSucceeded / TeamClosed` 的商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
-- `OrderReadyToShip / OrderRefunded` 按订单明细的合计数量投影销量。
+- `OrderReadyToShip` 按订单明细合计件数累计 SPU 销量，供商品详情和搜索展示。
 
 ## 可靠性职责
 
