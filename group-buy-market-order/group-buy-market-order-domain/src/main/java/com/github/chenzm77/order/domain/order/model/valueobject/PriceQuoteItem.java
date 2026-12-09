@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.pricing;
+package com.github.chenzm77.order.domain.order.model.valueobject;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

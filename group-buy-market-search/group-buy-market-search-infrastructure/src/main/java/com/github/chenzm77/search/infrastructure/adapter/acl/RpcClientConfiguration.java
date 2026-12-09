@@ -3,8 +3,8 @@ package com.github.chenzm77.search.infrastructure.adapter.acl;
 import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
-import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
-import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
+import com.github.chenzm77.search.app.acl.GoodsProvider;
+import com.github.chenzm77.search.app.acl.MarketingPriceProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

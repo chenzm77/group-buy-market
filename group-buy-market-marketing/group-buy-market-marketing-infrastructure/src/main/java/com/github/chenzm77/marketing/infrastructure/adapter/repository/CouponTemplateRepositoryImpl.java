@@ -67,4 +67,9 @@ public class CouponTemplateRepositoryImpl implements CouponTemplateRepository {
                 .status(t.getStatus()).version(t.getVersion()).createTime(t.getCreateTime())
                 .updateTime(t.getUpdateTime()).build();
     }
+
+    @Override
+    public CouponTemplate findForIssue(long templateId) {
+        return toEntity(mapper.selectCouponTemplateForUpdate(templateId));
+    }
 }

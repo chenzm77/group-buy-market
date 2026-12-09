@@ -17,6 +17,8 @@ public class LotteryPrize implements Serializable {
 
     private Long prizeId;
     private Long activityId;
+    private String label;
+    private Integer displayOrder;
     private String prizeType; // COUPON / NONE
     private Long prizeRefId;
     private Integer weight;
@@ -27,5 +29,9 @@ public class LotteryPrize implements Serializable {
 
     public boolean hasStock() {
         return availableStock != null && availableStock > 0;
+    }
+
+    public boolean isMiss() {
+        return "NONE".equals(prizeType);
     }
 }

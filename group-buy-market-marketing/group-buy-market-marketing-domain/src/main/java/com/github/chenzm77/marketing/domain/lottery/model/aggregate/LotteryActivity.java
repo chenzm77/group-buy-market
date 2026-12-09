@@ -24,7 +24,6 @@ public class LotteryActivity implements Serializable {
     private String status;
     private Integer dailyDrawLimit;
     private Integer totalDrawLimit;
-    private String eligibilityRuleJson;
     private Long version;
     private Long createTime;
     private Long updateTime;

@@ -1,11 +1,11 @@
 package com.github.chenzm77.search.app.service;
 
 import com.github.chenzm77.search.api.dto.ProductItemDTO;
+import com.github.chenzm77.search.app.acl.CouponPriceVO;
+import com.github.chenzm77.search.app.acl.MarketingPriceProvider;
 import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository.SearchResult;
-import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
-import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO.ActivityIndex;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
 import java.util.List;

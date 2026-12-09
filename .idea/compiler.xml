@@ -80,6 +80,7 @@
         <module name="group-buy-market-order-trigger" />
         <module name="group-buy-market-goods-infrastructure" />
         <module name="group-buy-market-inventory-trigger" />
+        <module name="group-buy-market-cache-support" />
         <module name="group-buy-market-auth-domain" />
       </profile>
     </annotationProcessing>
@@ -92,6 +93,7 @@
       <module name="group-buy-market-auth-infrastructure" options="-parameters" />
       <module name="group-buy-market-auth-trigger" options="-parameters" />
       <module name="group-buy-market-auth-types" options="-parameters" />
+      <module name="group-buy-market-cache-support" options="-parameters" />
       <module name="group-buy-market-common" options="-parameters" />
       <module name="group-buy-market-fulfillment-api" options="-parameters" />
       <module name="group-buy-market-fulfillment-app" options="-parameters" />

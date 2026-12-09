@@ -64,7 +64,7 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
 
     @Override
     public List<UserCoupon> findAvailableByUserAndSpu(Long userId, Long spuId) {
-        return mapper.selectUserCouponAvailable(userId, spuId).stream()
+        return mapper.selectUserCouponAvailable(userId, spuId, System.currentTimeMillis()).stream()
                 .map(this::toEntity).collect(Collectors.toList());
     }
 
@@ -106,5 +106,11 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
                 .usedOrderId(c.getUsedOrderId()).restoreRefundId(c.getRestoreRefundId())
                 .version(c.getVersion()).createTime(c.getCreateTime()).updateTime(c.getUpdateTime())
                 .build();
+    }
+
+    @Override
+    public List<UserCoupon> findAvailableForSpus(long userId, List<Long> spuIds) {
+        return mapper.selectAvailableForSpus(userId, spuIds, System.currentTimeMillis()).stream()
+                .map(this::toEntity).toList();
     }
 }

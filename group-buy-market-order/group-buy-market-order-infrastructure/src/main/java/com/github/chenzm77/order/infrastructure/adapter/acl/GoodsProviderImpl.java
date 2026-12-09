@@ -3,7 +3,7 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.goods.api.dto.OrderProductDTO;
 import com.github.chenzm77.goods.api.dto.OrderProductRequestDTO;
-import com.github.chenzm77.order.domain.acl.GoodsProvider;
+import com.github.chenzm77.order.app.acl.GoodsProvider;
 
 import java.util.List;
 import java.util.function.Supplier;

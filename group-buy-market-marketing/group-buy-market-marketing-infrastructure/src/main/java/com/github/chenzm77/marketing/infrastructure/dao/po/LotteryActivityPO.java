@@ -17,7 +17,6 @@ public class LotteryActivityPO {
     private String status;
     private Integer dailyDrawLimit;
     private Integer totalDrawLimit;
-    private String eligibilityRuleJson;
     private Long version;
     private Long createTime;
     private Long updateTime;

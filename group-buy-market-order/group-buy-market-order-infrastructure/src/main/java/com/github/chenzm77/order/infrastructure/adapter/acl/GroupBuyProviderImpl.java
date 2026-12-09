@@ -2,7 +2,7 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.*;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider;
 
 import java.util.function.Supplier;
 

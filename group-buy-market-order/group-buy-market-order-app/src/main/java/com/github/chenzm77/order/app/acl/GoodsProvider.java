@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.acl;
+package com.github.chenzm77.order.app.acl;
 
 import java.util.List;
 import java.util.Map;

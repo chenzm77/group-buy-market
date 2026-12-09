@@ -21,12 +21,15 @@ public class LotteryActivityRepositoryImpl implements LotteryActivityRepository 
 
     @Override
     public LotteryActivity findById(Long activityId) {
-        LotteryActivityPO p = mapper.selectLotteryActivityById(activityId);
+        return toEntity(mapper.selectLotteryActivityById(activityId));
+    }
+
+    private LotteryActivity toEntity(LotteryActivityPO p) {
         if (p == null) return null;
         return LotteryActivity.builder()
                 .activityId(p.getActivityId()).name(p.getName()).startTime(p.getStartTime())
                 .endTime(p.getEndTime()).status(p.getStatus()).dailyDrawLimit(p.getDailyDrawLimit())
-                .totalDrawLimit(p.getTotalDrawLimit()).eligibilityRuleJson(p.getEligibilityRuleJson())
+                .totalDrawLimit(p.getTotalDrawLimit())
                 .version(p.getVersion()).createTime(p.getCreateTime()).updateTime(p.getUpdateTime())
                 .build();
     }
@@ -45,8 +48,38 @@ public class LotteryActivityRepositoryImpl implements LotteryActivityRepository 
         return LotteryActivityPO.builder()
                 .activityId(a.getActivityId()).name(a.getName()).startTime(a.getStartTime())
                 .endTime(a.getEndTime()).status(a.getStatus()).dailyDrawLimit(a.getDailyDrawLimit())
-                .totalDrawLimit(a.getTotalDrawLimit()).eligibilityRuleJson(a.getEligibilityRuleJson())
+                .totalDrawLimit(a.getTotalDrawLimit())
                 .version(a.getVersion()).createTime(a.getCreateTime()).updateTime(a.getUpdateTime())
                 .build();
+    }
+
+    @Override
+    public LotteryActivity findForDraw(Long activityId) {
+        return toEntity(mapper.selectLotteryActivityForShare(activityId));
+    }
+
+    @Override
+    public LotteryActivity findCurrentOrNext(long now) {
+        return toEntity(mapper.selectCurrentOrNextActivity(now));
+    }
+
+    @Override
+    public void markHomepageChanged() {
+        if (mapper.advanceHomepageRevision() != 1) throw new IllegalStateException("缺少首页转盘配置行");
+    }
+
+    @Override
+    public boolean overlapsPublished(long start, long end) {
+        return mapper.hasOverlappingActivity(start, end);
+    }
+
+    @Override
+    public Long pendingHomepageRevision() {
+        return mapper.selectPendingHomepageRevision();
+    }
+
+    @Override
+    public void acknowledgeInvalidation(long revision) {
+        mapper.acknowledgeHomepageInvalidation(revision);
     }
 }

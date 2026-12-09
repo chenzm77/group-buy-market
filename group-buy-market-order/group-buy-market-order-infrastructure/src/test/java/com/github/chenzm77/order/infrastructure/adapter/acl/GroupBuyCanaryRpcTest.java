@@ -6,7 +6,7 @@ import com.alibaba.nacos.api.config.listener.Listener;
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
 import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
 import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatResponseDTO;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider;
 import com.github.chenzm77.rpc.traffic.RpcTrafficAutoConfiguration;
 import org.apache.dubbo.config.ApplicationConfig;
 import org.apache.dubbo.config.ProtocolConfig;

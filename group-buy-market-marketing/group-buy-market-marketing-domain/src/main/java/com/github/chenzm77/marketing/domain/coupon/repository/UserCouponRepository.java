@@ -36,4 +36,6 @@ public interface UserCouponRepository {
     int countByUserAndTemplate(Long userId, Long templateId);
 
     void save(UserCoupon coupon);
+
+    List<UserCoupon> findAvailableForSpus(long userId, List<Long> spuIds);
 }

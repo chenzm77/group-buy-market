@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.acl;
+package com.github.chenzm77.order.app.acl;
 
 /**
  * 营销服务防腐层（order → marketing）。

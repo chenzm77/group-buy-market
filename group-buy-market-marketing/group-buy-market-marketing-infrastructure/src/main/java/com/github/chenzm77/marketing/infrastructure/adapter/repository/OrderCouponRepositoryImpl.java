@@ -45,8 +45,8 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
     }
 
     @Override
-    public int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion) {
-        return mapper.updateOrderCouponStatusCas(id, expectedStatus, targetStatus, expectedVersion);
+    public int updateStatus(OrderCoupon branch, String expectedStatus) {
+        return mapper.updateOrderCouponStatusCas(toPO(branch), expectedStatus);
     }
 
     @Override

@@ -7,4 +7,11 @@ public interface LotteryActivityRepository {
     LotteryActivity findById(Long activityId);
 
     void save(LotteryActivity activity);
+
+    LotteryActivity findForDraw(Long activityId);
+    LotteryActivity findCurrentOrNext(long now);
+    void markHomepageChanged();
+    boolean overlapsPublished(long start, long end);
+    Long pendingHomepageRevision();
+    void acknowledgeInvalidation(long revision);
 }

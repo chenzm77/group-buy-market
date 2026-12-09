@@ -119,13 +119,13 @@ DDD 负责把业务模型建立起来，但模型最终还要落进代码。我�
 
 实体、值对象、聚合和 Domain Service 都在这里。业务规则能由实体或聚合自己完成，就直接放进模型；明确属于领域、却不自然属于某一个实体的行为，则放进 Domain Service。Domain Service 回答的是“业务上应该如何判断和处理”，不能成为放置剩余流程代码的容器。
 
-我的项目进一步约定，聚合包内的 Domain Service 负责单聚合相关逻辑，上下文级 Domain Service 负责跨聚合的领域决策。领域需要数据库或其他上下文能力时，也只在这里定义 Repository 和 ACL 接口，不关心背后使用的是 MySQL、Redis 还是 Dubbo。
+我的项目进一步约定，聚合包内的 Domain Service 负责单聚合相关逻辑，上下文级 Domain Service 负责跨聚合的领域决策。聚合的 Repository 接口放在领域层。随聚合使用的值对象也归到该聚合，比如下单时的报价、每个 SKU 的报价明细，以及订单保存的成交价格快照。
 
 ### application：把领域能力组织成业务用例
 
 `application` 表达一个完整业务用例，负责事务、幂等、输入输出转换、执行顺序以及跨上下文协作。Application Service 回答的是“这个用例应该如何执行”，它负责组织领域能力，但不重新实现领域规则。
 
-创建订单就是这种分工：Application 组织整个 TCC 流程，各参与上下文的领域模型分别决定库存够不够、优惠券能不能用、团位能不能占。前者决定执行过程，后者决定业务上是否允许。
+跨上下文调用的 ACL 接口由调用方定义在 `app.acl`，Dubbo 适配器放在 `infrastructure.adapter.acl`。比如创建订单，Order 应用层通过 ACL 向 Goods 取价、向 Marketing 试算优惠，再组织库存、优惠券和团位的 TCC 预留。各参与上下文分别判断库存够不够、券能不能用、团位能不能占。
 
 ### infrastructure：实现领域需要的外部能力
 

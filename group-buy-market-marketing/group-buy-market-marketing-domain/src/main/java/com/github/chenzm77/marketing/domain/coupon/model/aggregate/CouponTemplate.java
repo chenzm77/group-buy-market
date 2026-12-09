@@ -49,4 +49,21 @@ public class CouponTemplate implements Serializable {
         this.status = Constants.CouponTemplateStatus.STOPPED;
         this.updateTime = Instant.now().getEpochSecond();
     }
+
+    public boolean canIssueAt(long nowMs) {
+        if (!isActive() || !issueable()) return false;
+        return Constants.EffectiveType.AFTER_RECEIVE.equals(effectiveType)
+                || (Constants.EffectiveType.FIXED_RANGE.equals(effectiveType) && nowMs / 1000 < validUntil);
+    }
+
+    public UserCoupon issueTo(long userId, long nowMs) {
+        boolean fixed = Constants.EffectiveType.FIXED_RANGE.equals(effectiveType);
+        long from = fixed ? Math.multiplyExact(validFrom, 1000L) : nowMs;
+        long until = fixed ? Math.multiplyExact(validUntil, 1000L)
+                : Math.addExact(nowMs, Math.multiplyExact(validDurationSeconds, 1000L));
+        return UserCoupon.builder().templateId(templateId).userId(userId).spuId(spuId)
+                .discountAmountSnapshot(discountAmount).status(Constants.CouponStatus.AVAILABLE)
+                .receivedAt(nowMs / 1000).validFrom(from).validUntil(until)
+                .version(0L).createTime(nowMs / 1000).updateTime(nowMs / 1000).build();
+    }
 }

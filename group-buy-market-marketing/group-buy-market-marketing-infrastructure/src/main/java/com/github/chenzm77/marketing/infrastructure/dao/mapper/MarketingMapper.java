@@ -1,5 +1,6 @@
 package com.github.chenzm77.marketing.infrastructure.dao.mapper;
 
+import java.time.LocalDate;
 import com.github.chenzm77.marketing.infrastructure.dao.po.*;
 import org.apache.ibatis.annotations.Param;
 
@@ -13,8 +14,7 @@ public interface MarketingMapper {
     OrderCouponPO selectOrderCouponByOrderId(Long orderId);
     OrderCouponPO selectOrderCouponByOrderIdForUpdate(Long orderId);
     void insertOrderCoupon(OrderCouponPO po);
-    int updateOrderCouponStatusCas(@Param("id") Long id, @Param("expectedStatus") String expectedStatus,
-                                   @Param("targetStatus") String targetStatus, @Param("expectedVersion") Long expectedVersion);
+    int updateOrderCouponStatusCas(@Param("branch") OrderCouponPO branch, @Param("expectedStatus") String expectedStatus);
     int updateUserCouponReservation(@Param("userCouponId") Long userCouponId, @Param("expectedStatus") String expectedStatus,
                                     @Param("targetStatus") String targetStatus, @Param("orderId") Long orderId,
                                     @Param("expectedVersion") Long expectedVersion);
@@ -30,7 +30,7 @@ public interface MarketingMapper {
                              @Param("expectedVersion") Long expectedVersion);
     List<OrderCouponPO> selectOrderCouponReservedBefore(@Param("beforeSeconds") long beforeSeconds, @Param("limit") int limit);
     UserCouponPO selectUserCouponByReservationRequestId(String requestId);
-    List<UserCouponPO> selectUserCouponAvailable(@Param("userId") Long userId, @Param("spuId") Long spuId);
+    List<UserCouponPO> selectUserCouponAvailable(@Param("userId") Long userId, @Param("spuId") Long spuId, @Param("nowMs") long nowMs);
     int countUserCouponByUserTemplate(@Param("userId") Long userId, @Param("templateId") Long templateId);
     void insertUserCoupon(UserCouponPO po);
     void updateUserCoupon(UserCouponPO po);
@@ -55,6 +55,26 @@ public interface MarketingMapper {
     void updateLotteryPrize(LotteryPrizePO po);
 
     // ===== draw_record =====
-    DrawRecordPO selectDrawRecordByRequestId(String requestId);
+    DrawRecordPO selectDrawRecordByRequestId(@Param("activityId") long activityId, @Param("userId") long userId, @Param("requestId") String requestId);
     void insertDrawRecord(DrawRecordPO po);
+
+    LotteryActivityPO selectLotteryActivityForShare(long activityId);
+    LotteryActivityPO selectCurrentOrNextActivity(long now);
+    boolean hasOverlappingActivity(@Param("start") long start, @Param("end") long end);
+    int advanceHomepageRevision();
+    Long selectPendingHomepageRevision();
+    void acknowledgeHomepageInvalidation(long revision);
+    void lockDrawQuota(@Param("activityId") long activityId, @Param("userId") long userId,
+                       @Param("day") LocalDate day);
+    int consumeDraw(@Param("activityId") long activityId, @Param("userId") long userId,
+                    @Param("day") LocalDate day, @Param("dailyLimit") int dailyLimit,
+                    @Param("totalLimit") int totalLimit);
+    Integer remainingDraws(@Param("activityId") long activityId, @Param("userId") long userId,
+                           @Param("day") LocalDate day, @Param("dailyLimit") int dailyLimit,
+                           @Param("totalLimit") int totalLimit);
+
+    CouponTemplatePO selectCouponTemplateForUpdate(long templateId);
+
+    List<UserCouponPO> selectAvailableForSpus(@Param("userId") long userId, @Param("spuIds") List<Long> spuIds,
+                                              @Param("nowMs") long nowMs);
 }

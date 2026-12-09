@@ -51,6 +51,7 @@ public class LotteryPrizeRepositoryImpl implements LotteryPrizeRepository {
         if (p == null) return null;
         return LotteryPrize.builder()
                 .prizeId(p.getPrizeId()).activityId(p.getActivityId()).prizeType(p.getPrizeType())
+                .label(p.getLabel()).displayOrder(p.getDisplayOrder())
                 .prizeRefId(p.getPrizeRefId()).weight(p.getWeight()).totalStock(p.getTotalStock())
                 .availableStock(p.getAvailableStock()).status(p.getStatus()).version(p.getVersion())
                 .build();
@@ -59,6 +60,7 @@ public class LotteryPrizeRepositoryImpl implements LotteryPrizeRepository {
     private LotteryPrizePO toPO(LotteryPrize p) {
         return LotteryPrizePO.builder()
                 .prizeId(p.getPrizeId()).activityId(p.getActivityId()).prizeType(p.getPrizeType())
+                .label(p.getLabel()).displayOrder(p.getDisplayOrder())
                 .prizeRefId(p.getPrizeRefId()).weight(p.getWeight()).totalStock(p.getTotalStock())
                 .availableStock(p.getAvailableStock()).status(p.getStatus()).version(p.getVersion())
                 .build();

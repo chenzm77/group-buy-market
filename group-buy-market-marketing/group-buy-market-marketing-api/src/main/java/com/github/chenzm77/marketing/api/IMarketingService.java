@@ -4,6 +4,7 @@ import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.common.gateway.GatewayApi;
 import com.github.chenzm77.common.gateway.GatewayAccess;
 import com.github.chenzm77.common.gateway.GatewayHttpMethod;
+import com.github.chenzm77.common.gateway.GatewayPlugin;
 
 import com.github.chenzm77.marketing.api.dto.*;
 
@@ -31,4 +32,22 @@ public interface IMarketingService {
     /** 抽奖（同步，requestId 幂等） */
     @GatewayApi(path = "/api/marketing/draw", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     DrawResponseDTO draw(DrawRequestDTO request) throws AppException;
+
+    /** 首页只返回正在进行的转盘。没有活动时返回 null。 */
+    @GatewayApi(path = "/api/marketing/wheel", method = GatewayHttpMethod.GET, access = GatewayAccess.PUBLIC,
+            responsePlugins = @GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"no-cache\"}}"))
+    HomepageWheelDTO getHomepageWheel();
+
+    @GatewayApi(path = "/api/marketing/wheel/remaining", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN,
+            responsePlugins = @GatewayPlugin(name = "set-response-headers.v1", config = "{\"set\":{\"Cache-Control\":\"private, no-store\"}}"))
+    Integer getRemainingDraws(LotteryActivityIdDTO request);
+
+    @GatewayApi(path = "/api/admin/marketing/coupon-templates", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    Long createCouponTemplate(CreateCouponTemplateDTO request);
+
+    @GatewayApi(path = "/api/admin/marketing/wheels", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    Long createLotteryActivity(CreateLotteryActivityDTO request);
+
+    @GatewayApi(path = "/api/admin/marketing/wheels/stop", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void stopLotteryActivity(LotteryActivityIdDTO request);
 }

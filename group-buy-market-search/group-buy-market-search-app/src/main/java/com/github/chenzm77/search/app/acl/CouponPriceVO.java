@@ -1,4 +1,4 @@
-package com.github.chenzm77.search.domain.product.model.vo;
+package com.github.chenzm77.search.app.acl;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

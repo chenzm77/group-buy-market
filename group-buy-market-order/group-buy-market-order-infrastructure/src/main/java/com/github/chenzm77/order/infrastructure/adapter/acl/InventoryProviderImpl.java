@@ -3,7 +3,7 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
-import com.github.chenzm77.order.domain.acl.InventoryProvider;
+import com.github.chenzm77.order.app.acl.InventoryProvider;
 
 import java.util.function.Supplier;
 

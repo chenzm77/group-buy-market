@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 public class LotteryPrizePO {
     private Long prizeId;
     private Long activityId;
+    private String label;
+    private Integer displayOrder;
     private String prizeType;
     private Long prizeRefId;
     private Integer weight;

@@ -15,4 +15,6 @@ public interface CouponTemplateRepository {
 
     /** 发券时 issued_count+1 CAS（不超 issueTotal） */
     int incrIssuedCount(Long templateId);
+
+    CouponTemplate findForIssue(long templateId);
 }

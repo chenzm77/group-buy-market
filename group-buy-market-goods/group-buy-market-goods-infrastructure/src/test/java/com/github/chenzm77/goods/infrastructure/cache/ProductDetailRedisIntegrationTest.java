@@ -1,5 +1,7 @@
 package com.github.chenzm77.goods.infrastructure.cache;
 
+import com.github.chenzm77.cache.RedisCacheEntries;
+
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
@@ -30,7 +32,7 @@ class ProductDetailRedisIntegrationTest {
     private final long spuId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
     private final String key = "goods:product:" + spuId;
     private final ProductRepository repository = mock(ProductRepository.class);
-    private ProductCacheEntries entries;
+    private RedisCacheEntries entries;
     private RedisProductDetailCache cache;
 
     @BeforeAll
@@ -49,7 +51,7 @@ class ProductDetailRedisIntegrationTest {
     void setUp() {
         var transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        entries = spy(new ProductCacheEntries(redis));
+        entries = spy(new RedisCacheEntries(redis));
         cache = new RedisProductDetailCache(entries, repository, transactions, 4);
     }
 

@@ -1,9 +1,9 @@
 package com.github.chenzm77.order.app.strategy;
 
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider.GroupTryResult;
-import com.github.chenzm77.order.domain.pricing.PriceQuote;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider.GroupTryResult;
+import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;

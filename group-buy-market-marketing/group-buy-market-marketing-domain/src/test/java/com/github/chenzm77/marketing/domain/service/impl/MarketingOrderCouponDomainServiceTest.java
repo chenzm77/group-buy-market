@@ -35,14 +35,12 @@ class MarketingOrderCouponDomainServiceTest {
         when(orderCoupons.findByOrderIdForUpdate(11L)).thenReturn(branch);
         when(userCoupons.findByIdForUpdate(21L)).thenReturn(coupon);
         when(userCoupons.confirmReservationCas(21L, 11L, 7L)).thenReturn(1);
-        when(orderCoupons.updateStatusCasVersion(11L, Constants.OrderCouponStatus.RESERVED,
-                Constants.OrderCouponStatus.ORDER_CONFIRMED, 3L)).thenReturn(1);
+        when(orderCoupons.updateStatus(branch, Constants.OrderCouponStatus.RESERVED)).thenReturn(1);
 
         service.confirmOrderCreation(11L);
 
         verify(userCoupons).confirmReservationCas(21L, 11L, 7L);
-        verify(orderCoupons).updateStatusCasVersion(11L, Constants.OrderCouponStatus.RESERVED,
-                Constants.OrderCouponStatus.ORDER_CONFIRMED, 3L);
+        verify(orderCoupons).updateStatus(branch, Constants.OrderCouponStatus.RESERVED);
     }
 
     @Test

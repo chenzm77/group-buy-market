@@ -1,15 +1,7 @@
 package com.github.chenzm77.marketing.domain.service.impl;
 
-import com.github.chenzm77.marketing.domain.coupon.model.aggregate.CouponTemplate;
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
-import com.github.chenzm77.marketing.domain.coupon.repository.CouponTemplateRepository;
 import com.github.chenzm77.marketing.domain.coupon.repository.UserCouponRepository;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryActivity;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryPrize;
-import com.github.chenzm77.marketing.domain.lottery.repository.DrawRecordRepository;
-import com.github.chenzm77.marketing.domain.lottery.repository.LotteryActivityRepository;
-import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
 import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCoupon;
 import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRepository;
 import com.github.chenzm77.marketing.domain.service.MarketingDomainService;
@@ -24,12 +16,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
-import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -37,18 +28,6 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
 
     @Resource
     private UserCouponRepository userCouponRepository;
-
-    @Resource
-    private CouponTemplateRepository couponTemplateRepository;
-
-    @Resource
-    private LotteryActivityRepository lotteryActivityRepository;
-
-    @Resource
-    private LotteryPrizeRepository lotteryPrizeRepository;
-
-    @Resource
-    private DrawRecordRepository drawRecordRepository;
 
     @Resource
     private OrderCouponRepository orderCouponRepository;
@@ -109,7 +88,9 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     "券已过期",
                     ResponseCode.COUPON_EXPIRED.getCategory());
         }
-        if (!Objects.equals(userCoupon.getDiscountAmountSnapshot(), command.getExpectedDiscountAmount())) {
+        if (command.getBaseAmount() == null || command.getExpectedDiscountAmount() == null
+                || command.getExpectedDiscountAmount() <= 0 || command.getExpectedDiscountAmount() >= command.getBaseAmount()
+                || !Objects.equals(userCoupon.getDiscountAmountSnapshot(), command.getExpectedDiscountAmount())) {
             throw new AppException(
                     ResponseCode.COUPON_STATUS_INVALID.getCode(),
                     "券优惠与冻结报价不符",
@@ -166,9 +147,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 coupon.getUserCouponId(), orderId, coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "创建 Confirm 的 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
-                Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.ORDER_CONFIRMED,
-                branch.getVersion()) != 1) {
+        if (orderCouponRepository.updateStatus(branch, Constants.OrderCouponStatus.RESERVED) != 1) {
             throw new AppException(
                     ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
                     "创建 Confirm CAS 失败 orderId=" + orderId,
@@ -215,9 +194,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 throw couponStateConflict(orderId, "创建 Cancel 的 UserCoupon CAS 失败");
             }
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(),
-                Constants.OrderCouponStatus.RESERVED, Constants.OrderCouponStatus.CREATION_CANCELLED,
-                branch.getVersion()) != 1) {
+        if (orderCouponRepository.updateStatus(branch, Constants.OrderCouponStatus.RESERVED) != 1) {
             throw new AppException(
                     ResponseCode.ORDER_COUPON_STATUS_INVALID.getCode(),
                     "创建 Cancel CAS 失败 orderId=" + orderId,
@@ -241,8 +218,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 coupon.getUserCouponId(), orderId, coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "核销 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
-                Constants.OrderCouponStatus.USED, branch.getVersion()) != 1) {
+        if (orderCouponRepository.updateStatus(branch, fromStatus) != 1) {
             throw couponStateConflict(orderId, "核销 OrderCoupon CAS 失败");
         }
         log.info("event=marketing.coupon.used.staged orderId={}", orderId);
@@ -263,8 +239,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 availableOrExpired(coupon), coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "释放 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
-                Constants.OrderCouponStatus.RELEASED, branch.getVersion()) != 1) {
+        if (orderCouponRepository.updateStatus(branch, fromStatus) != 1) {
             throw couponStateConflict(orderId, "释放 OrderCoupon CAS 失败");
         }
         log.info("event=marketing.coupon.released.staged orderId={}", orderId);
@@ -285,8 +260,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 availableOrExpired(coupon), coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "退款恢复 UserCoupon CAS 失败");
         }
-        if (orderCouponRepository.updateStatusCasVersion(branch.getOrderId(), fromStatus,
-                Constants.OrderCouponStatus.RESTORED, branch.getVersion()) != 1) {
+        if (orderCouponRepository.updateStatus(branch, fromStatus) != 1) {
             throw couponStateConflict(orderId, "退款恢复 OrderCoupon CAS 失败");
         }
         log.info("event=marketing.coupon.restored.staged orderId={}", orderId);
@@ -327,10 +301,10 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                     ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         long discount = coupon.getDiscountAmountSnapshot() == null ? 0L : coupon.getDiscountAmountSnapshot();
-        if (baseAmount != null && discount > baseAmount) {
+        if (baseAmount == null || discount <= 0 || discount >= baseAmount) {
             throw new AppException(
                     ResponseCode.COUPON_STATUS_INVALID.getCode(),
-                    "券优惠金额超过订单金额",
+                    "用券后实付金额必须大于零",
                     ResponseCode.COUPON_STATUS_INVALID.getCategory());
         }
         log.debug("event=marketing.coupon.preview.completed userId={} userCouponId={} spuId={}", userId, userCouponId, spuId);
@@ -338,7 +312,7 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     }
 
     @Override
-    public java.util.List<UserCoupon> findAvailableCoupons(Long userId, Long spuId) {
+    public List<UserCoupon> findAvailableCoupons(Long userId, Long spuId) {
         log.debug("event=marketing.coupon.available.query userId={} spuId={}", userId, spuId);
         return userCouponRepository.findAvailableByUserAndSpu(userId, spuId);
     }
@@ -346,13 +320,17 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
     @Override
     public List<CouponPriceResult> batchQueryBestCouponPrice(Long userId, List<SpuPriceContext> contexts) {
         List<CouponPriceResult> results = new ArrayList<>();
-        if (contexts == null) {
+        if (userId == null || contexts == null || contexts.isEmpty()) {
             return results;
         }
+        List<Long> spuIds = contexts.stream().map(SpuPriceContext::getSpuId).distinct().toList();
+        var couponsBySpu = userCouponRepository.findAvailableForSpus(userId, spuIds).stream()
+                .collect(Collectors.groupingBy(UserCoupon::getSpuId));
         for (SpuPriceContext ctx : contexts) {
-            List<UserCoupon> coupons = userCouponRepository.findAvailableByUserAndSpu(userId, ctx.getSpuId());
-            UserCoupon best = coupons.stream()
-                    .filter(c -> c.isAvailable() && c.isEffective())
+            Long displayedPrice = ctx.getGroupMinPrice() != null ? ctx.getGroupMinPrice() : ctx.getNormalMinPrice();
+            UserCoupon best = couponsBySpu.getOrDefault(ctx.getSpuId(), List.of()).stream()
+                    .filter(c -> displayedPrice != null && c.getDiscountAmountSnapshot() > 0
+                            && c.getDiscountAmountSnapshot() < displayedPrice)
                     .max(Comparator.comparing(UserCoupon::getDiscountAmountSnapshot))
                     .orElse(null);
             if (best == null) {
@@ -360,11 +338,11 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                         .spuId(ctx.getSpuId()).couponAvailable(false).build());
                 continue;
             }
-            long discount = best.getDiscountAmountSnapshot() == null ? 0L : best.getDiscountAmountSnapshot();
-            Long normalCouponPrice = ctx.getNormalMinPrice() == null ? null
-                    : Math.max(0, ctx.getNormalMinPrice() - discount);
-            Long groupCouponPrice = ctx.getGroupMinPrice() == null ? null
-                    : Math.max(0, ctx.getGroupMinPrice() - discount);
+            long discount = best.getDiscountAmountSnapshot();
+            Long normalCouponPrice = ctx.getNormalMinPrice() == null || ctx.getNormalMinPrice() <= discount
+                    ? null : ctx.getNormalMinPrice() - discount;
+            Long groupCouponPrice = ctx.getGroupMinPrice() == null || ctx.getGroupMinPrice() <= discount
+                    ? null : ctx.getGroupMinPrice() - discount;
             results.add(CouponPriceResult.builder()
                     .spuId(ctx.getSpuId()).couponAvailable(true)
                     .userCouponId(best.getUserCouponId()).discountAmount(discount)
@@ -373,77 +351,6 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
         }
         log.debug("event=marketing.coupon.batch_price.completed userId={} resultCount={}", userId, results.size());
         return results;
-    }
-
-    @Override
-    public DrawRecord draw(String requestId, Long userId, Long lotteryActivityId) {
-        DrawRecord existing = drawRecordRepository.findByRequestId(requestId);
-        if (existing != null) {
-            log.debug("event=marketing.draw.reused userId={} lotteryActivityId={}", userId, lotteryActivityId);
-            return existing; // requestId 幂等
-        }
-        LotteryActivity activity = lotteryActivityRepository.findById(lotteryActivityId);
-        if (activity == null || !activity.isActive()) {
-            throw new AppException(
-                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getCode(),
-                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getInfo(),
-                    ResponseCode.LOTTERY_ACTIVITY_INVALID.getCategory());
-        }
-        List<LotteryPrize> prizes = lotteryPrizeRepository.findByActivityId(lotteryActivityId);
-        LotteryPick pick = pickByWeight(prizes);
-        String randomValue = String.valueOf(pick.randomValue);
-        LotteryPrize picked = pick.prize;
-
-        if (picked == null || !picked.hasStock() || Constants.LotteryPrizeType.NONE.equals(picked.getPrizeType())) {
-            DrawRecord none = new DrawRecord();
-            none.initNone(requestId, lotteryActivityId, userId, randomValue);
-            drawRecordRepository.save(none);
-            log.info("event=marketing.draw.none.staged userId={} lotteryActivityId={}", userId, lotteryActivityId);
-            return none;
-        }
-
-        // COUPON 奖品：CAS 扣库存；没抢到按 NONE
-        int deducted = lotteryPrizeRepository.casDeductStock(picked.getPrizeId());
-        if (deducted != 1) {
-            DrawRecord none = new DrawRecord();
-            none.initNone(requestId, lotteryActivityId, userId, randomValue);
-            drawRecordRepository.save(none);
-            log.info("event=marketing.draw.none.staged userId={} lotteryActivityId={}", userId, lotteryActivityId);
-            return none;
-        }
-        // 发券 + DrawRecord 同事务
-        UserCoupon newCoupon = issueCoupon(picked.getPrizeRefId(), userId);
-        DrawRecord hit = new DrawRecord();
-        hit.initHit(requestId, lotteryActivityId, userId, picked.getPrizeId(), randomValue,
-                newCoupon == null ? null : newCoupon.getUserCouponId());
-        drawRecordRepository.save(hit);
-        log.info("event=marketing.draw.hit.staged userId={} lotteryActivityId={} prizeId={}", userId, lotteryActivityId, picked.getPrizeId());
-        return hit;
-    }
-
-    private LotteryPick pickByWeight(List<LotteryPrize> prizes) {
-        if (prizes == null || prizes.isEmpty()) {
-            return new LotteryPick(null, -1);
-        }
-        int totalWeight = prizes.stream()
-                .filter(p -> p.getWeight() != null && p.getWeight() > 0)
-                .mapToInt(LotteryPrize::getWeight)
-                .sum();
-        if (totalWeight <= 0) {
-            return new LotteryPick(null, -1);
-        }
-        int rand = new SecureRandom().nextInt(totalWeight);
-        int acc = 0;
-        for (LotteryPrize p : prizes) {
-            if (p.getWeight() == null || p.getWeight() <= 0) {
-                continue;
-            }
-            acc += p.getWeight();
-            if (rand < acc) {
-                return new LotteryPick(p, rand);
-            }
-        }
-        return new LotteryPick(null, rand);
     }
 
     private OrderCouponReservationResult toReservationResult(OrderCoupon branch) {
@@ -492,53 +399,4 @@ public class MarketingDomainServiceImpl implements MarketingDomainService {
                 detail + " orderId=" + orderId,
                 ResponseCode.COUPON_RESERVATION_CONFLICT.getCategory());
     }
-
-    private static final class LotteryPick {
-        private final LotteryPrize prize;
-        private final int randomValue;
-
-        private LotteryPick(LotteryPrize prize, int randomValue) {
-            this.prize = prize;
-            this.randomValue = randomValue;
-        }
-    }
-
-    private UserCoupon issueCoupon(Long templateId, Long userId) {
-        if (templateId == null) {
-            return null;
-        }
-        CouponTemplate tpl = couponTemplateRepository.findById(templateId);
-        if (tpl == null || !tpl.isActive() || !tpl.issueable()) {
-            throw new AppException(
-                    ResponseCode.COUPON_TEMPLATE_INVALID.getCode(),
-                    ResponseCode.COUPON_TEMPLATE_INVALID.getInfo(),
-                    ResponseCode.COUPON_TEMPLATE_INVALID.getCategory());
-        }
-        if (tpl.getPerUserLimit() != null) {
-            int issued = userCouponRepository.countByUserAndTemplate(userId, templateId);
-            if (issued >= tpl.getPerUserLimit()) {
-                throw new AppException(
-                        ResponseCode.COUPON_TEMPLATE_INVALID.getCode(),
-                        "领券数量已达上限",
-                        ResponseCode.COUPON_TEMPLATE_INVALID.getCategory());
-            }
-        }
-        couponTemplateRepository.incrIssuedCount(templateId);
-        long nowMs = Instant.now().toEpochMilli();
-        long validUntilMs = tpl.getValidDurationSeconds() != null
-                ? nowMs + tpl.getValidDurationSeconds() * 1000 : nowMs + 7 * 24 * 3600 * 1000L;
-        UserCoupon coupon = UserCoupon.builder()
-                .templateId(templateId).userId(userId).spuId(tpl.getSpuId())
-                .discountAmountSnapshot(tpl.getDiscountAmount())
-                .status(Constants.CouponStatus.AVAILABLE)
-                .receivedAt(Instant.now().getEpochSecond())
-                .validFrom(nowMs).validUntil(validUntilMs)
-                .version(0L).createTime(Instant.now().getEpochSecond())
-                .updateTime(Instant.now().getEpochSecond())
-                .build();
-        userCouponRepository.save(coupon);
-        log.info("event=marketing.coupon.issued.staged userId={} templateId={}", userId, templateId);
-        return coupon;
-    }
-
 }

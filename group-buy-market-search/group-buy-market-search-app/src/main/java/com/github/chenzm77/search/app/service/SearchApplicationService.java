@@ -3,19 +3,20 @@ package com.github.chenzm77.search.app.service;
 import com.github.chenzm77.search.api.dto.ProductItemDTO;
 import com.github.chenzm77.search.api.dto.ProductSearchRequestDTO;
 import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
+import com.github.chenzm77.search.app.acl.CouponPriceVO;
+import com.github.chenzm77.search.app.acl.GoodsProvider;
+import com.github.chenzm77.search.app.acl.MarketingPriceProvider;
 import com.github.chenzm77.search.app.integration.inbound.event.ProductChangedEventMessage;
 import com.github.chenzm77.search.app.integration.inbound.event.ProductSalesChangedEventMessage;
-import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
+import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
-import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
-import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
 import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +26,9 @@ public class SearchApplicationService {
 
     @Resource
     private SearchDomainService searchDomainService;
+
+    @Resource
+    private GoodsProvider goodsProvider;
 
     @Resource
     private MarketingPriceProvider marketingPriceProvider;
@@ -84,14 +88,23 @@ public class SearchApplicationService {
 
     public void handleProductChanged(ProductChangedEventMessage message) {
         Long spuId = message.getSpuId();
-        String changeType = message.getChangeType();
-        searchDomainService.handleProductChanged(spuId, changeType);
+        if ("SPU_DELETED".equals(message.getChangeType())) {
+            searchDomainService.deleteSpuIndex(spuId);
+        } else {
+            rebuildSpuIndex(spuId);
+        }
     }
 
     public void updateSalesProjection(ProductSalesChangedEventMessage message) {
         Long spuId = message.getSpuId();
-        searchDomainService.updateSalesProjection(spuId, message.getEffectiveSaleQuantity(),
-                message.getProjectionVersion());
+        if (!searchDomainService.updateSalesIfPresent(spuId, message.getEffectiveSaleQuantity(),
+                message.getProjectionVersion())) {
+            rebuildSpuIndex(spuId);
+        }
+    }
+
+    private void rebuildSpuIndex(Long spuId) {
+        searchDomainService.rebuildSpuIndex(spuId, goodsProvider.getProductIndexSnapshot(spuId));
     }
 
     private ProductItemDTO toProductItem(SpuIndexDoc doc, long queryTime) {

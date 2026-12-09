@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.acl;
+package com.github.chenzm77.order.app.acl;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

@@ -18,6 +18,7 @@
 
     <modules>
         <module>group-buy-market-common</module>
+        <module>group-buy-market-cache-support</module>
         <module>group-buy-market-gateway-support</module>
         <module>group-buy-market-rpc-support</module>
         <module>group-buy-market-user/group-buy-market-user-api</module>

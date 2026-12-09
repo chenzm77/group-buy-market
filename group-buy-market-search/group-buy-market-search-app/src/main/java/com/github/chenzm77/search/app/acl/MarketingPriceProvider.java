@@ -1,6 +1,4 @@
-package com.github.chenzm77.search.domain.product.acl;
-
-import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
+package com.github.chenzm77.search.app.acl;
 
 import java.util.List;
 import java.util.Map;

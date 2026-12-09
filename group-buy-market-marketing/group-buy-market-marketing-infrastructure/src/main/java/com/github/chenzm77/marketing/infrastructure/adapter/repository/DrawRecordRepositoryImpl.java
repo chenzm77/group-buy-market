@@ -1,6 +1,8 @@
 package com.github.chenzm77.marketing.infrastructure.adapter.repository;
 
+import java.time.LocalDate;
 import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
+import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryActivity;
 import com.github.chenzm77.marketing.domain.lottery.repository.DrawRecordRepository;
 import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.DrawRecordPO;
@@ -20,8 +22,8 @@ public class DrawRecordRepositoryImpl implements DrawRecordRepository {
     private SegmentIdGenerator idGenerator;
 
     @Override
-    public DrawRecord findByRequestId(String requestId) {
-        DrawRecordPO p = mapper.selectDrawRecordByRequestId(requestId);
+    public DrawRecord findByRequestId(long activityId, long userId, String requestId) {
+        DrawRecordPO p = mapper.selectDrawRecordByRequestId(activityId, userId, requestId);
         if (p == null) return null;
         return DrawRecord.builder()
                 .drawId(p.getDrawId()).requestId(p.getRequestId()).activityId(p.getActivityId())
@@ -44,5 +46,23 @@ public class DrawRecordRepositoryImpl implements DrawRecordRepository {
                 .userId(r.getUserId()).prizeId(r.getPrizeId()).result(r.getResult())
                 .randomValue(r.getRandomValue()).userCouponId(r.getUserCouponId())
                 .createTime(r.getCreateTime()).build();
+    }
+
+    @Override
+    public void lockParticipation(long activityId, long userId, LocalDate day) {
+        mapper.lockDrawQuota(activityId, userId, day);
+    }
+
+    @Override
+    public boolean consumeDraw(LotteryActivity activity, long userId, LocalDate day) {
+        return mapper.consumeDraw(activity.getActivityId(), userId, day,
+                activity.getDailyDrawLimit(), activity.getTotalDrawLimit()) == 1;
+    }
+
+    @Override
+    public int remainingDraws(LotteryActivity activity, long userId, LocalDate day) {
+        Integer remaining = mapper.remainingDraws(activity.getActivityId(), userId, day,
+                activity.getDailyDrawLimit(), activity.getTotalDrawLimit());
+        return remaining == null ? Math.min(activity.getDailyDrawLimit(), activity.getTotalDrawLimit()) : remaining;
     }
 }

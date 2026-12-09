@@ -3,7 +3,7 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.CouponPreviewDTO;
 import com.github.chenzm77.marketing.api.dto.PreviewCouponRequestDTO;
-import com.github.chenzm77.order.domain.acl.MarketingProvider;
+import com.github.chenzm77.order.app.acl.MarketingProvider;
 
 import java.util.function.Supplier;
 

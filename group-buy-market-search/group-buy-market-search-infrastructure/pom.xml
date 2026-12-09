@@ -55,6 +55,11 @@
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-search-app</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-search-domain</artifactId>
         </dependency>
 

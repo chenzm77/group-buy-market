@@ -173,7 +173,7 @@ public class UserCoupon implements Serializable {
     }
 
     public boolean isEffective() {
-        long now = Instant.now().getEpochSecond() * 1000;
+        long now = System.currentTimeMillis();
         return validFrom != null && validUntil != null
                 && validFrom <= now && now < validUntil;
     }

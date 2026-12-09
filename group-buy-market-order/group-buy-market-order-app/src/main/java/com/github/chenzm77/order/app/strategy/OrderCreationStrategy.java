@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.app.strategy;
 
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
-import com.github.chenzm77.order.domain.acl.GroupBuyProvider.GroupTryResult;
-import com.github.chenzm77.order.domain.pricing.PriceQuote;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider.GroupTryResult;
+import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
 
 /** 普通订单与拼团订单在下单流程中的差异。 */
 public interface OrderCreationStrategy {

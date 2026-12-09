@@ -3,6 +3,7 @@ package com.github.chenzm77.marketing.trigger.rpc;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.*;
 import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.LotteryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.marketing.trigger.Application;
 import com.github.chenzm77.marketing.trigger.context.RpcUserContext;
@@ -15,6 +16,9 @@ public class MarketingServiceRpc implements IMarketingService {
 
     @Resource
     private MarketingApplicationService marketingApplicationService;
+
+    @Resource
+    private LotteryApplicationService lotteryApplicationService;
 
     @Resource
     private RpcUserContext rpcUserContext;
@@ -37,8 +41,9 @@ public class MarketingServiceRpc implements IMarketingService {
     @Override
     public DrawResponseDTO draw(DrawRequestDTO request) {
         // 用户不能通过请求体指定领奖人，身份只取可信上下文。
-        request.setUserId(rpcUserContext.getUserIdRequired());
-        return marketingApplicationService.draw(request);
+        Long userId = rpcUserContext.getUserIdRequired();
+        if (request != null) request.setUserId(userId);
+        return lotteryApplicationService.draw(request);
     }
 
     // ===== TCC 创建链路 =====
@@ -50,5 +55,30 @@ public class MarketingServiceRpc implements IMarketingService {
     @Override
     public CouponReservationDTO queryOrderCouponReservation(Long orderId) {
         return marketingApplicationService.queryOrderCouponReservation(orderId);
+    }
+
+    @Override
+    public HomepageWheelDTO getHomepageWheel() {
+        return lotteryApplicationService.getHomepageWheel();
+    }
+
+    @Override
+    public Integer getRemainingDraws(LotteryActivityIdDTO request) {
+        return lotteryApplicationService.getRemainingDraws(request, rpcUserContext.getUserIdRequired());
+    }
+
+    @Override
+    public Long createCouponTemplate(CreateCouponTemplateDTO request) {
+        return lotteryApplicationService.createCouponTemplate(request);
+    }
+
+    @Override
+    public Long createLotteryActivity(CreateLotteryActivityDTO request) {
+        return lotteryApplicationService.createLotteryActivity(request);
+    }
+
+    @Override
+    public void stopLotteryActivity(LotteryActivityIdDTO request) {
+        lotteryApplicationService.stopLotteryActivity(request);
     }
 }

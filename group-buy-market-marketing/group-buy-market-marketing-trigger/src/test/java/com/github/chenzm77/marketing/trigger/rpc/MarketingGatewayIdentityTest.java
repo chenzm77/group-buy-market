@@ -3,7 +3,7 @@ package com.github.chenzm77.marketing.trigger.rpc;
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.marketing.api.dto.DrawRequestDTO;
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.LotteryApplicationService;
 import com.github.chenzm77.marketing.trigger.context.RpcUserContext;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
@@ -14,11 +14,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MarketingGatewayIdentityTest {
-    private final MarketingApplicationService app = mock(MarketingApplicationService.class);
+    private final LotteryApplicationService app = mock(LotteryApplicationService.class);
     private final MarketingServiceRpc rpc = new MarketingServiceRpc();
 
     MarketingGatewayIdentityTest() {
-        ReflectionTestUtils.setField(rpc, "marketingApplicationService", app);
+        ReflectionTestUtils.setField(rpc, "lotteryApplicationService", app);
         ReflectionTestUtils.setField(rpc, "rpcUserContext", new RpcUserContext());
     }
 

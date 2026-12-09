@@ -1,4 +1,4 @@
-package com.github.chenzm77.search.domain.product.acl;
+package com.github.chenzm77.search.app.acl;
 
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 

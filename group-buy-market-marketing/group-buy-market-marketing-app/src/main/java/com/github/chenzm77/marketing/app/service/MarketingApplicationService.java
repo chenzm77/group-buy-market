@@ -7,14 +7,12 @@ import com.github.chenzm77.marketing.app.integration.inbound.command.UseCouponCo
 import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
 import com.github.chenzm77.marketing.domain.ordercoupon.model.aggregate.OrderCoupon;
 import com.github.chenzm77.marketing.domain.service.MarketingDomainService;
 import com.github.chenzm77.marketing.domain.service.model.CouponPriceResult;
 import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservationCommand;
 import com.github.chenzm77.marketing.domain.service.model.OrderCouponReservationResult;
 import com.github.chenzm77.marketing.domain.service.model.SpuPriceContext;
-import com.github.chenzm77.marketing.types.common.Constants;
 import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
@@ -59,17 +57,6 @@ public class MarketingApplicationService {
                 request.getUserCouponId(), request.getSpuId(), request.getBaseAmount());
         return CouponPreviewDTO.builder().userCouponId(request.getUserCouponId())
                 .spuId(request.getSpuId()).discountAmount(discount).available(true).build();
-    }
-
-    @Transactional
-    public DrawResponseDTO draw(DrawRequestDTO request) {
-        DrawRecord record = marketingDomainService.draw(
-                request.getRequestId(), request.getUserId(), request.getLotteryActivityId());
-        return DrawResponseDTO.builder().drawId(record.getDrawId()).result(record.getResult())
-                .prizeId(record.getPrizeId())
-                .prizeType(Constants.DrawResult.HIT.equals(record.getResult())
-                        ? Constants.LotteryPrizeType.COUPON : Constants.LotteryPrizeType.NONE)
-                .userCouponId(record.getUserCouponId()).build();
     }
 
     @Transactional

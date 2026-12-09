@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.pricing;
+package com.github.chenzm77.order.domain.order.model.valueobject;
 
 import com.alibaba.fastjson.JSON;
 import lombok.AllArgsConstructor;
@@ -7,12 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/**
- * v2.1 阶段 5-A：订单持久价格快照。
- *
- * 与 PriceQuote 同构，序列化后存入 t_order.price_snapshot_json，
- * 用于解释历史成交金额；对应列（original_amount 等）为结构化的可查询镜像。
- */
+/** 订单创建时保存的成交价格快照，t_order.price_snapshot_json 的 quote 字段保留当次完整报价。 */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

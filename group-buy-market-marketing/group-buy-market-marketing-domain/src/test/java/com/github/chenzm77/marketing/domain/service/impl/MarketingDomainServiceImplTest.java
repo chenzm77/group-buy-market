@@ -1,14 +1,7 @@
 package com.github.chenzm77.marketing.domain.service.impl;
 
 import com.github.chenzm77.marketing.domain.coupon.model.aggregate.UserCoupon;
-import com.github.chenzm77.marketing.domain.coupon.repository.CouponTemplateRepository;
 import com.github.chenzm77.marketing.domain.coupon.repository.UserCouponRepository;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.DrawRecord;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryActivity;
-import com.github.chenzm77.marketing.domain.lottery.model.aggregate.LotteryPrize;
-import com.github.chenzm77.marketing.domain.lottery.repository.DrawRecordRepository;
-import com.github.chenzm77.marketing.domain.lottery.repository.LotteryActivityRepository;
-import com.github.chenzm77.marketing.domain.lottery.repository.LotteryPrizeRepository;
 import com.github.chenzm77.marketing.domain.service.MarketingDomainService;
 import com.github.chenzm77.marketing.types.common.Constants;
 import com.github.chenzm77.common.exception.AppException;
@@ -19,10 +12,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import java.util.List;
+import com.github.chenzm77.marketing.domain.service.model.SpuPriceContext;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,10 +27,6 @@ import static org.mockito.Mockito.when;
 class MarketingDomainServiceImplTest {
 
     @Mock private UserCouponRepository userCouponRepository;
-    @Mock private CouponTemplateRepository couponTemplateRepository;
-    @Mock private LotteryActivityRepository lotteryActivityRepository;
-    @Mock private LotteryPrizeRepository lotteryPrizeRepository;
-    @Mock private DrawRecordRepository drawRecordRepository;
 
     private MarketingDomainService service;
 
@@ -45,10 +34,6 @@ class MarketingDomainServiceImplTest {
     void setUp() throws Exception {
         service = new MarketingDomainServiceImpl();
         inject(service, "userCouponRepository", userCouponRepository);
-        inject(service, "couponTemplateRepository", couponTemplateRepository);
-        inject(service, "lotteryActivityRepository", lotteryActivityRepository);
-        inject(service, "lotteryPrizeRepository", lotteryPrizeRepository);
-        inject(service, "drawRecordRepository", drawRecordRepository);
     }
 
     private void inject(Object target, String fieldName, Object value) throws Exception {
@@ -111,19 +96,18 @@ class MarketingDomainServiceImplTest {
     }
 
     @Test
-    void drawPersistsTheRandomOffsetActuallyUsedForSelection() {
-        long now = Instant.now().getEpochSecond();
-        when(drawRecordRepository.findByRequestId("req-1")).thenReturn(null);
-        when(lotteryActivityRepository.findById(20L)).thenReturn(LotteryActivity.builder()
-                .activityId(20L).status(Constants.LotteryActivityStatus.ACTIVE)
-                .startTime(now - 10).endTime(now + 10).build());
-        when(lotteryPrizeRepository.findByActivityId(20L)).thenReturn(Collections.singletonList(
-                LotteryPrize.builder().prizeId(30L).activityId(20L)
-                        .prizeType(Constants.LotteryPrizeType.NONE).weight(1).availableStock(1L).build()));
-
-        DrawRecord result = service.draw("req-1", 1L, 20L);
-
-        assertEquals("0", result.getRandomValue());
-        verify(drawRecordRepository).save(any(DrawRecord.class));
+    void batchUsesOneLookupAndChoosesTheLargestAffordableCouponForTheDisplayedPrice() {
+        UserCoupon tooLarge = availableCoupon();
+        UserCoupon usable = availableCoupon();
+        usable.setUserCouponId(6L);
+        usable.setDiscountAmountSnapshot(150L);
+        when(userCouponRepository.findAvailableForSpus(1L, List.of(100L, 101L))).thenReturn(List.of(tooLarge, usable));
+        var results = service.batchQueryBestCouponPrice(1L, List.of(
+                SpuPriceContext.builder().spuId(100L).groupMinPrice(200L).normalMinPrice(400L).build(),
+                SpuPriceContext.builder().spuId(101L).normalMinPrice(75L).build()));
+        assertEquals(6L, results.getFirst().getUserCouponId());
+        assertEquals(50L, results.getFirst().getGroupCouponPrice());
+        assertEquals(false, results.get(1).getCouponAvailable());
+        verify(userCouponRepository).findAvailableForSpus(1L, List.of(100L, 101L));
     }
 }

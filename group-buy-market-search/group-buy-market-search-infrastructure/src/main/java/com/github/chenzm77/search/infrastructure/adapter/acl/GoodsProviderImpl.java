@@ -3,7 +3,7 @@ package com.github.chenzm77.search.infrastructure.adapter.acl;
 import com.github.chenzm77.goods.api.IGoodsService;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotDTO;
 import com.github.chenzm77.goods.api.dto.ProductIndexSnapshotRequestDTO;
-import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
+import com.github.chenzm77.search.app.acl.GoodsProvider;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 
 import java.util.Collections;

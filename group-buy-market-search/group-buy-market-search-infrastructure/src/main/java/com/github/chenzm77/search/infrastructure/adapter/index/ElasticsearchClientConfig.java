@@ -1,4 +1,4 @@
-package com.github.chenzm77.search.app.config;
+package com.github.chenzm77.search.infrastructure.adapter.index;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;

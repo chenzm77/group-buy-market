@@ -28,8 +28,8 @@ CREATE TABLE IF NOT EXISTS user_coupon (
     discount_amount_snapshot BIGINT NOT NULL COMMENT '领取时优惠金额快照（分）',
     status VARCHAR(32) NOT NULL COMMENT '用户券状态：AVAILABLE、RESERVING、LOCKED、USED、EXPIRED',
     received_at BIGINT NOT NULL COMMENT '领取时间（Unix时间戳）',
-    valid_from BIGINT NOT NULL COMMENT '券有效期开始时间（Unix时间戳）',
-    valid_until BIGINT NOT NULL COMMENT '券有效期结束时间（Unix时间戳）',
+    valid_from BIGINT NOT NULL COMMENT '券有效期开始时间（Unix毫秒）',
+    valid_until BIGINT NOT NULL COMMENT '券有效期结束时间（Unix毫秒，不含）',
     reservation_request_id VARCHAR(128) NULL COMMENT '订单创建预留请求ID',
     reservation_order_id BIGINT NULL COMMENT '预留绑定订单ID',
     reservation_expire_time BIGINT NULL COMMENT '预留过期时间（Unix时间戳）',
@@ -72,7 +72,6 @@ CREATE TABLE IF NOT EXISTS lottery_activity (
     status VARCHAR(32) NOT NULL COMMENT '活动状态：ACTIVE、STOPPED、EXPIRED',
     daily_draw_limit INT NOT NULL COMMENT '每个用户每日抽奖上限',
     total_draw_limit INT NOT NULL COMMENT '每个用户总抽奖上限',
-    eligibility_rule_json LONGTEXT NULL COMMENT '参与资格规则JSON',
     version BIGINT NOT NULL DEFAULT 0 COMMENT '版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
@@ -83,6 +82,8 @@ CREATE TABLE IF NOT EXISTS lottery_activity (
 CREATE TABLE IF NOT EXISTS lottery_prize (
     prize_id BIGINT NOT NULL COMMENT '抽奖奖品主键（号段模式）',
     activity_id BIGINT NOT NULL COMMENT '所属抽奖活动ID',
+    label VARCHAR(128) NOT NULL,
+    display_order INT NOT NULL,
     prize_type VARCHAR(32) NOT NULL COMMENT '奖品类型：COUPON、NONE',
     prize_ref_id BIGINT NULL COMMENT '奖品关联资源ID，如优惠券模板ID',
     weight INT NOT NULL COMMENT '抽奖权重',
@@ -91,12 +92,12 @@ CREATE TABLE IF NOT EXISTS lottery_prize (
     status VARCHAR(32) NOT NULL COMMENT '奖品状态',
     version BIGINT NOT NULL DEFAULT 0 COMMENT '版本号',
     PRIMARY KEY (prize_id),
-    KEY idx_lottery_prize_activity (activity_id)
+    UNIQUE KEY uk_lottery_prize_position (activity_id, display_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='抽奖奖品配置表';
 
 CREATE TABLE IF NOT EXISTS draw_record (
     draw_id BIGINT NOT NULL COMMENT '抽奖记录主键（号段模式）',
-    request_id VARCHAR(128) NOT NULL COMMENT '抽奖请求幂等ID',
+    request_id VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '抽奖请求幂等ID',
     activity_id BIGINT NOT NULL COMMENT '抽奖活动ID',
     user_id BIGINT NOT NULL COMMENT '抽奖用户ID',
     prize_id BIGINT NULL COMMENT '命中奖品ID',
@@ -105,9 +106,26 @@ CREATE TABLE IF NOT EXISTS draw_record (
     user_coupon_id BIGINT NULL COMMENT '中奖后发放的用户券ID',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     PRIMARY KEY (draw_id),
-    UNIQUE KEY uk_draw_request (request_id),
+    UNIQUE KEY uk_draw_request (activity_id, user_id, request_id),
     KEY idx_draw_activity_user (activity_id, user_id, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户抽奖记录表';
+
+-- 唯一首页展示位。排期写入共用一行锁，版本差记录尚未送达 Redis 的失效操作。
+CREATE TABLE IF NOT EXISTS lottery_homepage (
+    slot_id INT NOT NULL PRIMARY KEY,
+    revision BIGINT NOT NULL DEFAULT 0,
+    invalidated_revision BIGINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+INSERT IGNORE INTO lottery_homepage (slot_id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS lottery_draw_quota (
+    activity_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    draw_day DATE NOT NULL,
+    daily_used INT NOT NULL DEFAULT 0,
+    total_used INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (activity_id, user_id)
+) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS t_id_segment (
     biz_tag VARCHAR(64) CHARACTER SET ascii NOT NULL COMMENT '号段业务标识',

@@ -1,9 +1,8 @@
 package com.github.chenzm77.search.domain.service.impl;
 
-import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
+import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
-import com.github.chenzm77.search.domain.product.acl.GoodsProvider;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
 import lombok.extern.slf4j.Slf4j;
@@ -21,9 +20,6 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     @Resource
     private SpuIndexRepository spuIndexRepository;
 
-    @Resource
-    private GoodsProvider goodsProvider;
-
     @Override
     public SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page, long queryTime) {
         log.debug("event=search.query page={} keywordProvided={}", page, keyword != null && !keyword.isBlank());
@@ -31,36 +27,25 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     }
 
     @Override
-    public void handleProductChanged(Long spuId, String changeType) {
-        if ("SPU_DELETED".equals(changeType)) {
-            deleteSpuIndex(spuId);
-        } else {
-            rebuildSpuIndex(spuId);
-        }
-    }
-
-    @Override
-    public void rebuildSpuIndex(Long spuId) {
-        // v2.1：改用 goods 专用索引快照（不依赖 groupbuy/marketing/inventory）
-        ProductIndexVO detail = goodsProvider.getProductIndexSnapshot(spuId);
-        if (detail == null || detail.getStatus() == null || detail.getStatus() != 1) {
+    public void rebuildSpuIndex(Long spuId, ProductIndexVO snapshot) {
+        if (snapshot == null || snapshot.getStatus() == null || snapshot.getStatus() != 1) {
             spuIndexRepository.delete(spuId);
             log.info("event=search.index.removed spuId={} reason=missing_or_inactive", spuId);
             return;
         }
-        Long minPrice = calculateMinPrice(detail.getSkuPrices());
-        ProductIndexVO.SalesIndex sales = detail.getSales();
+        Long minPrice = calculateMinPrice(snapshot.getSkuPrices());
+        ProductIndexVO.SalesIndex sales = snapshot.getSales();
         SpuIndexDoc doc = SpuIndexDoc.builder()
-                .spuId(detail.getSpuId())
-                .spuName(detail.getName())
-                .tags(detail.getTags())
-                .mainImage(detail.getMainImage())
+                .spuId(snapshot.getSpuId())
+                .spuName(snapshot.getName())
+                .tags(snapshot.getTags())
+                .mainImage(snapshot.getMainImage())
                 .minPrice(minPrice)
-                .pricePeriods(PricePeriod.fromSchedule(minPrice, detail.getActivities()))
+                .pricePeriods(PricePeriod.fromSchedule(minPrice, snapshot.getActivities()))
                 .projectionVersion(sales == null ? 0L : sales.getVersion())
                 .sales(sales == null ? 0L : sales.getEffective())
-                .status(detail.getStatus())
-                .createTime(detail.getCreateTime() != null ? detail.getCreateTime()
+                .status(snapshot.getStatus())
+                .createTime(snapshot.getCreateTime() != null ? snapshot.getCreateTime()
                         : Instant.now().getEpochSecond())
                 .build();
         spuIndexRepository.save(doc);
@@ -74,10 +59,8 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     }
 
     @Override
-    public void updateSalesProjection(Long spuId, Long cumulativeSales, Long version) {
-        if (!spuIndexRepository.updateSalesIfPresent(spuId, cumulativeSales, version)) {
-            rebuildSpuIndex(spuId);
-        }
+    public boolean updateSalesIfPresent(Long spuId, Long cumulativeSales, Long version) {
+        return spuIndexRepository.updateSalesIfPresent(spuId, cumulativeSales, version);
     }
 
     private Long calculateMinPrice(List<ProductIndexVO.SkuPrice> skus) {

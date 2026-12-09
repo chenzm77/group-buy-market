@@ -1,5 +1,6 @@
 package com.github.chenzm77.goods.infrastructure.cache;
 
+import com.github.chenzm77.cache.RedisCacheEntries;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.repository.ProductRepository;
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RedisProductDetailCacheTest {
-    private final ProductCacheEntries entries = mock(ProductCacheEntries.class);
+    private final RedisCacheEntries entries = mock(RedisCacheEntries.class);
     private final ProductRepository products = mock(ProductRepository.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
     private final RedisProductDetailCache cache = new RedisProductDetailCache(entries, products, transactions, 1);

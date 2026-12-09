@@ -1,8 +1,8 @@
 package com.github.chenzm77.order.domain.order.model.aggregate;
 
 import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
-import com.github.chenzm77.order.domain.pricing.PriceQuote;
-import com.github.chenzm77.order.domain.pricing.PriceSnapshot;
+import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
+import com.github.chenzm77.order.domain.order.model.valueobject.PriceSnapshot;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
@@ -86,7 +86,7 @@ public class Order implements Serializable {
                 .payableAmount(quote.getPayableAmount())
                 .amount(quote.getPayableAmount())
                 .priceRuleVersion(quote.getPriceRuleVersion())
-                .priceSnapshotJson(com.github.chenzm77.order.domain.pricing.PriceSnapshot.of(quote).toJson())
+                .priceSnapshotJson(PriceSnapshot.of(quote).toJson())
                 .items(items).version(0L).status(Constants.OrderStatus.CREATED)
                 .createTime(now).updateTime(now).build();
         return o;

@@ -12,7 +12,7 @@ import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.order.repository.OrderItemRepository;
 import com.github.chenzm77.order.domain.order.repository.OrderRepository;
-import com.github.chenzm77.order.domain.pricing.PriceQuote;
+import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;

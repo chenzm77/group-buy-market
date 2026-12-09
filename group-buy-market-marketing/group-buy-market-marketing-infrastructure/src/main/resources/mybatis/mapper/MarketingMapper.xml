@@ -14,6 +14,7 @@
 
     <select id="selectUserCouponAvailable" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.UserCouponPO">
         SELECT * FROM user_coupon WHERE user_id = #{userId} AND spu_id = #{spuId} AND status = 'AVAILABLE'
+            AND valid_from &lt;= #{nowMs} AND valid_until > #{nowMs}
     </select>
 
     <select id="countUserCouponByUserTemplate" resultType="int">
@@ -117,9 +118,9 @@
     </insert>
 
     <update id="updateOrderCouponStatusCas">
-        UPDATE t_order_coupon
-        SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE order_id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+        UPDATE t_order_coupon SET status = #{branch.status}, cancel_reason = #{branch.cancelReason},
+            restore_refund_id = #{branch.restoreRefundId}, version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE order_id = #{branch.orderId} AND status = #{expectedStatus} AND version = #{branch.version}
     </update>
 
     <select id="selectOrderCouponReservedBefore" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
@@ -164,10 +165,10 @@
     <insert id="insertLotteryActivity">
         INSERT INTO lottery_activity
             (activity_id, name, start_time, end_time, status, daily_draw_limit, total_draw_limit,
-             eligibility_rule_json, version, create_time, update_time)
+             version, create_time, update_time)
         VALUES
             (#{activityId}, #{name}, #{startTime}, #{endTime}, #{status}, #{dailyDrawLimit}, #{totalDrawLimit},
-             #{eligibilityRuleJson}, #{version}, #{createTime}, #{updateTime})
+             #{version}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateLotteryActivity">
@@ -178,6 +179,7 @@
     <!-- lottery_prize -->
     <select id="selectLotteryPrizeByActivityId" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.LotteryPrizePO">
         SELECT * FROM lottery_prize WHERE activity_id = #{activityId}
+          AND status = 'ACTIVE' ORDER BY display_order, prize_id
     </select>
 
     <select id="selectLotteryPrizeById" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.LotteryPrizePO">
@@ -186,14 +188,14 @@
 
     <update id="casDeductLotteryPrizeStock">
         UPDATE lottery_prize SET available_stock = available_stock - 1
-        WHERE prize_id = #{prizeId} AND available_stock &gt; 0
+        WHERE prize_id = #{prizeId} AND status = 'ACTIVE' AND available_stock &gt; 0
     </update>
 
     <insert id="insertLotteryPrize">
         INSERT INTO lottery_prize
-            (prize_id, activity_id, prize_type, prize_ref_id, weight, total_stock, available_stock, status, version)
+            (prize_id, activity_id, label, display_order, prize_type, prize_ref_id, weight, total_stock, available_stock, status, version)
         VALUES
-            (#{prizeId}, #{activityId}, #{prizeType}, #{prizeRefId}, #{weight}, #{totalStock}, #{availableStock}, #{status}, #{version})
+            (#{prizeId}, #{activityId}, #{label}, #{displayOrder}, #{prizeType}, #{prizeRefId}, #{weight}, #{totalStock}, #{availableStock}, #{status}, #{version})
     </insert>
 
     <update id="updateLotteryPrize">
@@ -203,7 +205,7 @@
 
     <!-- draw_record -->
     <select id="selectDrawRecordByRequestId" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.DrawRecordPO">
-        SELECT * FROM draw_record WHERE request_id = #{requestId}
+        SELECT * FROM draw_record WHERE activity_id = #{activityId} AND user_id = #{userId} AND request_id = #{requestId}
     </select>
 
     <insert id="insertDrawRecord">
@@ -213,4 +215,48 @@
             (#{drawId}, #{requestId}, #{activityId}, #{userId}, #{prizeId}, #{result}, #{randomValue}, #{userCouponId}, #{createTime})
     </insert>
 
+    <select id="selectLotteryActivityForShare" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.LotteryActivityPO">
+        SELECT * FROM lottery_activity WHERE activity_id = #{activityId} FOR SHARE
+    </select>
+    <select id="selectCurrentOrNextActivity" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.LotteryActivityPO">
+        SELECT * FROM lottery_activity WHERE status = 'ACTIVE' AND end_time >= #{now}
+        ORDER BY start_time, activity_id LIMIT 1
+    </select>
+    <select id="hasOverlappingActivity" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM lottery_activity WHERE status = 'ACTIVE'
+            AND start_time &lt;= #{end} AND end_time >= #{start})
+    </select>
+    <update id="advanceHomepageRevision">
+        UPDATE lottery_homepage SET revision = revision + 1 WHERE slot_id = 1
+    </update>
+    <select id="selectPendingHomepageRevision" resultType="long">
+        SELECT revision FROM lottery_homepage WHERE slot_id = 1 AND revision > invalidated_revision
+    </select>
+    <update id="acknowledgeHomepageInvalidation">
+        UPDATE lottery_homepage SET invalidated_revision = #{revision}
+        WHERE slot_id = 1 AND revision = #{revision} AND invalidated_revision &lt; #{revision}
+    </update>
+
+    <insert id="lockDrawQuota">
+        INSERT INTO lottery_draw_quota(activity_id, user_id, draw_day) VALUES(#{activityId}, #{userId}, #{day})
+        ON DUPLICATE KEY UPDATE total_used = total_used
+    </insert>
+    <update id="consumeDraw">
+        UPDATE lottery_draw_quota SET daily_used = IF(draw_day = #{day}, daily_used + 1, 1),
+            draw_day = #{day}, total_used = total_used + 1
+        WHERE activity_id = #{activityId} AND user_id = #{userId} AND total_used &lt; #{totalLimit}
+            AND (draw_day != #{day} OR daily_used &lt; #{dailyLimit})
+    </update>
+    <select id="remainingDraws" resultType="int">
+        SELECT LEAST(#{totalLimit} - total_used, #{dailyLimit} - IF(draw_day = #{day}, daily_used, 0))
+        FROM lottery_draw_quota WHERE activity_id = #{activityId} AND user_id = #{userId}
+    </select>
+    <select id="selectCouponTemplateForUpdate" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.CouponTemplatePO">
+        SELECT * FROM coupon_template WHERE template_id = #{templateId} FOR UPDATE
+    </select>
+    <select id="selectAvailableForSpus" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.UserCouponPO">
+        SELECT * FROM user_coupon WHERE user_id = #{userId} AND status = 'AVAILABLE'
+          AND valid_from &lt;= #{nowMs} AND valid_until > #{nowMs} AND spu_id IN
+          <foreach item="spuId" collection="spuIds" open="(" separator="," close=")">#{spuId}</foreach>
+    </select>
 </mapper>

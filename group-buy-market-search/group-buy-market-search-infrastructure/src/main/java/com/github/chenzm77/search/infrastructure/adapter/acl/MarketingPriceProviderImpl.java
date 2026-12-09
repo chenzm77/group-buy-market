@@ -3,8 +3,8 @@ package com.github.chenzm77.search.infrastructure.adapter.acl;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.CouponPriceResultDTO;
 import com.github.chenzm77.marketing.api.dto.SpuPriceContextDTO;
-import com.github.chenzm77.search.domain.product.acl.MarketingPriceProvider;
-import com.github.chenzm77.search.domain.product.model.vo.CouponPriceVO;
+import com.github.chenzm77.search.app.acl.CouponPriceVO;
+import com.github.chenzm77.search.app.acl.MarketingPriceProvider;
 
 import java.util.Collections;
 import java.util.HashMap;

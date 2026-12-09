@@ -14,5 +14,6 @@ spring:
       - nacos:group-buy-market-common.yaml
       - nacos:group-buy-market-dubbo.yaml
       - nacos:group-buy-market-mysql.yaml
+      - nacos:group-buy-market-redis.yaml
       - nacos:group-buy-market-rocketmq.yaml
       - nacos:group-buy-market-marketing.yaml
