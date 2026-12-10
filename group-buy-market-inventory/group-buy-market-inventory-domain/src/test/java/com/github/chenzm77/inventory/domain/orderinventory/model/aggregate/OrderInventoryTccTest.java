@@ -1,6 +1,8 @@
 package com.github.chenzm77.inventory.domain.orderinventory.model.aggregate;
 
+import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.types.common.Constants;
+import java.util.List;
 import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 
@@ -13,9 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderInventoryTccTest {
 
     private OrderInventory reserved() {
-        OrderInventory oi = new OrderInventory();
-        oi.reserveAsNew(10001L, 100L, null, "fp-1");
-        return oi;
+        return OrderInventory.reserveAsNew(10001L, 100L, null,
+                List.of(OrderInventoryItem.builder().skuId(201L).quantity(2).build()));
     }
 
     @Test
@@ -24,7 +25,8 @@ class OrderInventoryTccTest {
         assertEquals(Constants.OrderInventoryStatus.RESERVED, oi.getStatus());
         assertEquals(10001L, oi.getOrderId());
         assertEquals(100L, oi.getSpuId());
-        assertEquals("fp-1", oi.getResourceFingerprint());
+        // 已写入的指纹仍需与重试请求匹配。
+        assertEquals("eb9db7b73354d8a356c14f196105dec416babf60dd4b2b48dafc815c04926c2e", oi.getResourceFingerprint());
     }
 
     @Test
@@ -107,6 +109,7 @@ class OrderInventoryTccTest {
         oi.markCreationCancelled("ORDER_CREATION_ABORTED");
         assertTrue(oi.isCreationCancelled());
         // 墓碑拒绝迟到 Try：不得再从墓碑卖出/确认
+        assertThrows(AppException.class, () -> oi.statusForRepeatedTry(oi.getResourceFingerprint()));
         assertThrows(AppException.class, oi::markCreationConfirmed);
         assertThrows(AppException.class, oi::markOrderSold);
     }

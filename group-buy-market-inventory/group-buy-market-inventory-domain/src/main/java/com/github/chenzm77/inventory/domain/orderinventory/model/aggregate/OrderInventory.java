@@ -10,8 +10,18 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 一笔订单的库存预留，负责记录预留明细及预留的状态流转。
@@ -38,17 +48,50 @@ public class OrderInventory implements Serializable {
 
     // ===== TCC 创建链路状态机（RESERVED/ORDER_CONFIRMED/SOLD/RELEASED/REFUNDED/CREATION_CANCELLED） =====
 
-    /** 首次 Try：按 orderId 建立 RESERVED（含 fingerprint/明细） */
-    public void reserveAsNew(Long orderId, Long spuId, Long activityId, String fingerprint) {
-        long now = now();
-        this.orderId = orderId;
-        this.spuId = spuId;
-        this.activityId = activityId;
-        this.resourceFingerprint = fingerprint;
-        this.status = Constants.OrderInventoryStatus.RESERVED;
-        this.version = 0L;
-        this.createTime = now;
-        this.updateTime = now;
+    /** 整理预留明细并建立待保存的预留。 */
+    public static OrderInventory reserveAsNew(Long orderId, Long spuId, Long activityId,
+                                              List<OrderInventoryItem> requestedItems) {
+        if (orderId == null || requestedItems == null || requestedItems.isEmpty()) {
+            throw new AppException(
+                    ResponseCode.INVALID_PARAMETER.getCode(),
+                    "orderId 与 items 必填",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
+        }
+        List<OrderInventoryItem> items = normalizeItems(orderId, requestedItems);
+        long now = Instant.now().getEpochSecond();
+        return OrderInventory.builder()
+                .orderId(orderId)
+                .spuId(spuId)
+                .activityId(activityId)
+                .resourceFingerprint(inventoryFingerprint(spuId, activityId, items))
+                .status(Constants.OrderInventoryStatus.RESERVED)
+                .version(0L)
+                .createTime(now)
+                .updateTime(now)
+                .items(items)
+                .build();
+    }
+
+    public String statusForRepeatedTry(String fingerprint) {
+        if (isCreationCancelled()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "订单创建已取消（墓碑），拒绝迟到 Try orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        if (!Objects.equals(resourceFingerprint, fingerprint)) {
+            throw new AppException(
+                    ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
+                    "同一 orderId 不同 fingerprint orderId=" + orderId,
+                    ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCategory());
+        }
+        if (!isReserved() && !isOrderConfirmed() && !isSold()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "库存资源已进入不可重试状态 " + status + " orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        return status;
     }
 
     /** Cancel 先于 Try 到达时建立空回滚墓碑，阻止迟到 Try（悬挂）。 */
@@ -82,8 +125,17 @@ public class OrderInventory implements Serializable {
         if (isCreationCancelled()) {
             return false; // 幂等
         }
+        if (isOrderConfirmed() || isSold() || isReleased() || isRefunded()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "订单已确认/售出/释放/退款，不能按创建失败释放 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
         if (!isReserved()) {
-            throw invalidStatus("只有 RESERVED 可取消创建");
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "只有 RESERVED 可创建 Cancel orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
         this.status = Constants.OrderInventoryStatus.CREATION_CANCELLED;
         this.cancelReason = reason;
@@ -109,8 +161,11 @@ public class OrderInventory implements Serializable {
         if (isReleased()) {
             return false; // 幂等
         }
-        if (isSold() || isRefunded()) {
-            throw invalidStatus("SOLD/REFUNDED 不能释放，应走退款");
+        if (isSold() || isRefunded() || isCreationCancelled()) {
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "SOLD/REFUNDED/CREATION_CANCELLED 不能按释放处理 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
         if (!isReserved() && !isOrderConfirmed()) {
             throw invalidStatus("只有 RESERVED/ORDER_CONFIRMED 可释放");
@@ -123,17 +178,20 @@ public class OrderInventory implements Serializable {
 
     /** 退款：SOLD -> REFUNDED（sold->available）；RESERVED/ORDER_CONFIRMED -> REFUNDED（locked->available，拼团未成团） */
     public boolean refund(String refundId) {
+        if (isRefunded()) {
+            if (Objects.equals(this.refundId, refundId)) {
+                return false; // 幂等
+            }
+            throw new AppException(
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
+                    "已退款，重复退款 refundId 不一致 orderId=" + orderId,
+                    ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
+        }
         if (refundId == null || refundId.trim().isEmpty()) {
             throw new AppException(
                     ResponseCode.INVALID_PARAMETER.getCode(),
                     "refundId不能为空",
                     ResponseCode.INVALID_PARAMETER.getCategory());
-        }
-        if (isRefunded()) {
-            if (refundId.equals(this.refundId)) {
-                return false; // 幂等
-            }
-            throw invalidStatus("已退款，重复退款 refundId 不一致");
         }
         if (!isSold() && !isReserved() && !isOrderConfirmed()) {
             throw invalidStatus("只有 SOLD/RESERVED/ORDER_CONFIRMED 可退款");
@@ -171,6 +229,52 @@ public class OrderInventory implements Serializable {
     }
 
     // ===== 内部工具 =====
+
+    private static List<OrderInventoryItem> normalizeItems(Long orderId, List<OrderInventoryItem> raw) {
+        Map<Long, Integer> merged = new HashMap<>();
+        for (OrderInventoryItem item : raw) {
+            if (item == null || item.getSkuId() == null || item.getQuantity() == null
+                    || item.getQuantity() <= 0) {
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "skuId/数量非法",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
+            }
+            int current = merged.getOrDefault(item.getSkuId(), 0);
+            long sum = (long) current + item.getQuantity();
+            if (sum > Integer.MAX_VALUE) {
+                throw new AppException(
+                        ResponseCode.INVALID_PARAMETER.getCode(),
+                        "数量溢出",
+                        ResponseCode.INVALID_PARAMETER.getCategory());
+            }
+            merged.put(item.getSkuId(), (int) sum);
+        }
+        List<OrderInventoryItem> items = new ArrayList<>();
+        merged.forEach((skuId, qty) -> {
+            items.add(OrderInventoryItem.builder().orderInventoryId(orderId).skuId(skuId).quantity(qty).build());
+        });
+        items.sort(Comparator.comparing(OrderInventoryItem::getSkuId));
+        return items;
+    }
+
+    private static String inventoryFingerprint(Long spuId, Long activityId, List<OrderInventoryItem> items) {
+        String itemsPart = items.stream()
+                .map(i -> i.getSkuId() + ":" + i.getQuantity())
+                .collect(Collectors.joining(","));
+        String canonical = "v1|spuId=" + spuId + "|activityId=" + activityId
+                + "|items=" + itemsPart;
+        return sha256(canonical);
+    }
+
+    private static String sha256(String canonical) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
 
     private AppException invalidStatus(String message) {
         return new AppException(

@@ -14,9 +14,9 @@ import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.Activi
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
-import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
 import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
+import com.github.chenzm77.inventory.domain.stock.service.StockDomainService;
 import com.github.chenzm77.inventory.types.common.Constants;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,7 +35,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InventoryApplicationServiceTccTest {
 
-    @Mock private InventoryDomainService inventoryDomainService;
+    @Mock private StockDomainService stockDomainService;
+    @Mock private InventoryReservationTransactions reservationTransactions;
     @Mock private OrderCreationDecisionProvider orderCreationDecisionProvider;
     @Mock private StockRepository stockRepository;
     @Mock private ActivityQuotaRepository activityQuotaRepository;
@@ -42,13 +44,9 @@ class InventoryApplicationServiceTccTest {
     private InventoryApplicationService service;
 
     @BeforeEach
-    void setUp() throws Exception {
-        service = new InventoryApplicationService();
-        inject("stockRepository", stockRepository);
-        inject("activityQuotaRepository", activityQuotaRepository);
-        inject("orderInventoryRepository", orderInventoryRepository);
-        inject("inventoryDomainService", inventoryDomainService);
-        inject("orderCreationDecisionProvider", orderCreationDecisionProvider);
+    void setUp() {
+        service = new InventoryApplicationService(stockDomainService, reservationTransactions,
+                orderCreationDecisionProvider, stockRepository, activityQuotaRepository, orderInventoryRepository);
     }
 
     @Test
@@ -58,11 +56,13 @@ class InventoryApplicationServiceTccTest {
                 .items(Collections.singletonList(TryReserveOrderInventoryItemDTO.builder()
                         .skuId(201L).quantity(2).build()))
                 .build();
-        var items = List.of(OrderInventoryItem.builder().orderInventoryId(10001L).skuId(201L).quantity(2).build());
-        when(inventoryDomainService.tryReserveOrderInventory(10001L, 101L, 300L, items))
-                .thenReturn(Constants.OrderInventoryStatus.RESERVED);
-
         TryReserveOrderInventoryResponseDTO response = service.tryReserveOrderInventory(request);
+
+        var reservation = ArgumentCaptor.forClass(OrderInventory.class);
+        verify(reservationTransactions).reserveOnce(reservation.capture());
+        assertEquals(300L, reservation.getValue().getActivityId());
+        assertEquals(List.of(OrderInventoryItem.builder().orderInventoryId(10001L).skuId(201L).quantity(2).build()),
+                reservation.getValue().getItems());
         assertEquals(Long.valueOf(10001L), response.getOrderId());
         assertEquals(Constants.OrderInventoryStatus.RESERVED, response.getStatus());
     }
@@ -70,10 +70,10 @@ class InventoryApplicationServiceTccTest {
     @Test
     void confirmAndCancelDelegateTransparently() {
         service.confirmOrderCreation(OrderCreationCommittedEventMessage.builder().orderId(10001L).build());
-        verify(inventoryDomainService).confirmOrderCreation(10001L);
+        verify(reservationTransactions).confirmOrderCreation(10001L);
 
         service.cancelOrderCreation(OrderCreationAbortedEventMessage.builder().orderId(10001L).build());
-        verify(inventoryDomainService).cancelOrderCreation(10001L);
+        verify(reservationTransactions).insertCancellationTombstone(10001L);
     }
 
     @Test
@@ -99,7 +99,7 @@ class InventoryApplicationServiceTccTest {
 
     @Test
     void queryStockIncludesStockAndActivityTotals() {
-        when(inventoryDomainService.getStock(201L)).thenReturn(Stock.builder()
+        when(stockDomainService.getStock(201L)).thenReturn(Stock.builder()
                 .skuId(201L).totalStock(15).availableStock(10).lockedStock(2).soldStock(3).build());
         when(activityQuotaRepository.findByActivityIdAndSkuId(300L, 201L)).thenReturn(ActivityQuota.builder()
                 .activityId(300L).totalQuota(10).availableQuota(8).lockedQuota(1).usedQuota(1).build());
@@ -132,10 +132,10 @@ class InventoryApplicationServiceTccTest {
 
         service.reconcileReservedOrders(0L, null, 100);
 
-        verify(inventoryDomainService).confirmOrderCreation(10001L);
-        verify(inventoryDomainService).cancelOrderCreation(10002L);
-        verify(inventoryDomainService, never()).confirmOrderCreation(10003L);
-        verify(inventoryDomainService, never()).cancelOrderCreation(10003L);
+        verify(reservationTransactions).confirmOrderCreation(10001L);
+        verify(reservationTransactions).insertCancellationTombstone(10002L);
+        verify(reservationTransactions, never()).confirmOrderCreation(10003L);
+        verify(reservationTransactions, never()).insertCancellationTombstone(10003L);
     }
 
     @Test
@@ -148,8 +148,8 @@ class InventoryApplicationServiceTccTest {
 
         service.reconcileReservedOrders(0L, null, 100);
 
-        verify(inventoryDomainService, never()).confirmOrderCreation(anyLong());
-        verify(inventoryDomainService, never()).cancelOrderCreation(anyLong());
+        verify(reservationTransactions, never()).confirmOrderCreation(anyLong());
+        verify(reservationTransactions, never()).insertCancellationTombstone(anyLong());
     }
 
     @Test
@@ -162,8 +162,8 @@ class InventoryApplicationServiceTccTest {
 
         service.reconcileReservedOrders(0L, null, 100);
 
-        verify(inventoryDomainService, never()).confirmOrderCreation(anyLong());
-        verify(inventoryDomainService, never()).cancelOrderCreation(anyLong());
+        verify(reservationTransactions, never()).confirmOrderCreation(anyLong());
+        verify(reservationTransactions, never()).insertCancellationTombstone(anyLong());
     }
 
     @Test
@@ -181,16 +181,10 @@ class InventoryApplicationServiceTccTest {
         assertEquals(cursor, service.reconcileReservedOrders(60L, null, 1));
         assertEquals(last, service.reconcileReservedOrders(60L, cursor, 1));
         assertNull(service.reconcileReservedOrders(60L, last, 1));
-        verify(inventoryDomainService).cancelOrderCreation(12L);
+        verify(reservationTransactions).insertCancellationTombstone(12L);
     }
 
     private OrderCreationDecisionProvider.OrderCreationDecision decision(boolean found, String status) {
         return new OrderCreationDecisionProvider.OrderCreationDecision(found, status, null, null);
-    }
-
-    private void inject(String fieldName, Object value) throws Exception {
-        java.lang.reflect.Field field = InventoryApplicationService.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        field.set(service, value);
     }
 }
