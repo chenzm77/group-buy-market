@@ -6,15 +6,17 @@ import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
 import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO;
 import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO;
 import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryResponseDTO;
+import com.github.chenzm77.inventory.app.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationCommittedEventMessage;
-import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveResult;
-import com.github.chenzm77.inventory.domain.orderinventory.model.view.SaleableInventoryView;
-import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQuotaView;
+import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
+import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
+import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
+import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
 import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
+import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
+import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,53 +24,45 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/**
- * InventoryApplicationService 薄门面测试：验证委托正确性与 DTO/Command/Result/View 转换。
- * 业务编排由 InventoryDomainServiceImplTest 守护，此处不重复验编排。
- */
+/** 验证库存用例的请求转换、查询结果和对账决策。 */
 @ExtendWith(MockitoExtension.class)
 class InventoryApplicationServiceTccTest {
 
     @Mock private InventoryDomainService inventoryDomainService;
     @Mock private OrderCreationDecisionProvider orderCreationDecisionProvider;
+    @Mock private StockRepository stockRepository;
+    @Mock private ActivityQuotaRepository activityQuotaRepository;
+    @Mock private OrderInventoryRepository orderInventoryRepository;
     private InventoryApplicationService service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new InventoryApplicationService();
+        inject("stockRepository", stockRepository);
+        inject("activityQuotaRepository", activityQuotaRepository);
+        inject("orderInventoryRepository", orderInventoryRepository);
         inject("inventoryDomainService", inventoryDomainService);
         inject("orderCreationDecisionProvider", orderCreationDecisionProvider);
     }
 
     @Test
-    void tryReserveConvertsDtoToCommandAndResultToResponse() {
+    void tryReservePassesOrderItemsAndReturnsReservationStatus() {
         TryReserveOrderInventoryRequestDTO request = TryReserveOrderInventoryRequestDTO.builder()
                 .orderId(10001L).spuId(101L).activityId(300L)
                 .items(Collections.singletonList(TryReserveOrderInventoryItemDTO.builder()
                         .skuId(201L).quantity(2).build()))
                 .build();
-        when(inventoryDomainService.tryReserveOrderInventory(any(TryReserveCommand.class)))
-                .thenReturn(TryReserveResult.builder()
-                        .orderId(10001L).status(Constants.OrderInventoryStatus.RESERVED).build());
+        var items = List.of(OrderInventoryItem.builder().orderInventoryId(10001L).skuId(201L).quantity(2).build());
+        when(inventoryDomainService.tryReserveOrderInventory(10001L, 101L, 300L, items))
+                .thenReturn(Constants.OrderInventoryStatus.RESERVED);
 
         TryReserveOrderInventoryResponseDTO response = service.tryReserveOrderInventory(request);
-
-        ArgumentCaptor<TryReserveCommand> captor = ArgumentCaptor.forClass(TryReserveCommand.class);
-        verify(inventoryDomainService).tryReserveOrderInventory(captor.capture());
-        TryReserveCommand cmd = captor.getValue();
-        assertEquals(Long.valueOf(10001L), cmd.getOrderId());
-        assertEquals(Long.valueOf(101L), cmd.getSpuId());
-        assertEquals(Long.valueOf(300L), cmd.getActivityId());
-        assertEquals(1, cmd.getItems().size());
-        assertEquals(Long.valueOf(201L), cmd.getItems().get(0).getSkuId());
-        assertEquals(Integer.valueOf(2), cmd.getItems().get(0).getQuantity());
         assertEquals(Long.valueOf(10001L), response.getOrderId());
         assertEquals(Constants.OrderInventoryStatus.RESERVED, response.getStatus());
     }
@@ -83,15 +77,12 @@ class InventoryApplicationServiceTccTest {
     }
 
     @Test
-    void batchQueryConvertsViewToDto() {
-        when(inventoryDomainService.batchQuerySaleableInventory(Arrays.asList(201L, 202L), 300L))
-                .thenReturn(Arrays.asList(
-                        SaleableInventoryView.builder()
-                                .skuId(201L).availableStock(10).lockedStock(2).soldStock(3)
-                                .activityId(300L).availableQuota(8).lockedQuota(1).usedQuota(1).build(),
-                        SaleableInventoryView.builder()
-                                .skuId(202L).availableStock(5).lockedStock(0).soldStock(0)
-                                .activityId(300L).availableQuota(null).lockedQuota(null).usedQuota(null).build()));
+    void batchQueryReturnsStockAndOptionalQuotaInRequestedOrder() {
+        when(stockRepository.findBySkuIds(List.of(201L, 202L))).thenReturn(List.of(
+                Stock.builder().skuId(202L).availableStock(5).lockedStock(0).soldStock(0).build(),
+                Stock.builder().skuId(201L).availableStock(10).lockedStock(2).soldStock(3).build()));
+        when(activityQuotaRepository.findByActivityIdAndSkuIds(300L, List.of(201L, 202L))).thenReturn(List.of(
+                ActivityQuota.builder().skuId(201L).activityId(300L).availableQuota(8).lockedQuota(1).usedQuota(1).build()));
 
         List<SaleableInventoryDTO> dtos = service.batchQuerySaleableInventory(Arrays.asList(201L, 202L), 300L);
 
@@ -107,11 +98,11 @@ class InventoryApplicationServiceTccTest {
     }
 
     @Test
-    void queryStockConvertsViewToDto() {
-        when(inventoryDomainService.queryStockWithQuota(201L, 300L))
-                .thenReturn(StockWithQuotaView.builder()
-                        .skuId(201L).totalStock(15).availableStock(10).lockedStock(2).soldStock(3)
-                        .activityId(300L).totalQuota(10).availableQuota(8).lockedQuota(1).usedQuota(1).build());
+    void queryStockIncludesStockAndActivityTotals() {
+        when(inventoryDomainService.getStock(201L)).thenReturn(Stock.builder()
+                .skuId(201L).totalStock(15).availableStock(10).lockedStock(2).soldStock(3).build());
+        when(activityQuotaRepository.findByActivityIdAndSkuId(300L, 201L)).thenReturn(ActivityQuota.builder()
+                .activityId(300L).totalQuota(10).availableQuota(8).lockedQuota(1).usedQuota(1).build());
 
         StockResponseDTO dto = service.queryStock(new QueryStockRequestDTO(201L, 300L));
 
@@ -130,7 +121,7 @@ class InventoryApplicationServiceTccTest {
         OrderInventory committed = OrderInventory.builder().orderId(10001L).status(Constants.OrderInventoryStatus.RESERVED).build();
         OrderInventory aborted = OrderInventory.builder().orderId(10002L).status(Constants.OrderInventoryStatus.RESERVED).build();
         OrderInventory trying = OrderInventory.builder().orderId(10003L).status(Constants.OrderInventoryStatus.RESERVED).build();
-        when(inventoryDomainService.findReservedForReconcile(anyLong(), eq(100)))
+        when(orderInventoryRepository.findReservedForReconcile(anyLong(), isNull(), isNull(), eq(100)))
                 .thenReturn(Arrays.asList(committed, aborted, trying));
         when(orderCreationDecisionProvider.query(10001L))
                 .thenReturn(decision(true, "COMMITTED"));
@@ -139,7 +130,7 @@ class InventoryApplicationServiceTccTest {
         when(orderCreationDecisionProvider.query(10003L))
                 .thenReturn(decision(true, "TRYING"));
 
-        service.reconcileReservedOrders(0L, 100);
+        service.reconcileReservedOrders(0L, null, 100);
 
         verify(inventoryDomainService).confirmOrderCreation(10001L);
         verify(inventoryDomainService).cancelOrderCreation(10002L);
@@ -150,12 +141,12 @@ class InventoryApplicationServiceTccTest {
     @Test
     void reconcileKeepsReservedWhenDecisionNotFound() {
         OrderInventory reserved = OrderInventory.builder().orderId(10001L).status(Constants.OrderInventoryStatus.RESERVED).build();
-        when(inventoryDomainService.findReservedForReconcile(anyLong(), eq(100)))
+        when(orderInventoryRepository.findReservedForReconcile(anyLong(), isNull(), isNull(), eq(100)))
                 .thenReturn(Collections.singletonList(reserved));
         when(orderCreationDecisionProvider.query(10001L))
                 .thenReturn(decision(false, null));
 
-        service.reconcileReservedOrders(0L, 100);
+        service.reconcileReservedOrders(0L, null, 100);
 
         verify(inventoryDomainService, never()).confirmOrderCreation(anyLong());
         verify(inventoryDomainService, never()).cancelOrderCreation(anyLong());
@@ -164,15 +155,33 @@ class InventoryApplicationServiceTccTest {
     @Test
     void reconcileKeepsReservedWhenAclThrows() {
         OrderInventory reserved = OrderInventory.builder().orderId(10001L).status(Constants.OrderInventoryStatus.RESERVED).build();
-        when(inventoryDomainService.findReservedForReconcile(anyLong(), eq(100)))
+        when(orderInventoryRepository.findReservedForReconcile(anyLong(), isNull(), isNull(), eq(100)))
                 .thenReturn(Collections.singletonList(reserved));
         when(orderCreationDecisionProvider.query(10001L))
                 .thenThrow(new RuntimeException("rpc timeout"));
 
-        service.reconcileReservedOrders(0L, 100);
+        service.reconcileReservedOrders(0L, null, 100);
 
         verify(inventoryDomainService, never()).confirmOrderCreation(anyLong());
         verify(inventoryDomainService, never()).cancelOrderCreation(anyLong());
+    }
+
+    @Test
+    void reconciliationPassesAnUnresolvedFullPageAndWrapsAfterLastPage() {
+        OrderInventory first = OrderInventory.builder().orderId(11L).createTime(20L).build();
+        OrderInventory second = OrderInventory.builder().orderId(12L).createTime(20L).build();
+        ReservationScanCursor cursor = new ReservationScanCursor(20L, 11L);
+        ReservationScanCursor last = new ReservationScanCursor(20L, 12L);
+        when(orderInventoryRepository.findReservedForReconcile(60L, null, null, 1)).thenReturn(List.of(first));
+        when(orderInventoryRepository.findReservedForReconcile(60L, 20L, 11L, 1)).thenReturn(List.of(second));
+        when(orderInventoryRepository.findReservedForReconcile(60L, 20L, 12L, 1)).thenReturn(List.of());
+        when(orderCreationDecisionProvider.query(11L)).thenReturn(decision(true, "TRYING"));
+        when(orderCreationDecisionProvider.query(12L)).thenReturn(decision(true, "ABORTED"));
+
+        assertEquals(cursor, service.reconcileReservedOrders(60L, null, 1));
+        assertEquals(last, service.reconcileReservedOrders(60L, cursor, 1));
+        assertNull(service.reconcileReservedOrders(60L, last, 1));
+        verify(inventoryDomainService).cancelOrderCreation(12L);
     }
 
     private OrderCreationDecisionProvider.OrderCreationDecision decision(boolean found, String status) {

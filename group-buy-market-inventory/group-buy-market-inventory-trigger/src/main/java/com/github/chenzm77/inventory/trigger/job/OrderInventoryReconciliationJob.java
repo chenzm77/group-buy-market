@@ -1,6 +1,7 @@
 package com.github.chenzm77.inventory.trigger.job;
 
 import com.github.chenzm77.inventory.app.service.InventoryApplicationService;
+import com.github.chenzm77.inventory.app.service.ReservationScanCursor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -21,14 +22,20 @@ public class OrderInventoryReconciliationJob {
     /** 超过该秒数仍未推进才进入对账 */
     private static final long RESERVED_AGE_SECONDS = 60;
 
+    // 固定本轮截止时间，让扫描能走到末尾，再从头复查仍未决的订单。
+    private long scanBefore;
+    private ReservationScanCursor after;
+
     @Resource
     private InventoryApplicationService inventoryApplicationService;
 
     @Scheduled(fixedDelay = 30_000)
     public void reconcile() {
         try {
-            long before = Instant.now().getEpochSecond() - RESERVED_AGE_SECONDS;
-            inventoryApplicationService.reconcileReservedOrders(before, BATCH_SIZE);
+            if (after == null) {
+                scanBefore = Instant.now().getEpochSecond() - RESERVED_AGE_SECONDS;
+            }
+            after = inventoryApplicationService.reconcileReservedOrders(scanBefore, after, BATCH_SIZE);
         } catch (Exception e) {
             log.error("OrderInventoryReconciliationJob failed", e);
         }

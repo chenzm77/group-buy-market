@@ -19,15 +19,10 @@ public class OrderInventoryItemRepositoryImpl implements OrderInventoryItemRepos
     private OrderInventoryItemMapper mapper;
 
     @Override
-    public void save(OrderInventoryItem item) {
-        long now = Instant.now().getEpochSecond();
-        OrderInventoryItemPO po = new OrderInventoryItemPO();
-        po.setOrderInventoryId(item.getOrderInventoryId());
-        po.setSkuId(item.getSkuId());
-        po.setQuantity(item.getQuantity());
-        po.setCreateTime(now);
-        po.setUpdateTime(now);
-        mapper.insert(po);
+    public void saveAll(List<OrderInventoryItem> items) {
+        if (!items.isEmpty()) {
+            mapper.insertAll(items, Instant.now().getEpochSecond());
+        }
     }
 
     @Override

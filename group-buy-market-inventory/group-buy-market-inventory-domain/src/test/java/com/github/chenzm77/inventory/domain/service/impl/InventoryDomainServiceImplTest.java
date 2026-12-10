@@ -1,17 +1,20 @@
 package com.github.chenzm77.inventory.domain.service.impl;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveItem;
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryItemRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
 import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
-import com.github.chenzm77.common.exception.AppException;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import java.sql.SQLException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,11 +41,12 @@ class InventoryDomainServiceImplTest {
     @Mock private OrderInventoryItemRepository itemRepository;
     @Mock private StockRepository stockRepository;
     @Mock private ActivityQuotaRepository quotaRepository;
+    @Mock private PlatformTransactionManager transactions;
     private InventoryDomainServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new InventoryDomainServiceImpl();
+        service = new InventoryDomainServiceImpl(transactions);
         inject("orderInventoryRepository", orderInventoryRepository);
         inject("orderInventoryItemRepository", itemRepository);
         inject("stockRepository", stockRepository);
@@ -101,14 +105,13 @@ class InventoryDomainServiceImplTest {
         when(orderInventoryRepository.findByOrderIdForUpdate(10001L)).thenReturn(inventory);
         when(stockRepository.confirmStock(201L, 2)).thenReturn(1);
         when(quotaRepository.confirmQuota(300L, 201L, 2)).thenReturn(1);
-        when(orderInventoryRepository.updateStatusCasVersion(anyLong(), anyString(), anyString(), anyLong()))
+        when(orderInventoryRepository.updateStatus(any(), anyString()))
                 .thenReturn(1);
 
         service.markOrderInventorySold(10001L);
 
-        verify(orderInventoryRepository).updateStatusCasVersion(10001L,
-                Constants.OrderInventoryStatus.ORDER_CONFIRMED,
-                Constants.OrderInventoryStatus.SOLD, 0L);
+        verify(orderInventoryRepository).updateStatus(inventory, Constants.OrderInventoryStatus.ORDER_CONFIRMED);
+        assertEquals(Constants.OrderInventoryStatus.SOLD, inventory.getStatus());
     }
 
     @Test
@@ -117,14 +120,13 @@ class InventoryDomainServiceImplTest {
         when(orderInventoryRepository.findByOrderIdForUpdate(10001L)).thenReturn(inventory);
         when(stockRepository.releaseStock(201L, 2)).thenReturn(1);
         when(quotaRepository.releaseQuota(300L, 201L, 2)).thenReturn(1);
-        when(orderInventoryRepository.updateStatusCasVersion(anyLong(), anyString(), anyString(), anyLong()))
+        when(orderInventoryRepository.updateStatus(any(), anyString()))
                 .thenReturn(1);
 
         service.releaseOrderInventory(10001L, "CANCEL");
 
-        verify(orderInventoryRepository).updateStatusCasVersion(10001L,
-                Constants.OrderInventoryStatus.RESERVED,
-                Constants.OrderInventoryStatus.RELEASED, 0L);
+        verify(orderInventoryRepository).updateStatus(inventory, Constants.OrderInventoryStatus.RESERVED);
+        assertEquals(Constants.OrderInventoryStatus.RELEASED, inventory.getStatus());
     }
 
     @Test
@@ -135,12 +137,11 @@ class InventoryDomainServiceImplTest {
         when(quotaRepository.confirmQuota(300L, 201L, 2)).thenReturn(0);
 
         assertThrows(AppException.class, () -> service.markOrderInventorySold(10001L));
-        verify(orderInventoryRepository, never()).updateStatusCasVersion(anyLong(), anyString(), anyString(), anyLong());
+        verify(orderInventoryRepository, never()).updateStatus(any(), anyString());
     }
 
     @Test
     void emptyRollbackCreatesCancelledTombstone() {
-        when(orderInventoryRepository.findByOrderIdForUpdate(10001L)).thenReturn(null);
 
         service.cancelOrderCreation(10001L);
 
@@ -153,15 +154,12 @@ class InventoryDomainServiceImplTest {
     @Test
     void lateTryAfterEmptyRollbackIsRejectedWithoutTouchingStock() {
         OrderInventory tombstone = OrderInventory.createCancelledTombstone(10001L, "ABORTED");
+        doThrow(new DuplicateKeyException("orderId")).when(orderInventoryRepository).save(any());
+        when(transactions.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
         when(orderInventoryRepository.findByOrderIdForUpdate(10001L)).thenReturn(tombstone);
 
-        TryReserveCommand command = TryReserveCommand.builder()
-                .orderId(10001L).spuId(101L)
-                .items(Collections.singletonList(TryReserveItem.builder()
-                        .skuId(201L).quantity(2).build()))
-                .build();
-
-        assertThrows(AppException.class, () -> service.tryReserveOrderInventory(command));
+        var items = List.of(OrderInventoryItem.builder().skuId(201L).quantity(2).build());
+        assertThrows(AppException.class, () -> service.tryReserveOrderInventory(10001L, 101L, null, items));
         verifyNoInteractions(stockRepository, quotaRepository, itemRepository);
     }
 
@@ -173,8 +171,30 @@ class InventoryDomainServiceImplTest {
         service.confirmOrderCreation(10001L);
 
         verify(orderInventoryRepository, never())
-                .updateStatusCasVersion(anyLong(), anyString(), anyString(), anyLong());
+                .updateStatus(any(), anyString());
         verifyNoInteractions(stockRepository, quotaRepository);
+    }
+
+    @Test
+    void transientDeadlockRestartsTheEntireReservation() {
+        var deadlock = new CannotAcquireLockException("deadlock", new SQLException("deadlock", "40001", 1213));
+        when(stockRepository.lockStock(201L, 2)).thenThrow(deadlock).thenReturn(1);
+        var items = List.of(OrderInventoryItem.builder().skuId(201L).quantity(2).build());
+
+        assertEquals("RESERVED", service.tryReserveOrderInventory(10001L, 101L, null, items));
+        verify(transactions, times(2)).getTransaction(any());
+        verify(orderInventoryRepository, times(2)).save(any());
+        verify(itemRepository).saveAll(anyList());
+    }
+
+    @Test
+    void duplicateItemIsAnErrorAndNeverResolvesAsAnExistingOrder() {
+        when(stockRepository.lockStock(201L, 2)).thenReturn(1);
+        doThrow(new DuplicateKeyException("item")).when(itemRepository).saveAll(anyList());
+        var items = List.of(OrderInventoryItem.builder().skuId(201L).quantity(2).build());
+
+        assertThrows(DuplicateKeyException.class, () -> service.tryReserveOrderInventory(10001L, 101L, null, items));
+        verify(orderInventoryRepository, never()).findByOrderIdForUpdate(anyLong());
     }
 
     private OrderInventory inventory(String status) {

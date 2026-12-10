@@ -4,11 +4,8 @@
 
     <resultMap id="OrderInventoryResult" type="com.github.chenzm77.inventory.infrastructure.dao.po.OrderInventoryPO">
         <id column="order_id" property="orderId"/>
-        <result column="request_id" property="requestId"/>
         <result column="spu_id" property="spuId"/>
-        <result column="sku_id" property="skuId"/>
         <result column="activity_id" property="activityId"/>
-        <result column="quantity" property="quantity"/>
         <result column="resource_fingerprint" property="resourceFingerprint"/>
         <result column="status" property="status"/>
         <result column="cancel_reason" property="cancelReason"/>
@@ -28,24 +25,29 @@
 
     <insert id="insert">
         INSERT INTO t_order_inventory
-            (request_id, order_id, spu_id, sku_id, activity_id, quantity, resource_fingerprint,
+            (order_id, spu_id, activity_id, resource_fingerprint,
              status, cancel_reason, refund_id, version, create_time, update_time)
         VALUES
-            (#{requestId}, #{orderId}, #{spuId}, #{skuId}, #{activityId}, #{quantity}, #{resourceFingerprint},
+            (#{orderId}, #{spuId}, #{activityId}, #{resourceFingerprint},
              #{status}, #{cancelReason}, #{refundId}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
-    <update id="updateStatusCasVersion">
+    <update id="updateStatus">
         UPDATE t_order_inventory
-        SET status = #{targetStatus}, version = version + 1, update_time = UNIX_TIMESTAMP()
-        WHERE order_id = #{id} AND status = #{expectedStatus} AND version = #{expectedVersion}
+        SET status = #{reservation.status}, cancel_reason = #{reservation.cancelReason}, refund_id = #{reservation.refundId},
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+        WHERE order_id = #{reservation.orderId} AND status = #{expectedStatus} AND version = #{reservation.version}
     </update>
 
     <select id="selectReservedForReconcile" resultMap="OrderInventoryResult">
         SELECT * FROM t_order_inventory
         WHERE status = 'RESERVED'
           AND create_time &lt; #{beforeSeconds}
-        ORDER BY create_time ASC LIMIT #{limit}
+        <if test="afterCreateTime != null">
+          AND (create_time &gt; #{afterCreateTime}
+               OR (create_time = #{afterCreateTime} AND order_id &gt; #{afterOrderId}))
+        </if>
+        ORDER BY create_time, order_id LIMIT #{limit}
     </select>
 
 </mapper>

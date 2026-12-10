@@ -1,6 +1,6 @@
 package com.github.chenzm77.inventory.infrastructure.adapter.acl;
 
-import com.github.chenzm77.inventory.domain.acl.OrderCreationDecisionProvider;
+import com.github.chenzm77.inventory.app.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.order.api.IOrderService;
 import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
 

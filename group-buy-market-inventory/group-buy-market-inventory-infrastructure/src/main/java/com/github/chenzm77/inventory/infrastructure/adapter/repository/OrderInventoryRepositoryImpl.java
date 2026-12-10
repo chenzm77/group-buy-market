@@ -38,22 +38,21 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
     }
 
     @Override
-    public int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion) {
-        return orderInventoryMapper.updateStatusCasVersion(id, expectedStatus, targetStatus, expectedVersion);
+    public int updateStatus(OrderInventory reservation, String expectedStatus) {
+        return orderInventoryMapper.updateStatus(toPO(reservation), expectedStatus);
     }
 
     @Override
-    public List<OrderInventory> findReservedForReconcile(long beforeSeconds, int limit) {
-        List<OrderInventoryPO> pos = orderInventoryMapper.selectReservedForReconcile(beforeSeconds, limit);
+    public List<OrderInventory> findReservedForReconcile(long beforeSeconds, Long afterCreateTime, Long afterOrderId, int limit) {
+        List<OrderInventoryPO> pos = orderInventoryMapper.selectReservedForReconcile(beforeSeconds, afterCreateTime, afterOrderId, limit);
         if (pos == null || pos.isEmpty()) return Collections.emptyList();
         return pos.stream().map(this::toEntity).collect(Collectors.toList());
     }
 
     private OrderInventory toEntity(OrderInventoryPO po) {
         return OrderInventory.builder()
-                .requestId(po.getRequestId()).orderId(po.getOrderId())
-                .spuId(po.getSpuId()).skuId(po.getSkuId()).activityId(po.getActivityId())
-                .quantity(po.getQuantity()).resourceFingerprint(po.getResourceFingerprint())
+                .orderId(po.getOrderId()).spuId(po.getSpuId()).activityId(po.getActivityId())
+                .resourceFingerprint(po.getResourceFingerprint())
                 .status(po.getStatus()).cancelReason(po.getCancelReason()).refundId(po.getRefundId())
                 .version(po.getVersion())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
@@ -62,12 +61,9 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
 
     private OrderInventoryPO toPO(OrderInventory entity) {
         OrderInventoryPO po = new OrderInventoryPO();
-        po.setRequestId(entity.getRequestId());
         po.setOrderId(entity.getOrderId());
         po.setSpuId(entity.getSpuId());
-        po.setSkuId(entity.getSkuId());
         po.setActivityId(entity.getActivityId());
-        po.setQuantity(entity.getQuantity());
         po.setResourceFingerprint(entity.getResourceFingerprint());
         po.setStatus(entity.getStatus());
         po.setCancelReason(entity.getCancelReason());

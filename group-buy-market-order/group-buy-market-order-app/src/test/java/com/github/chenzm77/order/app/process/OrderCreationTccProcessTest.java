@@ -12,10 +12,9 @@ import com.github.chenzm77.order.app.strategy.NormalOrderCreationStrategy;
 import com.github.chenzm77.order.app.acl.InventoryProvider;
 import com.github.chenzm77.order.app.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
-import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
 import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuoteItem;
-import com.github.chenzm77.order.domain.service.OrderDomainService;
+import com.github.chenzm77.order.domain.order.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
@@ -28,7 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Collections;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

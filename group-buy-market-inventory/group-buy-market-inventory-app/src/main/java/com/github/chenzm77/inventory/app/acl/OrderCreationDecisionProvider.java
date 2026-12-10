@@ -1,4 +1,4 @@
-package com.github.chenzm77.inventory.domain.acl;
+package com.github.chenzm77.inventory.app.acl;
 
 /**
  * Order 创建决策只读查询（对账用）。

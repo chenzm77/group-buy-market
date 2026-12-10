@@ -138,9 +138,9 @@
 
 聚合方法均含 `mustBe(前置状态)` 校验 + `assertOwner` 归属校验。落库用 `Repository.casUpdateStatus(from, to)` 双状态 CAS。
 
-**领域服务**：`OrderDomainService`（跨聚合）+ `OrderPlaceStrategy` 策略模式（`NormalOrderPlaceStrategy` / `GroupBuyOrderPlaceStrategy`），下单流程 `幂等→选策略→preValidate→reserveResource→创建Order→afterOrderCreated`。
+订单领域服务 `OrderDomainService` 位于 `domain.order.service`，负责订单归属校验与订单状态流转。
 
-**ACL**：`GoodsProvider`（商品校验）、`InventoryProvider`（锁库存）、`GroupBuyProvider`（占团位/bindOrder）。
+下单由应用层的 `OrderCreationTccProcess` 编排。它通过 `app.acl` 向 Goods 取价、向 Inventory 预留库存，有券时向 Marketing 试算并预留优惠券，拼团单还向 GroupBuy 预留团位。必需的预留全部成功后，Order 在同一个本地事务中保存订单、创建决定和 Outbox 消息。
 
 ### 6.2 inventory —— OrderInventory 状态机（7 状态，充血聚合根样例）
 

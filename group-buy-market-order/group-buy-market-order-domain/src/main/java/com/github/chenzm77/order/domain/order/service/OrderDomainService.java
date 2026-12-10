@@ -1,4 +1,4 @@
-package com.github.chenzm77.order.domain.service;
+package com.github.chenzm77.order.domain.order.service;
 
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;

@@ -1,14 +1,10 @@
 package com.github.chenzm77.inventory.domain.service.impl;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
 import com.github.chenzm77.inventory.domain.activityquota.repository.ActivityQuotaRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.model.aggregate.OrderInventory;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveCommand;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveItem;
-import com.github.chenzm77.inventory.domain.orderinventory.model.command.TryReserveResult;
 import com.github.chenzm77.inventory.domain.orderinventory.model.entity.OrderInventoryItem;
-import com.github.chenzm77.inventory.domain.orderinventory.model.view.SaleableInventoryView;
-import com.github.chenzm77.inventory.domain.orderinventory.model.view.StockWithQuotaView;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryItemRepository;
 import com.github.chenzm77.inventory.domain.orderinventory.repository.OrderInventoryRepository;
 import com.github.chenzm77.inventory.domain.service.InventoryDomainService;
@@ -16,8 +12,12 @@ import com.github.chenzm77.inventory.domain.stock.model.aggregate.Stock;
 import com.github.chenzm77.inventory.domain.stock.repository.StockRepository;
 import com.github.chenzm77.inventory.types.common.Constants;
 import com.github.chenzm77.inventory.types.enums.ResponseCode;
-import com.github.chenzm77.common.exception.AppException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +34,17 @@ import java.util.stream.Collectors;
 /**
  * Inventory 限界上下文跨聚合领域服务实现。
  * 承载 OrderInventory + Stock + ActivityQuota 的 TCC 编排；事务边界随编排下沉至此。
- * 业务逻辑与重构前 Application 层逐行等价，仅入参从 api DTO 改为领域 Command、返回领域对象/视图。
  */
 @Service
 public class InventoryDomainServiceImpl implements InventoryDomainService {
+
+    private static final int MAX_TRANSACTION_ATTEMPTS = 3;
+    private final TransactionTemplate reservationTransaction;
+
+    public InventoryDomainServiceImpl(PlatformTransactionManager transactionManager) {
+        reservationTransaction = new TransactionTemplate(transactionManager);
+        reservationTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
 
     @Resource
     private OrderInventoryRepository orderInventoryRepository;
@@ -80,37 +87,6 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     @Override
-    public List<SaleableInventoryView> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
-        if (skuIds == null || skuIds.isEmpty()) {
-            return java.util.Collections.emptyList();
-        }
-        List<Stock> stocks = stockRepository.findBySkuIds(skuIds);
-        Map<Long, Stock> stockMap = stocks.stream()
-                .collect(Collectors.toMap(Stock::getSkuId, s -> s));
-        java.util.Map<Long, ActivityQuota> quotaMap;
-        if (activityId != null) {
-            quotaMap = activityQuotaRepository.findByActivityIdAndSkuIds(activityId, skuIds).stream()
-                    .collect(Collectors.toMap(ActivityQuota::getSkuId, q -> q));
-        } else {
-            quotaMap = java.util.Collections.emptyMap();
-        }
-        return skuIds.stream().map(skuId -> {
-            Stock st = stockMap.get(skuId);
-            ActivityQuota q = quotaMap.get(skuId);
-            return SaleableInventoryView.builder()
-                    .skuId(skuId)
-                    .availableStock(st != null ? st.getAvailableStock() : null)
-                    .lockedStock(st != null ? st.getLockedStock() : null)
-                    .soldStock(st != null ? st.getSoldStock() : null)
-                    .activityId(activityId)
-                    .availableQuota(q != null ? q.getAvailableQuota() : null)
-                    .lockedQuota(q != null ? q.getLockedQuota() : null)
-                    .usedQuota(q != null ? q.getUsedQuota() : null)
-                    .build();
-        }).collect(Collectors.toList());
-    }
-
-    @Override
     @Transactional
     public void initializeActivityQuotas(Long activityId, Map<Long, Integer> quotas) {
         if (activityId == null || activityId <= 0 || quotas == null || quotas.isEmpty()
@@ -140,100 +116,57 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
     }
 
-    @Override
-    public StockWithQuotaView queryStockWithQuota(Long skuId, Long activityId) {
-        Stock stock = getStock(skuId);
-        StockWithQuotaView.StockWithQuotaViewBuilder builder = StockWithQuotaView.builder()
-                .skuId(stock.getSkuId())
-                .totalStock(stock.getTotalStock())
-                .availableStock(stock.getAvailableStock())
-                .lockedStock(stock.getLockedStock())
-                .soldStock(stock.getSoldStock());
-
-        if (activityId != null) {
-            ActivityQuota quota = activityQuotaRepository.findByActivityIdAndSkuId(activityId, skuId);
-            if (quota != null) {
-                builder.activityId(quota.getActivityId())
-                        .totalQuota(quota.getTotalQuota())
-                        .availableQuota(quota.getAvailableQuota())
-                        .lockedQuota(quota.getLockedQuota())
-                        .usedQuota(quota.getUsedQuota());
-            }
-        }
-        return builder.build();
-    }
-
-    @Override
-    public OrderInventory queryOrderInventoryReservation(Long orderId) {
-        return orderInventoryRepository.findByOrderId(orderId);
-    }
-
-    @Override
-    public List<OrderInventory> findReservedForReconcile(long beforeSeconds, int limit) {
-        return orderInventoryRepository.findReservedForReconcile(beforeSeconds, limit);
-    }
-
     // ===================== TCC 创建链路（orderId 幂等；Confirm/Cancel 走 MQ 决策事件） =====================
 
     /** 按 orderId 原子预留多 SKU 库存；RESERVED/ORDER_CONFIRMED/SOLD 同 fingerprint 幂等，不同冲突 */
-    @Transactional
     @Override
-    public TryReserveResult tryReserveOrderInventory(TryReserveCommand command) {
-        if (command == null || command.getOrderId() == null || command.getItems() == null || command.getItems().isEmpty()) {
+    public String tryReserveOrderInventory(Long orderId, Long spuId, Long activityId, List<OrderInventoryItem> requestedItems) {
+        if (orderId == null || requestedItems == null || requestedItems.isEmpty()) {
             throw new AppException(
                     ResponseCode.INVALID_PARAMETER.getCode(),
                     "orderId 与 items 必填",
                     ResponseCode.INVALID_PARAMETER.getCategory());
         }
-        List<TryReserveItem> items = normalizeItems(command.getItems());
-        String fingerprint = inventoryFingerprint(command.getSpuId(), command.getActivityId(), items);
+        List<OrderInventoryItem> items = normalizeItems(orderId, requestedItems);
+        String fingerprint = inventoryFingerprint(spuId, activityId, items);
 
-        OrderInventory existing = orderInventoryRepository.findByOrderIdForUpdate(command.getOrderId());
-        if (existing != null) {
-            if (existing.isCreationCancelled()) {
-                throw new AppException(
-                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "订单创建已取消（墓碑），拒绝迟到 Try orderId=" + command.getOrderId(),
-                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
-            }
-            if (!Objects.equals(existing.getResourceFingerprint(), fingerprint)) {
-                throw new AppException(
-                        ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
-                        "同一 orderId 不同 fingerprint orderId=" + command.getOrderId(),
-                        ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCategory());
-            }
-            if (!existing.isReserved() && !existing.isOrderConfirmed() && !existing.isSold()) {
-                throw new AppException(
-                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                        "库存资源已进入不可重试状态 " + existing.getStatus()
-                                + " orderId=" + command.getOrderId(),
-                        ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
-            }
-            return TryReserveResult.builder()
-                    .orderId(command.getOrderId()).status(existing.getStatus()).build();
+        OrderInventory reservation = new OrderInventory();
+        reservation.reserveAsNew(orderId, spuId, activityId, fingerprint);
+        boolean inserted = insertReservation(reservation,
+                () -> reserveResources(activityId, items));
+        if (inserted) {
+            return reservation.getStatus();
         }
+        return runReservationTransaction(tx -> existingReservationStatus(orderId, fingerprint));
+    }
 
-        // 无记录：插 RESERVED 总表；唯一键冲突后重新加锁读取分类
-        OrderInventory oi = OrderInventory.builder()
-                .orderId(command.getOrderId()).build();
-        oi.reserveAsNew(command.getOrderId(), command.getSpuId(), command.getActivityId(), fingerprint);
-        try {
-            orderInventoryRepository.save(oi);
-        } catch (DuplicateKeyException unique) {
-            OrderInventory winner = orderInventoryRepository.findByOrderIdForUpdate(command.getOrderId());
-            if (winner != null && Objects.equals(winner.getResourceFingerprint(), fingerprint)
-                    && (winner.isReserved() || winner.isOrderConfirmed() || winner.isSold())) {
-                return TryReserveResult.builder()
-                        .orderId(command.getOrderId()).status(winner.getStatus()).build();
-            }
+    private String existingReservationStatus(Long orderId, String fingerprint) {
+        OrderInventory existing = requireByOrderId(orderId);
+        if (existing.isCreationCancelled()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "订单创建已取消（墓碑），拒绝迟到 Try orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        if (!Objects.equals(existing.getResourceFingerprint(), fingerprint)) {
             throw new AppException(
                     ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCode(),
-                    "orderId 预留并发冲突 orderId=" + command.getOrderId(),
+                    "同一 orderId 不同 fingerprint orderId=" + orderId,
                     ResponseCode.INVENTORY_RESERVATION_CONFLICT.getCategory());
         }
+        if (!existing.isReserved() && !existing.isOrderConfirmed() && !existing.isSold()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "库存资源已进入不可重试状态 " + existing.getStatus()
+                            + " orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        return existing.getStatus();
+    }
 
+    private void reserveResources(Long activityId, List<OrderInventoryItem> items) {
         // 按 skuId 升序逐条 CAS lockStock；activityId 非空时逐项 CAS lockQuota；任一失败整体回滚
-        for (TryReserveItem item : items) {
+        for (OrderInventoryItem item : items) {
             int stockUpdated = stockRepository.lockStock(item.getSkuId(), item.getQuantity());
             if (stockUpdated != 1) {
                 throw new AppException(
@@ -241,8 +174,8 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                         ResponseCode.STOCK_INSUFFICIENT.getInfo() + " skuId=" + item.getSkuId(),
                         ResponseCode.STOCK_INSUFFICIENT.getCategory());
             }
-            if (command.getActivityId() != null) {
-                int quotaUpdated = activityQuotaRepository.lockQuota(command.getActivityId(), item.getSkuId(), item.getQuantity());
+            if (activityId != null) {
+                int quotaUpdated = activityQuotaRepository.lockQuota(activityId, item.getSkuId(), item.getQuantity());
                 if (quotaUpdated != 1) {
                     throw new AppException(
                             ResponseCode.QUOTA_INSUFFICIENT.getCode(),
@@ -252,15 +185,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             }
         }
 
-        // 批量插明细
-        for (TryReserveItem item : items) {
-            OrderInventoryItem oiItem = OrderInventoryItem.builder()
-                    .orderInventoryId(oi.getOrderId()).skuId(item.getSkuId()).quantity(item.getQuantity()).build();
-            orderInventoryItemRepository.save(oiItem);
-        }
-
-        return TryReserveResult.builder()
-                .orderId(command.getOrderId()).status(Constants.OrderInventoryStatus.RESERVED).build();
+        orderInventoryItemRepository.saveAll(items);
     }
 
     /** 创建 Confirm：RESERVED -> ORDER_CONFIRMED（只改参与状态，不改库存计数） */
@@ -271,9 +196,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         if (!oi.markCreationConfirmed()) {
             return; // 幂等或后继 no-op
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
-                Constants.OrderInventoryStatus.RESERVED, Constants.OrderInventoryStatus.ORDER_CONFIRMED,
-                oi.getVersion());
+        int updated = orderInventoryRepository.updateStatus(oi, Constants.OrderInventoryStatus.RESERVED);
         if (updated != 1) {
             OrderInventory latest = orderInventoryRepository.findByOrderId(orderId);
             if (latest != null && (latest.isOrderConfirmed() || latest.isSold()
@@ -288,28 +211,19 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     /** 创建 Cancel：无记录插墓碑；RESERVED 释放资源并 CAS 到 CREATION_CANCELLED；后继状态协议冲突 */
-    @Transactional
     @Override
     public void cancelOrderCreation(Long orderId) {
-        OrderInventory oi = orderInventoryRepository.findByOrderIdForUpdate(orderId);
-        if (oi == null) {
-            // 无记录：插 CREATION_CANCELLED 墓碑，无明细
-            OrderInventory tombstone = OrderInventory.createCancelledTombstone(
-                    orderId, "ORDER_CREATION_ABORTED");
-            try {
-                orderInventoryRepository.save(tombstone);
-            } catch (DuplicateKeyException duplicate) {
-                // 并发：重读分类
-                OrderInventory winner = orderInventoryRepository.findByOrderIdForUpdate(orderId);
-                if (winner != null && !winner.isCreationCancelled()) {
-                    throw new AppException(
-                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
-                            "创建 Cancel 遇到并发非墓碑状态 orderId=" + orderId,
-                            ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
-                }
-            }
-            return;
+        OrderInventory tombstone = OrderInventory.createCancelledTombstone(orderId, "ORDER_CREATION_ABORTED");
+        if (!insertReservation(tombstone, () -> {})) {
+            runReservationTransaction(tx -> {
+                cancelExistingReservation(orderId);
+                return null;
+            });
         }
+    }
+
+    private void cancelExistingReservation(Long orderId) {
+        OrderInventory oi = requireByOrderId(orderId);
         if (oi.isCreationCancelled()) {
             return; // 幂等
         }
@@ -325,11 +239,9 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                     "只有 RESERVED 可创建 Cancel orderId=" + orderId,
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
-        // 释放全部明细：locked -> available（SKU + 活动额度）
+        oi.markCreationCancelled("ORDER_CREATION_ABORTED");
         releaseReservedResources(oi);
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
-                Constants.OrderInventoryStatus.RESERVED, Constants.OrderInventoryStatus.CREATION_CANCELLED,
-                oi.getVersion());
+        int updated = orderInventoryRepository.updateStatus(oi, Constants.OrderInventoryStatus.RESERVED);
         if (updated != 1) {
             throw new AppException(
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -366,8 +278,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 }
             }
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
-                fromStatus, Constants.OrderInventoryStatus.SOLD, oi.getVersion());
+        int updated = orderInventoryRepository.updateStatus(oi, fromStatus);
         if (updated != 1) {
             throw new AppException(
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -398,8 +309,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             return;
         }
         releaseReservedResources(oi);
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
-                fromStatus, Constants.OrderInventoryStatus.RELEASED, oi.getVersion());
+        int updated = orderInventoryRepository.updateStatus(oi, fromStatus);
         if (updated != 1) {
             throw new AppException(
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -464,8 +374,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
                 }
             }
         }
-        int updated = orderInventoryRepository.updateStatusCasVersion(oi.getOrderId(),
-                fromStatus, Constants.OrderInventoryStatus.REFUNDED, oi.getVersion());
+        int updated = orderInventoryRepository.updateStatus(oi, fromStatus);
         if (updated != 1) {
             throw new AppException(
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
@@ -475,6 +384,42 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     // ===================== 内部工具 =====================
+
+    // 只识别预留主表的主键冲突。明细插入或库存更新失败时，整次 Try 回滚。
+    private boolean insertReservation(OrderInventory reservation, Runnable afterInsert) {
+        return runReservationTransaction(tx -> {
+            try {
+                orderInventoryRepository.save(reservation);
+            } catch (DuplicateKeyException duplicateOrderId) {
+                tx.setRollbackOnly();
+                return false;
+            }
+            afterInsert.run();
+            return true;
+        });
+    }
+
+    // 每次重试开启独立事务。MySQL 死锁回滚的事务使用 SQLState 40001。
+    private <T> T runReservationTransaction(TransactionCallback<T> operation) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return reservationTransaction.execute(operation);
+            } catch (PessimisticLockingFailureException lockFailure) {
+                if (attempt >= MAX_TRANSACTION_ATTEMPTS || !isDeadlockRollback(lockFailure)) {
+                    throw lockFailure;
+                }
+            }
+        }
+    }
+
+    private boolean isDeadlockRollback(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && "40001".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private OrderInventory requireReserved(Long orderId, boolean throwIfMissing) {
         OrderInventory oi = orderInventoryRepository.findByOrderIdForUpdate(orderId);
@@ -532,9 +477,9 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
         }
     }
 
-    private List<TryReserveItem> normalizeItems(List<TryReserveItem> raw) {
+    private List<OrderInventoryItem> normalizeItems(Long orderId, List<OrderInventoryItem> raw) {
         Map<Long, Integer> merged = new java.util.HashMap<>();
-        for (TryReserveItem item : raw) {
+        for (OrderInventoryItem item : raw) {
             if (item == null || item.getSkuId() == null || item.getQuantity() == null
                     || item.getQuantity() <= 0) {
                 throw new AppException(
@@ -552,15 +497,15 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             }
             merged.put(item.getSkuId(), (int) sum);
         }
-        List<TryReserveItem> items = new ArrayList<>();
+        List<OrderInventoryItem> items = new ArrayList<>();
         merged.forEach((skuId, qty) -> {
-            items.add(TryReserveItem.builder().skuId(skuId).quantity(qty).build());
+            items.add(OrderInventoryItem.builder().orderInventoryId(orderId).skuId(skuId).quantity(qty).build());
         });
-        items.sort(Comparator.comparing(TryReserveItem::getSkuId));
+        items.sort(Comparator.comparing(OrderInventoryItem::getSkuId));
         return items;
     }
 
-    private String inventoryFingerprint(Long spuId, Long activityId, List<TryReserveItem> items) {
+    private String inventoryFingerprint(Long spuId, Long activityId, List<OrderInventoryItem> items) {
         String itemsPart = items.stream()
                 .map(i -> i.getSkuId() + ":" + i.getQuantity())
                 .collect(Collectors.joining(","));

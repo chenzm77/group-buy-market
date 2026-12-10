@@ -33,7 +33,7 @@ import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
-import com.github.chenzm77.order.domain.service.OrderDomainService;
+import com.github.chenzm77.order.domain.order.service.OrderDomainService;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import jakarta.annotation.Resource;

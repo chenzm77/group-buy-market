@@ -17,8 +17,8 @@ public interface OrderInventoryRepository {
     void save(OrderInventory orderInventory);
 
     /** CAS（带 version）：expectedStatus → targetStatus，version=version+1；0 行必须重读分类 */
-    int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion);
+    int updateStatus(OrderInventory reservation, String expectedStatus);
 
     /** 对账：长期 RESERVED */
-    List<OrderInventory> findReservedForReconcile(long beforeSeconds, int limit);
+    List<OrderInventory> findReservedForReconcile(long beforeSeconds, Long afterCreateTime, Long afterOrderId, int limit);
 }

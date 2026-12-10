@@ -14,10 +14,7 @@ import java.io.Serializable;
 public class InventoryReservationDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String requestId;
     private Long orderId;
-    private Long skuId;
     private Long activityId;
-    private Integer quantity;
     private String status;
 }

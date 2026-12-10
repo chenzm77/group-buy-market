@@ -7,7 +7,7 @@ import java.util.List;
 /** 订单库存明细仓储 */
 public interface OrderInventoryItemRepository {
 
-    void save(OrderInventoryItem item);
+    void saveAll(List<OrderInventoryItem> items);
 
     List<OrderInventoryItem> findByOrderInventoryId(Long orderInventoryId);
 

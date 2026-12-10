@@ -15,12 +15,11 @@ public interface OrderInventoryMapper {
     void insert(OrderInventoryPO po);
 
     /** CAS（带 version）：expectedStatus → targetStatus，version=version+1 */
-    int updateStatusCasVersion(@Param("id") Long id,
-                               @Param("expectedStatus") String expectedStatus,
-                               @Param("targetStatus") String targetStatus,
-                               @Param("expectedVersion") Long expectedVersion);
+    int updateStatus(@Param("reservation") OrderInventoryPO reservation, @Param("expectedStatus") String expectedStatus);
 
     /** 对账：长期 RESERVED */
     List<OrderInventoryPO> selectReservedForReconcile(@Param("beforeSeconds") long beforeSeconds,
+                                                       @Param("afterCreateTime") Long afterCreateTime,
+                                                       @Param("afterOrderId") Long afterOrderId,
                                                        @Param("limit") int limit);
 }

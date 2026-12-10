@@ -57,6 +57,10 @@
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-inventory-domain</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-inventory-app</artifactId>
+        </dependency>
         <!-- 只用于 Order 创建决策 ACL 对账 -->
         <dependency>
             <groupId>com.github.chenzm77</groupId>

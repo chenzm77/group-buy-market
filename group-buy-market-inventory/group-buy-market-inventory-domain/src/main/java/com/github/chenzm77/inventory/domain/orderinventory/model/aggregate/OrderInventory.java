@@ -14,12 +14,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * v2.0：订单库存状态聚合根（充血模型）。
- * 替代 InventoryDeduction + StockLog 主流程职责。
- * 方法名表达业务动作，内部封装幂等/状态校验/状态流转。
- *
- * @return true 表示本次发生真实状态变化，DomainService 需继续执行库存操作和持久化
- * @return false 幂等命中，DomainService 可直接返回/跳过
+ * 一笔订单的库存预留，负责记录预留明细及预留的状态流转。
  */
 @Data
 @Builder
@@ -28,12 +23,9 @@ import java.util.List;
 public class OrderInventory implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String requestId;
     private Long orderId;
     private Long spuId;
-    private Long skuId;
     private Long activityId;
-    private Integer quantity;
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
@@ -41,7 +33,7 @@ public class OrderInventory implements Serializable {
     private Long version;
     private Long createTime;
     private Long updateTime;
-    /** 多 SKU 明细（一单一 SPU、多 SKU；新链路必填） */
+    /** 一笔订单预留的各个 SKU 及其数量。 */
     private List<OrderInventoryItem> items;
 
     // ===== TCC 创建链路状态机（RESERVED/ORDER_CONFIRMED/SOLD/RELEASED/REFUNDED/CREATION_CANCELLED） =====
@@ -101,7 +93,7 @@ public class OrderInventory implements Serializable {
 
     /** 支付后卖出：RESERVED/ORDER_CONFIRMED -> SOLD（生命周期事实证明已 COMMITTED，允许隐式确认） */
     public boolean markOrderSold() {
-        if (isSold()) {
+        if (isSold() || isRefunded()) {
             return false; // 幂等
         }
         if (!isReserved() && !isOrderConfirmed()) {

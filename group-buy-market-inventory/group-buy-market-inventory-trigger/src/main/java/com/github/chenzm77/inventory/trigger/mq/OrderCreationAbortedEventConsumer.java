@@ -13,9 +13,12 @@ import org.springframework.stereotype.Component;
         selectorExpression = Constants.MqTag.ORDER_CREATION_ABORTED,
         consumerGroup = "inventory-order-creation-aborted-v1")
 public class OrderCreationAbortedEventConsumer implements RocketMQListener<OrderCreationAbortedEventMessage> {
-    @Resource private InventoryApplicationService inventoryApplicationService;
-    @Override public void onMessage(OrderCreationAbortedEventMessage message) {
-        if (message.getOrderId() == null) throw new IllegalArgumentException("OrderCreationAborted 缺少必填 orderId");
+    @Resource
+    private InventoryApplicationService inventoryApplicationService;
+    @Override
+    public void onMessage(OrderCreationAbortedEventMessage message) {
+        if (message.getOrderId() == null)
+            throw new IllegalArgumentException("OrderCreationAborted 缺少必填 orderId");
         inventoryApplicationService.cancelOrderCreation(message);
     }
 }

@@ -1,10 +1,8 @@
-package com.github.chenzm77.order.domain.service;
-
-import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
+package com.github.chenzm77.order.domain.order.service.impl;
 
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.valueobject.OrderStateTransition;
 import com.github.chenzm77.order.domain.order.repository.OrderRepository;
-import com.github.chenzm77.order.domain.service.impl.OrderDomainServiceImpl;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,8 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;

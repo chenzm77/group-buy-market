@@ -4,12 +4,9 @@ import lombok.Data;
 
 @Data
 public class OrderInventoryPO {
-    private String requestId;
     private Long orderId;
     private Long spuId;
-    private Long skuId;
     private Long activityId;
-    private Integer quantity;
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
