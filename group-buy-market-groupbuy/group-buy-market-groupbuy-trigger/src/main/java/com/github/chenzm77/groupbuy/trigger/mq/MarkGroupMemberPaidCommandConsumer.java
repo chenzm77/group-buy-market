@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.trigger.mq;
 
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.MarkGroupMemberPaidCommandMessage;
-import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
+import com.github.chenzm77.groupbuy.app.service.TeamApplicationService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -15,10 +15,10 @@ import org.springframework.stereotype.Component;
 public class MarkGroupMemberPaidCommandConsumer implements RocketMQListener<MarkGroupMemberPaidCommandMessage> {
 
     @Resource
-    private GroupBuyApplicationService groupBuyApplicationService;
+    private TeamApplicationService teams;
 
     @Override
     public void onMessage(MarkGroupMemberPaidCommandMessage message) {
-        groupBuyApplicationService.memberPaid(message);
+        teams.memberPaid(message.getOrderId(), message.getPaidAt());
     }
 }

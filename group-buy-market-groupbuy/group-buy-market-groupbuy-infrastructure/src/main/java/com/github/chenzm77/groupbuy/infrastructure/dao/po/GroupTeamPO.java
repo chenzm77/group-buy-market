@@ -7,7 +7,6 @@ public class GroupTeamPO {
     private Long id;
     private Long activityId;
     private Long spuId;
-    private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
     private Integer lockedCount;

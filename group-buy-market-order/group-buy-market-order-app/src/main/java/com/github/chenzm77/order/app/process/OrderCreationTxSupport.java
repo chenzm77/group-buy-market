@@ -97,7 +97,8 @@ public class OrderCreationTxSupport {
                     ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
         // 同事务 Outbox：Committed + 延时关单
-        long deliverAtSec = now + 15 * 60;
+        long deadlineAt = order.getPaymentDeadlineAt();
+        long deliverAtSec = deadlineAt / 1000;
         messagePublisher.publish(Constants.MqTopic.ORDER_EVENT, Constants.MqTag.ORDER_CREATION_COMMITTED,
                 OrderCreationCommittedEvent.builder()
                         .orderId(orderId).orderType(order.getOrderType())
@@ -108,10 +109,10 @@ public class OrderCreationTxSupport {
         messagePublisher.publishDelay(Constants.MqTopic.ORDER_COMMAND, Constants.MqTag.CANCEL_UNPAID_ORDER,
                 CancelUnpaidOrderCommand.builder()
                         .orderId(orderId).expectedStatus(Constants.OrderStatus.CREATED)
-                        .deadlineAt(deliverAtSec * 1000L)
+                        .deadlineAt(deadlineAt)
                         .build(),
                 String.valueOf(orderId),
-                "CancelUnpaidOrder:" + orderId + ":" + deliverAtSec * 1000L,
+                "CancelUnpaidOrder:" + orderId + ":" + deadlineAt,
                 null, deliverAtSec);
     }
 

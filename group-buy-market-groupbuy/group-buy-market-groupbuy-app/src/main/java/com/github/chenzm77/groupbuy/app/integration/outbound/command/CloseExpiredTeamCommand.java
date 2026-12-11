@@ -8,7 +8,6 @@ import java.io.Serializable;
 /**
  * 延时关闭超时团命令。MQ Tag: CloseExpiredTeam（v1）。
  * 要求 groupbuy 自己在到期后执行关团动作；延时投递由 Outbox 的 deliverAt 控制。
- * JSON 字段与原 CloseTimeoutTeamCommandDTO payload 完全相同（teamId, expectedExpireAt）。
  */
 @Getter
 @NoArgsConstructor

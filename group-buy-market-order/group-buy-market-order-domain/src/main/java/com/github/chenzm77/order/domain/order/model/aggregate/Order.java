@@ -47,6 +47,7 @@ public class Order implements Serializable {
     private List<OrderItem> items;
     /** 乐观锁版本 */
     private Long version;
+    private Long paymentDeadlineAt; // Unix 毫秒
     private String status;
     private Long createTime;
     private Long updateTime;

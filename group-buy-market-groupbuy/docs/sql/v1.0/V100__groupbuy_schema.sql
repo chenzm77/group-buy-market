@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS t_group_team (
     id BIGINT NOT NULL COMMENT '拼团队伍主键，由号段生成器分配',
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     spu_id BIGINT NOT NULL COMMENT '商品SPU ID',
-    sku_id BIGINT NULL COMMENT '旧版单SKU镜像；订单创建Try阶段可为空',
     leader_user_id BIGINT NOT NULL COMMENT '团长用户ID',
     target_count INT NOT NULL COMMENT '成团目标人数',
     locked_count INT NOT NULL DEFAULT 0 COMMENT '已占用团位数量',
@@ -12,13 +11,12 @@ CREATE TABLE IF NOT EXISTS t_group_team (
     refund_count INT NOT NULL DEFAULT 0 COMMENT '成团后退款成员数量',
     has_refund_after_success TINYINT NOT NULL DEFAULT 0 COMMENT '成团后是否发生退款：0否、1是',
     status VARCHAR(32) NOT NULL COMMENT '队伍状态：WAIT_LEADER_ORDER、FORMING、SUCCESS、FAILED_TIMEOUT、CANCELED',
-    expire_time BIGINT NULL COMMENT '队伍过期时间（Unix秒）；临时团确认前为空',
+    expire_time BIGINT NULL COMMENT '队伍过期时间（Unix秒），开团 Try 时冻结',
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
-    KEY idx_group_team_activity (activity_id),
-    KEY idx_group_team_sku (sku_id),
+    KEY idx_group_team_activity (activity_id, status, expire_time),
     KEY idx_group_team_leader (leader_user_id),
     KEY idx_group_team_timeout (status, expire_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拼团队伍表';
@@ -28,19 +26,16 @@ CREATE TABLE IF NOT EXISTS t_group_team_member (
     team_id BIGINT NOT NULL COMMENT '所属队伍ID',
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     user_id BIGINT NOT NULL COMMENT '参团用户ID',
-    order_id BIGINT NULL COMMENT '绑定订单ID，创建订单前可为空',
-    request_id VARCHAR(128) NOT NULL COMMENT '参团请求幂等ID',
+    order_id BIGINT NOT NULL COMMENT '订单ID，Try 创建成员时绑定',
     role VARCHAR(32) NOT NULL COMMENT '成员角色：LEADER、MEMBER',
-    status VARCHAR(32) NOT NULL COMMENT '成员状态：PENDING_ORDER、WAIT_PAY、GROUPING、GROUP_SUCCESS、CANCELED、REFUNDED',
+    status VARCHAR(32) NOT NULL COMMENT '成员状态：PENDING_ORDER、WAIT_PAY、GROUPING、GROUP_SUCCESS、CANCELED、REFUND_PENDING、REFUNDED',
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_group_member_request (request_id),
     UNIQUE KEY uk_group_member_order (order_id),
     KEY idx_group_member_team_status (team_id, status),
-    KEY idx_group_member_user (user_id),
-    KEY idx_group_member_timeout (status, create_time)
+    KEY idx_group_member_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拼团队伍成员表';
 
 CREATE TABLE IF NOT EXISTS t_group_order_reservation (

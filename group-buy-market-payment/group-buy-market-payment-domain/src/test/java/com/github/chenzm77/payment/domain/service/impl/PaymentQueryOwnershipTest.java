@@ -38,6 +38,14 @@ class PaymentQueryOwnershipTest {
     }
 
     @Test
+    void paymentCannotStartAfterThePersistedOrderDeadline() {
+        when(orders.getOrderInfo(20L)).thenReturn(OrderProvider.OrderInfo.builder()
+                .userId(10L).status("CREATED").paymentDeadlineAt(System.currentTimeMillis() - 1000L).build());
+        assertThrows(AppException.class, () -> domain.createPayment(20L, "ALIPAY", 10L));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
     void missingPaymentDoesNotTriggerAnUnnecessaryOrderRead() {
         AppException error = assertThrows(AppException.class, () -> domain.getUserPayment(20L, null, 10L));
         assertEquals(ErrorCategory.NOT_FOUND, error.getCategory());

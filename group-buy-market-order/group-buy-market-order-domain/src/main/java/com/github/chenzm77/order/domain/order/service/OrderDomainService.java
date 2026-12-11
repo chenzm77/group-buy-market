@@ -7,6 +7,7 @@ public interface OrderDomainService {
 
     /** 查询订单 */
     Order getOrder(Long orderId);
+    Order getOrderForUpdate(Long orderId);
 
     /** 用户查询：必须校验归属；内部状态推进仍使用 getOrder。 */
     Order getUserOrder(Long orderId, Long userId);

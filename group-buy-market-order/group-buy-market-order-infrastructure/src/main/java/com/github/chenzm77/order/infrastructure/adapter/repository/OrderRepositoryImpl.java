@@ -34,6 +34,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public Order findByIdForUpdate(Long orderId) {
+        return toEntity(orderMapper.selectByIdForUpdate(orderId));
+    }
+
+    @Override
     public Order findByOrderNo(String orderNo) {
         return toEntity(orderMapper.selectByOrderNo(orderNo));
     }
@@ -70,7 +75,7 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .couponDiscountAmount(po.getCouponDiscountAmount()).payableAmount(po.getPayableAmount())
                 .priceRuleVersion(po.getPriceRuleVersion()).priceSnapshotJson(po.getPriceSnapshotJson())
                 .version(po.getVersion()).addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
-                .status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
+                .paymentDeadlineAt(po.getPaymentDeadlineAt()).status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
         order.setItems(loadItems(po.getId()));
         return order;
@@ -113,6 +118,7 @@ public class OrderRepositoryImpl implements OrderRepository {
         po.setVersion(order.getVersion());
         po.setAddressId(order.getAddressId());
         po.setUserCouponId(order.getUserCouponId());
+        po.setPaymentDeadlineAt(order.getPaymentDeadlineAt());
         po.setStatus(order.getStatus());
         po.setCreateTime(order.getCreateTime());
         po.setUpdateTime(order.getUpdateTime());

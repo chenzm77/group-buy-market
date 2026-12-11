@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.*;
 
 class GroupOrderReservationRepositoryImplTest {
     @Test
@@ -18,7 +18,13 @@ class GroupOrderReservationRepositoryImplTest {
         GroupOrderReservation reservation = new GroupOrderReservation();
         reservation.reserveAsNew(1L, 2L, 3L, 4L, "OPEN_TEAM", null, 3, 900L, "fp");
 
-        repository.save(reservation);
+        var persisted = new GroupOrderReservationPO();
+        persisted.setOrderId(1L);
+        when(mapper.selectGroupOrderReservationByOrderIdForUpdate(1L)).thenReturn(persisted);
+        assertEquals(1L, repository.createOrLock(reservation).getOrderId());
+        var capture = org.mockito.ArgumentCaptor.forClass(GroupOrderReservationPO.class);
+        verify(mapper).insertOrLockGroupOrderReservation(capture.capture());
+        assertEquals(1L, capture.getValue().getOrderId());
 
         assertEquals(1L, reservation.getOrderId());
     }

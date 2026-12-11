@@ -25,6 +25,7 @@ public class OrderPO {
     private Long version;
     private Long addressId;
     private Long userCouponId;
+    private Long paymentDeadlineAt; // Unix 毫秒
     private String status;
     private Long createTime;
     private Long updateTime;

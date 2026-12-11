@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS t_order (
     activity_id BIGINT NULL COMMENT '活动ID，普通订单可为空',
     team_id BIGINT NULL COMMENT '拼团队伍ID，普通订单可为空',
     team_member_id BIGINT NULL COMMENT '拼团成员ID，普通订单可为空',
+    payment_deadline_at BIGINT NULL COMMENT '支付截止时间（Unix毫秒）',
     quantity INT NULL COMMENT '旧版单SKU数量镜像；多SKU订单为空，以订单明细为准',
     amount BIGINT NOT NULL COMMENT '兼容订单总金额字段（分）',
     original_amount BIGINT NOT NULL COMMENT '优惠前原始金额（分）',

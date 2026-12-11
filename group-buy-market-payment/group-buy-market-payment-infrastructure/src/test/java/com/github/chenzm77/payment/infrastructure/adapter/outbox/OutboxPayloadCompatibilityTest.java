@@ -22,7 +22,7 @@ class OutboxPayloadCompatibilityTest {
 
     private static Stream<Object> messages() {
         return Stream.of(
-                new PaymentSucceededEvent(101L, "P1"),
+                new PaymentSucceededEvent(101L, "P1", 900L, "ALIPAY", 1786000000000L),
                 new PaymentRefundedEvent("R1", 101L, "P1"));
     }
 }

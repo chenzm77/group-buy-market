@@ -73,7 +73,6 @@ public class GroupBuyActivityStatsProviderImpl implements GroupBuyActivityStatsP
                 .map(t -> GroupBuyTeamBrief.builder()
                         .teamId(t.getTeamId())
                         .activityId(t.getActivityId())
-                        .skuId(t.getSkuId())
                         .leaderUserId(t.getLeaderUserId())
                         .targetCount(t.getTargetCount())
                         .lockedCount(t.getLockedCount())

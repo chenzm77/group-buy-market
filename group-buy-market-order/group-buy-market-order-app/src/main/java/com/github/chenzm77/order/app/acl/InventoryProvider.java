@@ -5,6 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 /** 库存服务防腐层 */
 public interface InventoryProvider {
 
@@ -12,8 +15,8 @@ public interface InventoryProvider {
     StockInfo queryStock(Long skuId, Long activityId);
 
     /** TCC Try：按 orderId 原子预留多 SKU 库存；成功响应丢失后重试返回原结果 */
-    InventoryTryResult tryReserveOrderInventory(Long orderId, Long spuId, Long activityId,
-                                                java.util.List<InventoryItem> items);
+    CompletableFuture<InventoryTryResult> tryReserveOrderInventoryAsync(
+            Long orderId, Long spuId, Long activityId, List<InventoryItem> items);
 
     @Data
     @Builder

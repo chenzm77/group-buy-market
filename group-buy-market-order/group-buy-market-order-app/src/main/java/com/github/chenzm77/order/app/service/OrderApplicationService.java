@@ -38,10 +38,8 @@ import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import jakarta.annotation.Resource;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -68,46 +66,34 @@ public class OrderApplicationService {
     @Resource
     private OrderCreationTccProcess orderCreationTccProcess;
 
-    /** 整条消息不共用事务；每个订单独立提交，失败项在 MQ 重试时由业务幂等兜底。 */
-    public void handleTeamClosed(TeamClosedEventMessage m) {
+    /** 每个受影响订单独立提交，Order 用自己的支付状态决定释放或退款。 */
+    public void handleTeamClosed(TeamClosedEventMessage message) {
+        if (message.getOrderIds() == null) throw new IllegalArgumentException("TeamClosed 缺少 orderIds");
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
-        List<Long> cancelIds = distinctNonNull(m.getCancelOrderIds());
-        List<Long> refundIds = distinctNonNull(m.getRefundOrderIds());
-
-        // 两个列表不可有交集；有交集时记录并抛异常（避免同一订单被取消又被退款）
-        Set<Long> cancelSet = new HashSet<>(cancelIds);
-        List<Long> overlap = refundIds.stream().filter(cancelSet::contains).collect(Collectors.toList());
-        if (!overlap.isEmpty()) {
-            throw new IllegalArgumentException("TeamClosed cancelOrderIds 与 refundOrderIds 存在交集: " + overlap);
-        }
-
-        List<Throwable> failures = new ArrayList<>();
-        for (Long orderId : cancelIds) {
+        List<RuntimeException> failures = new ArrayList<>();
+        for (Long orderId : message.getOrderIds().stream().filter(Objects::nonNull).distinct().toList()) {
             try {
-                transactions.executeWithoutResult(status -> handleTimeoutCancel(orderId));
-            } catch (Throwable e) {
-                failures.add(e);
-                log.error("TeamClosed cancel item failed, teamId={}, orderId={}", m.getTeamId(), orderId, e);
+                transactions.executeWithoutResult(ignored -> {
+                    Order order = orderDomainService.getOrderForUpdate(orderId);
+                    if (!order.isGroupBuy() || !Objects.equals(order.getTeamId(), message.getTeamId())) {
+                        throw new IllegalArgumentException("关团事件与订单所属团不匹配 orderId=" + orderId);
+                    }
+                    OrderStateTransition transition = orderDomainService.handleTeamTimeout(orderId);
+                    if (transition.isChanged()) {
+                        Order closed = transition.getOrder();
+                        if (Constants.OrderStatus.REFUNDING.equals(closed.getStatus())) {
+                            publishSystemRefund(closed, "TEAM_TIMEOUT_REFUND");
+                        } else {
+                            releaseUnpaidOrderResources(closed);
+                        }
+                    }
+                });
+            } catch (RuntimeException failure) {
+                failures.add(failure);
+                log.warn("处理关团订单失败 teamId={} orderId={}", message.getTeamId(), orderId, failure);
             }
         }
-        for (Long orderId : refundIds) {
-            try {
-                transactions.executeWithoutResult(status -> handleTeamFailedRefund(orderId));
-            } catch (Throwable e) {
-                failures.add(e);
-                log.error("TeamClosed refund item failed, teamId={}, orderId={}", m.getTeamId(), orderId, e);
-            }
-        }
-        if (!failures.isEmpty()) {
-            throw new RuntimeException("TeamClosed contains failed order items", failures.get(0));
-        }
-    }
-
-    private List<Long> distinctNonNull(List<Long> ids) {
-        if (ids == null) {
-            return new ArrayList<>();
-        }
-        return ids.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (!failures.isEmpty()) throw new IllegalStateException("关团仍有未处理订单", failures.getFirst());
     }
 
     /** 整条消息不共用事务；每个订单独立提交，失败项在 MQ 重试时由业务幂等兜底。 */
@@ -138,7 +124,6 @@ public class OrderApplicationService {
     }
 
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
-        // v2.1 TCC：Process/lease/顺序 Try/Commit-Abort（替代旧 Saga 编排）
         return orderCreationTccProcess.createOrder(request, userId);
     }
 
@@ -177,6 +162,17 @@ public class OrderApplicationService {
     public void handlePaymentSuccess(PaymentSucceededEventMessage message) {
         Long orderId = message.getOrderId();
         Long paidAt = message.getPaidAt();
+        Order current = orderDomainService.getOrderForUpdate(orderId);
+        if (Constants.OrderStatus.CANCELLED.equals(current.getStatus())) {
+            publishSystemRefund(current, "PAYMENT_AFTER_ORDER_CLOSED");
+            return;
+        }
+        if (Constants.OrderStatus.CREATED.equals(current.getStatus()) && current.getPaymentDeadlineAt() != null
+                && paidAt != null && paidAt >= current.getPaymentDeadlineAt()) {
+            handleTimeoutCancel(current);
+            publishSystemRefund(current, "PAYMENT_AFTER_DEADLINE");
+            return;
+        }
         OrderStateTransition r = orderDomainService.handlePaymentSuccess(orderId);
         if (!r.isChanged()) {
             return; // 已推进/重复支付：幂等 no-op，不重复写下游 Outbox
@@ -206,17 +202,13 @@ public class OrderApplicationService {
         enterWaitShip(order.getId());
     }
 
-    /** 未支付订单超时取消（延时关单 / TeamClosed.cancelOrderIds）：仅 CREATED 可取消，其他状态 no-op */
-    @Transactional
-    public void handleTimeoutCancel(Long orderId) {
-        OrderStateTransition r = orderDomainService.handleTeamTimeout(orderId);
-        if (!r.isChanged()) {
-            return;
-        }
-        Order order = r.getOrder();
-        if (!Constants.OrderStatus.CANCELLED.equals(order.getStatus())) {
-            return; // 走到 REFUNDING（上游误判）不在此处理退款
-        }
+    private void handleTimeoutCancel(Order order) {
+        if (!Constants.OrderStatus.CREATED.equals(order.getStatus())) return;
+        OrderStateTransition transition = orderDomainService.handleTeamTimeout(order.getId());
+        if (transition.isChanged()) releaseUnpaidOrderResources(transition.getOrder());
+    }
+
+    private void releaseUnpaidOrderResources(Order order) {
         publishReleaseInventory(order, "TIMEOUT_CANCEL");
         publishCancelGroupMember(order, "TIMEOUT_CANCEL");
         publishReleaseCoupon(order, "TIMEOUT_CANCEL");
@@ -235,32 +227,22 @@ public class OrderApplicationService {
                     "未到截止时间，延时消息提前到达 orderId=" + orderId,
                     ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
-        Order order = orderDomainService.getOrder(orderId);
+        Order order = orderDomainService.getOrderForUpdate(orderId);
         if (expectedStatus != null && !expectedStatus.equals(order.getStatus())) {
             // 订单已支付/已取消等：不再取消，no-op
             return;
         }
-        handleTimeoutCancel(orderId);
+        handleTimeoutCancel(order);
     }
 
-    /** 拼团失败已支付订单：进入 REFUNDING 并创建系统退款（refund.command.topic:CreateSystemRefund） */
-    @Transactional
-    public void handleTeamFailedRefund(Long orderId) {
-        OrderStateTransition r = orderDomainService.handleTeamTimeout(orderId);
-        if (!r.isChanged()) {
-            return;
-        }
-        Order order = r.getOrder();
-        if (!Constants.OrderStatus.REFUNDING.equals(order.getStatus())) {
-            return;
-        }
+    private void publishSystemRefund(Order order, String reason) {
         messagePublisher.publish(Constants.MqTopic.REFUND_COMMAND, Constants.MqTag.CREATE_SYSTEM_REFUND,
                 CreateSystemRefundCommand.builder()
                         .requestId("SYS_REFUND:" + order.getId())
                         .orderId(order.getId())
                         .userId(order.getUserId())
                         .refundAmount(order.getPayableAmount() != null ? order.getPayableAmount() : order.getAmount())
-                        .reason("TEAM_TIMEOUT_REFUND")
+                        .reason(reason)
                         .sourceBizId(String.valueOf(order.getId()))
                         .build(),
                 String.valueOf(order.getId()),
@@ -476,7 +458,7 @@ public class OrderApplicationService {
                 .payableAmount(o.getPayableAmount()).originalAmount(o.getOriginalAmount())
                 .activityDiscountAmount(o.getActivityDiscountAmount()).couponDiscountAmount(o.getCouponDiscountAmount())
                 .addressId(o.getAddressId())
-                .status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
+                .paymentDeadlineAt(o.getPaymentDeadlineAt()).status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
                 .build();
     }
 

@@ -9,6 +9,7 @@ import com.github.chenzm77.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -33,11 +34,11 @@ class ParticipantAclExceptionPropagationTest {
         when(remote.tryReserveOrderInventory(any())).thenThrow(original);
         InventoryProviderImpl provider = new InventoryProviderImpl(() -> remote);
 
-        AppException actual = assertThrows(AppException.class,
-                () -> provider.tryReserveOrderInventory(11L, 21L, null,
+        CompletionException actual = assertThrows(CompletionException.class,
+                () -> provider.tryReserveOrderInventoryAsync(11L, 21L, null,
                         Collections.singletonList(InventoryProvider.InventoryItem.builder()
-                                .skuId(31L).quantity(1).build())));
-        assertSame(original, actual);
+                                .skuId(31L).quantity(1).build())).join());
+        assertSame(original, actual.getCause());
     }
 
     @Test
@@ -47,9 +48,9 @@ class ParticipantAclExceptionPropagationTest {
         when(remote.tryReserveOrderCoupon(any())).thenThrow(original);
         MarketingProviderImpl provider = new MarketingProviderImpl(() -> remote);
 
-        AppException actual = assertThrows(AppException.class,
-                () -> provider.tryReserveOrderCoupon(11L, 12L, 13L, 14L, 1000L, 100L));
-        assertSame(original, actual);
+        CompletionException actual = assertThrows(CompletionException.class,
+                () -> provider.tryReserveOrderCouponAsync(11L, 12L, 13L, 14L, 1000L, 100L).join());
+        assertSame(original, actual.getCause());
     }
 
     @Test
@@ -59,9 +60,9 @@ class ParticipantAclExceptionPropagationTest {
         when(remote.tryReserveGroupSeat(any())).thenThrow(original);
         GroupBuyProviderImpl provider = new GroupBuyProviderImpl(() -> remote);
 
-        AppException actual = assertThrows(AppException.class,
-                () -> provider.tryReserveGroupSeat(11L, 12L, 13L, 14L,
-                        "JOIN_TEAM", 15L, null, 900L));
-        assertSame(original, actual);
+        CompletionException actual = assertThrows(CompletionException.class,
+                () -> provider.tryReserveGroupSeatAsync(11L, 12L, 13L, 14L,
+                        "JOIN_TEAM", 15L, null, 900L).join());
+        assertSame(original, actual.getCause());
     }
 }

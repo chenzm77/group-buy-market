@@ -1,6 +1,5 @@
 package com.github.chenzm77.groupbuy.domain.team.model.aggregate;
 
-import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import com.github.chenzm77.groupbuy.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
@@ -8,7 +7,6 @@ import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; imp
 
 import java.io.Serializable;
 import java.time.Instant;
-import java.util.List;
 
 @Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class GroupTeam implements Serializable {
@@ -17,7 +15,6 @@ public class GroupTeam implements Serializable {
     private Long id;
     private Long activityId;
     private Long spuId;
-    private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
     private Integer lockedCount;
@@ -29,7 +26,6 @@ public class GroupTeam implements Serializable {
     private Long createTime;
     private Long updateTime;
     private Long version;
-    private List<TeamMember> members;
 
     /** 开团初始化 */
     public void open(Long expireSeconds) {
@@ -66,11 +62,11 @@ public class GroupTeam implements Serializable {
 
     /** 成员支付成功：paidCount + 1 */
     public void memberPaid() {
-        if (Constants.TeamStatus.WAIT_LEADER_ORDER.equals(this.status)) {
-            this.status = Constants.TeamStatus.FORMING;
+        if (!isForming() || paidCount >= lockedCount) {
+            throw new IllegalStateException("团没有可确认支付的占位");
         }
         this.paidCount += 1;
-        if (this.paidCount >= this.targetCount) {
+        if (this.paidCount.equals(this.targetCount)) {
             this.status = Constants.TeamStatus.SUCCESS;
         }
     }
@@ -97,10 +93,30 @@ public class GroupTeam implements Serializable {
     public boolean isSuccess() {
         return Constants.TeamStatus.SUCCESS.equals(this.status);
     }
-    public boolean isJoinable() {
-        return Constants.TeamStatus.FORMING.equals(this.status)
-                && this.lockedCount < this.targetCount;
+    public boolean isForming() {
+        return Constants.TeamStatus.FORMING.equals(status);
     }
+
+    public boolean hasExpired(long now) {
+        return expireTime != null && expireTime <= now;
+    }
+
+    public boolean isJoinable(long now) {
+        return isForming() && expireTime != null && !hasExpired(now) && lockedCount < targetCount;
+    }
+
+    public int remainingPayments() {
+        return targetCount - paidCount;
+    }
+
+    public void releaseSeat(boolean paid) {
+        if (lockedCount <= 0 || (paid ? paidCount <= 0 : lockedCount <= paidCount)) {
+            throw new IllegalStateException("没有可归还的团位");
+        }
+        lockedCount--;
+        if (paid) paidCount--;
+    }
+
     public int remainingCount() {
         return this.targetCount - this.lockedCount;
     }

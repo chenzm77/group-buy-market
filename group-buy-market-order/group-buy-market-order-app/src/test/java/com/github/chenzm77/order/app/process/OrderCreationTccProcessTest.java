@@ -9,6 +9,8 @@ import com.github.chenzm77.order.app.pricing.OrderPricingPolicy;
 import com.github.chenzm77.order.app.process.model.NormalizedOrderRequest;
 import com.github.chenzm77.order.app.process.model.OrderCreationProcessState;
 import com.github.chenzm77.order.app.strategy.NormalOrderCreationStrategy;
+import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
+import com.github.chenzm77.order.app.acl.GroupBuyProvider;
 import com.github.chenzm77.order.app.acl.InventoryProvider;
 import com.github.chenzm77.order.app.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
@@ -27,9 +29,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -62,15 +74,16 @@ class OrderCreationTccProcessTest {
 
         quote = quote(null, 0L);
         when(processRepository.findByRequestId(anyString())).thenReturn(null);
-        lenient().when(pricingPolicy.quote(any(NormalizedOrderRequest.class), eq(7L))).thenReturn(quote);
+        lenient().when(pricingPolicy.quote(any(NormalizedOrderRequest.class), eq(7L)))
+                .thenAnswer(invocation -> quote);
         lenient().when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(1);
         lenient().when(processRepository.markProgress(anyLong(), anyString(), anyLong(), nullable(String.class)))
                 .thenReturn(1);
         when(txSupport.getOrCreate(any(), anyString(), any(), anyString(), anyLong(), anyLong()))
-                .thenAnswer(invocation -> state(invocation.getArgument(3), invocation.getArgument(5), quote));
-        lenient().when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenReturn(InventoryProvider.InventoryTryResult.builder()
-                        .orderId(9001L).status("RESERVED").build());
+                .thenAnswer(invocation -> state(invocation.getArgument(3), invocation.getArgument(5), quote,
+                        invocation.getArgument(0)));
+        lenient().when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.completedFuture(inventoryReserved()));
     }
 
     @Test
@@ -81,17 +94,123 @@ class OrderCreationTccProcessTest {
         assertEquals(Constants.OrderStatus.CREATED, response.getStatus());
         verify(txSupport).commitOrder(eq(9001L), anyString(), any(Order.class),
                 anyList(), isNull(), isNull(), anyLong());
+        verifyNoInteractions(marketingProvider);
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), any(), any(), anyLong());
     }
 
     @Test
+    void joiningAnAlmostExpiredTeamUsesItsDeadline() throws Exception {
+        OrderCreationStrategy strategy = groupStrategy();
+        var request = groupRequest(null);
+        long expireTime = Instant.now().getEpochSecond() + 30;
+        when(inventoryProvider.tryReserveOrderInventoryAsync(eq(9001L), eq(100L), eq(301L), anyList()))
+                .thenReturn(CompletableFuture.completedFuture(inventoryReserved()));
+        when(strategy.tryReserveGroupAsync(eq(9001L), any(), any()))
+                .thenReturn(CompletableFuture.completedFuture(groupReserved(expireTime)));
+
+        assertEquals(expireTime * 1000, process.createOrder(request, 7L).getPaymentDeadlineAt());
+        verify(txSupport).commitOrder(eq(9001L), anyString(),
+                argThat(order -> order.getPaymentDeadlineAt() == expireTime * 1000),
+                anyList(), eq(400L), eq(500L), anyLong());
+    }
+
+    @Test
+    void startsAllThreeTriesBeforeWaitingAndCommitsOnlyAfterLastResult() throws Exception {
+        var strategy = groupStrategy();
+        quote = quote(55L, 200L);
+        var inventory = new CompletableFuture<InventoryProvider.InventoryTryResult>();
+        var coupon = new CompletableFuture<MarketingProvider.CouponTryResult>();
+        var group = new CompletableFuture<GroupBuyProvider.GroupTryResult>();
+        var allStarted = new CountDownLatch(3);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(eq(9001L), eq(100L), eq(301L), anyList()))
+                .thenAnswer(invocation -> {
+                    allStarted.countDown();
+                    return inventory;
+                });
+        when(marketingProvider.tryReserveOrderCouponAsync(eq(9001L), eq(7L), eq(55L), eq(100L),
+                eq(1000L), eq(200L))).thenAnswer(invocation -> {
+                    allStarted.countDown();
+                    return coupon;
+                });
+        when(strategy.tryReserveGroupAsync(eq(9001L), any(), any())).thenAnswer(invocation -> {
+            allStarted.countDown();
+            return group;
+        });
+
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            var response = worker.submit(() -> process.createOrder(groupRequest(55L), 7L));
+            assertTrue(allStarted.await(3, TimeUnit.SECONDS));
+            inventory.complete(inventoryReserved());
+            coupon.complete(MarketingProvider.CouponTryResult.builder()
+                    .orderId(9001L).userCouponId(55L).discountAmount(200L).status("RESERVED").build());
+            assertFalse(response.isDone());
+            verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
+            group.complete(groupReserved(Instant.now().getEpochSecond() + 300));
+
+            assertEquals(9001L, response.get(3, TimeUnit.SECONDS).getOrderId());
+            verify(txSupport).commitOrder(eq(9001L), anyString(), any(), anyList(), eq(400L), eq(500L), anyLong());
+        } finally {
+            inventory.cancel(false);
+            coupon.cancel(false);
+            group.cancel(false);
+            worker.shutdownNow();
+        }
+    }
+
+    @Test
+    void businessRejectionWinsOverAnotherBranchTimeout() {
+        quote = quote(55L, 200L);
+        var soldOut = new AppException("1002", "sold out", ErrorCategory.CONFLICT);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(new CompletionException(soldOut)));
+        when(marketingProvider.tryReserveOrderCouponAsync(eq(9001L), eq(7L), eq(55L), eq(100L),
+                eq(1000L), eq(200L))).thenReturn(CompletableFuture.failedFuture(new TimeoutException()));
+
+        assertSame(soldOut, assertThrows(AppException.class, () -> process.createOrder(normalRequest(55L), 7L)));
+        verify(txSupport).abortByOwner(eq(9001L), anyString(), eq("1002"), eq("sold out"),
+                eq(Constants.OrderType.NORMAL), eq(55L), isNull(), anyLong());
+        verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
+    }
+
+    @Test
+    void anotherBranchStillStartsAfterSynchronousFailure() {
+        quote = quote(55L, 200L);
+        var routingFailure = new IllegalStateException("inventory reference unavailable");
+        var couponRejected = new AppException("7006", "coupon expired", ErrorCategory.CONFLICT);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenThrow(routingFailure);
+        when(marketingProvider.tryReserveOrderCouponAsync(eq(9001L), eq(7L), eq(55L), eq(100L),
+                eq(1000L), eq(200L))).thenReturn(CompletableFuture.failedFuture(couponRejected));
+
+        assertSame(couponRejected, assertThrows(AppException.class,
+                () -> process.createOrder(normalRequest(55L), 7L)));
+        verify(txSupport).abortByOwner(eq(9001L), anyString(), eq("7006"), eq("coupon expired"),
+                eq(Constants.OrderType.NORMAL), eq(55L), isNull(), anyLong());
+    }
+
+    @Test
+    void lostLeaseWhileWaitingCannotAbortEvenWithDefiniteRejection() {
+        when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(1, 0);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(new AppException("1002", "sold out", ErrorCategory.CONFLICT)));
+
+        AppException error = assertThrows(AppException.class, () -> process.createOrder(normalRequest(null), 7L));
+
+        assertEquals(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(), error.getCode());
+        verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), any(), any(), anyLong());
+        verify(txSupport, never()).commitOrder(anyLong(), anyString(), any(), anyList(), any(), any(), anyLong());
+    }
+
+    @Test
     void inventoryBusinessRejection_abortsAndPublishesCancelDecision() {
-        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenThrow(new AppException(
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(new AppException(
                         "1002",
                         "sold out",
-                        ErrorCategory.CONFLICT));
+                        ErrorCategory.CONFLICT)));
 
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
@@ -105,8 +224,8 @@ class OrderCreationTccProcessTest {
 
     @Test
     void rpcTimeout_keepsTryingForSafeRetry() {
-        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenThrow(new RuntimeException("timeout after remote commit"));
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("timeout after remote commit")));
 
         RuntimeException error = assertThrows(RuntimeException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
@@ -121,9 +240,9 @@ class OrderCreationTccProcessTest {
 
     @Test
     void malformedInventoryResponse_isTechnicalUncertaintyNotSuccess() {
-        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenReturn(InventoryProvider.InventoryTryResult.builder()
-                        .orderId(9999L).status("RESERVED").build());
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.completedFuture(InventoryProvider.InventoryTryResult.builder()
+                        .orderId(9999L).status("RESERVED").build()));
 
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L));
@@ -137,10 +256,9 @@ class OrderCreationTccProcessTest {
     @Test
     void couponResponseMustMatchFrozenQuote() {
         quote = quote(55L, 200L);
-        when(pricingPolicy.quote(any(NormalizedOrderRequest.class), eq(7L))).thenReturn(quote);
-        when(marketingProvider.tryReserveOrderCoupon(eq(9001L), eq(7L), eq(55L), eq(100L),
-                eq(1000L), eq(200L))).thenReturn(MarketingProvider.CouponTryResult.builder()
-                .orderId(9001L).userCouponId(55L).discountAmount(199L).status("RESERVED").build());
+        when(marketingProvider.tryReserveOrderCouponAsync(eq(9001L), eq(7L), eq(55L), eq(100L),
+                eq(1000L), eq(200L))).thenReturn(CompletableFuture.completedFuture(MarketingProvider.CouponTryResult.builder()
+                .orderId(9001L).userCouponId(55L).discountAmount(199L).status("RESERVED").build()));
 
         AppException error = assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(55L), 7L));
@@ -164,8 +282,8 @@ class OrderCreationTccProcessTest {
     @Test
     void unavailableSharedError_isPropagatedWithoutCancelling() {
         AppException original = new AppException("504", "dependency unavailable", ErrorCategory.UNAVAILABLE);
-        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenThrow(original);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(original));
         org.junit.jupiter.api.Assertions.assertSame(original, assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L)));
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
@@ -175,8 +293,8 @@ class OrderCreationTccProcessTest {
     @Test
     void unknownBusinessCode_isNotGuessedToBeTerminal() {
         AppException original = new AppException("NEW_CODE", "unknown", ErrorCategory.CONFLICT);
-        when(inventoryProvider.tryReserveOrderInventory(anyLong(), anyLong(), isNull(), anyList()))
-                .thenThrow(original);
+        when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
+                .thenReturn(CompletableFuture.failedFuture(original));
         org.junit.jupiter.api.Assertions.assertSame(original, assertThrows(AppException.class,
                 () -> process.createOrder(normalRequest(null), 7L)));
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
@@ -192,6 +310,31 @@ class OrderCreationTccProcessTest {
                 () -> process.createOrder(normalRequest(null), 7L)));
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), any(), any(), anyLong());
+    }
+
+    private OrderCreationStrategy groupStrategy() throws Exception {
+        OrderCreationStrategy strategy = mock(OrderCreationStrategy.class);
+        when(strategy.orderType()).thenReturn(Constants.OrderType.GROUP_BUY);
+        inject("strategies", List.of(strategy));
+        return strategy;
+    }
+
+    private CreateOrderCommandDTO groupRequest(Long couponId) {
+        var request = normalRequest(couponId);
+        request.setOrderType(Constants.OrderType.GROUP_BUY);
+        request.setActivityId(301L);
+        request.setGroupAction(Constants.GroupAction.JOIN_TEAM);
+        request.setTeamId(400L);
+        return request;
+    }
+
+    private InventoryProvider.InventoryTryResult inventoryReserved() {
+        return InventoryProvider.InventoryTryResult.builder().orderId(9001L).status("RESERVED").build();
+    }
+
+    private GroupBuyProvider.GroupTryResult groupReserved(long expireTime) {
+        return GroupBuyProvider.GroupTryResult.builder()
+                .orderId(9001L).teamId(400L).teamMemberId(500L).teamExpireTime(expireTime).status("TRIED").build();
     }
 
     private CreateOrderCommandDTO normalRequest(Long couponId) {
@@ -216,11 +359,12 @@ class OrderCreationTccProcessTest {
                 .quotedAt(System.currentTimeMillis()).build();
     }
 
-    private OrderCreationProcessState state(String ownerToken, Long deadline, PriceQuote frozen) {
+    private OrderCreationProcessState state(String ownerToken, Long deadline, PriceQuote frozen,
+                                            NormalizedOrderRequest request) {
         long now = Instant.now().getEpochSecond();
         return OrderCreationProcessState.builder()
                 .orderId(9001L).requestId("request-1").userId(7L)
-                .orderType(Constants.OrderType.NORMAL).userCouponId(frozen.getUserCouponId())
+                .orderType(request.getOrderType()).userCouponId(frozen.getUserCouponId())
                 .priceSnapshotJson(JSON.toJSONString(frozen))
                 .status(OrderCreationProcessState.TRYING).ownerToken(ownerToken)
                 .leaseUntil(now + 30).decisionDeadline(deadline)

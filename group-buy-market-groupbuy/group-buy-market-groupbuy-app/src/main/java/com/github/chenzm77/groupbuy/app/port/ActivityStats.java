@@ -1,4 +1,4 @@
-package com.github.chenzm77.groupbuy.domain.activity.model;
+package com.github.chenzm77.groupbuy.app.port;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

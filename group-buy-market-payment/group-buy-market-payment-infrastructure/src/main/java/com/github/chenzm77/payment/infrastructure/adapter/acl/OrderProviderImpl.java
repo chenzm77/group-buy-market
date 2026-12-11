@@ -41,7 +41,7 @@ public class OrderProviderImpl implements OrderProvider {
                 .skuId(data.getSkuId())
                 .amount(data.getAmount())
                 .payableAmount(data.getPayableAmount())
-                .status(data.getStatus())
+                .status(data.getStatus()).paymentDeadlineAt(data.getPaymentDeadlineAt())
                 .build();
     }
 }

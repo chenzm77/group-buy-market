@@ -8,7 +8,6 @@ public class TeamDTO implements Serializable {
     private static final long serialVersionUID = 1L;
     private Long teamId;
     private Long activityId;
-    private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
     private Integer lockedCount;

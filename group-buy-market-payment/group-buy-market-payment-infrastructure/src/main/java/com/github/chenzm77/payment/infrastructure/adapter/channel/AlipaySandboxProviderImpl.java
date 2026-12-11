@@ -20,11 +20,18 @@ import jakarta.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 @Slf4j
 @Component
 public class AlipaySandboxProviderImpl implements PayChannelProvider {
+    private static final ZoneId CHANNEL_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter CHANNEL_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+
 
     @Resource
     private AlipayClient alipayClient;
@@ -32,7 +39,7 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
     private AlipaySandboxProperties properties;
 
     @Override
-    public PagePayResult pagePay(String paymentNo, Long amountFen, String subject, String body, String timeoutExpress) {
+    public PagePayResult pagePay(String paymentNo, Long amountFen, String subject, String body, long deadlineAt) {
         try {
             AlipayTradePagePayRequest request = new AlipayTradePagePayRequest();
             request.setNotifyUrl(properties.getNotifyUrl());
@@ -44,7 +51,7 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
             model.setTotalAmount(toYuan(amountFen));
             model.setSubject(subject);
             model.setBody(body);
-            model.setTimeoutExpress(timeoutExpress);
+            model.setTimeExpire(CHANNEL_TIME.format(Instant.ofEpochMilli(deadlineAt).atZone(CHANNEL_ZONE)));
             request.setBizModel(model);
 
             AlipayTradePagePayResponse response = alipayClient.pageExecute(request);
@@ -82,13 +89,16 @@ public class AlipaySandboxProviderImpl implements PayChannelProvider {
             if (properties.getSellerId() != null && !properties.getSellerId().equals(params.get("seller_id"))) {
                 return new NotifyVerifyResult(false, null, null, null, null, JSON.toJSONString(params));
             }
+            String paymentTime = params.get("gmt_payment");
+            Long paidAt = paymentTime == null || paymentTime.isBlank() ? null
+                    : LocalDateTime.parse(paymentTime, CHANNEL_TIME).atZone(CHANNEL_ZONE).toInstant().toEpochMilli();
             return new NotifyVerifyResult(
                     true,
                     params.get("out_trade_no"),
                     params.get("trade_no"),
                     params.get("trade_status"),
                     params.get("total_amount"),
-                    JSON.toJSONString(new HashMap<>(params))
+                    JSON.toJSONString(new HashMap<>(params)), paidAt
             );
         } catch (AlipayApiException e) {
             log.warn("event=payment.channel.call_failed exceptionType={}", e.getClass().getSimpleName());

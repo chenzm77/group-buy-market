@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 
+import java.util.concurrent.CompletableFuture;
+
 /** 拼团订单只表达普通单与拼团单在创建 TCC 中的真实差异。 */
 @Component
 public class GroupBuyOrderCreationStrategy implements OrderCreationStrategy {
@@ -46,10 +48,11 @@ public class GroupBuyOrderCreationStrategy implements OrderCreationStrategy {
     }
 
     @Override
-    public GroupTryResult tryReserveGroup(Long orderId, NormalizedOrderRequest request, PriceQuote quote) {
+    public CompletableFuture<GroupTryResult> tryReserveGroupAsync(
+            Long orderId, NormalizedOrderRequest request, PriceQuote quote) {
         Integer targetCount = Constants.GroupAction.OPEN_TEAM
                 .equals(request.getGroupAction()) ? quote.getGroupSize() : null;
-        return groupBuyProvider.tryReserveGroupSeat(orderId, request.getUserId(), request.getSpuId(),
+        return groupBuyProvider.tryReserveGroupSeatAsync(orderId, request.getUserId(), request.getSpuId(),
                 request.getActivityId(), request.getGroupAction(), request.getTeamId(), targetCount, 900L);
     }
 

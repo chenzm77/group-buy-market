@@ -13,10 +13,14 @@
         <result column="price_rule_version" property="priceRuleVersion"/><result column="price_snapshot_json" property="priceSnapshotJson"/>
         <result column="version" property="version"/>
         <result column="address_id" property="addressId"/><result column="user_coupon_id" property="userCouponId"/><result column="status" property="status"/>
+        <result column="payment_deadline_at" property="paymentDeadlineAt"/>
         <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
     </resultMap>
     <select id="selectById" resultMap="OrderResult">
         SELECT * FROM t_order WHERE id = #{id}
+    </select>
+    <select id="selectByIdForUpdate" resultMap="OrderResult">
+        SELECT * FROM t_order WHERE id = #{id} FOR UPDATE
     </select>
     <select id="selectByRequestId" resultMap="OrderResult">
         SELECT * FROM t_order WHERE request_id = #{requestId}
@@ -27,10 +31,10 @@
     <insert id="insert">
         INSERT INTO t_order (id, order_no, request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
           quantity, amount, original_amount, activity_discount_amount, coupon_discount_amount, payable_amount,
-          price_rule_version, price_snapshot_json, version, address_id, user_coupon_id, status, create_time, update_time)
+          price_rule_version, price_snapshot_json, version, address_id, user_coupon_id, payment_deadline_at, status, create_time, update_time)
         VALUES (#{id}, #{orderNo}, #{requestId}, #{userId}, #{orderType}, #{spuId}, #{skuId}, #{activityId}, #{teamId}, #{teamMemberId},
           #{quantity}, #{amount}, #{originalAmount}, #{activityDiscountAmount}, #{couponDiscountAmount}, #{payableAmount},
-          #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{userCouponId}, #{status}, #{createTime}, #{updateTime})
+          #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{userCouponId}, #{paymentDeadlineAt}, #{status}, #{createTime}, #{updateTime})
     </insert>
     <update id="casUpdateStatus">
         UPDATE t_order SET status = #{toStatus}, update_time = UNIX_TIMESTAMP()

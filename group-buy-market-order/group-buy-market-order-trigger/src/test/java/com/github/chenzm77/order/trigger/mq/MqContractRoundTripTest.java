@@ -112,9 +112,8 @@ class MqContractRoundTripTest {
                 "teamId", "spuId", "orderIds");
         assertConsume(TeamClosedEventMessage.class,
                 json("teamId", 10L, "activityId", 300L, "spuId", 100L, "reason", "TIMEOUT",
-                        "cancelOrderIds", Collections.singletonList(1L),
-                        "refundOrderIds", Collections.singletonList(2L)),
-                "teamId", "cancelOrderIds", "refundOrderIds");
+                        "orderIds", java.util.List.of(1L, 2L)),
+                "teamId", "orderIds");
     }
 
     @Test

@@ -18,5 +18,6 @@ public class CreateOrderResponseDTO implements Serializable {
     private String orderNo;
     private String requestId;
     private String orderType;
+    private Long paymentDeadlineAt; // Unix 毫秒
     private String status;
 }

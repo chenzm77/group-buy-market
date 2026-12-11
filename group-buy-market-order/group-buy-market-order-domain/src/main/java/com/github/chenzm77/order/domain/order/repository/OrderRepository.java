@@ -9,6 +9,7 @@ public interface OrderRepository {
     Order findByRequestId(String requestId);
 
     Order findById(Long orderId);
+    Order findByIdForUpdate(Long orderId);
 
     Order findByOrderNo(String orderNo);
 

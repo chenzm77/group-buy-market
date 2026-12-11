@@ -1,16 +1,14 @@
 package com.github.chenzm77.order.app.acl;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import java.util.concurrent.CompletableFuture;
 
 /** 拼团服务防腐层 */
 public interface GroupBuyProvider {
 
     /** TCC Try：按 orderId 占团位（一单一个 TeamMember/一个团位）；返回 team/member IDs */
-    GroupTryResult tryReserveGroupSeat(Long orderId, Long userId, Long spuId, Long activityId,
-                                       String groupAction, Long targetTeamId, Integer targetCount, Long expireSeconds);
+    CompletableFuture<GroupTryResult> tryReserveGroupSeatAsync(
+            Long orderId, Long userId, Long spuId, Long activityId,
+            String groupAction, Long targetTeamId, Integer targetCount, Long expireSeconds);
 
     @lombok.Data
     @lombok.Builder
@@ -22,5 +20,6 @@ public interface GroupBuyProvider {
         private Long teamMemberId;
         private String role;
         private String status;
+        private Long teamExpireTime;
     }
 }

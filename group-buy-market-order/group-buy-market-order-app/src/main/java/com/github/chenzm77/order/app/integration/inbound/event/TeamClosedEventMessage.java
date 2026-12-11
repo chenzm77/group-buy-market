@@ -19,7 +19,6 @@ public class TeamClosedEventMessage implements Serializable {
     private Long activityId;
     private Long spuId;
     private String reason;
-    private java.util.List<Long> cancelOrderIds;
-    private java.util.List<Long> refundOrderIds;
+    private java.util.List<Long> orderIds;
     private Long occurredAt;
 }

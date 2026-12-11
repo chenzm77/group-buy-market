@@ -89,6 +89,18 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     }
 
     @Override
+    public Order getOrderForUpdate(Long orderId) {
+        Order order = orderRepository.findByIdForUpdate(orderId);
+        log.debug("event=order.queried orderId={} found={}", orderId, order != null);
+        if (order == null)
+            throw new AppException(
+                    ResponseCode.ORDER_NOT_FOUND.getCode(),
+                    ResponseCode.ORDER_NOT_FOUND.getInfo(),
+                    ResponseCode.ORDER_NOT_FOUND.getCategory());
+        return order;
+    }
+
+    @Override
     public Order getUserOrder(Long orderId, Long userId) {
         Order order = getOrder(orderId);
         order.assertOwner(userId);

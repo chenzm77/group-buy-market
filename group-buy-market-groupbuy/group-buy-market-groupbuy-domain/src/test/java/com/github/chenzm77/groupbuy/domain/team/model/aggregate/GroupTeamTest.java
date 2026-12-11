@@ -11,7 +11,7 @@ class GroupTeamTest {
 
     private GroupTeam newTeam(int targetCount) {
         GroupTeam team = GroupTeam.builder()
-                .activityId(1L).skuId(2L).leaderUserId(100L).targetCount(targetCount).build();
+                .activityId(1L).spuId(2L).leaderUserId(100L).targetCount(targetCount).build();
         team.open(900L);
         return team;
     }
@@ -36,6 +36,7 @@ class GroupTeamTest {
         team.toForming();
         team.memberPaid();
         assertFalse(team.isSuccess());
+        team.occupySeat();
         team.memberPaid(); // 满员
         assertTrue(team.isSuccess());
         assertEquals(Constants.TeamStatus.SUCCESS, team.getStatus());

@@ -17,4 +17,5 @@ import lombok.NoArgsConstructor;
 public class PayNotifyResult {
     private PaymentOrder paymentOrder;
     private boolean statusChanged;
+    private Long paidAt;
 }

@@ -9,7 +9,6 @@ public class TeamMemberPO {
     private Long activityId;
     private Long userId;
     private Long orderId;
-    private String requestId;
     private String role;
     private String status;
     private Long createTime;

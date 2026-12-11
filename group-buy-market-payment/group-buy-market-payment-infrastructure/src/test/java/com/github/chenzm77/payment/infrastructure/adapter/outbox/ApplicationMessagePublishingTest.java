@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -38,16 +39,20 @@ class ApplicationMessagePublishingTest {
 
     @Test
     void paymentCallbackPublishesSameContractWithStableBusinessKeys() {
-        PaymentOrder order = PaymentOrder.builder().orderId(101L).paymentNo("P1").build();
-        when(domain.handleAlipayNotify(anyMap())).thenReturn(new PayNotifyResult(order, true));
+        PaymentOrder order = PaymentOrder.builder().orderId(101L).paymentNo("P1").amount(900L).channel("ALIPAY").build();
+        when(domain.handleAlipayNotify(anyMap())).thenReturn(new PayNotifyResult(order, true, 1786000000000L));
         app.handleAlipayNotify(AlipayNotifyCommandDTO.builder().params(Map.of("trade_status", "TRADE_SUCCESS")).build());
+        var event = org.mockito.ArgumentCaptor.forClass(PaymentSucceededEvent.class);
         verify(messages).publish(eq(Constants.MqTopic.PAYMENT_EVENT), eq(Constants.MqTag.PAYMENT_SUCCEEDED),
-                isA(PaymentSucceededEvent.class), eq("101"), eq("PaymentSucceeded:P1"), eq("101"));
+                event.capture(), eq("101"), eq("PaymentSucceeded:P1"), eq("101"));
+        assertEquals(1786000000000L, event.getValue().getPaidAt());
+        assertEquals(900L, event.getValue().getPaidAmount());
+        assertEquals("ALIPAY", event.getValue().getChannel());
     }
 
     @Test
     void unchangedCallbackStillDoesNotPublish() {
-        when(domain.handleAlipayNotify(anyMap())).thenReturn(new PayNotifyResult(new PaymentOrder(), false));
+        when(domain.handleAlipayNotify(anyMap())).thenReturn(new PayNotifyResult(new PaymentOrder(), false, null));
         app.handleAlipayNotify(AlipayNotifyCommandDTO.builder().params(Map.of()).build());
         verifyNoInteractions(messages);
     }

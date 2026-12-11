@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/groupbuy/RefreshTeamRanking-v1.json",
+  "title": "RefreshTeamRanking",
+  "description": "按团 ID 重新投影数据库中的团位和支付进度",
+  "type": "object",
+  "required": [
+    "teamId"
+  ],
+  "properties": {
+    "teamId": {
+      "type": "integer"
+    }
+  },
+  "x-producer": "groupbuy",
+  "x-consumers": [
+    "groupbuy-refresh-team-ranking-v1"
+  ],
+  "x-business-key": "teamId"
+}

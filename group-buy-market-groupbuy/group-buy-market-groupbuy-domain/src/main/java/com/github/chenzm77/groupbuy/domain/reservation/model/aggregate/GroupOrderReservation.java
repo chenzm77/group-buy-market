@@ -10,6 +10,11 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * v2.1 TCC：订单级拼团预留分支（一个 orderId → 一个 Reservation → 一个 TeamMember → 一个团位）。
@@ -38,6 +43,37 @@ public class GroupOrderReservation implements Serializable {
     private Long version;
     private Long createTime;
     private Long updateTime;
+
+    public static String fingerprint(Long userId, Long spuId, Long activityId, String groupAction,
+                                     Long targetTeamId, Integer targetCount, Long expireSeconds) {
+        String canonical = "v1|userId=" + userId + "|spuId=" + spuId
+                + "|activityId=" + activityId + "|groupAction=" + groupAction
+                + "|targetTeamId=" + targetTeamId + "|targetCount=" + targetCount
+                + "|expireSeconds=" + expireSeconds;
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-256 is unavailable", failure);
+        }
+    }
+
+    public static GroupOrderReservation cancelled(Long orderId) {
+        GroupOrderReservation reservation = new GroupOrderReservation();
+        reservation.reserveAsNew(orderId, null, null, null, null, null, null, null, null);
+        reservation.markCancelled("ORDER_CREATION_ABORTED");
+        return reservation;
+    }
+
+    public void assertSameTry(String fingerprint) {
+        if (isCancelled()) {
+            throw new AppException(ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "已取消的拼团预留不接受 Try orderId=" + orderId, ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        if (!Objects.equals(resourceFingerprint, fingerprint)) {
+            throw new AppException(ResponseCode.GROUP_RESERVATION_CONFLICT.getCode(),
+                    "同一订单的拼团参数发生变化 orderId=" + orderId, ResponseCode.GROUP_RESERVATION_CONFLICT.getCategory());
+        }
+    }
 
     /** 首次 Try：TRIED */
     public void reserveAsNew(Long orderId, Long spuId, Long activityId, Long userId,

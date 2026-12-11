@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.trigger.mq;
 
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.RefundGroupMemberCommandMessage;
-import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
+import com.github.chenzm77.groupbuy.app.service.TeamApplicationService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -15,10 +15,10 @@ import org.springframework.stereotype.Component;
 public class RefundGroupMemberCommandConsumer implements RocketMQListener<RefundGroupMemberCommandMessage> {
 
     @Resource
-    private GroupBuyApplicationService groupBuyApplicationService;
+    private TeamApplicationService teams;
 
     @Override
     public void onMessage(RefundGroupMemberCommandMessage message) {
-        groupBuyApplicationService.refundMember(message);
+        teams.refundMember(message.getOrderId());
     }
 }

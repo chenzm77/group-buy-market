@@ -1,4 +1,4 @@
-package com.github.chenzm77.groupbuy.domain.acl;
+package com.github.chenzm77.groupbuy.app.acl;
 
 /** Order 创建决策只读查询（对账用） */
 public interface OrderCreationDecisionProvider {

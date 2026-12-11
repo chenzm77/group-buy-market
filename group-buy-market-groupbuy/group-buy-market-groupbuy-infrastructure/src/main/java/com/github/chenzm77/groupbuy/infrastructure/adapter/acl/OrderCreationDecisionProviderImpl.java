@@ -1,6 +1,6 @@
 package com.github.chenzm77.groupbuy.infrastructure.adapter.acl;
 
-import com.github.chenzm77.groupbuy.domain.acl.OrderCreationDecisionProvider;
+import com.github.chenzm77.groupbuy.app.acl.OrderCreationDecisionProvider;
 import com.github.chenzm77.order.api.IOrderService;
 import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
 

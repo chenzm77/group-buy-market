@@ -2,16 +2,15 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "contracts/mq/schema/groupbuy/TeamClosed-v1.json",
   "title": "TeamClosed",
-  "description": "TeamClosed (Event groupbuy)",
+  "description": "拼团失败，Order 按订单的实际支付状态取消或退款",
   "type": "object",
   "required": [
     "teamId",
     "activityId",
     "spuId",
     "reason",
-    "cancelOrderIds",
-    "refundOrderIds",
-    "occurredAt"
+    "occurredAt",
+    "orderIds"
   ],
   "properties": {
     "teamId": {
@@ -26,14 +25,12 @@
     "reason": {
       "type": "string"
     },
-    "cancelOrderIds": {
-      "type": "array"
-    },
-    "refundOrderIds": {
-      "type": "array"
-    },
     "occurredAt": {
       "type": "integer"
+    },
+    "orderIds": {
+      "type": "array",
+      "items": { "type": "integer" }
     }
   },
   "x-producer": "groupbuy",
@@ -49,13 +46,11 @@
       "activityId": 300,
       "spuId": 100,
       "reason": "TIMEOUT",
-      "cancelOrderIds": [
-        10001
-      ],
-      "refundOrderIds": [
+      "occurredAt": 1786000000000,
+      "orderIds": [
+        10001,
         10002
-      ],
-      "occurredAt": 1786000000000
+      ]
     }
   ]
 }

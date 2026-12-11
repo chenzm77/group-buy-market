@@ -33,16 +33,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * 创建订单 TCC 编排器（Application，无 @Transactional）。
  * 规范化 → getOrCreate Process（分配 orderId + 冻结快照）→ 取得执行权（ownerToken+lease）
- * → 顺序 Try（Inventory→Marketing→Groupbuy）→ Commit/Abort（本地短事务 + Outbox）。
+ * → 并行 Try（库存、优惠券、团位）→ Commit/Abort（本地短事务 + Outbox）。
  * 技术异常保留 TRYING（可重试）；确定业务失败 ABORT；租约由 Job 兜底。
  */
 @Slf4j
 @Component
 public class OrderCreationTccProcess {
+    private static final long NORMAL_PAYMENT_WINDOW_SECONDS = 15 * 60;
+    private static final long GROUP_PAYMENT_WINDOW_SECONDS = 3 * 60;
+
 
     @Value("${order.creation.lease-seconds:30}")
     private long leaseSeconds = 30;
@@ -145,62 +152,81 @@ public class OrderCreationTccProcess {
 
         Long orderId = process.getOrderId();
         log.debug("event=order.creation.try.started orderId={} userId={}", orderId, userId);
-        String stage = "VALIDATE";
+        TryStage stage = TryStage.VALIDATE;
         try {
-            // ===== 顺序 Try =====
             OrderCreationStrategy strategy = strategyFor(normalized.getOrderType());
             PriceQuote frozen = JSON.parseObject(process.getPriceSnapshotJson(), PriceQuote.class);
             strategy.validate(normalized, frozen);
+            stage = TryStage.LOCAL;
 
-            List<InventoryProvider.InventoryItem> invItems = new ArrayList<>();
+            List<InventoryProvider.InventoryItem> inventoryItems = new ArrayList<>();
             for (CreateOrderItemDTO item : normalized.getItems()) {
-                invItems.add(InventoryProvider.InventoryItem.builder()
+                inventoryItems.add(InventoryProvider.InventoryItem.builder()
                         .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
             }
             renewLeaseOrThrow(process, ownerToken);
-            stage = "INVENTORY";
-            InventoryProvider.InventoryTryResult inventoryResult = inventoryProvider.tryReserveOrderInventory(
-                    orderId, normalized.getSpuId(), normalized.getActivityId(), invItems);
-            stage = "LOCAL";
-            assertInventoryTryResult(orderId, inventoryResult);
+
+            Long couponId = normalized.getUserCouponId();
+            boolean groupOrder = Constants.OrderType.GROUP_BUY.equals(normalized.getOrderType());
+            var inventoryFuture = captureTry(TryStage.INVENTORY, () ->
+                    inventoryProvider.tryReserveOrderInventoryAsync(
+                            orderId, normalized.getSpuId(), normalized.getActivityId(), inventoryItems));
+            var couponFuture = captureTry(TryStage.COUPON, () -> couponId == null
+                    ? CompletableFuture.<MarketingProvider.CouponTryResult>completedFuture(null)
+                    : marketingProvider.tryReserveOrderCouponAsync(
+                            orderId, userId, couponId, normalized.getSpuId(),
+                            frozen.goodsDealAmount(), frozen.getCouponDiscountAmount()));
+            var groupFuture = captureTry(TryStage.GROUP, () -> groupOrder
+                    ? strategy.tryReserveGroupAsync(orderId, normalized, frozen)
+                    : CompletableFuture.<GroupBuyProvider.GroupTryResult>completedFuture(null));
+
+            // 等待三路 RPC 得到结果或超时，期间没有订单数据库事务。
+            CompletableFuture.allOf(inventoryFuture, couponFuture, groupFuture).join();
+            renewLeaseOrThrow(process, ownerToken);
+            var inventoryTry = inventoryFuture.join();
+            var couponTry = couponFuture.join();
+            var groupTry = groupFuture.join();
+
+            // 明确拒绝优先于未知结果。多路拒绝时沿用旧顺序返回第一个业务错误。
+            var rejection = Stream.of(inventoryTry, couponTry, groupTry)
+                    .filter(outcome -> outcome.failure() instanceof AppException error
+                            && isDefiniteTryRejection(outcome.stage(), error))
+                    .findFirst().orElse(null);
+            if (rejection != null) {
+                stage = rejection.stage();
+                throw (AppException) rejection.failure();
+            }
+
+            assertInventoryTryResult(orderId, inventoryTry.resultOrThrow());
             log.debug("event=order.creation.try.accepted orderId={} participant=inventory", orderId);
-            markProgressOrThrow(orderId, ownerToken);
+
+            if (couponId != null) {
+                assertCouponTryResult(orderId, couponId, frozen.getCouponDiscountAmount(), couponTry.resultOrThrow());
+                log.debug("event=order.creation.try.accepted orderId={} participant=marketing", orderId);
+            }
 
             Long teamId = null;
             Long teamMemberId = null;
-            if (normalized.getUserCouponId() != null) {
-                renewLeaseOrThrow(process, ownerToken);
-                stage = "COUPON";
-                MarketingProvider.CouponTryResult couponResult = marketingProvider.tryReserveOrderCoupon(
-                        orderId, userId, normalized.getUserCouponId(), normalized.getSpuId(),
-                        frozen.goodsDealAmount(), frozen.getCouponDiscountAmount());
-                stage = "LOCAL";
-                assertCouponTryResult(orderId, normalized.getUserCouponId(),
-                        frozen.getCouponDiscountAmount(), couponResult);
-                log.debug("event=order.creation.try.accepted orderId={} participant=marketing", orderId);
-                markProgressOrThrow(orderId, ownerToken);
-            }
-            if (Constants.OrderType.GROUP_BUY.equals(normalized.getOrderType())) {
-                renewLeaseOrThrow(process, ownerToken);
-                stage = "GROUP";
-                GroupBuyProvider.GroupTryResult gr = strategy.tryReserveGroup(orderId, normalized, frozen);
-                stage = "LOCAL";
-                if (gr == null || !Objects.equals(orderId, gr.getOrderId())
-                        || !"TRIED".equals(gr.getStatus())
-                        || gr.getTeamId() == null || gr.getTeamMemberId() == null) {
+            Long teamExpireTime = null;
+            if (groupOrder) {
+                GroupBuyProvider.GroupTryResult groupResult = groupTry.resultOrThrow();
+                if (groupResult == null || !Objects.equals(orderId, groupResult.getOrderId())
+                        || !"TRIED".equals(groupResult.getStatus())
+                        || groupResult.getTeamId() == null || groupResult.getTeamMemberId() == null
+                        || groupResult.getTeamExpireTime() == null) {
                     throw new AppException(
                             ResponseCode.SYSTEM_ERROR.getCode(),
                             "拼团 Try 返回与当前订单不一致",
                             ResponseCode.SYSTEM_ERROR.getCategory());
                 }
-                teamId = gr.getTeamId();
-                teamMemberId = gr.getTeamMemberId();
+                teamId = groupResult.getTeamId();
+                teamMemberId = groupResult.getTeamMemberId();
+                teamExpireTime = groupResult.getTeamExpireTime();
                 log.debug("event=order.creation.try.accepted orderId={} participant=groupbuy", orderId);
-                markProgressOrThrow(orderId, ownerToken);
             }
+            markProgressOrThrow(orderId, ownerToken);
 
             // ===== Commit：Order+items+COMMITTED+Outbox 同事务 =====
-            renewLeaseOrThrow(process, ownerToken);
             List<OrderItem> orderItems = new ArrayList<>();
             if (frozen.getItems() != null) {
                 for (PriceQuoteItem qi : frozen.getItems()) {
@@ -217,14 +243,21 @@ public class OrderCreationTccProcess {
                     normalized.getOrderType(), normalized.getSpuId(), normalized.getActivityId(),
                     teamId, teamMemberId, normalized.getAddressId(), normalized.getUserCouponId(),
                     frozen, orderItems);
-            stage = "COMMIT";
-            txSupport.commitOrder(orderId, ownerToken, order, orderItems, teamId, teamMemberId,
-                    Instant.now().getEpochSecond());
+            long nowSeconds = Instant.now().getEpochSecond();
+            if (teamExpireTime != null && teamExpireTime <= nowSeconds) {
+                stage = TryStage.GROUP;
+                throw new AppException("1003", "拼团已过期", ErrorCategory.CONFLICT);
+            }
+            order.setPaymentDeadlineAt((teamExpireTime == null ? nowSeconds + NORMAL_PAYMENT_WINDOW_SECONDS
+                    : Math.min(nowSeconds + GROUP_PAYMENT_WINDOW_SECONDS, teamExpireTime)) * 1000);
+            stage = TryStage.LOCAL;
+            txSupport.commitOrder(orderId, ownerToken, order, orderItems, teamId, teamMemberId, nowSeconds);
             log.info("event=order.creation.committed orderId={} userId={}", orderId, userId);
 
             return CreateOrderResponseDTO.builder()
                     .orderId(orderId).orderNo(order.getOrderNo()).requestId(normalized.getRequestId())
                     .orderType(normalized.getOrderType()).status(Constants.OrderStatus.CREATED)
+                    .paymentDeadlineAt(order.getPaymentDeadlineAt())
                     .build();
         } catch (AppException e) {
             if (isDefiniteTryRejection(stage, e)) {
@@ -243,12 +276,44 @@ public class OrderCreationTccProcess {
         }
     }
 
+    private enum TryStage { VALIDATE, INVENTORY, COUPON, GROUP, LOCAL }
+
+    private record TryOutcome<T>(TryStage stage, T result, Throwable failure) {
+        T resultOrThrow() {
+            if (failure instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (failure instanceof Error error) {
+                throw error;
+            }
+            if (failure != null) {
+                throw new CompletionException(failure);
+            }
+            return result;
+        }
+    }
+
+    private static <T> CompletableFuture<TryOutcome<T>> captureTry(
+            TryStage stage, Supplier<CompletableFuture<T>> start) {
+        try {
+            return start.get().handle((result, failure) -> {
+                while (failure instanceof CompletionException && failure.getCause() != null) {
+                    failure = failure.getCause();
+                }
+                return new TryOutcome<>(stage, result, failure);
+            });
+        } catch (RuntimeException failure) {
+            // 引用初始化或发送失败也记录到本分支，其余分支继续发起。
+            return CompletableFuture.completedFuture(new TryOutcome<>(stage, null, failure));
+        }
+    }
+
     /**
      * Try 的业务拒绝只按当前调用阶段和已约定错误码判定，不使用异常子类。
      * code 属于各参与者的 RPC 契约；不同服务可能使用相同数字，不能脱离阶段判断。
      * 未知码、技术故障、租约失败及本地提交错误保留 TRYING，不能误发 Cancel。
      */
-    private boolean isDefiniteTryRejection(String stage, AppException error) {
+    private boolean isDefiniteTryRejection(TryStage stage, AppException error) {
         if (error.getCategory() == ErrorCategory.INTERNAL
                 || error.getCategory() == ErrorCategory.UNAVAILABLE) {
             return false;
@@ -257,24 +322,24 @@ public class OrderCreationTccProcess {
         if (code == null)
             return false;
         return switch (stage) {
-            case "VALIDATE" -> ResponseCode.INVALID_PARAMETER.getCode().equals(code)
+            case VALIDATE -> ResponseCode.INVALID_PARAMETER.getCode().equals(code)
                     || ResponseCode.ACTIVITY_INVALID.getCode().equals(code);
             // 参数错误、库存不足、活动限额不足、库存预留指纹冲突。
-            case "INVENTORY" -> switch (code) {
+            case INVENTORY -> switch (code) {
                 case "0002", "1002", "2002", "1106" -> true;
                 default -> false;
             };
             // 参数错误、券不存在/状态非法/不匹配/过期、券预留指纹冲突。
-            case "COUPON" -> switch (code) {
+            case COUPON -> switch (code) {
                 case "0002", "7003", "7004", "7005", "7006", "4102" -> true;
                 default -> false;
             };
             // 参数错误、团不存在/满/过期/不可加入、活动无效、团位预留冲突。
-            case "GROUP" -> switch (code) {
+            case GROUP -> switch (code) {
                 case "0002", "1001", "1002", "1003", "1004", "3001", "4002" -> true;
                 default -> false;
             };
-            default -> false;
+            case LOCAL -> false;
         };
     }
 
@@ -327,7 +392,7 @@ public class OrderCreationTccProcess {
         log.debug("event=order.creation.reused orderId={}", process.getOrderId());
         return CreateOrderResponseDTO.builder()
                 .orderId(process.getOrderId()).orderNo(order.getOrderNo()).requestId(process.getRequestId())
-                .orderType(process.getOrderType()).status(order.getStatus())
+                .orderType(process.getOrderType()).status(order.getStatus()).paymentDeadlineAt(order.getPaymentDeadlineAt())
                 .build();
     }
 

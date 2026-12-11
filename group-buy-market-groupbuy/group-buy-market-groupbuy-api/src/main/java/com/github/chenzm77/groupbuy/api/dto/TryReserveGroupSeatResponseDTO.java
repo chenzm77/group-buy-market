@@ -22,4 +22,5 @@ public class TryReserveGroupSeatResponseDTO implements Serializable {
     private String role;
     /** TRIED / CANCELLED */
     private String status;
+    private Long teamExpireTime; // Unix 秒
 }

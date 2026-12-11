@@ -616,7 +616,6 @@ public class GoodsApplicationService {
                 .map(t -> WaitingTeamDTO.builder()
                         .teamId(t.getTeamId())
                         .activityId(t.getActivityId())
-                        .skuId(t.getSkuId())
                         .leaderUserId(t.getLeaderUserId())
                         .targetCount(t.getTargetCount())
                         .lockedCount(t.getLockedCount())

@@ -28,9 +28,9 @@ public class GroupOrderReservationRepositoryImpl implements GroupOrderReservatio
     }
 
     @Override
-    public void save(GroupOrderReservation reservation) {
-        GroupOrderReservationPO po = toPO(reservation);
-        teamMapper.insertGroupOrderReservation(po);
+    public GroupOrderReservation createOrLock(GroupOrderReservation reservation) {
+        teamMapper.insertOrLockGroupOrderReservation(toPO(reservation));
+        return findByOrderIdForUpdate(reservation.getOrderId());
     }
 
     @Override
@@ -44,8 +44,8 @@ public class GroupOrderReservationRepositoryImpl implements GroupOrderReservatio
     }
 
     @Override
-    public List<GroupOrderReservation> findTriedBefore(long beforeSeconds, int limit) {
-        List<GroupOrderReservationPO> pos = teamMapper.selectGroupOrderReservationTriedBefore(beforeSeconds, limit);
+    public List<GroupOrderReservation> findTriedBefore(long beforeSeconds, Long afterCreatedAt, Long afterOrderId, int limit) {
+        List<GroupOrderReservationPO> pos = teamMapper.selectGroupOrderReservationTriedBefore(beforeSeconds, afterCreatedAt, afterOrderId, limit);
         if (pos == null || pos.isEmpty()) return Collections.emptyList();
         return pos.stream().map(this::toEntity).collect(Collectors.toList());
     }

@@ -82,6 +82,14 @@ channels:
       summary: "groupbuy.command.topic"
       message:
         oneOf:
+          - name: RefreshTeamRanking
+            title: RefreshTeamRanking (command)
+            messageId: RefreshTeamRanking
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefreshTeamRanking'
+              x-tag: RefreshTeamRanking
           - name: MarkGroupMemberPaid
             title: MarkGroupMemberPaid (command)
             messageId: MarkGroupMemberPaid
@@ -337,6 +345,8 @@ components:
       $ref: "schema/fulfillment/FulfillmentArrived-v1.json"
     FulfillmentShipped:
       $ref: "schema/fulfillment/FulfillmentShipped-v1.json"
+    RefreshTeamRanking:
+      $ref: "schema/groupbuy/RefreshTeamRanking-v1.json"
     MarkGroupMemberPaid:
       $ref: "schema/groupbuy/MarkGroupMemberPaid-v1.json"
     OrderCreationAborted:

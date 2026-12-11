@@ -22,5 +22,6 @@ public interface OrderProvider {
         /** v2.1：订单权威应付金额（分），支付创建金额读取该值 */
         private Long payableAmount;
         private String status;
+        private Long paymentDeadlineAt;
     }
 }

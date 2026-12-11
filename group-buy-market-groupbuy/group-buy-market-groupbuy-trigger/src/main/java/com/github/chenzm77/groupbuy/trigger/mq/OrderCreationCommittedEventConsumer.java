@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.trigger.mq;
 
 import com.github.chenzm77.groupbuy.app.integration.inbound.event.OrderCreationCommittedEventMessage;
-import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
+import com.github.chenzm77.groupbuy.app.service.GroupReservationApplicationService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -15,12 +15,12 @@ import org.springframework.stereotype.Component;
 public class OrderCreationCommittedEventConsumer implements RocketMQListener<OrderCreationCommittedEventMessage> {
 
     @Resource
-    private GroupBuyApplicationService groupBuyApplicationService;
+    private GroupReservationApplicationService reservations;
 
     @Override
     public void onMessage(OrderCreationCommittedEventMessage message) {
         if (message.getOrderId() == null) throw new IllegalArgumentException("OrderCreationCommitted 缺少必填 orderId");
         if (!"GROUP_BUY".equals(message.getOrderType())) return;
-        groupBuyApplicationService.confirmOrderCreation(message);
+        reservations.confirmOrderCreation(message.getOrderId());
     }
 }

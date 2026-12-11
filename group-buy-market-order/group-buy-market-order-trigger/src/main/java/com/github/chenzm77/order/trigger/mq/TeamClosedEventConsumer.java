@@ -8,11 +8,7 @@ import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-/**
- * groupbuy.event.topic:TeamClosed。
- * cancelOrderIds 未支付订单取消并释放；refundOrderIds 已支付订单创建系统退款。
- * 两个列表不可有交集；列表内去空去重；逐项隔离处理，全部处理完后有失败则抛异常让整条消息重试。
- */
+/** 订单服务按每笔订单自己的状态处理团解散。 */
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.GROUPBUY_EVENT,
         selectorExpression = Constants.MqTag.TEAM_CLOSED,

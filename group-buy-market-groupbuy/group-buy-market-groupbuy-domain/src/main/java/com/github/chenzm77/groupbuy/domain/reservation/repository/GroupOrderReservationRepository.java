@@ -11,12 +11,12 @@ public interface GroupOrderReservationRepository {
 
     GroupOrderReservation findByOrderIdForUpdate(Long orderId);
 
-    void save(GroupOrderReservation reservation);
+    GroupOrderReservation createOrLock(GroupOrderReservation reservation);
 
     /** 首次 Try 创建完 Team/Member 后，在同一事务内回填资源标识 */
     int bindResourcesCas(Long id, Long teamId, Long teamMemberId, Long expectedVersion);
 
     int updateStatusCasVersion(Long id, String expectedStatus, String targetStatus, Long expectedVersion);
 
-    List<GroupOrderReservation> findTriedBefore(long beforeSeconds, int limit);
+    List<GroupOrderReservation> findTriedBefore(long beforeSeconds, Long afterCreatedAt, Long afterOrderId, int limit);
 }

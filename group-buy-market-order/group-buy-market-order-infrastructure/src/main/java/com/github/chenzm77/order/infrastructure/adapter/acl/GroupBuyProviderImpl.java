@@ -1,9 +1,10 @@
 package com.github.chenzm77.order.infrastructure.adapter.acl;
 
 import com.github.chenzm77.groupbuy.api.IGroupBuyService;
-import com.github.chenzm77.groupbuy.api.dto.*;
+import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
 import com.github.chenzm77.order.app.acl.GroupBuyProvider;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 public class GroupBuyProviderImpl implements GroupBuyProvider {
@@ -15,15 +16,19 @@ public class GroupBuyProviderImpl implements GroupBuyProvider {
     }
 
     @Override
-    public GroupTryResult tryReserveGroupSeat(Long orderId, Long userId, Long spuId, Long activityId,
-                                              String groupAction, Long targetTeamId, Integer targetCount, Long expireSeconds) {
-        var resp = selectedGroupBuyService.get().tryReserveGroupSeat(
-                    com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO.builder()
-                            .orderId(orderId).userId(userId).spuId(spuId).activityId(activityId)
-                            .groupAction(groupAction).targetTeamId(targetTeamId)
-                            .targetCount(targetCount).expireSeconds(expireSeconds).build());
-        return GroupTryResult.builder().orderId(resp.getOrderId()).teamId(resp.getTeamId())
-                .teamMemberId(resp.getTeamMemberId()).role(resp.getRole()).status(resp.getStatus()).build();
+    public CompletableFuture<GroupTryResult> tryReserveGroupSeatAsync(
+            Long orderId, Long userId, Long spuId, Long activityId,
+            String groupAction, Long targetTeamId, Integer targetCount, Long expireSeconds) {
+        var request = TryReserveGroupSeatRequestDTO.builder()
+                .orderId(orderId).userId(userId).spuId(spuId).activityId(activityId)
+                .groupAction(groupAction).targetTeamId(targetTeamId)
+                .targetCount(targetCount).expireSeconds(expireSeconds).build();
+        IGroupBuyService groupBuyService = selectedGroupBuyService.get();
+        return DubboTryCall.invoke(() -> groupBuyService.tryReserveGroupSeat(request),
+                response -> GroupTryResult.builder()
+                        .orderId(response.getOrderId()).teamId(response.getTeamId())
+                        .teamMemberId(response.getTeamMemberId()).role(response.getRole())
+                        .status(response.getStatus()).teamExpireTime(response.getTeamExpireTime()).build());
     }
 
 }

@@ -21,23 +21,14 @@
         WHERE activity_id = #{activityId}
     </select>
 
-    <insert id="insertOrIgnore">
-        INSERT IGNORE INTO group_buy_activity_stats (activity_id, spu_id, success_team_count, active_team_count,
-            success_member_count, joined_member_count, version)
-        VALUES (#{activityId}, #{spuId}, 0, 0, 0, 0, 0)
+
+    <insert id="recordConfirmedMember">
+        INSERT INTO group_buy_activity_stats
+            (activity_id, spu_id, active_team_count, joined_member_count)
+        VALUES (#{activityId}, #{spuId}, #{opened}, 1)
+        ON DUPLICATE KEY UPDATE active_team_count = active_team_count + #{opened},
+            joined_member_count = joined_member_count + 1, version = version + 1
     </insert>
-
-    <update id="increaseActiveTeam">
-        UPDATE group_buy_activity_stats
-        SET active_team_count = active_team_count + 1, version = version + 1
-        WHERE activity_id = #{activityId}
-    </update>
-
-    <update id="increaseJoinedMember">
-        UPDATE group_buy_activity_stats
-        SET joined_member_count = joined_member_count + 1, version = version + 1
-        WHERE activity_id = #{activityId}
-    </update>
 
     <update id="markTeamSuccess">
         UPDATE group_buy_activity_stats

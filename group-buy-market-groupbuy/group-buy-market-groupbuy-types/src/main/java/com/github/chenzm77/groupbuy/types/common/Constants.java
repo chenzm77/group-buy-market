@@ -2,12 +2,6 @@ package com.github.chenzm77.groupbuy.types.common;
 
 public class Constants {
 
-    public static class RedisKey {
-        public static final String ACTIVITY_TEAM_RANK = "activity:team:rank:";
-        public static final String TEAM_INFO_PREFIX = "groupbuy:team:";
-        public static final String TEAM_LOCK_PREFIX = "groupbuy:team:lock:";
-    }
-
     public static class MqTopic {
         // ===== v2.1 目标 Topic =====
         public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
@@ -18,6 +12,7 @@ public class Constants {
 
     public static class MqTag {
         // groupbuy.command.topic
+        public static final String REFRESH_TEAM_RANKING = "RefreshTeamRanking";
         public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
         public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
         public static final String REFUND_GROUP_MEMBER = "RefundGroupMember";
@@ -46,6 +41,7 @@ public class Constants {
         public static final String GROUPING = "GROUPING";
         public static final String GROUP_SUCCESS = "GROUP_SUCCESS";
         public static final String CANCELED = "CANCELED";
+        public static final String REFUND_PENDING = "REFUND_PENDING";
         public static final String REFUNDED = "REFUNDED";
     }
 

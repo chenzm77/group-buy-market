@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.infrastructure.adapter.repository;
 
-import com.github.chenzm77.groupbuy.domain.activity.model.ActivityStats;
-import com.github.chenzm77.groupbuy.domain.activity.repository.ActivityStatsRepository;
+import com.github.chenzm77.groupbuy.app.port.ActivityStats;
+import com.github.chenzm77.groupbuy.app.port.ActivityStatsRepository;
 import com.github.chenzm77.groupbuy.infrastructure.dao.mapper.ActivityStatsMapper;
 import com.github.chenzm77.groupbuy.infrastructure.dao.po.ActivityStatsPO;
 import org.springframework.stereotype.Repository;
@@ -30,21 +30,8 @@ public class ActivityStatsRepositoryImpl implements ActivityStatsRepository {
     }
 
     @Override
-    public void initIfAbsent(Long activityId, Long spuId) {
-        ActivityStatsPO po = new ActivityStatsPO();
-        po.setActivityId(activityId);
-        po.setSpuId(spuId);
-        activityStatsMapper.insertOrIgnore(po);
-    }
-
-    @Override
-    public void increaseActiveTeam(Long activityId) {
-        activityStatsMapper.increaseActiveTeam(activityId);
-    }
-
-    @Override
-    public void increaseJoinedMember(Long activityId) {
-        activityStatsMapper.increaseJoinedMember(activityId);
+    public void recordConfirmedMember(Long activityId, Long spuId, boolean opened) {
+        activityStatsMapper.recordConfirmedMember(activityId, spuId, opened ? 1 : 0);
     }
 
     @Override

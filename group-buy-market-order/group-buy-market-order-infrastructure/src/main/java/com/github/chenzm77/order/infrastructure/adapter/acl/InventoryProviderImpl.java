@@ -3,8 +3,13 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.github.chenzm77.inventory.api.IInventoryService;
 import com.github.chenzm77.inventory.api.dto.QueryStockRequestDTO;
 import com.github.chenzm77.inventory.api.dto.StockResponseDTO;
+import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO;
+import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO;
 import com.github.chenzm77.order.app.acl.InventoryProvider;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 public class InventoryProviderImpl implements InventoryProvider {
@@ -16,18 +21,19 @@ public class InventoryProviderImpl implements InventoryProvider {
     }
 
     @Override
-    public InventoryTryResult tryReserveOrderInventory(Long orderId, Long spuId, Long activityId,
-                                                       java.util.List<InventoryItem> items) {
-        java.util.List<com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO> dtoItems =
-                new java.util.ArrayList<>();
+    public CompletableFuture<InventoryTryResult> tryReserveOrderInventoryAsync(
+            Long orderId, Long spuId, Long activityId, List<InventoryItem> items) {
+        List<TryReserveOrderInventoryItemDTO> dtoItems = new ArrayList<>(items.size());
         for (InventoryItem item : items) {
-            dtoItems.add(com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO.builder()
+            dtoItems.add(TryReserveOrderInventoryItemDTO.builder()
                     .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
         }
-        var resp = selectedInventoryService.get().tryReserveOrderInventory(
-                    com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO.builder()
-                            .orderId(orderId).spuId(spuId).activityId(activityId).items(dtoItems).build());
-        return InventoryTryResult.builder().orderId(resp.getOrderId()).status(resp.getStatus()).build();
+        var request = TryReserveOrderInventoryRequestDTO.builder()
+                .orderId(orderId).spuId(spuId).activityId(activityId).items(dtoItems).build();
+        IInventoryService inventoryService = selectedInventoryService.get();
+        return DubboTryCall.invoke(() -> inventoryService.tryReserveOrderInventory(request),
+                response -> InventoryTryResult.builder()
+                        .orderId(response.getOrderId()).status(response.getStatus()).build());
     }
 
     @Override

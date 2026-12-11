@@ -4,7 +4,7 @@ import java.util.Map;
 
 public interface PayChannelProvider {
 
-    PagePayResult pagePay(String paymentNo, Long amountFen, String subject, String body, String timeoutExpress);
+    PagePayResult pagePay(String paymentNo, Long amountFen, String subject, String body, long deadlineAt);
 
     NotifyVerifyResult verifyNotify(Map<String, String> params);
 
@@ -32,11 +32,18 @@ public interface PayChannelProvider {
         private final String channelOrderNo;
         private final String tradeStatus;
         private final String totalAmountYuan;
+        private final Long paidAt;
         private final String rawResponse;
 
         public NotifyVerifyResult(boolean success, String paymentNo, String channelOrderNo,
                                   String tradeStatus, String totalAmountYuan, String rawResponse) {
+            this(success, paymentNo, channelOrderNo, tradeStatus, totalAmountYuan, rawResponse, null);
+        }
+
+        public NotifyVerifyResult(boolean success, String paymentNo, String channelOrderNo, String tradeStatus,
+                                  String totalAmountYuan, String rawResponse, Long paidAt) {
             this.success = success;
+            this.paidAt = paidAt;
             this.paymentNo = paymentNo;
             this.channelOrderNo = channelOrderNo;
             this.tradeStatus = tradeStatus;
@@ -48,6 +55,7 @@ public interface PayChannelProvider {
         public String getPaymentNo() { return paymentNo; }
         public String getChannelOrderNo() { return channelOrderNo; }
         public String getTradeStatus() { return tradeStatus; }
+        public Long getPaidAt() { return paidAt; }
         public String getTotalAmountYuan() { return totalAmountYuan; }
         public String getRawResponse() { return rawResponse; }
     }

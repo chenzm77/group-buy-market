@@ -40,8 +40,9 @@ public class PaymentApplicationService {
         // 只有真实状态变更才发布 PaymentSucceeded（精确 Tag）
         if (result.isStatusChanged()) {
             PaymentOrder order = result.getPaymentOrder();
+            long paidAt = result.getPaidAt() == null ? System.currentTimeMillis() : result.getPaidAt();
             integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_SUCCEEDED,
-                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo()),
+                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo(), order.getAmount(), order.getChannel(), paidAt),
                     String.valueOf(order.getOrderId()), "PaymentSucceeded:" + order.getPaymentNo(), String.valueOf(order.getOrderId()));
         }
         return "success";

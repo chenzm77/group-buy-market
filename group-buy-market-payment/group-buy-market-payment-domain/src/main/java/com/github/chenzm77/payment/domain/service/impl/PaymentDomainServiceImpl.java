@@ -80,6 +80,12 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
                     ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
 
+        Long deadline = orderInfo.getPaymentDeadlineAt();
+        if (deadline == null || System.currentTimeMillis() >= deadline) {
+            throw new AppException(ResponseCode.ORDER_STATUS_INVALID.getCode(),
+                    "订单支付时间已截止", ResponseCode.ORDER_STATUS_INVALID.getCategory());
+        }
+
         // 2. 幂等
         PaymentOrder existing = paymentOrderRepository.findByOrderId(orderId);
         if (existing != null) {
@@ -106,7 +112,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
 
         // 4. 调用支付宝 pagePay
         PayChannelProvider.PagePayResult pagePayResult = payChannelProvider.pagePay(
-                saved.getPaymentNo(), saved.getAmount(), saved.getSubject(), saved.getSubject(), "15m");
+                saved.getPaymentNo(), saved.getAmount(), saved.getSubject(), saved.getSubject(), deadline);
 
         // 5. 标记 PAYING
         saved.paying(pagePayResult.getPayForm(), pagePayResult.getPayUrl());
@@ -163,7 +169,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         paymentOrderRepository.update(paymentOrder);
         PaymentOrder latest = paymentOrderRepository.findByPaymentNo(verifyResult.getPaymentNo());
         log.info("event=payment.succeeded.staged orderId={} paymentId={}", paymentOrder.getOrderId(), paymentOrder.getId());
-        return PayNotifyResult.builder().paymentOrder(latest).statusChanged(true).build();
+        return PayNotifyResult.builder().paymentOrder(latest).statusChanged(true).paidAt(verifyResult.getPaidAt()).build();
     }
 
     @Override

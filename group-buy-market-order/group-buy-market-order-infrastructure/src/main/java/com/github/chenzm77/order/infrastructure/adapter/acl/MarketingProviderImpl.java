@@ -3,8 +3,10 @@ package com.github.chenzm77.order.infrastructure.adapter.acl;
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.CouponPreviewDTO;
 import com.github.chenzm77.marketing.api.dto.PreviewCouponRequestDTO;
+import com.github.chenzm77.marketing.api.dto.TryReserveOrderCouponRequestDTO;
 import com.github.chenzm77.order.app.acl.MarketingProvider;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 /**
@@ -31,13 +33,15 @@ public class MarketingProviderImpl implements MarketingProvider {
     }
 
     @Override
-    public CouponTryResult tryReserveOrderCoupon(Long orderId, Long userId, Long userCouponId, Long spuId,
-                                                 Long baseAmount, Long expectedDiscountAmount) {
-        var resp = selectedMarketingService.get().tryReserveOrderCoupon(
-                    com.github.chenzm77.marketing.api.dto.TryReserveOrderCouponRequestDTO.builder()
-                            .orderId(orderId).userId(userId).userCouponId(userCouponId).spuId(spuId)
-                            .baseAmount(baseAmount).expectedDiscountAmount(expectedDiscountAmount).build());
-        return CouponTryResult.builder().orderId(resp.getOrderId()).userCouponId(resp.getUserCouponId())
-                .discountAmount(resp.getDiscountAmount()).status(resp.getStatus()).build();
+    public CompletableFuture<CouponTryResult> tryReserveOrderCouponAsync(
+            Long orderId, Long userId, Long userCouponId, Long spuId, Long baseAmount, Long expectedDiscountAmount) {
+        var request = TryReserveOrderCouponRequestDTO.builder()
+                .orderId(orderId).userId(userId).userCouponId(userCouponId).spuId(spuId)
+                .baseAmount(baseAmount).expectedDiscountAmount(expectedDiscountAmount).build();
+        IMarketingService marketingService = selectedMarketingService.get();
+        return DubboTryCall.invoke(() -> marketingService.tryReserveOrderCoupon(request),
+                response -> CouponTryResult.builder()
+                        .orderId(response.getOrderId()).userCouponId(response.getUserCouponId())
+                        .discountAmount(response.getDiscountAmount()).status(response.getStatus()).build());
     }
 }

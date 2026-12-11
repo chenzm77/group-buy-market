@@ -15,7 +15,6 @@ public class TeamMember implements Serializable {
     private Long activityId;
     private Long userId;
     private Long orderId;
-    private String requestId;
     private String role;    // LEADER / MEMBER
     private String status;
     private Long createTime;
@@ -32,9 +31,7 @@ public class TeamMember implements Serializable {
         this.version = 0L;
     }
 
-    /** 订单创建后绑定 orderId：PENDING_ORDER → WAIT_PAY */
-    public void bindOrder(Long orderId) {
-        this.orderId = orderId;
+    public void confirmOrder() {
         this.status = Constants.MemberStatus.WAIT_PAY;
     }
 
@@ -44,8 +41,8 @@ public class TeamMember implements Serializable {
     }
 
     /** 成团：GROUPING → GROUP_SUCCESS */
-    public void markGroupSuccess() {
-        this.status = Constants.MemberStatus.GROUP_SUCCESS;
+    public void awaitRefund() {
+        this.status = Constants.MemberStatus.REFUND_PENDING;
     }
 
     /** 取消 */
@@ -58,5 +55,4 @@ public class TeamMember implements Serializable {
         this.status = Constants.MemberStatus.REFUNDED;
     }
 
-    public boolean isPaid() { return Constants.MemberStatus.GROUPING.equals(this.status); }
 }

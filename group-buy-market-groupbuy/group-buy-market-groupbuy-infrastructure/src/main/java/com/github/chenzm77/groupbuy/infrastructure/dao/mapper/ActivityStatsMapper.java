@@ -5,12 +5,8 @@ import org.apache.ibatis.annotations.Param;
 
 public interface ActivityStatsMapper {
 
+    int recordConfirmedMember(@Param("activityId") Long activityId, @Param("spuId") Long spuId, @Param("opened") int opened);
     ActivityStatsPO selectByActivityId(@Param("activityId") Long activityId);
-    void insertOrIgnore(ActivityStatsPO po);
-
-    int increaseActiveTeam(@Param("activityId") Long activityId);
-
-    int increaseJoinedMember(@Param("activityId") Long activityId);
 
     int markTeamSuccess(@Param("activityId") Long activityId, @Param("teamSize") Integer teamSize);
 

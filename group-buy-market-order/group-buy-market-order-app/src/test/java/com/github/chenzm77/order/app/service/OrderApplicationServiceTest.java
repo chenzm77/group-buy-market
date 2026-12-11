@@ -67,9 +67,9 @@ class OrderApplicationServiceTest {
     }
 
     @Test
-    void teamClosedRejectsOverlappingListsBeforeChangingAnyOrder() {
+    void teamClosedRequiresOrderIdsBeforeChangingAnyOrder() {
         TeamClosedEventMessage message = TeamClosedEventMessage.builder()
-                .cancelOrderIds(List.of(1L, 2L)).refundOrderIds(List.of(2L)).build();
+                .build();
 
         assertThrows(IllegalArgumentException.class, () -> service.handleTeamClosed(message));
 
@@ -79,10 +79,12 @@ class OrderApplicationServiceTest {
     @Test
     void teamClosedKeepsProcessingRefundsAfterCancellationFails() {
         when(transactionManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(groupOrder(Constants.OrderStatus.CREATED));
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.WAIT_GROUP));
         when(orderDomainService.handleTeamTimeout(1L)).thenThrow(new IllegalStateException("failed cancel"));
         when(orderDomainService.handleTeamTimeout(2L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.REFUNDING)));
         TeamClosedEventMessage message = TeamClosedEventMessage.builder()
-                .cancelOrderIds(Arrays.asList(1L, null, 1L)).refundOrderIds(List.of(2L, 2L)).build();
+                .teamId(10L).orderIds(Arrays.asList(1L, null, 1L, 2L, 2L)).build();
 
         assertThrows(RuntimeException.class, () -> service.handleTeamClosed(message));
 
@@ -141,6 +143,7 @@ class OrderApplicationServiceTest {
         Order waitShip = normalOrder(Constants.OrderStatus.WAIT_SHIP);
         when(orderDomainService.handlePaymentSuccess(1L)).thenReturn(OrderStateTransition.changed(waitShip));
         when(orderDomainService.getOrder(1L)).thenReturn(waitShip);
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(normalOrder(Constants.OrderStatus.CREATED));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(1L).paidAt(1786000000000L).build());
 
@@ -158,6 +161,7 @@ class OrderApplicationServiceTest {
     @Test
     void handlePaymentSuccess_group_changed_writesMarkGroupMemberPaid() {
         Order waitGroup = groupOrder(Constants.OrderStatus.WAIT_GROUP);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.CREATED));
         when(orderDomainService.handlePaymentSuccess(2L)).thenReturn(OrderStateTransition.changed(waitGroup));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(2L).paidAt(1786000000000L).build());
@@ -169,12 +173,41 @@ class OrderApplicationServiceTest {
 
     @Test
     void handlePaymentSuccess_noChange_writesNothing() {
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(normalOrder(Constants.OrderStatus.WAIT_SHIP));
         when(orderDomainService.handlePaymentSuccess(1L))
                 .thenReturn(OrderStateTransition.noChange(normalOrder(Constants.OrderStatus.WAIT_SHIP)));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(1L).paidAt(1786000000000L).build());
 
         verify(messagePublisher, never()).publish(anyString(), anyString(), any(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void latePaymentOnCancelledOrderRequestsOnlyAFundsRefund() {
+        Order cancelled = groupOrder(Constants.OrderStatus.CANCELLED);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(cancelled);
+        service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(2L).paidAt(1000L).build());
+
+        verify(messagePublisher).publish(eq(Constants.MqTopic.REFUND_COMMAND),
+                eq(Constants.MqTag.CREATE_SYSTEM_REFUND), any(), eq("2"),
+                eq("CreateSystemRefund:SYS_REFUND:2"), isNull());
+        verifyNoMoreInteractions(messagePublisher);
+        verify(orderDomainService, never()).handlePaymentSuccess(anyLong());
+    }
+
+    @Test
+    void teamClosedRefundsPaidOrderEvenBeforeGroupBuySeesPayment() {
+        Order paid = groupOrder(Constants.OrderStatus.WAIT_GROUP);
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(paid);
+        when(orderDomainService.handleTeamTimeout(2L))
+                .thenReturn(OrderStateTransition.changed(groupOrder(Constants.OrderStatus.REFUNDING)));
+        service.handleTeamClosed(TeamClosedEventMessage.builder().teamId(10L).orderIds(List.of(2L)).build());
+
+        verify(messagePublisher).publish(eq(Constants.MqTopic.REFUND_COMMAND),
+                eq(Constants.MqTag.CREATE_SYSTEM_REFUND), any(), eq("2"),
+                eq("CreateSystemRefund:SYS_REFUND:2"), isNull());
+        verifyNoMoreInteractions(messagePublisher);
     }
 
     // ===== 退款成功：状态变化后通知库存、拼团、履约和营销 =====
@@ -222,7 +255,7 @@ class OrderApplicationServiceTest {
     @Test
     void handleCancelUnpaidOrder_statusMismatch_noOp() {
         Order paid = normalOrder(Constants.OrderStatus.WAIT_SHIP);
-        when(orderDomainService.getOrder(1L)).thenReturn(paid);
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(paid);
 
         // 订单已支付，expectedStatus=CREATED 不匹配 → 不取消
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)
@@ -236,7 +269,7 @@ class OrderApplicationServiceTest {
     void handleCancelUnpaidOrder_deadlinePassedAndCreated_cancelsOnce() {
         Order created = normalOrder(Constants.OrderStatus.CREATED);
         Order cancelled = normalOrder(Constants.OrderStatus.CANCELLED);
-        when(orderDomainService.getOrder(1L)).thenReturn(created);
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(created);
         when(orderDomainService.handleTeamTimeout(1L)).thenReturn(OrderStateTransition.changed(cancelled));
 
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)
@@ -251,8 +284,7 @@ class OrderApplicationServiceTest {
     @Test
     void handleCancelUnpaidOrder_repeat_noReleaseTwice() {
         Order cancelled = normalOrder(Constants.OrderStatus.CANCELLED);
-        when(orderDomainService.getOrder(1L)).thenReturn(cancelled);
-        when(orderDomainService.handleTeamTimeout(1L)).thenReturn(OrderStateTransition.noChange(cancelled));
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(cancelled);
 
         // 重复关单：状态匹配但订单已取消（Domain 返回 no-op），不重复释放资源
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)

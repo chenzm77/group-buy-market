@@ -19,7 +19,6 @@ public class GroupBuyTeamBrief implements Serializable {
 
     private Long teamId;
     private Long activityId;
-    private Long skuId;
     private Long leaderUserId;
     private Integer targetCount;
     private Integer lockedCount;

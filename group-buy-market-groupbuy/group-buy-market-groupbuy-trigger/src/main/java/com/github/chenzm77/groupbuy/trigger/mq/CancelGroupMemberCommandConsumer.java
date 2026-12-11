@@ -1,7 +1,7 @@
 package com.github.chenzm77.groupbuy.trigger.mq;
 
 import com.github.chenzm77.groupbuy.app.integration.inbound.command.CancelGroupMemberCommandMessage;
-import com.github.chenzm77.groupbuy.app.service.GroupBuyApplicationService;
+import com.github.chenzm77.groupbuy.app.service.TeamApplicationService;
 import com.github.chenzm77.groupbuy.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -15,10 +15,10 @@ import org.springframework.stereotype.Component;
 public class CancelGroupMemberCommandConsumer implements RocketMQListener<CancelGroupMemberCommandMessage> {
 
     @Resource
-    private GroupBuyApplicationService groupBuyApplicationService;
+    private TeamApplicationService teams;
 
     @Override
     public void onMessage(CancelGroupMemberCommandMessage message) {
-        groupBuyApplicationService.cancelMember(message);
+        teams.cancelMember(message.getOrderId());
     }
 }

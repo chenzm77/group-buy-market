@@ -33,6 +33,7 @@ public class OrderDTO implements Serializable {
     private Long activityDiscountAmount;
     private Long couponDiscountAmount;
     private Long addressId;
+    private Long paymentDeadlineAt; // Unix 毫秒
     private String status;
     private Long createTime;
     private Long updateTime;

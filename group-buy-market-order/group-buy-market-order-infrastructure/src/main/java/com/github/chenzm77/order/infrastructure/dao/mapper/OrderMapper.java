@@ -8,6 +8,7 @@ import java.util.Collection;
 public interface OrderMapper {
 
     OrderPO selectById(Long id);
+    OrderPO selectByIdForUpdate(Long id);
 
     OrderPO selectByRequestId(String requestId);
 
