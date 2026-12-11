@@ -26,4 +26,6 @@ public interface StockMapper {
 
     /** CAS: sold = sold - quantity, available = available + quantity, WHERE sold >= quantity */
     int updateRefundStock(@Param("skuId") Long skuId, @Param("quantity") Integer quantity);
+    int updateReturnedStockUnavailable(@Param("skuId") Long skuId, @Param("quantity") Integer quantity,
+                                       @Param("sold") boolean sold);
 }

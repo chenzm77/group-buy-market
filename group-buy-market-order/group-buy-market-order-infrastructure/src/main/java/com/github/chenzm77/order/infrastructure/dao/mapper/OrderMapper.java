@@ -6,6 +6,9 @@ import org.apache.ibatis.annotations.Param;
 import java.util.Collection;
 
 public interface OrderMapper {
+    int updateAfterSales(@Param("id") Long id, @Param("refundVersion") long refundVersion,
+                         @Param("afterSalesStatus") String afterSalesStatus);
+
 
     OrderPO selectById(Long id);
     OrderPO selectByIdForUpdate(Long id);

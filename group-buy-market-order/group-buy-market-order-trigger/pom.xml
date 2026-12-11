@@ -80,10 +80,6 @@
             <artifactId>group-buy-market-order-infrastructure</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-fulfillment-api</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -30,6 +30,10 @@ public class Constants {
     }
 
     public static class MqTag {
+        public static final String FULFILLMENT_RECEIVED = "FulfillmentReceived";
+        public static final String FULFILLMENT_CANCELED = "FulfillmentCanceled";
+        public static final String REFUND_FAILED = "RefundFailed";
+        public static final String REFUND_PROCESSING = "RefundProcessing";
         // groupbuy.command.topic
         public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
         public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
@@ -43,8 +47,6 @@ public class Constants {
 
         // fulfillment.command.topic
         public static final String CREATE_FULFILLMENT = "CreateFulfillment";
-        public static final String RECEIVE_FULFILLMENT = "ReceiveFulfillment";
-        public static final String REFUND_FULFILLMENT = "RefundFulfillment";
 
         // refund.command.topic
         public static final String CREATE_SYSTEM_REFUND = "CreateSystemRefund";
@@ -104,11 +106,7 @@ public class Constants {
         public static final String ARRIVED = "ARRIVED";
         public static final String RECEIVED = "RECEIVED";
         public static final String CANCELLED = "CANCELLED";
-        public static final String REFUND_APPLYING = "REFUND_APPLYING";
-        public static final String REFUND_REJECTED = "REFUND_REJECTED";
-        public static final String REFUNDING = "REFUNDING";
-        public static final String REFUNDED = "REFUNDED";
-        public static final String CLOSED = "CLOSED";
+                public static final String CLOSED = "CLOSED";
     }
 
     public static class GroupAction {

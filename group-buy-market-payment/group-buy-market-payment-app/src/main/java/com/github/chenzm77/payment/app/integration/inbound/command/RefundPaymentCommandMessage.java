@@ -1,27 +1,24 @@
 package com.github.chenzm77.payment.app.integration.inbound.command;
 
-import lombok.Getter;
-
 import java.io.Serializable;
-import java.time.Instant;
-import java.util.UUID;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-/** 退款支付命令的本地消费模型。 */
-@Getter
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class RefundPaymentCommandMessage implements Serializable {
-    private static final long serialVersionUID = 1L;
+    private String refundNo;
+    private long refundVersion;
+    private Long orderId;
+    private Long refundAmount;
+    private String refundReason;
 
-    private final String commandId;
-    private final String refundNo;
-    private final Long orderId;
-    private final String refundReason;
-    private final Long requestedAt;
+    /** 渠道命令所需字段，投递时间为可选元数据。 */
+    private Long requestedAt;
 
-    public RefundPaymentCommandMessage(String refundNo, Long orderId, String refundReason) {
-        this.commandId = UUID.randomUUID().toString();
-        this.refundNo = refundNo;
-        this.orderId = orderId;
-        this.refundReason = refundReason;
-        this.requestedAt = Instant.now().getEpochSecond();
+    public RefundPaymentCommandMessage(String refundNo, long refundVersion, Long orderId, Long refundAmount, String refundReason) {
+        this(refundNo, refundVersion, orderId, refundAmount, refundReason, null);
     }
 }

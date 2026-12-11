@@ -7,10 +7,9 @@ import com.github.chenzm77.fulfillment.app.integration.outbound.event.Fulfillmen
 import com.github.chenzm77.fulfillment.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.fulfillment.app.service.FulfillmentApplicationService;
 import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.FulfillmentOrder;
-import com.github.chenzm77.fulfillment.domain.service.FulfillmentDomainService;
+import com.github.chenzm77.fulfillment.domain.fulfillment.repository.FulfillmentOrderRepository;
 import com.github.chenzm77.fulfillment.types.common.Constants;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -18,15 +17,12 @@ import static org.mockito.Mockito.*;
 class ApplicationMessagePublishingTest {
     @Test
     void shippingAndArrivalKeepContractsAndUseOrderIdForDedup() {
-        FulfillmentDomainService domain = mock(FulfillmentDomainService.class);
+        FulfillmentOrderRepository orders = mock(FulfillmentOrderRepository.class);
         IntegrationMessagePublisher messages = mock(IntegrationMessagePublisher.class);
-        FulfillmentApplicationService app = new FulfillmentApplicationService();
-        ReflectionTestUtils.setField(app, "fulfillmentDomainService", domain);
-        ReflectionTestUtils.setField(app, "integrationMessagePublisher", messages);
+        FulfillmentApplicationService app = new FulfillmentApplicationService(orders, messages);
         FulfillmentOrder order = FulfillmentOrder.builder().orderId(101L)
-                .logisticsCompany("company").logisticsNo("L1").build();
-        when(domain.ship(101L, "company", "L1")).thenReturn(order);
-        when(domain.arrive(101L)).thenReturn(order);
+                .status("WAIT_SHIP").build();
+        when(orders.lockByOrderId(101L)).thenReturn(order);
 
         app.shipFulfillment(ShipFulfillmentCommandDTO.builder().orderId(101L)
                 .logisticsCompany("company").logisticsNo("L1").build());

@@ -1,7 +1,7 @@
 package com.github.chenzm77.payment.trigger.mq;
 
 import com.github.chenzm77.payment.app.integration.inbound.command.RefundPaymentCommandMessage;
-import com.github.chenzm77.payment.app.service.PaymentApplicationService;
+import com.github.chenzm77.payment.app.service.PaymentRefundApplicationService;
 import com.github.chenzm77.payment.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -16,10 +16,10 @@ import org.springframework.stereotype.Component;
 public class RefundPaymentCommandConsumer implements RocketMQListener<RefundPaymentCommandMessage> {
 
     @Resource
-    private PaymentApplicationService paymentApplicationService;
+    private PaymentRefundApplicationService paymentRefundApplicationService;
 
     @Override
     public void onMessage(RefundPaymentCommandMessage command) {
-        paymentApplicationService.handleRefundPayment(command);
+        paymentRefundApplicationService.handleRefundPayment(command);
     }
 }

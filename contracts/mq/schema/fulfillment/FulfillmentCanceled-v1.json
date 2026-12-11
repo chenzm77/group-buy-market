@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/FulfillmentCanceled-v1.json",
+  "title": "FulfillmentCanceled",
+  "description": "FulfillmentCanceled (Event fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "refundNo",
+    "refundVersion",
+    "fulfillmentStatus",
+    "occurredAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundNo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fulfillmentStatus": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurredAt": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-producer": "fulfillment",
+  "x-consumers": [
+    "refund-fulfillment-canceled-v1",
+    "order-fulfillment-canceled-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "FulfillmentCanceled:{refundNo}:{refundVersion}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "refundNo": "R1",
+      "refundVersion": 1,
+      "fulfillmentStatus": "CANCELED",
+      "occurredAt": 1786000000000
+    }
+  ]
+}

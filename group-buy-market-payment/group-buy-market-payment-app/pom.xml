@@ -42,11 +42,6 @@
             <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-payment-api</artifactId>
         </dependency>
-        <!-- v2.0：PaymentConfig 迁移到 app，需要支付宝 SDK -->
-        <dependency>
-            <groupId>com.alipay.sdk</groupId>
-            <artifactId>alipay-sdk-java</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>com.agido</groupId>

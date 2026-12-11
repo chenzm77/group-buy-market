@@ -22,5 +22,12 @@ public interface IFulfillmentService {
     @GatewayApi(path = "/api/admin/fulfillments/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
     FulfillmentDTO queryFulfillment(QueryFulfillmentRequestDTO request) throws AppException;
 
-    // === 以下为 v2.0 废弃的 RPC 方法，已改为 MQ Command ===
+    @GatewayApi(path = "/api/admin/fulfillments/list", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    java.util.List<FulfillmentDTO> listFulfillments(ListFulfillmentsRequestDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/fulfillments/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
+    FulfillmentDTO queryMyFulfillment(QueryFulfillmentRequestDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/fulfillments/receive", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
+    void receiveFulfillment(ReceiveFulfillmentCommandDTO request) throws AppException;
 }

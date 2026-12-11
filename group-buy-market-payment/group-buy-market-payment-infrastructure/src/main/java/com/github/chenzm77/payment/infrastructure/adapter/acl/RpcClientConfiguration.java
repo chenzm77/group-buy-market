@@ -1,7 +1,7 @@
 package com.github.chenzm77.payment.infrastructure.adapter.acl;
 
 import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.payment.domain.acl.OrderProvider;
+import com.github.chenzm77.payment.app.acl.OrderProvider;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

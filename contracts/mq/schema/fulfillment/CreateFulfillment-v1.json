@@ -5,17 +5,104 @@
   "description": "CreateFulfillment (Command fulfillment schemaVersion=1)",
   "type": "object",
   "required": [
-    "orderId"
+    "orderId",
+    "userId",
+    "addressSnapshot",
+    "items"
   ],
   "properties": {
     "orderId": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
+    },
+    "userId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "addressSnapshot": {
+      "type": "object",
+      "properties": {
+        "receiverName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receiverPhone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detailAddress": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "receiverName",
+        "receiverPhone",
+        "province",
+        "city",
+        "district",
+        "detailAddress"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "skuId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "skuId",
+          "quantity"
+        ]
+      }
     }
   },
   "x-producer": "order",
-  "x-consumers": ["fulfillment-create-v1"],
+  "x-consumers": [
+    "fulfillment-create-v1"
+  ],
   "x-business-key": "orderId",
   "x-idempotency": "CreateFulfillment:{orderId}",
   "x-time-unit": "ms",
-  "examples": [{"orderId": 10001}]
+  "examples": [
+    {
+      "orderId": 10001,
+      "userId": 20001,
+      "addressSnapshot": {
+        "receiverName": "Recipient",
+        "receiverPhone": "13800000000",
+        "province": "Province",
+        "city": "City",
+        "district": "District",
+        "detailAddress": "Street"
+      },
+      "items": [
+        {
+          "skuId": 30001,
+          "quantity": 2
+        }
+      ]
+    }
+  ]
 }

@@ -3,6 +3,8 @@ package com.github.chenzm77.payment.trigger.rpc;
 import com.github.chenzm77.payment.api.IPaymentService;
 import com.github.chenzm77.payment.api.dto.*;
 import com.github.chenzm77.payment.app.service.PaymentApplicationService;
+import com.github.chenzm77.payment.app.service.PaymentReconciliationService;
+import com.github.chenzm77.payment.app.service.PaymentRefundApplicationService;
 import com.github.chenzm77.payment.trigger.context.RpcUserContext;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.payment.trigger.Application;
@@ -16,6 +18,12 @@ public class PaymentServiceRpc implements IPaymentService {
     private PaymentApplicationService paymentApplicationService;
 
     @Resource
+    private PaymentRefundApplicationService paymentRefundApplicationService;
+
+    @Resource
+    private PaymentReconciliationService paymentReconciliationService;
+
+    @Resource
     private RpcUserContext rpcUserContext;
 
     @Override
@@ -26,7 +34,12 @@ public class PaymentServiceRpc implements IPaymentService {
 
     @Override
     public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
-        return paymentApplicationService.refundPayment(request);
+        return paymentRefundApplicationService.refundPayment(request);
+    }
+
+    @Override
+    public PaymentDecisionDTO queryPaymentDecision(Long orderId, long deadlineAt) {
+        return paymentReconciliationService.queryPaymentDecision(orderId, deadlineAt);
     }
 
     @Override

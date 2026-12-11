@@ -73,7 +73,7 @@ class InventoryReservationWorkflowTest {
                 .totalStock(30).availableStock(21).lockedStock(2).soldStock(7).build());
 
         AppException error = assertThrows(AppException.class, () -> service.setSkuStock(new SetSkuStockCommandDTO(201L, 8)));
-        assertEquals("库存总量不能小于已锁定和已售数量之和", error.getMessage());
+        assertEquals("库存总量不能小于冻结、已售和不可售数量之和", error.getMessage());
     }
 
     @Test

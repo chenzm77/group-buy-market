@@ -12,6 +12,12 @@
     "paidAt"
   ],
   "properties": {
+    "eventId": {
+      "type": "string"
+    },
+    "eventTime": {
+      "type": "integer"
+    },
     "paymentNo": {
       "type": "string"
     },
@@ -19,13 +25,15 @@
       "type": "integer"
     },
     "paidAmount": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "channel": {
       "type": "string"
     },
     "paidAt": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     }
   },
   "x-producer": "payment",

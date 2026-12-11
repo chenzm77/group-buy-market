@@ -24,6 +24,9 @@ public class OrderPO {
     private String priceSnapshotJson;
     private Long version;
     private Long addressId;
+    private String addressSnapshotJson;
+    private String afterSalesStatus;
+    private long refundVersion;
     private Long userCouponId;
     private Long paymentDeadlineAt; // Unix 毫秒
     private String status;

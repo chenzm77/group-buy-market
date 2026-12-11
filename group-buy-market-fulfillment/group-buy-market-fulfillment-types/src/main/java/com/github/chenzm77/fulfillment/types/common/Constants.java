@@ -8,7 +8,6 @@ public class Constants {
         public static final String ARRIVED = "ARRIVED";
         public static final String RECEIVED = "RECEIVED";
         public static final String CANCELED = "CANCELED";
-        public static final String REFUNDED = "REFUNDED";
     }
 
     public static class MqTopic {
@@ -18,8 +17,10 @@ public class Constants {
 
     public static class MqTag {
         public static final String CREATE_FULFILLMENT = "CreateFulfillment";
-        public static final String RECEIVE_FULFILLMENT = "ReceiveFulfillment";
-        public static final String REFUND_FULFILLMENT = "RefundFulfillment";
+        public static final String CANCEL_FULFILLMENT = "CancelFulfillment";
+        public static final String FULFILLMENT_CANCELED = "FulfillmentCanceled";
+        public static final String FULFILLMENT_CANCEL_REJECTED = "FulfillmentCancelRejected";
+        public static final String FULFILLMENT_RECEIVED = "FulfillmentReceived";
         public static final String FULFILLMENT_SHIPPED = "FulfillmentShipped";
         public static final String FULFILLMENT_ARRIVED = "FulfillmentArrived";
     }

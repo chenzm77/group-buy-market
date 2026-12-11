@@ -64,6 +64,10 @@ public class UserApplicationService {
         log.info("event=user.account_banned adminId={} userId={}", adminId, userId);
     }
 
+    public AddressResponseDTO queryUserAddress(Long userId, Long addressId) {
+        return toAddressDTO(addressService.getOwnedAddress(userId, addressId));
+    }
+
     public List<AddressResponseDTO> listAddresses(Long userId) {
         return addressService.listAddresses(userId).stream().map(this::toAddressDTO).collect(Collectors.toList());
     }

@@ -20,8 +20,17 @@ public interface IRefundService {
     @GatewayApi(path = "/api/refunds/ship", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     void shipRefundGoods(ShipRefundGoodsCommandDTO request) throws AppException;
     /** 管理员确认收到退货并触发资金退款 */
-    @GatewayApi(path = "/api/admin/refunds/execute", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
-    void executeRefund(ExecuteRefundCommandDTO request) throws AppException;
+    @GatewayApi(path = "/api/admin/refunds/confirm-return", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void confirmReturnReceived(ConfirmReturnReceivedDTO request) throws AppException;
+    @GatewayApi(path = "/api/admin/refunds/retry", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void retryRefund(RetryRefundDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/admin/refunds/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    RefundDTO queryAdminRefund(QueryRefundRequestDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/admin/refunds/list", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    java.util.List<RefundDTO> listRefunds(ListRefundsRequestDTO request) throws AppException;
+
     @GatewayApi(path = "/api/refunds/detail", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
     RefundDTO queryRefund(QueryRefundRequestDTO request) throws AppException;
 }

@@ -4,6 +4,8 @@ import com.github.chenzm77.fulfillment.domain.fulfillment.model.aggregate.Fulfil
 
 public interface FulfillmentOrderRepository {
     FulfillmentOrder findByOrderId(Long orderId);
-    void save(FulfillmentOrder order);
+    FulfillmentOrder lockByOrderId(Long orderId);
+    java.util.List<FulfillmentOrder> list(String status, int limit, long offset);
+    void saveIfAbsent(FulfillmentOrder order);
     void update(FulfillmentOrder order);
 }

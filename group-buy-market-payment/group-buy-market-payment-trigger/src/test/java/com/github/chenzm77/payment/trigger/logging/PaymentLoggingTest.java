@@ -5,17 +5,20 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.github.chenzm77.common.exception.AppException;
-import com.github.chenzm77.payment.domain.acl.PayChannelProvider;
-import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
+import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
+import com.github.chenzm77.payment.app.acl.OrderProvider;
+import com.github.chenzm77.payment.app.acl.PayChannelProvider;
+import com.github.chenzm77.payment.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.payment.app.service.PaymentApplicationService;
+import com.github.chenzm77.payment.app.service.PaymentTransactions;
+import com.github.chenzm77.payment.types.enums.ResponseCode;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
 import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderRepository;
-import com.github.chenzm77.payment.domain.service.impl.PaymentDomainServiceImpl;
 import com.github.chenzm77.payment.types.common.Constants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Map;
 
@@ -28,16 +31,15 @@ class PaymentLoggingTest {
     private static final String PRIVATE_PAYLOAD = "private-payment-signature-and-channel-payload";
     private final PaymentOrderRepository repository = mock(PaymentOrderRepository.class);
     private final PayChannelProvider channel = mock(PayChannelProvider.class);
-    private final PaymentDomainServiceImpl service = new PaymentDomainServiceImpl();
-    private final Logger logger = (Logger) LoggerFactory.getLogger(PaymentDomainServiceImpl.class);
+    private final PaymentApplicationService service = new PaymentApplicationService(mock(OrderProvider.class), channel,
+            repository, new PaymentTransactions(repository, mock(IntegrationMessagePublisher.class)));
+    private final Logger logger = (Logger) LoggerFactory.getLogger("com.github.chenzm77.payment.app.service");
     private final ListAppender<ILoggingEvent> events = new ListAppender<>();
     private Level previousLevel;
     private boolean previousAdditive;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "paymentOrderRepository", repository);
-        ReflectionTestUtils.setField(service, "payChannelProvider", channel);
         previousLevel = logger.getLevel();
         previousAdditive = logger.isAdditive();
         logger.setLevel(Level.DEBUG);
@@ -59,14 +61,13 @@ class PaymentLoggingTest {
         PaymentOrder payment = payment(Constants.PaymentStatus.PAYING);
         verifiedCallback(true);
         when(repository.findByPaymentNo("payment-no")).thenReturn(payment);
-        when(repository.casUpdateStatus(201L, Constants.PaymentStatus.PAYING,
-                Constants.PaymentStatus.SUCCESS)).thenReturn(1);
+        when(repository.lockByOrderId(101L)).thenReturn(payment);
+        when(repository.updateState(payment, Constants.PaymentStatus.PAYING)).thenReturn(true);
 
-        PayNotifyResult result = service.handleAlipayNotify(Map.of("sign", PRIVATE_PAYLOAD));
+        assertThat(service.handleAlipayNotify(notifyRequest())).isEqualTo("success");
 
-        assertThat(result.isStatusChanged()).isTrue();
-        assertThat(result.getPaymentOrder().getStatus()).isEqualTo(Constants.PaymentStatus.SUCCESS);
-        verify(repository).update(payment);
+        assertThat(payment.getStatus()).isEqualTo(Constants.PaymentStatus.SUCCESS);
+        verify(repository).updateState(payment, Constants.PaymentStatus.PAYING);
         assertEvent(Level.INFO, "event=payment.succeeded.staged orderId=101 paymentId=201");
         assertSafeLogs();
     }
@@ -74,13 +75,15 @@ class PaymentLoggingTest {
     @Test
     void duplicateCallbackIsDebugOnlyAndDoesNotUpdateAgain() {
         verifiedCallback(true);
-        when(repository.findByPaymentNo("payment-no")).thenReturn(payment(Constants.PaymentStatus.SUCCESS));
+        PaymentOrder payment = payment(Constants.PaymentStatus.SUCCESS);
+        payment.setPaidAt(1786000000000L);
+        when(repository.findByPaymentNo("payment-no")).thenReturn(payment);
+        when(repository.lockByOrderId(101L)).thenReturn(payment);
 
-        assertThat(service.handleAlipayNotify(Map.of("sign", PRIVATE_PAYLOAD)).isStatusChanged()).isFalse();
+        assertThat(service.handleAlipayNotify(notifyRequest())).isEqualTo("success");
 
         assertEvent(Level.DEBUG, "event=payment.callback.reused orderId=101 paymentId=201");
-        verify(repository, never()).update(any());
-        verify(repository, never()).casUpdateStatus(any(), any(), any());
+        verify(repository, never()).updateState(any(), any());
         assertSafeLogs();
     }
 
@@ -88,7 +91,7 @@ class PaymentLoggingTest {
     void invalidSignatureWarnsAndStillRejectsWithoutTouchingDatabase() {
         verifiedCallback(false);
 
-        assertThatThrownBy(() -> service.handleAlipayNotify(Map.of("sign", PRIVATE_PAYLOAD)))
+        assertThatThrownBy(() -> service.handleAlipayNotify(notifyRequest()))
                 .isInstanceOf(AppException.class);
 
         assertEvent(Level.WARN, "event=payment.callback.rejected reason=signature_verification_failed");
@@ -97,8 +100,17 @@ class PaymentLoggingTest {
     }
 
     private void verifiedCallback(boolean valid) {
-        when(channel.verifyNotify(any())).thenReturn(new PayChannelProvider.NotifyVerifyResult(valid,
-                "payment-no", "channel-order", Constants.TradeStatus.TRADE_SUCCESS, "500.00", PRIVATE_PAYLOAD));
+        if (valid) {
+            when(channel.verifyNotify(any())).thenReturn(new PayChannelProvider.TradeResult(PayChannelProvider.TradeStatus.PAID,
+                    "payment-no", "channel-order", 50_000L, 1786000000000L, PRIVATE_PAYLOAD));
+        } else {
+            var code = ResponseCode.ALIPAY_VERIFY_FAILED;
+            when(channel.verifyNotify(any())).thenThrow(new AppException(code.getCode(), code.getInfo(), code.getCategory()));
+        }
+    }
+
+    private AlipayNotifyCommandDTO notifyRequest() {
+        return AlipayNotifyCommandDTO.builder().params(Map.of("sign", PRIVATE_PAYLOAD)).build();
     }
 
     private PaymentOrder payment(String status) {

@@ -15,6 +15,6 @@ public class BaseEvent implements Serializable {
 
     public BaseEvent() {
         this.eventId = UUID.randomUUID().toString();
-        this.eventTime = Instant.now().getEpochSecond();
+        this.eventTime = Instant.now().toEpochMilli();
     }
 }

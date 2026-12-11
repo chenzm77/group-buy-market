@@ -8,6 +8,7 @@ public class Constants {
     }
 
     public static class MqTag {
+        public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
         // payment.event.topic
         public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
@@ -26,6 +27,7 @@ public class Constants {
         public static final String FAILED = "FAILED";
         public static final String CLOSED = "CLOSED";
         public static final String REFUNDING = "REFUNDING";
+        public static final String REFUND_FAILED = "REFUND_FAILED";
         public static final String REFUNDED = "REFUNDED";
     }
 

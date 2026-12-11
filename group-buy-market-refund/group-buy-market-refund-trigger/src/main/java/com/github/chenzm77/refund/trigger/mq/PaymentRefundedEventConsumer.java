@@ -1,27 +1,22 @@
 package com.github.chenzm77.refund.trigger.mq;
 
 import com.github.chenzm77.refund.app.integration.inbound.event.PaymentRefundedEventMessage;
-import com.github.chenzm77.refund.app.service.RefundApplicationService;
+import com.github.chenzm77.refund.app.service.RefundProcessingService;
 import com.github.chenzm77.refund.types.common.Constants;
-import jakarta.annotation.Resource;
+import lombok.RequiredArgsConstructor;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-/** 支付退款成功：payment.event.topic:PaymentRefunded → REFUNDING→SUCCESS */
 @Component
+@RequiredArgsConstructor
 @RocketMQMessageListener(topic = Constants.MqTopic.PAYMENT_EVENT,
-        selectorExpression = Constants.MqTag.PAYMENT_REFUNDED,
-        consumerGroup = "refund-payment-refunded-v1")
+        selectorExpression = Constants.MqTag.PAYMENT_REFUNDED, consumerGroup = "refund-payment-refunded-v1")
 public class PaymentRefundedEventConsumer implements RocketMQListener<PaymentRefundedEventMessage> {
-
-    @Resource
-    private RefundApplicationService refundApplicationService;
+    private final RefundProcessingService applicationService;
 
     @Override
     public void onMessage(PaymentRefundedEventMessage message) {
-        if (message.getRefundNo() != null) {
-            refundApplicationService.handlePaymentRefunded(message);
-        }
+        applicationService.handlePaymentRefunded(message);
     }
 }

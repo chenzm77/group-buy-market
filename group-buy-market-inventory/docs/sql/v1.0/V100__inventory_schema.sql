@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS t_sku_stock (
     available_stock INT NOT NULL COMMENT '当前可用库存数量',
     locked_stock INT NOT NULL DEFAULT 0 COMMENT '订单预留锁定库存数量',
     sold_stock INT NOT NULL DEFAULT 0 COMMENT '已确认售出库存数量',
+    unavailable_stock INT NOT NULL DEFAULT 0 COMMENT '退回但不可售数量',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (sku_id)

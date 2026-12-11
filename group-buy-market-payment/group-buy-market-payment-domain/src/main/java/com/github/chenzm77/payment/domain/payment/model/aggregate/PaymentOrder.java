@@ -30,6 +30,16 @@ public class PaymentOrder implements Serializable {
     private String channelOrderNo;
     private String channelResponse;
     private Long callbackTime;
+    private Long paymentDeadlineAt;
+    private Long paidAt;
+    private Long nextQueryAt;
+    private int queryCount;
+    private String refundNo;
+    private long refundVersion;
+    private String refundReason;
+    private Long refundedAt;
+    private Long nextRefundRetryAt;
+    private int refundRetryCount;
     private Long createTime;
     private Long updateTime;
 
@@ -55,8 +65,8 @@ public class PaymentOrder implements Serializable {
         touch();
     }
 
-    public void success(String channelOrderNo, String channelResponse) {
-        if (!Constants.PaymentStatus.PAYING.equals(this.status) && !Constants.PaymentStatus.SUCCESS.equals(this.status)) {
+    public void success(String channelOrderNo, String channelResponse, long paidAt, boolean callback) {
+        if (!Constants.PaymentStatus.PAYING.equals(this.status) && !Constants.PaymentStatus.CLOSED.equals(this.status)) {
             throw new AppException(
                     ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
                     "当前状态不可支付成功",
@@ -64,7 +74,8 @@ public class PaymentOrder implements Serializable {
         }
         this.channelOrderNo = channelOrderNo;
         this.channelResponse = channelResponse;
-        this.callbackTime = Instant.now().getEpochSecond();
+        this.paidAt = paidAt;
+        if (callback) this.callbackTime = Instant.now().getEpochSecond();
         this.status = Constants.PaymentStatus.SUCCESS;
         touch();
     }
@@ -80,13 +91,18 @@ public class PaymentOrder implements Serializable {
         touch();
     }
 
-    public void refunding() {
-        mustBe(Constants.PaymentStatus.SUCCESS);
+    public void refunding(String refundNo, long refundVersion, String refundReason, long nextAttemptAt) {
+        if (!Constants.PaymentStatus.REFUND_FAILED.equals(this.status)) mustBe(Constants.PaymentStatus.SUCCESS);
+        this.refundVersion = refundVersion;
+        this.refundRetryCount = 0;
+        this.refundNo = refundNo;
+        this.refundReason = refundReason;
+        this.nextRefundRetryAt = nextAttemptAt;
         this.status = Constants.PaymentStatus.REFUNDING;
         touch();
     }
 
-    public void refunded(String channelResponse) {
+    public void refunded(String channelResponse, long refundedAt) {
         if (!Constants.PaymentStatus.REFUNDING.equals(this.status) && !Constants.PaymentStatus.REFUNDED.equals(this.status)) {
             throw new AppException(
                     ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
@@ -94,7 +110,15 @@ public class PaymentOrder implements Serializable {
                     ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
         }
         this.channelResponse = channelResponse;
+        this.refundedAt = refundedAt;
         this.status = Constants.PaymentStatus.REFUNDED;
+        touch();
+    }
+
+    public void refundFailed(String evidence) {
+        mustBe(Constants.PaymentStatus.REFUNDING);
+        this.channelResponse = evidence;
+        this.status = Constants.PaymentStatus.REFUND_FAILED;
         touch();
     }
 

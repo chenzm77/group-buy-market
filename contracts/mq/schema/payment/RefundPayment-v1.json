@@ -8,9 +8,16 @@
     "refundNo",
     "orderId",
     "refundAmount",
-    "refundReason"
+    "refundReason",
+    "refundVersion"
   ],
   "properties": {
+    "commandId": {
+      "type": "string"
+    },
+    "requestedAt": {
+      "type": "integer"
+    },
     "refundNo": {
       "type": "string"
     },
@@ -18,16 +25,31 @@
       "type": "integer"
     },
     "refundAmount": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "refundReason": {
       "type": "string"
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
     }
   },
   "x-producer": "refund",
-  "x-consumers": ["payment-refund-v1"],
+  "x-consumers": [
+    "payment-refund-v1"
+  ],
   "x-business-key": "orderId",
-  "x-idempotency": "RefundPayment:{refundNo}",
+  "x-idempotency": "RefundPayment:{refundNo}:{refundVersion}",
   "x-time-unit": "ms",
-  "examples": [{"refundNo": "R202608170001", "orderId": 10001, "refundAmount": 9900, "refundReason": "USER_REQUEST"}]
+  "examples": [
+    {
+      "refundNo": "R202608170001",
+      "orderId": 10001,
+      "refundAmount": 9900,
+      "refundReason": "USER_REQUEST",
+      "refundVersion": 2
+    }
+  ]
 }

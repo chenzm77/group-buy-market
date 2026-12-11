@@ -3,7 +3,6 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.github.chenzm77.payment.infrastructure.dao.mapper.PaymentOrderMapper">
-
     <resultMap id="PaymentOrderMap" type="com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO">
         <id column="id" property="id"/>
         <result column="order_id" property="orderId"/>
@@ -17,46 +16,76 @@
         <result column="channel_order_no" property="channelOrderNo"/>
         <result column="channel_response" property="channelResponse"/>
         <result column="callback_time" property="callbackTime"/>
+        <result column="payment_deadline_at" property="paymentDeadlineAt"/>
+        <result column="paid_at" property="paidAt"/>
+        <result column="next_query_at" property="nextQueryAt"/>
+        <result column="query_count" property="queryCount"/>
+        <result column="refund_version" property="refundVersion"/>
+        <result column="refund_no" property="refundNo"/>
+        <result column="refund_reason" property="refundReason"/>
+        <result column="refunded_at" property="refundedAt"/>
+        <result column="next_refund_retry_at" property="nextRefundRetryAt"/>
+        <result column="refund_retry_count" property="refundRetryCount"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
 
     <select id="selectByOrderId" resultMap="PaymentOrderMap">
-        select * from t_payment_order where order_id = #{orderId} limit 1
+        SELECT * FROM t_payment_order WHERE order_id = #{orderId}
     </select>
 
     <select id="selectByPaymentNo" resultMap="PaymentOrderMap">
-        select * from t_payment_order where payment_no = #{paymentNo} limit 1
+        SELECT * FROM t_payment_order WHERE payment_no = #{paymentNo}
     </select>
 
-    <insert id="insert" parameterType="com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO">
-        insert into t_payment_order(
-            id, order_id, payment_no, pay_form, pay_url, channel, amount, subject,
-            status, channel_order_no, channel_response, callback_time, create_time, update_time
-        ) values (
-            #{id}, #{orderId}, #{paymentNo}, #{payForm}, #{payUrl}, #{channel}, #{amount}, #{subject},
-            #{status}, #{channelOrderNo}, #{channelResponse}, #{callbackTime}, #{createTime}, #{updateTime}
+    <select id="lockByOrderId" resultMap="PaymentOrderMap">
+        SELECT * FROM t_payment_order WHERE order_id = #{orderId} FOR UPDATE
+    </select>
+
+    <insert id="insert">
+        INSERT INTO t_payment_order (
+            id, order_id, payment_no, pay_form, pay_url, channel,
+            amount, subject, status, channel_order_no, channel_response, callback_time,
+            payment_deadline_at, paid_at, next_query_at, query_count, refund_no, refund_version, refund_reason,
+            refunded_at, next_refund_retry_at, refund_retry_count, create_time, update_time
+        ) VALUES (
+            #{id}, #{orderId}, #{paymentNo}, #{payForm}, #{payUrl}, #{channel},
+            #{amount}, #{subject}, #{status}, #{channelOrderNo}, #{channelResponse}, #{callbackTime},
+            #{paymentDeadlineAt}, #{paidAt}, #{nextQueryAt}, #{queryCount}, #{refundNo}, #{refundVersion}, #{refundReason},
+            #{refundedAt}, #{nextRefundRetryAt}, #{refundRetryCount}, #{createTime}, #{updateTime}
         )
     </insert>
 
-    <update id="update" parameterType="com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO">
-        update t_payment_order
-        set pay_form = #{payForm},
-            pay_url = #{payUrl},
-            channel = #{channel},
-            amount = #{amount},
-            subject = #{subject},
-            status = #{status},
-            channel_order_no = #{channelOrderNo},
-            channel_response = #{channelResponse},
-            callback_time = #{callbackTime},
-            update_time = #{updateTime}
-        where id = #{id}
+    <update id="updateState">
+        UPDATE t_payment_order
+        SET status = #{payment.status}, channel_order_no = #{payment.channelOrderNo},
+            channel_response = #{payment.channelResponse}, callback_time = #{payment.callbackTime},
+            paid_at = #{payment.paidAt}, refund_no = #{payment.refundNo}, refund_version = #{payment.refundVersion}, refund_reason = #{payment.refundReason},
+            refunded_at = #{payment.refundedAt}, next_refund_retry_at = #{payment.nextRefundRetryAt},
+            refund_retry_count = #{payment.refundRetryCount},
+            update_time = #{payment.updateTime}
+        WHERE id = #{payment.id} AND status = #{previousStatus}
     </update>
 
-    <update id="casUpdateStatus">
-        update t_payment_order
-        set status = #{toStatus}
-        where id = #{id} and status = #{fromStatus}
+    <select id="findDuePayments" resultType="long">
+        SELECT order_id FROM t_payment_order
+        WHERE status = 'PAYING' AND next_query_at &lt;= #{now}
+        ORDER BY next_query_at, order_id LIMIT #{limit}
+    </select>
+
+    <select id="findDueRefunds" resultType="long">
+        SELECT order_id FROM t_payment_order
+        WHERE status = 'REFUNDING' AND next_refund_retry_at &lt;= #{now}
+        ORDER BY next_refund_retry_at, order_id LIMIT #{limit}
+    </select>
+
+    <update id="claimPaymentQuery">
+        UPDATE t_payment_order SET next_query_at = #{nextAttemptAt}, query_count = query_count + 1
+        WHERE order_id = #{orderId} AND status = 'PAYING' AND next_query_at &lt;= #{now}
+    </update>
+
+    <update id="claimRefundAttempt">
+        UPDATE t_payment_order SET next_refund_retry_at = #{nextAttemptAt}, refund_retry_count = refund_retry_count + 1
+        WHERE order_id = #{orderId} AND status = 'REFUNDING' AND next_refund_retry_at &lt;= #{now}
     </update>
 </mapper>

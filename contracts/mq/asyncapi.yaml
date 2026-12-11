@@ -3,7 +3,7 @@ info:
   title: group-buy-market MQ contract
   version: '1.0.0'
   description: >-
-    13 个 Topic、31 类消息，生产者和消费者遵循同一份 JSON Schema。
+    13 个 Topic、37 类消息，生产者和消费者遵循同一份 JSON Schema。
     messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。Body 为裸 payload，元数据在 Header。
 channels:
   fulfillment_command_topic:
@@ -11,6 +11,14 @@ channels:
       summary: "fulfillment.command.topic"
       message:
         oneOf:
+          - name: CancelFulfillment
+            title: CancelFulfillment (command)
+            messageId: CancelFulfillment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/CancelFulfillment'
+              x-tag: CancelFulfillment
           - name: CreateFulfillment
             title: CreateFulfillment (command)
             messageId: CreateFulfillment
@@ -19,27 +27,35 @@ channels:
             payload:
               $ref: '#/components/schemas/CreateFulfillment'
               x-tag: CreateFulfillment
-          - name: ReceiveFulfillment
-            title: ReceiveFulfillment (command)
-            messageId: ReceiveFulfillment
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/ReceiveFulfillment'
-              x-tag: ReceiveFulfillment
-          - name: RefundFulfillment
-            title: RefundFulfillment (command)
-            messageId: RefundFulfillment
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundFulfillment'
-              x-tag: RefundFulfillment
   fulfillment_event_topic:
     publish:
       summary: "fulfillment.event.topic"
       message:
         oneOf:
+          - name: FulfillmentReceived
+            title: FulfillmentReceived (event)
+            messageId: FulfillmentReceived
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/FulfillmentReceived'
+              x-tag: FulfillmentReceived
+          - name: FulfillmentCanceled
+            title: FulfillmentCanceled (event)
+            messageId: FulfillmentCanceled
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/FulfillmentCanceled'
+              x-tag: FulfillmentCanceled
+          - name: FulfillmentCancelRejected
+            title: FulfillmentCancelRejected (event)
+            messageId: FulfillmentCancelRejected
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/FulfillmentCancelRejected'
+              x-tag: FulfillmentCancelRejected
           - name: FulfillmentShipped
             title: FulfillmentShipped (event)
             messageId: FulfillmentShipped
@@ -261,6 +277,14 @@ channels:
       summary: "payment.event.topic"
       message:
         oneOf:
+          - name: PaymentRefundFailed
+            title: PaymentRefundFailed (event)
+            messageId: PaymentRefundFailed
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/PaymentRefundFailed'
+              x-tag: PaymentRefundFailed
           - name: PaymentSucceeded
             title: PaymentSucceeded (event)
             messageId: PaymentSucceeded
@@ -295,6 +319,22 @@ channels:
       summary: "refund.event.topic"
       message:
         oneOf:
+          - name: RefundProcessing
+            title: RefundProcessing (event)
+            messageId: RefundProcessing
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundProcessing'
+              x-tag: RefundProcessing
+          - name: RefundFailed
+            title: RefundFailed (event)
+            messageId: RefundFailed
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/RefundFailed'
+              x-tag: RefundFailed
           - name: RefundApplied
             title: RefundApplied (event)
             messageId: RefundApplied
@@ -363,14 +403,10 @@ components:
       $ref: "schema/goods/ProductChanged-v1.json"
     ProductSalesChanged:
       $ref: "schema/goods/ProductSalesChanged-v1.json"
-    ReceiveFulfillment:
-      $ref: "schema/fulfillment/ReceiveFulfillment-v1.json"
     RefundApplied:
       $ref: "schema/refund/RefundApplied-v1.json"
     RefundApproved:
       $ref: "schema/refund/RefundApproved-v1.json"
-    RefundFulfillment:
-      $ref: "schema/fulfillment/RefundFulfillment-v1.json"
     RefundGroupMember:
       $ref: "schema/groupbuy/RefundGroupMember-v1.json"
     RefundInventory:
@@ -393,3 +429,17 @@ components:
       $ref: "schema/groupbuy/TeamSucceeded-v1.json"
     UseCoupon:
       $ref: "schema/marketing/UseCoupon-v1.json"
+    CancelFulfillment:
+      $ref: "schema/fulfillment/CancelFulfillment-v1.json"
+    FulfillmentReceived:
+      $ref: "schema/fulfillment/FulfillmentReceived-v1.json"
+    FulfillmentCanceled:
+      $ref: "schema/fulfillment/FulfillmentCanceled-v1.json"
+    FulfillmentCancelRejected:
+      $ref: "schema/fulfillment/FulfillmentCancelRejected-v1.json"
+    PaymentRefundFailed:
+      $ref: "schema/payment/PaymentRefundFailed-v1.json"
+    RefundProcessing:
+      $ref: "schema/refund/RefundProcessing-v1.json"
+    RefundFailed:
+      $ref: "schema/refund/RefundFailed-v1.json"

@@ -1,6 +1,7 @@
 package com.github.chenzm77.payment.infrastructure.dao.mapper;
 
 import com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO;
+import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 public interface PaymentOrderMapper {
@@ -9,9 +10,19 @@ public interface PaymentOrderMapper {
 
     PaymentOrderPO selectByPaymentNo(@Param("paymentNo") String paymentNo);
 
-    void insert(PaymentOrderPO po);
+    PaymentOrderPO lockByOrderId(@Param("orderId") Long orderId);
 
-    void update(PaymentOrderPO po);
+    void insert(PaymentOrderPO payment);
 
-    int casUpdateStatus(@Param("id") Long id, @Param("fromStatus") String fromStatus, @Param("toStatus") String toStatus);
+    int updateState(@Param("payment") PaymentOrderPO payment, @Param("previousStatus") String previousStatus);
+
+    List<Long> findDuePayments(@Param("now") long now, @Param("limit") int limit);
+
+    List<Long> findDueRefunds(@Param("now") long now, @Param("limit") int limit);
+
+    int claimPaymentQuery(@Param("orderId") Long orderId, @Param("now") long now,
+                          @Param("nextAttemptAt") long nextAttemptAt);
+
+    int claimRefundAttempt(@Param("orderId") Long orderId, @Param("now") long now,
+                            @Param("nextAttemptAt") long nextAttemptAt);
 }

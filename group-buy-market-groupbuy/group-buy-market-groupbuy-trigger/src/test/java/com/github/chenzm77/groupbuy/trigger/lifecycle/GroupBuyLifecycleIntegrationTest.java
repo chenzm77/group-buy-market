@@ -4,6 +4,7 @@ import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.groupbuy.api.dto.ShopDetailGroupRequestDTO;
 import com.github.chenzm77.groupbuy.api.dto.TryReserveGroupSeatRequestDTO;
 import com.github.chenzm77.groupbuy.app.acl.OrderCreationDecisionProvider;
+import com.github.chenzm77.groupbuy.app.acl.OrderPaymentReviewProvider;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamClosedEvent;
 import com.github.chenzm77.groupbuy.app.integration.outbound.event.TeamSucceededEvent;
 import com.github.chenzm77.groupbuy.app.port.ActivityStatsRepository;
@@ -77,6 +78,12 @@ class GroupBuyLifecycleIntegrationTest {
         }
 
         @Bean IntegrationMessagePublisher publisher() { return mock(IntegrationMessagePublisher.class); }
+        @Bean OrderPaymentReviewProvider paymentReview() {
+            var provider = mock(OrderPaymentReviewProvider.class);
+            when(provider.review(anyLong(), anyLong())).thenReturn(
+                    new OrderPaymentReviewProvider.Review(OrderPaymentReviewProvider.Status.SETTLED, null));
+            return provider;
+        }
         @Bean OrderCreationDecisionProvider orders() { return mock(OrderCreationDecisionProvider.class); }
     }
 
@@ -193,6 +200,34 @@ class GroupBuyLifecycleIntegrationTest {
             assertEquals(List.of(301L, 302L), event.getValue().getOrderIds().stream().sorted().toList());
             assertEquals(0, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getActiveTeamCount());
             assertEquals(2, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getJoinedMemberCount());
+        }
+    }
+
+    @Test
+    void expiredTeamWaitsForUnknownPaymentAndSucceedsWhenOnTimePaymentIsRecovered() {
+        try (var context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            var reservations = context.getBean(GroupReservationApplicationService.class);
+            var paymentReview = context.getBean(OrderPaymentReviewProvider.class);
+            var teams = context.getBean(TeamRepository.class);
+            var reconciliation = context.getBean(GroupReservationReconciliationService.class);
+            Long teamId = reservations.tryReserveGroupSeat(open(351, 35, 2)).getTeamId();
+            reservations.confirmOrderCreation(351L);
+            reservations.tryReserveGroupSeat(join(352, 35, teamId));
+            reservations.confirmOrderCreation(352L);
+            long deadline = Instant.now().getEpochSecond();
+            context.getBean(TeamApplicationService.class).memberPaid(351L, deadline * 1000 - 1000);
+            new JdbcTemplate(context.getBean(DataSource.class)).update(
+                    "UPDATE t_group_team SET expire_time = ? WHERE id = ?", deadline, teamId);
+            when(paymentReview.review(352L, teamId)).thenReturn(
+                    new OrderPaymentReviewProvider.Review(OrderPaymentReviewProvider.Status.UNKNOWN, null),
+                    new OrderPaymentReviewProvider.Review(OrderPaymentReviewProvider.Status.PAID, deadline * 1000 - 1));
+
+            reconciliation.closeExpiredTeam(teamId);
+            assertEquals("FORMING", teams.findById(teamId).getStatus());
+            reconciliation.closeExpiredTeam(teamId);
+            assertEquals("SUCCESS", teams.findById(teamId).getStatus());
+            verify(context.getBean(IntegrationMessagePublisher.class))
+                    .publish(eq("groupbuy.event.topic"), eq("TeamSucceeded"), any(), any(), any(), any());
         }
     }
 

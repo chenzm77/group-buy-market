@@ -9,6 +9,7 @@ import com.github.chenzm77.groupbuy.domain.team.model.entity.TeamMember;
 import com.github.chenzm77.groupbuy.domain.team.repository.TeamRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,11 +95,14 @@ public class TeamApplicationService {
     }
 
     @Transactional
-    public boolean closeExpiredTeam(Long teamId) {
+    public boolean closeExpiredTeam(Long teamId, Set<Long> reviewed, boolean withinGrace) {
         GroupTeam team = teams.findByIdForUpdate(teamId);
         if (team == null || !team.isForming() || !team.hasExpired(Instant.now().getEpochSecond())) return true;
         List<TeamMember> members = teams.findMembersForUpdate(teamId);
-        if (members.stream().anyMatch(member -> MemberStatus.PENDING_ORDER.equals(member.getStatus()))) return false;
+        if (members.stream().anyMatch(member -> MemberStatus.PENDING_ORDER.equals(member.getStatus())
+                || (withinGrace && MemberStatus.WAIT_PAY.equals(member.getStatus()) && !reviewed.contains(member.getOrderId())))) {
+            return false;
+        }
 
         var affected = new java.util.ArrayList<Long>();
         for (TeamMember member : members) {

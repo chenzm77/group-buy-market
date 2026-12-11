@@ -9,29 +9,75 @@
     "refundNo",
     "orderId",
     "userId",
-    "refundAmount"
+    "refundAmount",
+    "refundType",
+    "refundVersion",
+    "occurredAt",
+    "restock"
   ],
   "properties": {
     "refundId": {
-      "type": "string"
+      "type": "integer",
+      "minimum": 1
     },
     "refundNo": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "orderId": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "userId": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "refundAmount": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundType": {
+      "type": "string",
+      "enum": [
+        "SYSTEM_REFUND",
+        "BEFORE_SHIPMENT_REFUND",
+        "RETURN_AND_REFUND"
+      ]
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "restock": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "x-producer": "refund",
-  "x-consumers": ["order-refund-succeeded-v1"],
-  "x-business-key": "refundId",
-  "x-idempotency": "RefundSucceeded:{refundId}",
+  "x-consumers": [
+    "order-refund-succeeded-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundSucceeded:{refundNo}:{refundVersion}",
   "x-time-unit": "ms",
-  "examples": [{"refundId": "refund-1", "refundNo": "R202608170001", "orderId": 10001, "userId": 20001, "refundAmount": 9900}]
+  "examples": [
+    {
+      "refundId": 40001,
+      "refundNo": "R1",
+      "orderId": 10001,
+      "userId": 20001,
+      "refundAmount": 9900,
+      "refundType": "RETURN_AND_REFUND",
+      "refundVersion": 4,
+      "occurredAt": 1786000000000,
+      "restock": true
+    }
+  ]
 }

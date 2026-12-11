@@ -64,7 +64,7 @@ class OrderTest {
     void timeout_waitGroupOrder_refunding() {
         Order o = groupOrder();
         o.paySuccess();
-        assertEquals(Constants.OrderStatus.REFUNDING, o.timeoutByGroupFailed());
+        assertEquals(Constants.OrderStatus.CLOSED, o.timeoutByGroupFailed());
     }
 
     @Test
@@ -83,37 +83,8 @@ class OrderTest {
         assertThrows(AppException.class, o::markShipped);
     }
 
-    @Test
-    void refundChain_receivedToRefunded() {
-        Order o = normalOrder();
-        o.paySuccess();
-        o.markShipped();
-        o.markArrived();
-        o.markReceived();
-        o.markRefundApplying();
-        o.markRefunding();
-        o.markRefunded();
-        assertEquals(Constants.OrderStatus.REFUNDED, o.getStatus());
-    }
 
-    @Test
-    void refundRejected_branch() {
-        Order o = normalOrder();
-        o.paySuccess();
-        o.markShipped();
-        o.markArrived();
-        o.markReceived();
-        o.markRefundApplying();
-        o.markRefundRejected();
-        assertEquals(Constants.OrderStatus.REFUND_REJECTED, o.getStatus());
-    }
 
-    @Test
-    void refundWithoutReceive_throws() {
-        Order o = normalOrder();
-        o.paySuccess();
-        assertThrows(AppException.class, o::markRefundApplying);
-    }
 
     @Test
     void assertOwner_mismatch_throws() {

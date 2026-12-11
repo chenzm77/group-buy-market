@@ -9,6 +9,7 @@ public class StockPO {
     private Integer availableStock;
     private Integer lockedStock;
     private Integer soldStock;
+    private Integer unavailableStock;
     private Long createTime;
     private Long updateTime;
 }

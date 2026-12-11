@@ -15,5 +15,6 @@ import java.io.Serializable;
 public class RefundInventoryCommandMessage implements Serializable {
     private static final long serialVersionUID = 1L;
     private String refundId;
+    private Boolean restock;
     private Long orderId;
 }

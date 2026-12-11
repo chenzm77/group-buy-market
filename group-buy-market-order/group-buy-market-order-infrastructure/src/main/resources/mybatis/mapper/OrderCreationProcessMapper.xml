@@ -12,6 +12,7 @@
         <result property="targetTeamId" column="target_team_id"/>
         <result property="requestFingerprint" column="request_fingerprint"/>
         <result property="requestSnapshotJson" column="request_snapshot_json"/>
+        <result property="addressSnapshotJson" column="address_snapshot_json"/>
         <result property="priceSnapshotJson" column="price_snapshot_json"/>
         <result property="payableAmount" column="payable_amount"/>
         <result property="quoteExpireAt" column="quote_expire_at"/>
@@ -44,19 +45,19 @@
     <insert id="insert">
         INSERT INTO t_order_create_process
             (request_id, order_id, user_id, order_type, user_coupon_id, group_action, target_team_id,
-             request_fingerprint, request_snapshot_json, price_snapshot_json, payable_amount, quote_expire_at,
+             request_fingerprint, request_snapshot_json, price_snapshot_json, address_snapshot_json, payable_amount, quote_expire_at,
              status, owner_token, lease_until, decision_deadline, last_progress_at, failure_code, failure_reason,
              last_technical_error, retry_count, version, create_time, update_time)
         VALUES
             (#{requestId}, #{orderId}, #{userId}, #{orderType}, #{userCouponId}, #{groupAction}, #{targetTeamId},
-             #{requestFingerprint}, #{requestSnapshotJson}, #{priceSnapshotJson}, #{payableAmount}, #{quoteExpireAt},
+             #{requestFingerprint}, #{requestSnapshotJson}, #{priceSnapshotJson}, #{addressSnapshotJson}, #{payableAmount}, #{quoteExpireAt},
              #{status}, #{ownerToken}, #{leaseUntil}, #{decisionDeadline}, #{lastProgressAt}, #{failureCode}, #{failureReason},
              #{lastTechnicalError}, #{retryCount}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="update">
         UPDATE t_order_create_process SET
-            request_snapshot_json = #{requestSnapshotJson}, price_snapshot_json = #{priceSnapshotJson},
+            request_snapshot_json = #{requestSnapshotJson}, price_snapshot_json = #{priceSnapshotJson}, address_snapshot_json = #{addressSnapshotJson},
             payable_amount = #{payableAmount}, status = #{status}, owner_token = #{ownerToken},
             lease_until = #{leaseUntil}, last_progress_at = #{lastProgressAt},
             failure_code = #{failureCode}, failure_reason = #{failureReason},

@@ -10,6 +10,7 @@ import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentResponseDTO;
 import com.github.chenzm77.payment.api.dto.PaymentDTO;
+import com.github.chenzm77.payment.api.dto.PaymentDecisionDTO;
 import com.github.chenzm77.payment.api.dto.QueryPaymentRequestDTO;
 import com.github.chenzm77.payment.api.dto.RefundPaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.RefundPaymentResponseDTO;
@@ -19,6 +20,9 @@ public interface IPaymentService {
 
     @GatewayApi(path = "/api/payments/create", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request) throws AppException;
+
+    /** 内部接口。在支付截止后向渠道核对最终支付结果。 */
+    PaymentDecisionDTO queryPaymentDecision(Long orderId, long deadlineAt) throws AppException;
 
     RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) throws AppException;
 

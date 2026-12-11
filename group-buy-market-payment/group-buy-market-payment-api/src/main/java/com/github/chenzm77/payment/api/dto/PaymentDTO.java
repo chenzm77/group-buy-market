@@ -24,8 +24,8 @@ public class PaymentDTO implements Serializable {
     private String payUrl;
     private String status;
     private String channelOrderNo;
-    private String channelResponse;
     private Long callbackTime;
+    private Long paidAt;
     private Long createTime;
     private Long updateTime;
 }

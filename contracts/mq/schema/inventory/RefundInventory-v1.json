@@ -6,7 +6,8 @@
   "type": "object",
   "required": [
     "refundId",
-    "orderId"
+    "orderId",
+    "restock"
   ],
   "properties": {
     "refundId": {
@@ -14,6 +15,9 @@
     },
     "orderId": {
       "type": "integer"
+    },
+    "restock": {
+      "type": "boolean"
     }
   },
   "x-producer": "order",
@@ -26,7 +30,8 @@
   "examples": [
     {
       "refundId": "R1",
-      "orderId": 10001
+      "orderId": 10001,
+      "restock": true
     }
   ]
 }

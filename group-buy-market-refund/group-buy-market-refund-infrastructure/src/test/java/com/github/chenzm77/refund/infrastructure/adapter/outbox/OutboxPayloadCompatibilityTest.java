@@ -1,11 +1,8 @@
 package com.github.chenzm77.refund.infrastructure.adapter.outbox;
 
 import com.alibaba.fastjson.JSON;
+import com.github.chenzm77.refund.app.integration.outbound.event.RefundProgressEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundAppliedEvent;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundApprovedEvent;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundRejectedEvent;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundSucceededEvent;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -25,10 +22,8 @@ class OutboxPayloadCompatibilityTest {
 
     private static Stream<Object> messages() {
         return Stream.of(
-                new RefundAppliedEvent(1L, "R1", 101L, 9L),
-                new RefundApprovedEvent(1L, "R1", 101L, 9L, 8L),
-                new RefundRejectedEvent(1L, "R1", 101L, 9L, "reason"),
-                new RefundSucceededEvent(1L, "R1", 101L, 9L),
-                new RefundPaymentCommand("R1", 101L, "reason"));
+                new RefundProgressEvent(1L, "R1", 101L, 9L, 900L, "RETURN_AND_REFUND", 3L,
+                        false, "reason", 1786000000000L),
+                new RefundPaymentCommand("R1", 101L, 900L, "reason", 2L, 1786000000000L));
     }
 }

@@ -44,6 +44,8 @@ public interface IUserService {
 
     // ===== 内部查询接口（显式传 userId）=====
 
+    AddressResponseDTO queryUserAddress(Long userId, Long addressId) throws AppException;
+
     UserResponseDTO queryUserById(Long userId) throws AppException;
 
     UserResponseDTO queryUserByPublicId(String publicUserId) throws AppException;

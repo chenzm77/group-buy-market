@@ -16,6 +16,17 @@ public class PaymentOrderPO {
     private String channelOrderNo;
     private String channelResponse;
     private Long callbackTime;
+    private Long paymentDeadlineAt;
+    private Long paidAt;
+    private Long nextQueryAt;
+    private int queryCount;
+    private String refundNo;
+    private long refundVersion;
+    private String refundReason;
+    private Long refundedAt;
+    private Long nextRefundRetryAt;
+    private int refundRetryCount;
+
     private Long createTime;
     private Long updateTime;
 }

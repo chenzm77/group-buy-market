@@ -8,6 +8,7 @@ public class FulfillmentOrderPO {
     private Long orderId;
     private Long userId;
     private String addressSnapshot;
+    private String itemsJson;
     private String status;
     private String logisticsCompany;
     private String logisticsNo;

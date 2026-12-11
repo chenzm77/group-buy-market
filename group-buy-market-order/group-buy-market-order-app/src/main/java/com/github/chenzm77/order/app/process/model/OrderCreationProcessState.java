@@ -34,6 +34,7 @@ public class OrderCreationProcessState implements Serializable {
     private String requestFingerprint;
     private String requestSnapshotJson;
     private String priceSnapshotJson;
+    private String addressSnapshotJson;
     private Long payableAmount;
     /** epoch 毫秒 */
     private Long quoteExpireAt;

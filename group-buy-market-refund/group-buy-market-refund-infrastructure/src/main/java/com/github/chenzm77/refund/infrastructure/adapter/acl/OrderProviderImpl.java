@@ -2,9 +2,8 @@ package com.github.chenzm77.refund.infrastructure.adapter.acl;
 
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.order.api.dto.OrderDTO;
-import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
-import com.github.chenzm77.refund.domain.acl.OrderProvider;
+import com.github.chenzm77.order.api.dto.RefundOrderSnapshotDTO;
+import com.github.chenzm77.refund.app.acl.OrderProvider;
 import com.github.chenzm77.refund.types.enums.ResponseCode;
 import org.apache.dubbo.rpc.RpcContext;
 
@@ -18,7 +17,7 @@ public class OrderProviderImpl implements OrderProvider {
     }
 
     @Override
-    public void assertOrderOwner(Long orderId, Long userId) {
+    public OrderSnapshot getOwnedOrder(Long orderId, Long userId) {
         if (userId == null) {
             throw denied();
         }
@@ -27,10 +26,11 @@ public class OrderProviderImpl implements OrderProvider {
         String previous = RpcContext.getClientAttachment().getAttachment("x-gbm-user-id");
         try {
             RpcContext.getClientAttachment().setAttachment("x-gbm-user-id", userId.toString());
-            OrderDTO order = orderService.queryOrder(QueryOrderRequestDTO.builder().orderId(orderId).build());
+            RefundOrderSnapshotDTO order = orderService.queryRefundOrder(orderId);
             if (order == null || !userId.equals(order.getUserId())) {
                 throw denied();
             }
+            return new OrderSnapshot(order.getOrderId(), order.getUserId(), order.getPayableAmount(), order.getStatus());
         } finally {
             if (previous == null) {
                 RpcContext.getClientAttachment().removeAttachment("x-gbm-user-id");

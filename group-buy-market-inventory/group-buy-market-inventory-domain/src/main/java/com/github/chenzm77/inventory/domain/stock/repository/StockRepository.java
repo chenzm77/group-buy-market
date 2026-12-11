@@ -25,4 +25,5 @@ public interface StockRepository {
 
     /** CAS更新: 退款退回 soldStock-quantity, availableStock+quantity */
     int refundStock(Long skuId, Integer quantity);
+    int markReturnedStockUnavailable(Long skuId, Integer quantity, boolean sold);
 }

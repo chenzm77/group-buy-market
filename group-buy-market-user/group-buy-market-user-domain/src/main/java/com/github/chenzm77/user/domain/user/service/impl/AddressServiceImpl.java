@@ -25,6 +25,16 @@ public class AddressServiceImpl implements IAddressService {
     private IUserRepository userRepository;
 
     @Override
+    public AddressEntity getOwnedAddress(Long userId, Long addressId) {
+        AddressEntity address = addressRepository.queryById(addressId);
+        if (address == null || userId == null || !userId.equals(address.getUserId())) {
+            throw new AppException(ResponseCode.ADDRESS_NOT_FOUND.getCode(),
+                    ResponseCode.ADDRESS_NOT_FOUND.getInfo(), ResponseCode.ADDRESS_NOT_FOUND.getCategory());
+        }
+        return address;
+    }
+
+    @Override
     public List<AddressEntity> listAddresses(Long userId) {
         UserEntity user = userRepository.queryUserById(userId);
         if (user == null) {

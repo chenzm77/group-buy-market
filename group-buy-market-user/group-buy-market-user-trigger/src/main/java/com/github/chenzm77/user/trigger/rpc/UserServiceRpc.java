@@ -41,6 +41,11 @@ public class UserServiceRpc implements IUserService {
     }
 
     @Override
+    public AddressResponseDTO queryUserAddress(Long userId, Long addressId) {
+        return userApplicationService.queryUserAddress(userId, addressId);
+    }
+
+    @Override
     public AddressResponseDTO addAddress(AddAddressRequestDTO request) {
         Long userId = rpcUserContext.getUserIdRequired();
         return userApplicationService.addAddress(userId, request);

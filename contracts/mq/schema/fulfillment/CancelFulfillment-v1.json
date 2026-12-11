@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/CancelFulfillment-v1.json",
+  "title": "CancelFulfillment",
+  "description": "CancelFulfillment (Command fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "userId",
+    "refundNo",
+    "refundVersion"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "userId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundNo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-producer": "refund",
+  "x-consumers": [
+    "fulfillment-cancel-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "CancelFulfillment:{refundNo}:{refundVersion}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "userId": 20001,
+      "refundNo": "R1",
+      "refundVersion": 1
+    }
+  ]
+}

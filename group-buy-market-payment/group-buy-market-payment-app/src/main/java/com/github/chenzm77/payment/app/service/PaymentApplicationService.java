@@ -1,121 +1,123 @@
 package com.github.chenzm77.payment.app.service;
 
-import com.github.chenzm77.payment.api.dto.*;
-import com.github.chenzm77.payment.app.integration.inbound.command.RefundPaymentCommandMessage;
-import com.github.chenzm77.payment.app.integration.outbound.event.PaymentRefundedEvent;
-import com.github.chenzm77.payment.app.integration.outbound.event.PaymentSucceededEvent;
-import com.github.chenzm77.payment.app.port.IntegrationMessagePublisher;
-import com.github.chenzm77.payment.domain.payment.model.PayNotifyResult;
+import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
+import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
+import com.github.chenzm77.payment.api.dto.CreatePaymentResponseDTO;
+import com.github.chenzm77.payment.api.dto.PaymentDTO;
+import com.github.chenzm77.payment.api.dto.QueryPaymentRequestDTO;
+import com.github.chenzm77.payment.app.acl.OrderProvider;
+import com.github.chenzm77.payment.app.acl.PayChannelProvider;
 import com.github.chenzm77.payment.domain.payment.model.aggregate.PaymentOrder;
-import com.github.chenzm77.payment.domain.service.PaymentDomainService;
-import com.github.chenzm77.payment.types.common.Constants;
-import jakarta.annotation.Resource;
+import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderRepository;
+import com.github.chenzm77.payment.types.enums.ResponseCode;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import static com.github.chenzm77.payment.types.common.Constants.PaymentChannel.ALIPAY;
+
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class PaymentApplicationService {
+    private static final long FIRST_QUERY_DELAY_MS = 30_000;
 
-    @Resource
-    private PaymentDomainService paymentDomainService;
+    private final OrderProvider orders;
+    private final PayChannelProvider channel;
+    private final PaymentOrderRepository payments;
+    private final PaymentTransactions transactions;
 
-    @Resource
-    private IntegrationMessagePublisher integrationMessagePublisher;
-
-    @Transactional
     public CreatePaymentResponseDTO createPayment(CreatePaymentCommandDTO request, Long userId) {
-        PaymentOrder paymentOrder = paymentDomainService.createPayment(
-                request.getOrderId(),
-                request.getChannel() == null ? Constants.PaymentChannel.ALIPAY : request.getChannel(),
-                userId);
-        return toCreateResponse(paymentOrder);
+        if (request.getOrderId() == null || (request.getChannel() != null && !ALIPAY.equals(request.getChannel()))) {
+            throw failure(ResponseCode.INVALID_PARAMETER, "当前仅支持支付宝支付");
+        }
+        var order = orders.getOrderInfo(request.getOrderId());
+        assertOwner(order, userId);
+        PaymentOrder existing = payments.findByOrderId(request.getOrderId());
+        if (existing != null && existing.getPaidAt() != null) return createResponse(existing);
+        Long deadline = order.getPaymentDeadlineAt();
+        long now = System.currentTimeMillis();
+        if (!"CREATED".equals(order.getStatus()) || deadline == null || now >= deadline) {
+            throw failure(ResponseCode.ORDER_STATUS_INVALID, "订单当前不可支付或已超时");
+        }
+        if (existing != null) return createResponse(existing);
+
+        Long amount = order.getPayableAmount();
+        if (amount == null || amount <= 0) throw failure(ResponseCode.INVALID_PARAMETER, "订单应付金额必须大于 0");
+        String paymentNo = UUID.randomUUID().toString().replace("-", "");
+        String subject = "group-buy-market-order-" + request.getOrderId();
+        var payment = PaymentOrder.init(request.getOrderId(), paymentNo, ALIPAY, amount, subject);
+        var page = channel.pagePay(paymentNo, amount, subject, deadline);
+        if (System.currentTimeMillis() >= deadline) throw failure(ResponseCode.ORDER_STATUS_INVALID, "订单已超时");
+        payment.paying(page.payForm(), page.payUrl());
+        payment.setPaymentDeadlineAt(deadline);
+        payment.setNextQueryAt(Math.min(deadline, now + FIRST_QUERY_DELAY_MS));
+        PaymentOrder stored = payments.saveOrGet(payment);
+        log.info("event=payment.create.completed orderId={} paymentId={}", stored.getOrderId(), stored.getId());
+        return createResponse(stored);
     }
 
-    @Transactional
     public String handleAlipayNotify(AlipayNotifyCommandDTO request) {
-        PayNotifyResult result = paymentDomainService.handleAlipayNotify(request.getParams());
-        if (result.getPaymentOrder() == null) {
-            return "success";
+        PayChannelProvider.TradeResult result;
+        try {
+            result = channel.verifyNotify(request.getParams());
+        } catch (AppException failure) {
+            log.warn("event=payment.callback.rejected reason=signature_verification_failed");
+            throw failure;
         }
-        // 只有真实状态变更才发布 PaymentSucceeded（精确 Tag）
-        if (result.isStatusChanged()) {
-            PaymentOrder order = result.getPaymentOrder();
-            long paidAt = result.getPaidAt() == null ? System.currentTimeMillis() : result.getPaidAt();
-            integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_SUCCEEDED,
-                    new PaymentSucceededEvent(order.getOrderId(), order.getPaymentNo(), order.getAmount(), order.getChannel(), paidAt),
-                    String.valueOf(order.getOrderId()), "PaymentSucceeded:" + order.getPaymentNo(), String.valueOf(order.getOrderId()));
+        if (result.status() != PayChannelProvider.TradeStatus.PAID) return "success";
+        if (result.paymentNo() == null || result.paymentNo().isBlank()) throw failure(ResponseCode.INVALID_PARAMETER);
+        PaymentOrder payment = payments.findByPaymentNo(result.paymentNo());
+        if (payment == null) throw failure(ResponseCode.PAYMENT_NOT_FOUND);
+        if (result.paidAt() == null && payment.getPaidAt() == null) {
+            // 采用渠道付款时间。缺失时由交易查询补齐，保留通知重试能力。
+            var queried = channel.queryTrade(payment.getPaymentNo());
+            if (queried.status() != PayChannelProvider.TradeStatus.PAID || queried.paidAt() == null
+                    || !Objects.equals(result.channelOrderNo(), queried.channelOrderNo())) {
+                throw failure(ResponseCode.CHANNEL_CALL_FAILED);
+            }
+            result = new PayChannelProvider.TradeResult(result.status(), result.paymentNo(),
+                    result.channelOrderNo(), result.amount(), queried.paidAt(), result.evidence());
         }
+        transactions.confirmPayment(payment.getOrderId(), result, true);
         return "success";
     }
 
-    @Transactional
-    public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
-        return toRefundResponse(refundPayment(request.getOrderId(), request.getRefundNo(), request.getRefundReason()));
-    }
-
-    @Transactional
-    public void handleRefundPayment(RefundPaymentCommandMessage message) {
-        refundPayment(message.getOrderId(), message.getRefundNo(), message.getRefundReason());
-    }
-
-    private PaymentOrder refundPayment(Long orderId, String refundNo, String refundReason) {
-        PaymentOrder before = paymentDomainService.getByOrderId(orderId);
-        PaymentOrder paymentOrder = paymentDomainService.refundPayment(
-                orderId, refundNo, refundReason);
-        // v2.1：退款首次状态变化（→REFUNDED）才发布 PaymentRefunded
-        boolean firstRefunded = before != null
-                && !Constants.PaymentStatus.REFUNDED.equals(before.getStatus())
-                && Constants.PaymentStatus.REFUNDED.equals(paymentOrder.getStatus());
-        if (firstRefunded) {
-            integrationMessagePublisher.publish(Constants.MqTopic.PAYMENT_EVENT, Constants.MqTag.PAYMENT_REFUNDED,
-                    new PaymentRefundedEvent(refundNo, paymentOrder.getOrderId(), paymentOrder.getPaymentNo()),
-                    String.valueOf(paymentOrder.getOrderId()), "PaymentRefunded:" + refundNo, String.valueOf(paymentOrder.getOrderId()));
-        }
-        return paymentOrder;
-    }
-
     public PaymentDTO queryPayment(QueryPaymentRequestDTO request, Long userId) {
-        return toPaymentDTO(paymentDomainService.getUserPayment(request.getOrderId(), request.getPaymentNo(), userId));
+        PaymentOrder payment = request.getPaymentNo() == null
+                ? payments.findByOrderId(request.getOrderId()) : payments.findByPaymentNo(request.getPaymentNo());
+        if (payment == null) throw failure(ResponseCode.PAYMENT_NOT_FOUND);
+        assertOwner(orders.getOrderInfo(payment.getOrderId()), userId);
+        var detail = PaymentDTO.builder().paymentId(payment.getId()).orderId(payment.getOrderId())
+                .paymentNo(payment.getPaymentNo()).channel(payment.getChannel()).amount(payment.getAmount())
+                .subject(payment.getSubject()).status(payment.getStatus()).channelOrderNo(payment.getChannelOrderNo())
+                .paidAt(payment.getPaidAt()).callbackTime(payment.getCallbackTime())
+                .createTime(payment.getCreateTime()).updateTime(payment.getUpdateTime());
+        if (payment.isPaying()) detail.payForm(payment.getPayForm()).payUrl(payment.getPayUrl());
+        return detail.build();
     }
 
-    private CreatePaymentResponseDTO toCreateResponse(PaymentOrder paymentOrder) {
-        return CreatePaymentResponseDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .channel(paymentOrder.getChannel())
-                .status(paymentOrder.getStatus())
-                .payForm(paymentOrder.getPayForm())
-                .payUrl(paymentOrder.getPayUrl())
-                .build();
+    private void assertOwner(OrderProvider.OrderInfo order, Long userId) {
+        if (order == null || userId == null || !userId.equals(order.getUserId())) {
+            throw failure(ResponseCode.PAYMENT_ACCESS_DENIED);
+        }
     }
 
-    private RefundPaymentResponseDTO toRefundResponse(PaymentOrder paymentOrder) {
-        return RefundPaymentResponseDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .status(paymentOrder.getStatus())
-                .channelOrderNo(paymentOrder.getChannelOrderNo())
-                .build();
+    private CreatePaymentResponseDTO createResponse(PaymentOrder payment) {
+        var response = CreatePaymentResponseDTO.builder().paymentId(payment.getId()).orderId(payment.getOrderId())
+                .paymentNo(payment.getPaymentNo()).channel(payment.getChannel()).status(payment.getStatus());
+        if (payment.isPaying()) response.payForm(payment.getPayForm()).payUrl(payment.getPayUrl());
+        return response.build();
     }
 
-    private PaymentDTO toPaymentDTO(PaymentOrder paymentOrder) {
-        return PaymentDTO.builder()
-                .paymentId(paymentOrder.getId())
-                .orderId(paymentOrder.getOrderId())
-                .paymentNo(paymentOrder.getPaymentNo())
-                .channel(paymentOrder.getChannel())
-                .amount(paymentOrder.getAmount())
-                .subject(paymentOrder.getSubject())
-                .payForm(paymentOrder.getPayForm())
-                .payUrl(paymentOrder.getPayUrl())
-                .status(paymentOrder.getStatus())
-                .channelOrderNo(paymentOrder.getChannelOrderNo())
-                .channelResponse(paymentOrder.getChannelResponse())
-                .callbackTime(paymentOrder.getCallbackTime())
-                .createTime(paymentOrder.getCreateTime())
-                .updateTime(paymentOrder.getUpdateTime())
-                .build();
+    static AppException failure(ResponseCode code) {
+        return failure(code, code.getInfo());
+    }
+
+    private static AppException failure(ResponseCode code, String message) {
+        return new AppException(code.getCode(), message, code.getCategory());
     }
 }

@@ -3,7 +3,7 @@ package com.github.chenzm77.payment.infrastructure.adapter.acl;
 import com.github.chenzm77.order.api.IOrderService;
 import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
-import com.github.chenzm77.payment.domain.acl.OrderProvider;
+import com.github.chenzm77.payment.app.acl.OrderProvider;
 import org.apache.dubbo.rpc.RpcContext;
 
 import java.util.function.Supplier;

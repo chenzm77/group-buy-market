@@ -2,14 +2,14 @@ package com.github.chenzm77.order.app.service;
 
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.*;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundProgressEventMessage;
+import com.github.chenzm77.order.domain.order.repository.OrderRepository;
+import com.github.chenzm77.order.app.acl.PaymentDecisionProvider;
+import com.github.chenzm77.order.app.acl.PaymentDecisionProvider.Decision;
 import com.github.chenzm77.order.app.integration.inbound.command.CancelUnpaidOrderCommandMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentArrivedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentShippedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
-import com.github.chenzm77.order.app.integration.inbound.event.RefundAppliedEventMessage;
-import com.github.chenzm77.order.app.integration.inbound.event.RefundApprovedEventMessage;
-import com.github.chenzm77.order.app.integration.inbound.event.RefundRejectedEventMessage;
-import com.github.chenzm77.order.app.integration.inbound.event.RefundSucceededEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamClosedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamSucceededEventMessage;
 import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMemberCommand;
@@ -17,8 +17,6 @@ import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInvento
 import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.CreateSystemRefundCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.MarkGroupMemberPaidCommand;
-import com.github.chenzm77.order.app.integration.outbound.command.ReceiveFulfillmentCommand;
-import com.github.chenzm77.order.app.integration.outbound.command.RefundFulfillmentCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.RefundGroupMemberCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.RefundInventoryCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.ReleaseCouponCommand;
@@ -50,6 +48,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Service
 public class OrderApplicationService {
+    private static final long PAYMENT_REVIEW_GRACE_MS = 120_000;
+
+    @Resource
+    private PaymentDecisionProvider paymentDecisions;
 
     @Resource
     private OrderDomainService orderDomainService;
@@ -59,6 +61,9 @@ public class OrderApplicationService {
 
     @Resource
     private IntegrationMessagePublisher messagePublisher;
+
+    @Resource
+    private OrderRepository orders;
 
     @Resource
     private OrderCreationProcessRepository processRepository;
@@ -81,7 +86,7 @@ public class OrderApplicationService {
                     OrderStateTransition transition = orderDomainService.handleTeamTimeout(orderId);
                     if (transition.isChanged()) {
                         Order closed = transition.getOrder();
-                        if (Constants.OrderStatus.REFUNDING.equals(closed.getStatus())) {
+                        if (Constants.OrderStatus.WAIT_GROUP.equals(order.getStatus())) {
                             publishSystemRefund(closed, "TEAM_TIMEOUT_REFUND");
                         } else {
                             releaseUnpaidOrderResources(closed);
@@ -133,6 +138,12 @@ public class OrderApplicationService {
         return toOrderDTOWithItems(order);
     }
 
+    public RefundOrderSnapshotDTO queryRefundOrder(Long orderId, Long userId) {
+        Order order = orderDomainService.getUserOrder(orderId, userId);
+        Long amount = order.getPayableAmount() == null ? order.getAmount() : order.getPayableAmount();
+        return new RefundOrderSnapshotDTO(order.getId(), order.getUserId(), amount, order.getStatus());
+    }
+
     /** 创建决策只读查询（读取 Process，不改变租约；供三参与者对账） */
     public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
         OrderCreationProcessState p = processRepository.findByOrderId(orderId);
@@ -160,9 +171,16 @@ public class OrderApplicationService {
 
     @Transactional
     public void handlePaymentSuccess(PaymentSucceededEventMessage message) {
-        Long orderId = message.getOrderId();
-        Long paidAt = message.getPaidAt();
-        Order current = orderDomainService.getOrderForUpdate(orderId);
+        Order current = orderDomainService.getOrderForUpdate(message.getOrderId());
+        applyPaymentSuccess(current, message.getPaidAt(), message.getPaidAmount());
+    }
+
+    private void applyPaymentSuccess(Order current, Long paidAt, Long paidAmount) {
+        Long expectedAmount = current.getPayableAmount() == null ? current.getAmount() : current.getPayableAmount();
+        if (!Objects.equals(expectedAmount, paidAmount) || paidAt == null || paidAt <= 0) {
+            throw new IllegalArgumentException("支付金额或付款时间与订单不符 orderId=" + current.getId());
+        }
+        Long orderId = current.getId();
         if (Constants.OrderStatus.CANCELLED.equals(current.getStatus())) {
             publishSystemRefund(current, "PAYMENT_AFTER_ORDER_CLOSED");
             return;
@@ -214,8 +232,7 @@ public class OrderApplicationService {
         publishReleaseCoupon(order, "TIMEOUT_CANCEL");
     }
 
-    /** 未支付超时延时消息入口：校验 deadlineAt/expectedStatus，未到截止或状态不匹配则 no-op/重试 */
-    @Transactional
+    /** 先向渠道核对，再锁定订单作出最终决定。 */
     public void handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage message) {
         Long orderId = message.getOrderId();
         String expectedStatus = message.getExpectedStatus();
@@ -227,12 +244,66 @@ public class OrderApplicationService {
                     "未到截止时间，延时消息提前到达 orderId=" + orderId,
                     ResponseCode.ORDER_STATUS_INVALID.getCategory());
         }
-        Order order = orderDomainService.getOrderForUpdate(orderId);
-        if (expectedStatus != null && !expectedStatus.equals(order.getStatus())) {
-            // 订单已支付/已取消等：不再取消，no-op
-            return;
+        Order snapshot = orderDomainService.getOrder(orderId);
+        if (!awaitingPayment(snapshot, expectedStatus)) return;
+        Long deadline = snapshot.getPaymentDeadlineAt() == null ? deadlineAtMs : snapshot.getPaymentDeadlineAt();
+        if (deadline == null) throw new IllegalStateException("订单缺少支付截止时间 orderId=" + orderId);
+        if (System.currentTimeMillis() < deadline) throw new IllegalStateException("订单尚未到支付截止时间");
+        Decision decision = checkPayment(orderId, deadline);
+        if (decision.status() == PaymentDecisionProvider.Status.UNKNOWN
+                && System.currentTimeMillis() < deadline + PAYMENT_REVIEW_GRACE_MS) {
+            throw new IllegalStateException("等待渠道确认付款结果 orderId=" + orderId);
         }
-        handleTimeoutCancel(order);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(ignored -> {
+            Order current = orderDomainService.getOrderForUpdate(orderId);
+            if (decision.status() == PaymentDecisionProvider.Status.PAID) {
+                applyPaymentSuccess(current, decision.paidAt(), decision.amount());
+            } else if (awaitingPayment(current, expectedStatus)) {
+                handleTimeoutCancel(current);
+            }
+        });
+    }
+
+    public GroupPaymentReviewDTO reconcileGroupMemberPayment(Long orderId, Long teamId) {
+        Order snapshot = orderDomainService.getOrder(orderId);
+        if (!snapshot.isGroupBuy() || !Objects.equals(snapshot.getTeamId(), teamId)) {
+            throw new IllegalArgumentException("待核对订单与拼团不匹配 orderId=" + orderId);
+        }
+        if (!awaitingPayment(snapshot, null) && !Constants.OrderStatus.WAIT_GROUP.equals(snapshot.getStatus())) {
+            return new GroupPaymentReviewDTO(GroupPaymentReviewDTO.Status.SETTLED, null);
+        }
+        if (snapshot.getPaymentDeadlineAt() == null) {
+            return new GroupPaymentReviewDTO(GroupPaymentReviewDTO.Status.UNKNOWN, null);
+        }
+        Decision decision = checkPayment(orderId, snapshot.getPaymentDeadlineAt());
+        if (decision.status() != PaymentDecisionProvider.Status.PAID) {
+            var status = decision.status() == PaymentDecisionProvider.Status.UNPAID
+                    ? GroupPaymentReviewDTO.Status.SETTLED : GroupPaymentReviewDTO.Status.UNKNOWN;
+            return new GroupPaymentReviewDTO(status, null);
+        }
+        return new TransactionTemplate(transactionManager).execute(ignored -> {
+            Order current = orderDomainService.getOrderForUpdate(orderId);
+            applyPaymentSuccess(current, decision.paidAt(), decision.amount());
+            Order latest = orderDomainService.getOrder(orderId);
+            return Constants.OrderStatus.WAIT_GROUP.equals(latest.getStatus())
+                    ? new GroupPaymentReviewDTO(GroupPaymentReviewDTO.Status.PAID, decision.paidAt())
+                    : new GroupPaymentReviewDTO(GroupPaymentReviewDTO.Status.SETTLED, null);
+        });
+    }
+
+    private Decision checkPayment(Long orderId, long deadline) {
+        try {
+            return Objects.requireNonNull(paymentDecisions.query(orderId, deadline));
+        } catch (RuntimeException failure) {
+            log.warn("event=order.payment_review.retry orderId={} type={}", orderId, failure.getClass().getSimpleName());
+            return new Decision(PaymentDecisionProvider.Status.UNKNOWN, null, null, null, null);
+        }
+    }
+
+    private boolean awaitingPayment(Order order, String expectedStatus) {
+        return Constants.OrderStatus.CREATED.equals(order.getStatus())
+                && (expectedStatus == null || expectedStatus.equals(order.getStatus()));
     }
 
     private void publishSystemRefund(Order order, String reason) {
@@ -264,71 +335,61 @@ public class OrderApplicationService {
 
     @Transactional
     public void markReceived(Long orderId) {
-        OrderStateTransition r = orderDomainService.markReceived(orderId);
-        if (!r.isChanged()) {
-            return; // 已收货：幂等 no-op，不重复发 ReceiveFulfillment
+        orderDomainService.markReceived(orderId);
+    }
+
+    @Transactional
+    public void closeFulfillmentCanceledOrder(Long orderId) {
+        Order order = orderDomainService.getOrderForUpdate(orderId);
+        closeBeforeShipment(order);
+    }
+
+    @Transactional
+    public void handleRefundProgress(RefundProgressEventMessage event, String afterSalesStatus) {
+        if (event.getOrderId() == null || event.getRefundId() == null || event.getRefundNo() == null
+                || event.getRefundVersion() <= 0
+                || event.getUserId() == null || event.getRefundAmount() == null || event.getRefundType() == null) {
+            throw new IllegalArgumentException("售后事件缺少订单、退款标识或版本");
         }
-        // v2.1：通知履约确认收货（fulfillment.command.topic:ReceiveFulfillment）
-        messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.RECEIVE_FULFILLMENT,
-                ReceiveFulfillmentCommand.builder()
-                        .orderId(orderId)
-                        .receivedAt(System.currentTimeMillis())
-                        .build(),
-                String.valueOf(orderId),
-                "ReceiveFulfillment:" + orderId,
-                null);
-    }
-
-    @Transactional
-    public void markRefundApplying(RefundAppliedEventMessage message) {
-        Long orderId = message.getOrderId();
-        orderDomainService.markRefundApplying(orderId);
-    }
-
-    @Transactional
-    public void markRefunding(RefundApprovedEventMessage message) {
-        Long orderId = message.getOrderId();
-        orderDomainService.markRefunding(orderId);
-    }
-
-    @Transactional
-    public void markRefundRejected(RefundRejectedEventMessage message) {
-        Long orderId = message.getOrderId();
-        orderDomainService.markRefundRejected(orderId);
-    }
-
-    /** 退款成功后由订单服务统一中转库存、拼团、履约、券 */
-    @Transactional
-    public void handleRefundSucceeded(RefundSucceededEventMessage message) {
-        Long orderId = message.getOrderId();
-        String refundId = message.getRefundId();
-        OrderStateTransition r = orderDomainService.markRefunded(orderId);
-        if (!r.isChanged()) {
-            return;
+        Order order = orderDomainService.getOrderForUpdate(event.getOrderId());
+        Long amount = order.getPayableAmount() == null ? order.getAmount() : order.getPayableAmount();
+        if (!Objects.equals(order.getUserId(), event.getUserId()) || !Objects.equals(amount, event.getRefundAmount())) {
+            throw new IllegalArgumentException("售后事件与订单归属或金额不一致");
         }
-        Order order = r.getOrder();
+        if (order.getRefundVersion() >= event.getRefundVersion()) return;
+
+        boolean beforeShipment = "BEFORE_SHIPMENT_REFUND".equals(event.getRefundType());
+        if (beforeShipment && ("REFUNDING".equals(afterSalesStatus) || "REFUNDED".equals(afterSalesStatus)
+                || "FAILED".equals(afterSalesStatus))) {
+            closeBeforeShipment(order);
+        }
+        if (orders.updateAfterSales(order.getId(), event.getRefundVersion(), afterSalesStatus) != 1) return;
+        if (!"REFUNDED".equals(afterSalesStatus) || Constants.OrderStatus.CANCELLED.equals(order.getStatus())) {
+            return; // 迟到付款的订单已走过未支付取消，原资源由取消命令释放。
+        }
+        if (event.getRestock() == null) throw new IllegalArgumentException("退款成功事件缺少入库决定");
+        publishRefundResources(order, event.getRefundNo(), event.getRestock());
+    }
+
+    private void closeBeforeShipment(Order order) {
+        if (Constants.OrderStatus.CLOSED.equals(order.getStatus())) return;
+        if (orders.casUpdateStatus(order.getId(), Constants.OrderStatus.WAIT_SHIP, Constants.OrderStatus.CLOSED) != 1) {
+            throw new IllegalStateException("取消履约结果与订单状态不一致 orderId=" + order.getId());
+        }
+    }
+
+    private void publishRefundResources(Order order, String refundNo, boolean restock) {
+        String key = String.valueOf(order.getId());
         messagePublisher.publish(Constants.MqTopic.INVENTORY_COMMAND, Constants.MqTag.REFUND_INVENTORY,
-                RefundInventoryCommand.builder().refundId(refundId).orderId(order.getId()).build(),
-                String.valueOf(order.getId()),
-                "RefundInventory:" + refundId + ":" + order.getId(),
-                null);
+                RefundInventoryCommand.builder().refundId(refundNo).orderId(order.getId()).restock(restock).build(),
+                key, "RefundInventory:" + refundNo + ":" + key, null);
         if (order.isGroupBuy() && order.getTeamMemberId() != null) {
             messagePublisher.publish(Constants.MqTopic.GROUPBUY_COMMAND, Constants.MqTag.REFUND_GROUP_MEMBER,
-                    RefundGroupMemberCommand.builder()
-                            .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
-                            .build(),
-                    String.valueOf(order.getId()),
-                    "RefundGroupMember:" + refundId + ":" + order.getId(),
-                    null);
+                    RefundGroupMemberCommand.builder().refundId(refundNo).orderId(order.getId())
+                            .reason("ORDER_REFUNDED").build(),
+                    key, "RefundGroupMember:" + refundNo + ":" + key, null);
         }
-        messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.REFUND_FULFILLMENT,
-                RefundFulfillmentCommand.builder()
-                        .refundId(refundId).orderId(order.getId()).reason("ORDER_REFUNDED")
-                        .build(),
-                String.valueOf(order.getId()),
-                "RefundFulfillment:" + refundId + ":" + order.getId(),
-                null);
-        publishRestoreCoupon(order, refundId);
+        publishRestoreCoupon(order, refundNo);
     }
 
     // ===== 私有的 Outbox 发布封装（全部补齐 businessKey/dedupKey，禁止全 null） =====
@@ -350,8 +411,13 @@ public class OrderApplicationService {
     }
 
     private void publishCreateFulfillment(Order order) {
+        var address = Objects.requireNonNull(order.getShippingAddress(), "订单未冻结收货地址");
+        var snapshot = new CreateFulfillmentCommand.Address(address.getReceiverName(), address.getReceiverPhone(),
+                address.getProvince(), address.getCity(), address.getDistrict(), address.getDetailAddress());
+        var items = order.getItems().stream()
+                .map(item -> new CreateFulfillmentCommand.Item(item.getSkuId(), item.getQuantity())).toList();
         messagePublisher.publish(Constants.MqTopic.FULFILLMENT_COMMAND, Constants.MqTag.CREATE_FULFILLMENT,
-                CreateFulfillmentCommand.builder().orderId(order.getId()).build(),
+                new CreateFulfillmentCommand(order.getId(), order.getUserId(), snapshot, items),
                 String.valueOf(order.getId()),
                 "CreateFulfillment:" + order.getId(),
                 null);
@@ -458,7 +524,7 @@ public class OrderApplicationService {
                 .payableAmount(o.getPayableAmount()).originalAmount(o.getOriginalAmount())
                 .activityDiscountAmount(o.getActivityDiscountAmount()).couponDiscountAmount(o.getCouponDiscountAmount())
                 .addressId(o.getAddressId())
-                .paymentDeadlineAt(o.getPaymentDeadlineAt()).status(o.getStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
+                .paymentDeadlineAt(o.getPaymentDeadlineAt()).status(o.getStatus()).afterSalesStatus(o.getAfterSalesStatus()).createTime(o.getCreateTime()).updateTime(o.getUpdateTime())
                 .build();
     }
 

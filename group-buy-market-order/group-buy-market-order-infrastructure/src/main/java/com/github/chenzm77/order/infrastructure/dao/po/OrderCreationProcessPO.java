@@ -14,6 +14,7 @@ public class OrderCreationProcessPO {
     private String requestFingerprint;
     private String requestSnapshotJson;
     private String priceSnapshotJson;
+    private String addressSnapshotJson;
     private Long payableAmount;
     private Long quoteExpireAt;
     private String status;

@@ -6,6 +6,7 @@ import com.github.chenzm77.order.domain.order.model.valueobject.PriceSnapshot;
 import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
+import com.github.chenzm77.order.domain.order.model.valueobject.ShippingAddress;
 import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; import lombok.NoArgsConstructor;
 
 import java.io.Serializable; import java.time.Instant;
@@ -33,6 +34,9 @@ public class Order implements Serializable {
     /** 兼容镜像：定义为 payableAmount 的别名，历史数据与 payableAmount 相同；新代码以 payableAmount 为权威 */
     private Long amount;
     private Long addressId;
+    private ShippingAddress shippingAddress;
+    private String afterSalesStatus;
+    private long refundVersion;
     /** v2.1：使用的用户券（可选） */
     private Long userCouponId;
     /** v2.1：权威计价字段 */
@@ -154,7 +158,7 @@ public class Order implements Serializable {
     /**
      * 团超时处理，根据当前状态自动分流：
      * CREATED → CANCELLED（未支付直接取消）
-     * WAIT_GROUP → REFUNDING（已支付需退款）
+     * WAIT_GROUP → CLOSED（已支付，随后发起退款）
      * 其他状态返回原状态不变
      */
     public String timeoutByGroupFailed() {
@@ -164,9 +168,9 @@ public class Order implements Serializable {
             return Constants.OrderStatus.CANCELLED;
         }
         if (isWaitGroup()) {
-            this.status = Constants.OrderStatus.REFUNDING;
+            this.status = Constants.OrderStatus.CLOSED;
             touch();
-            return Constants.OrderStatus.REFUNDING;
+            return Constants.OrderStatus.CLOSED;
         }
         return this.status;
     }
@@ -184,15 +188,6 @@ public class Order implements Serializable {
     @Deprecated public void markPaid() { paySuccess(); }
     @Deprecated public void markGroupSuccess() { groupSuccess(); }
     @Deprecated public void cancel() { cancelByUser(); }
-    @Deprecated public void timeoutRefund() {
-        if (!Constants.OrderStatus.WAIT_GROUP.equals(this.status))
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "当前状态不可超时退款",
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        this.status = Constants.OrderStatus.REFUNDING;
-        touch();
-    }
 
     /** 履约已发货：WAIT_SHIP → SHIPPED */
     public void markShipped() {
@@ -205,22 +200,6 @@ public class Order implements Serializable {
     /** 用户确认收货：ARRIVED → RECEIVED */
     public void markReceived() {
         mustBe(Constants.OrderStatus.ARRIVED); this.status = Constants.OrderStatus.RECEIVED; touch();
-    }
-    public void markRefundApplying() {
-        mustBe(Constants.OrderStatus.RECEIVED);
-        this.status = Constants.OrderStatus.REFUND_APPLYING; touch();
-    }
-    public void markRefunding() {
-        mustBe(Constants.OrderStatus.REFUND_APPLYING);
-        this.status = Constants.OrderStatus.REFUNDING; touch();
-    }
-    public void markRefundRejected() {
-        mustBe(Constants.OrderStatus.REFUND_APPLYING);
-        this.status = Constants.OrderStatus.REFUND_REJECTED; touch();
-    }
-    public void markRefunded() {
-        mustBe(Constants.OrderStatus.REFUNDING);
-        this.status = Constants.OrderStatus.REFUNDED; touch();
     }
     public void markClosed() {
         this.status = Constants.OrderStatus.CLOSED; touch();

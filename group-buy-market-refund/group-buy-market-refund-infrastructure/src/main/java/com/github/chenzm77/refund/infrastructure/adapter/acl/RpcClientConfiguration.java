@@ -1,7 +1,7 @@
 package com.github.chenzm77.refund.infrastructure.adapter.acl;
 
 import com.github.chenzm77.order.api.IOrderService;
-import com.github.chenzm77.refund.domain.acl.OrderProvider;
+import com.github.chenzm77.refund.app.acl.OrderProvider;
 import com.github.chenzm77.rpc.traffic.VersionedDubboReferences;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

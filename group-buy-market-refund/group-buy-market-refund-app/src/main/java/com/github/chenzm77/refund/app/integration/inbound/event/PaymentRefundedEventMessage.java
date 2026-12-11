@@ -20,4 +20,6 @@ public class PaymentRefundedEventMessage implements Serializable {
     private String paymentNo;
     private Long refundAmount;
     private Long refundedAt;
+    private String eventId;
+    private Long occurredAt;
 }

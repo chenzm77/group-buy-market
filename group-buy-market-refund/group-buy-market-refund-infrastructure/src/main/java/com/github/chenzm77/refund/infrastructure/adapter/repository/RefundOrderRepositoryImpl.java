@@ -31,18 +31,46 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
     }
 
     @Override
+    public RefundOrder lockByRefundNo(String refundNo) {
+        RefundOrderPO po = refundOrderMapper.lockByRefundNo(refundNo);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
     public RefundOrder findByOrderId(Long orderId) {
         RefundOrderPO po = refundOrderMapper.selectByOrderId(orderId);
         return po == null ? null : toEntity(po);
     }
 
     @Override
-    public void save(RefundOrder refundOrder) {
+    public void saveIfAbsent(RefundOrder refundOrder) {
         if (refundOrder.getId() == null) {
             refundOrder.setId(idGenerator.nextId());
         }
         RefundOrderPO po = toPO(refundOrder);
         refundOrderMapper.insert(po);
+    }
+
+    @Override
+    public RefundOrder lockById(Long id) {
+        RefundOrderPO po = refundOrderMapper.lockById(id);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public RefundOrder lockByOrderId(Long orderId) {
+        RefundOrderPO po = refundOrderMapper.lockByOrderId(orderId);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public java.util.List<RefundOrder> list(String status, int limit, long offset) {
+        return refundOrderMapper.list(status, limit, offset).stream().map(this::toEntity).toList();
+    }
+
+    @Override
+    public long countStalledProcessing(long updatedBefore) {
+        return refundOrderMapper.countStalledProcessing(updatedBefore);
     }
 
     @Override
@@ -52,7 +80,9 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
 
     private RefundOrder toEntity(RefundOrderPO po) {
         return RefundOrder.builder().id(po.getId()).refundNo(po.getRefundNo()).orderId(po.getOrderId()).userId(po.getUserId())
-                .reason(po.getReason()).status(po.getStatus()).approveUserId(po.getApproveUserId()).approveTime(po.getApproveTime())
+                .refundType(com.github.chenzm77.refund.domain.refund.model.valueobject.RefundType.valueOf(po.getRefundType()))
+                .restock(po.getRestock()).inspectionTime(po.getInspectionTime()).inspectionUserId(po.getInspectionUserId())
+                .version(po.getVersion()).refundAmount(po.getRefundAmount()).reason(po.getReason()).status(po.getStatus()).approveUserId(po.getApproveUserId()).approveTime(po.getApproveTime())
                 .rejectReason(po.getRejectReason()).failReason(po.getFailReason())
                 .returnLogisticsCompany(po.getReturnLogisticsCompany()).returnLogisticsNo(po.getReturnLogisticsNo())
                 .returnShipTime(po.getReturnShipTime()).refundTime(po.getRefundTime())
@@ -65,8 +95,14 @@ public class RefundOrderRepositoryImpl implements RefundOrderRepository {
         po.setRefundNo(refundOrder.getRefundNo());
         po.setOrderId(refundOrder.getOrderId());
         po.setUserId(refundOrder.getUserId());
+        po.setRefundAmount(refundOrder.getRefundAmount());
         po.setReason(refundOrder.getReason());
         po.setStatus(refundOrder.getStatus());
+        po.setRefundType(refundOrder.getRefundType().name());
+        po.setRestock(refundOrder.getRestock());
+        po.setInspectionTime(refundOrder.getInspectionTime());
+        po.setInspectionUserId(refundOrder.getInspectionUserId());
+        po.setVersion(refundOrder.getVersion());
         po.setApproveUserId(refundOrder.getApproveUserId());
         po.setApproveTime(refundOrder.getApproveTime());
         po.setRejectReason(refundOrder.getRejectReason());

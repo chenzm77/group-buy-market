@@ -6,6 +6,8 @@ import java.util.List;
 
 public interface IAddressService {
 
+    AddressEntity getOwnedAddress(Long userId, Long addressId);
+
     List<AddressEntity> listAddresses(Long userId);
 
     AddressEntity addAddress(Long userId, AddressEntity address);

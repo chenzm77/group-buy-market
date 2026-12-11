@@ -16,7 +16,7 @@
 
 Payment、Refund、Fulfillment 的消息发布端口统一为 Application 层的 `IntegrationMessagePublisher`，Infrastructure 的 `OutboxIntegrationMessagePublisher` 负责委托 Writer。业务状态和消息在同一本地事务提交；提交后立即尝试派发，5 秒一次的扫描任务每批补发 100 条。
 
-这三个服务的 `businessKey / shardingKey` 均使用 `orderId`；`dedupKey` 使用 `Tag:业务标识`：支付成功用 `paymentNo`，支付退款及退款服务的事件/命令用 `refundNo`，履约发货/到货用 `orderId`。数据库仍以 `(message_type, dedup_key)` 唯一键防止重复生成同一业务消息；`messageId` 由 Writer 生成并在补发时复用。
+这三个服务用 `orderId` 作为 `businessKey` 和 `shardingKey`。支付成功按 `paymentNo` 去重，资金退款成功按 `refundNo` 去重，发货、送达和收货按 `orderId` 去重。售后进度、取消履约和退款尝试用 `Tag:refundNo:refundVersion` 表达同一次状态变更。Outbox 以 `(message_type, dedup_key)` 保证业务去重，投递重试沿用同一个 `messageId`。
 
 ## 哪些文件是权威来源
 
@@ -33,9 +33,9 @@ contracts/mq/
 
 ## 当前契约
 
-当前注册表包含 **13 个 Topic 和 31 类消息**。
+当前注册表包含 **13 个 Topic 和 37 类消息**。
 
-- 库存确认命令 `ConfirmInventory` 只携带 `orderId`。释放库存命令 `ReleaseInventory` 还需要 `reason`，退款归还库存命令 `RefundInventory` 还需要 `refundId`。
+- 库存确认命令 `ConfirmInventory` 只携带 `orderId`。释放库存命令 `ReleaseInventory` 还需要 `reason`，库存退款命令 `RefundInventory` 还需要 `refundId` 和 `restock`。
 - `TeamSucceeded / TeamClosed` 的商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
 - `OrderReadyToShip` 按订单明细合计件数累计 SPU 销量，供商品详情和搜索展示。
 

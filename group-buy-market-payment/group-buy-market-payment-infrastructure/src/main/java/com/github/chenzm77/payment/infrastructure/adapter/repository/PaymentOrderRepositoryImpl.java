@@ -5,85 +5,83 @@ import com.github.chenzm77.payment.domain.payment.repository.PaymentOrderReposit
 import com.github.chenzm77.payment.infrastructure.dao.mapper.PaymentOrderMapper;
 import com.github.chenzm77.payment.infrastructure.dao.po.PaymentOrderPO;
 import com.github.chenzm77.payment.infrastructure.util.segment.SegmentIdGenerator;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
-import jakarta.annotation.Resource;
-
 @Repository
+@RequiredArgsConstructor
 public class PaymentOrderRepositoryImpl implements PaymentOrderRepository {
 
-    @Resource
-    private PaymentOrderMapper paymentOrderMapper;
-
-    @Resource
-    private SegmentIdGenerator idGenerator;
+    private final PaymentOrderMapper mapper;
+    private final SegmentIdGenerator idGenerator;
 
     @Override
     public PaymentOrder findByOrderId(Long orderId) {
-        PaymentOrderPO po = paymentOrderMapper.selectByOrderId(orderId);
-        return po == null ? null : toEntity(po);
+        return toEntity(mapper.selectByOrderId(orderId));
     }
 
     @Override
     public PaymentOrder findByPaymentNo(String paymentNo) {
-        PaymentOrderPO po = paymentOrderMapper.selectByPaymentNo(paymentNo);
-        return po == null ? null : toEntity(po);
+        return toEntity(mapper.selectByPaymentNo(paymentNo));
     }
 
     @Override
-    public void save(PaymentOrder paymentOrder) {
-        if (paymentOrder.getId() == null) {
-            paymentOrder.setId(idGenerator.nextId());
+    public PaymentOrder lockByOrderId(Long orderId) {
+        return toEntity(mapper.lockByOrderId(orderId));
+    }
+
+    @Override
+    public PaymentOrder saveOrGet(PaymentOrder payment) {
+        payment.setId(idGenerator.nextId());
+        try {
+            mapper.insert(toPO(payment));
+            return payment;
+        } catch (DuplicateKeyException duplicate) {
+            // INSERT 自成一次提交。冲突后重新读已提交数据，不沿用创建前的查询快照。
+            PaymentOrder existing = findByOrderId(payment.getOrderId());
+            if (existing == null) throw duplicate;
+            return existing;
         }
-        PaymentOrderPO po = toPO(paymentOrder);
-        paymentOrderMapper.insert(po);
     }
 
     @Override
-    public void update(PaymentOrder paymentOrder) {
-        paymentOrderMapper.update(toPO(paymentOrder));
+    public boolean updateState(PaymentOrder payment, String previousStatus) {
+        return mapper.updateState(toPO(payment), previousStatus) == 1;
     }
 
     @Override
-    public int casUpdateStatus(Long id, String fromStatus, String toStatus) {
-        return paymentOrderMapper.casUpdateStatus(id, fromStatus, toStatus);
+    public List<Long> findDuePayments(long now, int limit) {
+        return mapper.findDuePayments(now, limit);
     }
 
-    private PaymentOrder toEntity(PaymentOrderPO po) {
-        return PaymentOrder.builder()
-                .id(po.getId())
-                .orderId(po.getOrderId())
-                .paymentNo(po.getPaymentNo())
-                .payForm(po.getPayForm())
-                .payUrl(po.getPayUrl())
-                .channel(po.getChannel())
-                .amount(po.getAmount())
-                .subject(po.getSubject())
-                .status(po.getStatus())
-                .channelOrderNo(po.getChannelOrderNo())
-                .channelResponse(po.getChannelResponse())
-                .callbackTime(po.getCallbackTime())
-                .createTime(po.getCreateTime())
-                .updateTime(po.getUpdateTime())
-                .build();
+    @Override
+    public List<Long> findDueRefunds(long now, int limit) {
+        return mapper.findDueRefunds(now, limit);
     }
 
-    private PaymentOrderPO toPO(PaymentOrder paymentOrder) {
-        PaymentOrderPO po = new PaymentOrderPO();
-        po.setId(paymentOrder.getId());
-        po.setOrderId(paymentOrder.getOrderId());
-        po.setPaymentNo(paymentOrder.getPaymentNo());
-        po.setPayForm(paymentOrder.getPayForm());
-        po.setPayUrl(paymentOrder.getPayUrl());
-        po.setChannel(paymentOrder.getChannel());
-        po.setAmount(paymentOrder.getAmount());
-        po.setSubject(paymentOrder.getSubject());
-        po.setStatus(paymentOrder.getStatus());
-        po.setChannelOrderNo(paymentOrder.getChannelOrderNo());
-        po.setChannelResponse(paymentOrder.getChannelResponse());
-        po.setCallbackTime(paymentOrder.getCallbackTime());
-        po.setCreateTime(paymentOrder.getCreateTime());
-        po.setUpdateTime(paymentOrder.getUpdateTime());
-        return po;
+    @Override
+    public boolean claimPaymentQuery(Long orderId, long now, long nextQueryAt) {
+        return mapper.claimPaymentQuery(orderId, now, nextQueryAt) == 1;
+    }
+
+    @Override
+    public boolean claimRefundAttempt(Long orderId, long now, long nextRetryAt) {
+        return mapper.claimRefundAttempt(orderId, now, nextRetryAt) == 1;
+    }
+
+    private PaymentOrder toEntity(PaymentOrderPO source) {
+        if (source == null) return null;
+        PaymentOrder result = new PaymentOrder();
+        BeanUtils.copyProperties(source, result);
+        return result;
+    }
+
+    private PaymentOrderPO toPO(PaymentOrder source) {
+        PaymentOrderPO result = new PaymentOrderPO();
+        BeanUtils.copyProperties(source, result);
+        return result;
     }
 }

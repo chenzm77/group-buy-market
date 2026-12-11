@@ -13,10 +13,6 @@
     <artifactId>group-buy-market-fulfillment-infrastructure</artifactId>
 
     <dependencies>
-        <dependency>
-            <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-rpc-support</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>
@@ -43,10 +39,6 @@
             <artifactId>rocketmq-spring-boot-starter</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.github.chenzm77</groupId>
-            <artifactId>group-buy-market-order-api</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>com.github.chenzm77</groupId>

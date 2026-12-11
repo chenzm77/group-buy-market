@@ -1,28 +1,34 @@
 -- 本文件严格根据 Refund 服务 src/main 下的 Java 与 MyBatis Mapper 生成。
--- 注意：RefundOrderPO/领域模型还定义了退货物流与退款时间字段，但当前 Mapper 未读写这些列；
--- 为避免 DDL 掩盖源码缺口，本表仍预留这些列，并明确当前 Mapper 尚不能持久化它们。
 
 CREATE TABLE IF NOT EXISTS t_refund_order (
     id BIGINT NOT NULL COMMENT '退款单主键（号段模式）',
     refund_no VARCHAR(64) NOT NULL COMMENT '退款业务流水号',
     order_id BIGINT NOT NULL COMMENT '关联订单ID',
     user_id BIGINT NOT NULL COMMENT '退款申请用户ID',
+    refund_amount BIGINT NOT NULL COMMENT '整单退款金额（分）',
+    refund_type VARCHAR(32) NOT NULL COMMENT '系统退款、发货前退款或退货退款',
+    version BIGINT NOT NULL COMMENT '退款状态版本',
+    inspection_time BIGINT NULL COMMENT '管理员验收时间',
+    inspection_user_id BIGINT NULL COMMENT '验收管理员',
+    restock BOOLEAN NULL COMMENT '是否恢复可售库存',
     reason VARCHAR(1024) NULL COMMENT '退款申请原因',
-    status VARCHAR(32) NOT NULL COMMENT '退款状态：APPLIED、APPROVED、REJECTED、RETURN_SHIPPED、REFUNDING、SUCCESS、FAILED',
+    status VARCHAR(32) NOT NULL COMMENT '退款流程当前状态',
     approve_user_id BIGINT NULL COMMENT '审批人用户ID',
     approve_time BIGINT NULL COMMENT '审批时间（Unix秒）',
     reject_reason VARCHAR(1024) NULL COMMENT '退款驳回原因',
     fail_reason VARCHAR(1024) NULL COMMENT '退款执行失败原因',
-    return_logistics_company VARCHAR(128) NULL COMMENT '退货物流公司；当前Mapper尚未持久化',
-    return_logistics_no VARCHAR(128) NULL COMMENT '退货物流单号；当前Mapper尚未持久化',
-    return_ship_time BIGINT NULL COMMENT '用户退货发货时间（Unix秒）；当前Mapper尚未持久化',
-    refund_time BIGINT NULL COMMENT '退款完成时间（Unix秒）；当前Mapper尚未持久化',
+    return_logistics_company VARCHAR(128) NULL COMMENT '退货物流公司',
+    return_logistics_no VARCHAR(128) NULL COMMENT '退货物流单号',
+    return_ship_time BIGINT NULL COMMENT '用户退货发货时间（Unix秒）',
+    refund_time BIGINT NULL COMMENT '退款完成时间（Unix秒）',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
     UNIQUE KEY uk_refund_no (refund_no),
-    KEY idx_refund_order_id (order_id),
-    KEY idx_refund_user_status (user_id, status)
+    UNIQUE KEY uk_refund_order_id (order_id),
+    KEY idx_refund_user_status (user_id, status),
+    KEY idx_refund_status_time (status, create_time, id),
+    KEY idx_refund_processing_age (status, update_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='退款单表';
 
 CREATE TABLE IF NOT EXISTS mq_outbox (

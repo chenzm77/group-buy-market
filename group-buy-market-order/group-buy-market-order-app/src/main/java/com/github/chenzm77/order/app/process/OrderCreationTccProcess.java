@@ -1,6 +1,8 @@
 package com.github.chenzm77.order.app.process;
 
 import com.alibaba.fastjson.JSON;
+import com.github.chenzm77.order.app.acl.UserAddressProvider;
+import com.github.chenzm77.order.domain.order.model.valueobject.ShippingAddress;
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderItemDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
@@ -78,6 +80,9 @@ public class OrderCreationTccProcess {
     @Resource
     private List<OrderCreationStrategy> strategies;
 
+    @Resource
+    private UserAddressProvider userAddressProvider;
+
     public CreateOrderResponseDTO createOrder(CreateOrderCommandDTO request, Long userId) {
         NormalizedOrderRequest normalized = NormalizedOrderRequest.normalize(request, userId);
         String fingerprint = fingerprint(normalized);
@@ -130,9 +135,10 @@ public class OrderCreationTccProcess {
             // 报价（冻结）：Goods 只读 + 券 preview
             PriceQuote quote = pricingPolicy.quote(normalized, userId);
             pricingPolicy.assertPriceUnchanged(quote, normalized.getExpectedPayableAmount());
+            ShippingAddress shippingAddress = userAddressProvider.getShippingAddress(userId, normalized.getAddressId());
             long decisionDeadline = now + decisionTimeoutSeconds;
             long leaseUntil = now + leaseSeconds;
-            process = txSupport.getOrCreate(normalized, fingerprint, quote, ownerToken, leaseUntil, decisionDeadline);
+            process = txSupport.getOrCreate(normalized, fingerprint, quote, shippingAddress, ownerToken, leaseUntil, decisionDeadline);
             if (process.isCommitted()) {
                 return finishCommitted(process);
             }
@@ -251,6 +257,7 @@ public class OrderCreationTccProcess {
             order.setPaymentDeadlineAt((teamExpireTime == null ? nowSeconds + NORMAL_PAYMENT_WINDOW_SECONDS
                     : Math.min(nowSeconds + GROUP_PAYMENT_WINDOW_SECONDS, teamExpireTime)) * 1000);
             stage = TryStage.LOCAL;
+            order.setShippingAddress(JSON.parseObject(process.getAddressSnapshotJson(), ShippingAddress.class));
             txSupport.commitOrder(orderId, ownerToken, order, orderItems, teamId, teamMemberId, nowSeconds);
             log.info("event=order.creation.committed orderId={} userId={}", orderId, userId);
 
@@ -276,7 +283,9 @@ public class OrderCreationTccProcess {
         }
     }
 
-    private enum TryStage { VALIDATE, INVENTORY, COUPON, GROUP, LOCAL }
+    private enum TryStage {
+        VALIDATE, INVENTORY, COUPON, GROUP, LOCAL
+    }
 
     private record TryOutcome<T>(TryStage stage, T result, Throwable failure) {
         T resultOrThrow() {

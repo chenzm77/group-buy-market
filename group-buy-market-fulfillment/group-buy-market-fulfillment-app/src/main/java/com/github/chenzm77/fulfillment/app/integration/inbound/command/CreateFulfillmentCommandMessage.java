@@ -1,22 +1,35 @@
 package com.github.chenzm77.fulfillment.app.integration.inbound.command;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 import java.io.Serializable;
 
-/**
- * v2.1 MQ 契约：fulfillment.command.topic:CreateFulfillment（本地 consumer 模型）。
- * 与 contracts/mq/schema/fulfillment/CreateFulfillment-v1.json 一致，不共享 RPC Command/DTO。
- */
 @Data
-@Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 public class CreateFulfillmentCommandMessage implements Serializable {
-    private static final long serialVersionUID = 1L;
-
     private Long orderId;
+    private Long userId;
+    private Address addressSnapshot;
+    private java.util.List<Item> items;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Address implements Serializable {
+        private String receiverName;
+        private String receiverPhone;
+        private String province;
+        private String city;
+        private String district;
+        private String detailAddress;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Item implements Serializable {
+        private Long skuId;
+        private Integer quantity;
+    }
 }

@@ -39,8 +39,13 @@ class GatewayApiContractTest {
                         "POST /api/admin/marketing/wheels/stop ADMIN stopLotteryActivity")),
                 Arguments.of("order", "com.github.chenzm77.order.api.IOrderService", List.of("POST /api/orders/create LOGIN createOrder", "GET /api/orders/detail LOGIN queryOrder", "POST /api/orders/cancel LOGIN cancelOrder")),
                 Arguments.of("payment", "com.github.chenzm77.payment.api.IPaymentService", List.of("POST /api/payments/create LOGIN createPayment", "GET /api/payments/detail LOGIN queryPayment", "POST /api/payments/alipay/notify PUBLIC handleAlipayNotify")),
-                Arguments.of("fulfillment", "com.github.chenzm77.fulfillment.api.IFulfillmentService", List.of("POST /api/admin/fulfillments/ship ADMIN shipFulfillment", "POST /api/admin/fulfillments/arrive ADMIN arriveFulfillment", "GET /api/admin/fulfillments/detail ADMIN queryFulfillment")),
-                Arguments.of("refund", "com.github.chenzm77.refund.api.IRefundService", List.of("POST /api/refunds/apply LOGIN applyForRefundOrder", "POST /api/admin/refunds/approve ADMIN approveRefund", "POST /api/admin/refunds/reject ADMIN rejectRefund", "POST /api/refunds/ship LOGIN shipRefundGoods", "POST /api/admin/refunds/execute ADMIN executeRefund", "GET /api/refunds/detail LOGIN queryRefund")),
+                Arguments.of("fulfillment", "com.github.chenzm77.fulfillment.api.IFulfillmentService", List.of("POST /api/admin/fulfillments/ship ADMIN shipFulfillment", "POST /api/admin/fulfillments/arrive ADMIN arriveFulfillment", "GET /api/admin/fulfillments/detail ADMIN queryFulfillment",
+                        "GET /api/admin/fulfillments/list ADMIN listFulfillments",
+                        "GET /api/fulfillments/detail LOGIN queryMyFulfillment",
+                        "POST /api/fulfillments/receive LOGIN receiveFulfillment")),
+                Arguments.of("refund", "com.github.chenzm77.refund.api.IRefundService", List.of("POST /api/refunds/apply LOGIN applyForRefundOrder", "POST /api/admin/refunds/approve ADMIN approveRefund", "POST /api/admin/refunds/reject ADMIN rejectRefund", "POST /api/refunds/ship LOGIN shipRefundGoods", "POST /api/admin/refunds/confirm-return ADMIN confirmReturnReceived", "GET /api/refunds/detail LOGIN queryRefund",
+                        "GET /api/admin/refunds/list ADMIN listRefunds", "GET /api/admin/refunds/detail ADMIN queryAdminRefund",
+                        "POST /api/admin/refunds/retry ADMIN retryRefund")),
                 Arguments.of("search", "com.github.chenzm77.search.api.ISearchService", List.of("GET /api/search/products PUBLIC searchProducts")),
                 Arguments.of("media", "com.github.chenzm77.media.api.IMediaService", List.of("POST /api/media/uploads/create LOGIN createUpload", "POST /api/media/uploads/confirm LOGIN confirmUpload", "POST /api/media/download-url LOGIN createDownloadUrl", "DELETE /api/media/assets/delete LOGIN deleteAsset"))
         );

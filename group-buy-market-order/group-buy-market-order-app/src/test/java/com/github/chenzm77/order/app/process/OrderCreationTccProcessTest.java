@@ -12,6 +12,8 @@ import com.github.chenzm77.order.app.strategy.NormalOrderCreationStrategy;
 import com.github.chenzm77.order.app.strategy.OrderCreationStrategy;
 import com.github.chenzm77.order.app.acl.GroupBuyProvider;
 import com.github.chenzm77.order.app.acl.InventoryProvider;
+import com.github.chenzm77.order.app.acl.UserAddressProvider;
+import com.github.chenzm77.order.domain.order.model.valueobject.ShippingAddress;
 import com.github.chenzm77.order.app.acl.MarketingProvider;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 import com.github.chenzm77.order.domain.order.model.valueobject.PriceQuote;
@@ -56,6 +58,10 @@ class OrderCreationTccProcessTest {
     @Mock private MarketingProvider marketingProvider;
     @Mock private OrderDomainService orderDomainService;
 
+    @Mock private UserAddressProvider userAddressProvider;
+    private final ShippingAddress address =
+            new ShippingAddress("name", "13800000000", "p", "c", "d", "street");
+
     private OrderCreationTccProcess process;
     private PriceQuote quote;
 
@@ -65,6 +71,8 @@ class OrderCreationTccProcessTest {
         inject("processRepository", processRepository);
         inject("txSupport", txSupport);
         inject("pricingPolicy", pricingPolicy);
+        inject("userAddressProvider", userAddressProvider);
+        lenient().when(userAddressProvider.getShippingAddress(anyLong(), anyLong())).thenReturn(address);
         inject("inventoryProvider", inventoryProvider);
         inject("marketingProvider", marketingProvider);
         inject("orderDomainService", orderDomainService);
@@ -79,8 +87,8 @@ class OrderCreationTccProcessTest {
         lenient().when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(1);
         lenient().when(processRepository.markProgress(anyLong(), anyString(), anyLong(), nullable(String.class)))
                 .thenReturn(1);
-        when(txSupport.getOrCreate(any(), anyString(), any(), anyString(), anyLong(), anyLong()))
-                .thenAnswer(invocation -> state(invocation.getArgument(3), invocation.getArgument(5), quote,
+        lenient().when(txSupport.getOrCreate(any(), anyString(), any(), eq(address), anyString(), anyLong(), anyLong()))
+                .thenAnswer(invocation -> state(invocation.getArgument(4), invocation.getArgument(6), quote,
                         invocation.getArgument(0)));
         lenient().when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
                 .thenReturn(CompletableFuture.completedFuture(inventoryReserved()));
@@ -92,11 +100,29 @@ class OrderCreationTccProcessTest {
 
         assertEquals(Long.valueOf(9001L), response.getOrderId());
         assertEquals(Constants.OrderStatus.CREATED, response.getStatus());
-        verify(txSupport).commitOrder(eq(9001L), anyString(), any(Order.class),
+        verify(txSupport).commitOrder(eq(9001L), anyString(),
+                argThat(order -> address.equals(order.getShippingAddress())),
                 anyList(), isNull(), isNull(), anyLong());
         verifyNoInteractions(marketingProvider);
         verify(txSupport, never()).abortByOwner(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), any(), any(), anyLong());
+    }
+
+    @Test
+    void usesStoredAddressIfConcurrentCreationAlreadyFrozeIt() {
+        var previousAddress = new ShippingAddress("first recipient", "13800000000", "p", "c", "d", "old street");
+        when(txSupport.getOrCreate(any(), anyString(), any(), eq(address), anyString(), anyLong(), anyLong()))
+                .thenAnswer(invocation -> {
+                    var existing = state(invocation.getArgument(4), invocation.getArgument(6), quote, invocation.getArgument(0));
+                    existing.setAddressSnapshotJson(JSON.toJSONString(previousAddress));
+                    return existing;
+                });
+
+        process.createOrder(normalRequest(null), 7L);
+
+        verify(txSupport).commitOrder(eq(9001L), anyString(),
+                argThat(order -> previousAddress.equals(order.getShippingAddress())),
+                anyList(), isNull(), isNull(), anyLong());
     }
 
     @Test
@@ -365,7 +391,7 @@ class OrderCreationTccProcessTest {
         return OrderCreationProcessState.builder()
                 .orderId(9001L).requestId("request-1").userId(7L)
                 .orderType(request.getOrderType()).userCouponId(frozen.getUserCouponId())
-                .priceSnapshotJson(JSON.toJSONString(frozen))
+                .priceSnapshotJson(JSON.toJSONString(frozen)).addressSnapshotJson(JSON.toJSONString(address))
                 .status(OrderCreationProcessState.TRYING).ownerToken(ownerToken)
                 .leaseUntil(now + 30).decisionDeadline(deadline)
                 .lastProgressAt(now).version(0L).build();

@@ -7,7 +7,8 @@ alipay:
     charset: UTF-8
     sign-type: RSA2
     format: json
-    notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8095/payment/notify/alipay}
+    # 本地模拟回调走 Go 网关。支付宝沙箱联调时，ALIPAY_NOTIFY_URL 需填写含此路径的公网 HTTPS 地址。
+    notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8080/api/payments/alipay/notify}
     return-url: ${ALIPAY_RETURN_URL:http://localhost:3000/payment/result}
     seller-id: ${ALIPAY_SANDBOX_SELLER_ID:2088721033003935}
 

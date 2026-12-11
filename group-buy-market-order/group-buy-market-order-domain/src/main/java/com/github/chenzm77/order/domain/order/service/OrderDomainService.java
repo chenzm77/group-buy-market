@@ -24,7 +24,7 @@ public interface OrderDomainService {
     /** 成团成功：WAIT_GROUP→WAIT_SHIP；已推进或更后 no-op；仍为 CREATED 抛异常让 TeamSucceeded 重试 */
     OrderStateTransition handleGroupSuccessForOrder(Long orderId);
 
-    /** 团超时：CREATED→CANCELLED / WAIT_GROUP→REFUNDING；其他状态 no-op */
+    /** 团超时：CREATED→CANCELLED / WAIT_GROUP→CLOSED；其他状态 no-op */
     OrderStateTransition handleTeamTimeout(Long orderId);
 
     /** 履约已发货（单调投影）：WAIT_SHIP→SHIPPED */
@@ -36,15 +36,7 @@ public interface OrderDomainService {
     /** 用户收货：ARRIVED→RECEIVED */
     OrderStateTransition markReceived(Long orderId);
 
-    /** 退款申请（单调投影）：RECEIVED→REFUND_APPLYING */
-    OrderStateTransition markRefundApplying(Long orderId);
 
-    /** 退款审批通过（单调投影）：RECEIVED|REFUND_APPLYING→REFUNDING */
-    OrderStateTransition markRefunding(Long orderId);
 
-    /** 退款拒绝（单调投影）：RECEIVED|REFUND_APPLYING→REFUND_REJECTED */
-    OrderStateTransition markRefundRejected(Long orderId);
 
-    /** 退款成功（单调投影）：RECEIVED|REFUND_APPLYING|REFUNDING→REFUNDED */
-    OrderStateTransition markRefunded(Long orderId);
 }

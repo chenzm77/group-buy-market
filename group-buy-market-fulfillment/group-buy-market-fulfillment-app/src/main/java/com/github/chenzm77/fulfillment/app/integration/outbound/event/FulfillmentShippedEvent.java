@@ -4,7 +4,6 @@ import lombok.Getter;
 
 import java.io.Serializable;
 import java.time.Instant;
-import java.util.UUID;
 
 /**
  * 履约已发货事件（MQ Event）。
@@ -16,17 +15,15 @@ import java.util.UUID;
 public class FulfillmentShippedEvent implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private final String eventId;
     private final Long orderId;
     private final String logisticsCompany;
     private final String logisticsNo;
-    private final Long occurredAt;
+    private final Long shippedAt;
 
     public FulfillmentShippedEvent(Long orderId, String logisticsCompany, String logisticsNo) {
-        this.eventId = UUID.randomUUID().toString();
         this.orderId = orderId;
         this.logisticsCompany = logisticsCompany;
         this.logisticsNo = logisticsNo;
-        this.occurredAt = Instant.now().getEpochSecond();
+        this.shippedAt = Instant.now().toEpochMilli();
     }
 }

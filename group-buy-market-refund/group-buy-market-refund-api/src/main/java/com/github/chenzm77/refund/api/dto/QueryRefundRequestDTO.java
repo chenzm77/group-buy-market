@@ -9,5 +9,6 @@ import java.io.Serializable;
 @AllArgsConstructor
 public class QueryRefundRequestDTO implements Serializable {
     private Long refundId;
+    private Long orderId;
     private String refundNo;
 }

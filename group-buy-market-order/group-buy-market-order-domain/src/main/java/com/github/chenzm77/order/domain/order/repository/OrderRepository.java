@@ -15,6 +15,8 @@ public interface OrderRepository {
 
     void save(Order order);
 
+    int updateAfterSales(Long orderId, long refundVersion, String status);
+
     /** CAS 状态转移，返回 affected rows */
     int casUpdateStatus(Long orderId, String fromStatus, String toStatus);
 

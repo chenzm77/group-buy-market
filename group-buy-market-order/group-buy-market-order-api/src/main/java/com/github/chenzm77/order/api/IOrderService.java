@@ -23,6 +23,12 @@ public interface IOrderService {
     @GatewayApi(path = "/api/orders/cancel", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     void cancelOrder(CancelOrderCommandDTO request) throws AppException;
 
+    /** 售后内部读取，仍校验调用者所属订单。 */
+    RefundOrderSnapshotDTO queryRefundOrder(Long orderId) throws AppException;
+
+    /** 关团前核对尚未收到付款消息的成员，供 GroupBuy 内部调用。 */
+    GroupPaymentReviewDTO reconcileGroupMemberPayment(Long orderId, Long teamId) throws AppException;
+
     /** 创建决策只读查询（供三参与者对账；不改变租约，无需用户上下文） */
     OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) throws AppException;
 }

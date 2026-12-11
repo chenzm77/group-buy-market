@@ -32,50 +32,26 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     private static final Set<String> PAID_OR_AFTER = statusSet(
             Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.WAIT_SHIP,
             Constants.OrderStatus.SHIPPED, Constants.OrderStatus.ARRIVED,
-            Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING,
-            Constants.OrderStatus.REFUND_REJECTED, Constants.OrderStatus.REFUNDING,
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CLOSED);
+            Constants.OrderStatus.RECEIVED,
+            Constants.OrderStatus.CLOSED);
     private static final Set<String> WAIT_SHIP_OR_AFTER = statusSet(
             Constants.OrderStatus.WAIT_SHIP, Constants.OrderStatus.SHIPPED,
             Constants.OrderStatus.ARRIVED, Constants.OrderStatus.RECEIVED,
-            Constants.OrderStatus.REFUND_APPLYING, Constants.OrderStatus.REFUND_REJECTED,
-            Constants.OrderStatus.REFUNDING, Constants.OrderStatus.REFUNDED,
             Constants.OrderStatus.CANCELLED, Constants.OrderStatus.CREATE_FAILED,
             Constants.OrderStatus.CLOSED);
     private static final Set<String> SHIPPED_OR_AFTER = statusSet(
             Constants.OrderStatus.SHIPPED, Constants.OrderStatus.ARRIVED,
-            Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING,
-            Constants.OrderStatus.REFUND_REJECTED, Constants.OrderStatus.REFUNDING,
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CANCELLED,
+            Constants.OrderStatus.RECEIVED,
+            Constants.OrderStatus.CANCELLED,
             Constants.OrderStatus.CREATE_FAILED, Constants.OrderStatus.CLOSED);
     private static final Set<String> ARRIVED_OR_AFTER = statusSet(
             Constants.OrderStatus.ARRIVED, Constants.OrderStatus.RECEIVED,
-            Constants.OrderStatus.REFUND_APPLYING, Constants.OrderStatus.REFUND_REJECTED,
-            Constants.OrderStatus.REFUNDING, Constants.OrderStatus.REFUNDED,
             Constants.OrderStatus.CANCELLED, Constants.OrderStatus.CREATE_FAILED,
             Constants.OrderStatus.CLOSED);
     private static final Set<String> RECEIVED_OR_AFTER = statusSet(
-            Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING,
-            Constants.OrderStatus.REFUND_REJECTED, Constants.OrderStatus.REFUNDING,
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CANCELLED,
+            Constants.OrderStatus.RECEIVED,
+            Constants.OrderStatus.CANCELLED,
             Constants.OrderStatus.CREATE_FAILED, Constants.OrderStatus.CLOSED);
-    private static final Set<String> REFUND_APPLYING_OR_AFTER = statusSet(
-            Constants.OrderStatus.REFUND_APPLYING, Constants.OrderStatus.REFUND_REJECTED,
-            Constants.OrderStatus.REFUNDING, Constants.OrderStatus.REFUNDED,
-            Constants.OrderStatus.CANCELLED, Constants.OrderStatus.CREATE_FAILED,
-            Constants.OrderStatus.CLOSED);
-    private static final Set<String> REFUNDING_OR_AFTER = statusSet(
-            Constants.OrderStatus.REFUND_REJECTED, Constants.OrderStatus.REFUNDING,
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CANCELLED,
-            Constants.OrderStatus.CREATE_FAILED, Constants.OrderStatus.CLOSED);
-    private static final Set<String> REFUND_REJECTED_OR_AFTER = statusSet(
-            Constants.OrderStatus.REFUND_REJECTED, Constants.OrderStatus.REFUNDING,
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CANCELLED,
-            Constants.OrderStatus.CREATE_FAILED, Constants.OrderStatus.CLOSED);
-    private static final Set<String> REFUNDED_OR_AFTER = statusSet(
-            Constants.OrderStatus.REFUNDED, Constants.OrderStatus.CANCELLED,
-            Constants.OrderStatus.CREATE_FAILED, Constants.OrderStatus.CLOSED);
-
     @Override
     public Order getOrder(Long orderId) {
         Order order = orderRepository.findById(orderId);
@@ -233,9 +209,9 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         }
         if (Constants.OrderStatus.WAIT_GROUP.equals(status)) {
             int updated = orderRepository.casUpdateStatus(orderId,
-                    Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.REFUNDING);
+                    Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.CLOSED);
             if (updated == 1) {
-                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.REFUNDING);
+                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus());
                 return OrderStateTransition.changed(orderRepository.findById(orderId));
             }
             Order latest = orderRepository.findById(orderId);
@@ -269,36 +245,8 @@ public class OrderDomainServiceImpl implements OrderDomainService {
 
     @Override
     public OrderStateTransition markReceived(Long orderId) {
-        return forward(orderId, statusSet(Constants.OrderStatus.ARRIVED),
+        return forward(orderId, statusSet(Constants.OrderStatus.WAIT_SHIP, Constants.OrderStatus.SHIPPED, Constants.OrderStatus.ARRIVED),
                 Constants.OrderStatus.RECEIVED, RECEIVED_OR_AFTER);
-    }
-
-    @Override
-    public OrderStateTransition markRefundApplying(Long orderId) {
-        return forward(orderId, statusSet(Constants.OrderStatus.RECEIVED),
-                Constants.OrderStatus.REFUND_APPLYING, REFUND_APPLYING_OR_AFTER);
-    }
-
-    @Override
-    public OrderStateTransition markRefunding(Long orderId) {
-        return forward(orderId,
-                statusSet(Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING),
-                Constants.OrderStatus.REFUNDING, REFUNDING_OR_AFTER);
-    }
-
-    @Override
-    public OrderStateTransition markRefundRejected(Long orderId) {
-        return forward(orderId,
-                statusSet(Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING),
-                Constants.OrderStatus.REFUND_REJECTED, REFUND_REJECTED_OR_AFTER);
-    }
-
-    @Override
-    public OrderStateTransition markRefunded(Long orderId) {
-        return forward(orderId,
-                statusSet(Constants.OrderStatus.RECEIVED, Constants.OrderStatus.REFUND_APPLYING,
-                        Constants.OrderStatus.REFUNDING),
-                Constants.OrderStatus.REFUNDED, REFUNDED_OR_AFTER);
     }
 
     /**

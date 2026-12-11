@@ -12,6 +12,12 @@
     "refundedAt"
   ],
   "properties": {
+    "eventId": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "integer"
+    },
     "refundNo": {
       "type": "string"
     },
@@ -22,10 +28,12 @@
       "type": "string"
     },
     "refundAmount": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "refundedAt": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     }
   },
   "x-producer": "payment",

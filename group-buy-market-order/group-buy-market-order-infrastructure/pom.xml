@@ -15,6 +15,16 @@
     <dependencies>
         <dependency>
             <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-user-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
+            <artifactId>group-buy-market-payment-api</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.chenzm77</groupId>
             <artifactId>group-buy-market-rpc-support</artifactId>
         </dependency>
 

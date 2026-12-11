@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/fulfillment/FulfillmentReceived-v1.json",
+  "title": "FulfillmentReceived",
+  "description": "FulfillmentReceived (Event fulfillment schemaVersion=1)",
+  "type": "object",
+  "required": [
+    "orderId",
+    "receivedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "receivedAt": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-producer": "fulfillment",
+  "x-consumers": [
+    "order-fulfillment-received-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "FulfillmentReceived:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "receivedAt": 1786000000000
+    }
+  ]
+}

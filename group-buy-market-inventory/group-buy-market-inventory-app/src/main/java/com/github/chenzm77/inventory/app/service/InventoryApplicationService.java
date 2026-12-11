@@ -51,7 +51,7 @@ public class InventoryApplicationService {
                 request == null ? null : request.getTotalStock());
         return StockResponseDTO.builder().skuId(stock.getSkuId()).totalStock(stock.getTotalStock())
                 .availableStock(stock.getAvailableStock()).lockedStock(stock.getLockedStock())
-                .soldStock(stock.getSoldStock()).build();
+                .soldStock(stock.getSoldStock()).unavailableStock(stock.getUnavailableStock()).build();
     }
 
     public List<SaleableInventoryDTO> batchQuerySaleableInventory(List<Long> skuIds, Long activityId) {
@@ -114,7 +114,8 @@ public class InventoryApplicationService {
     public StockResponseDTO queryStock(QueryStockRequestDTO request) {
         Stock stock = stockDomainService.getStock(request.getSkuId());
         var response = StockResponseDTO.builder().skuId(stock.getSkuId()).totalStock(stock.getTotalStock())
-                .availableStock(stock.getAvailableStock()).lockedStock(stock.getLockedStock()).soldStock(stock.getSoldStock());
+                .availableStock(stock.getAvailableStock()).lockedStock(stock.getLockedStock()).soldStock(stock.getSoldStock())
+                .unavailableStock(stock.getUnavailableStock());
         if (request.getActivityId() != null) {
             ActivityQuota quota = activityQuotaRepository.findByActivityIdAndSkuId(request.getActivityId(), request.getSkuId());
             if (quota != null) {
@@ -231,7 +232,8 @@ public class InventoryApplicationService {
     public void refundOrderInventory(RefundInventoryCommandMessage message) {
         String refundId = message.getRefundId();
         Long orderId = message.getOrderId();
-        reservationTransactions.refundOrderInventory(refundId, orderId);
+        if (message.getRestock() == null) throw new IllegalArgumentException("缺少退货入库决定");
+        reservationTransactions.refundOrderInventory(refundId, orderId, message.getRestock());
         log.info("event=inventory.refund.handled orderId={} refundId={}", orderId, refundId);
     }
 

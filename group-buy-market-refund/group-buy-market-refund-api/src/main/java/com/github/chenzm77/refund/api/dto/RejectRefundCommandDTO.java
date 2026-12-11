@@ -9,5 +9,6 @@ import java.io.Serializable;
 @AllArgsConstructor
 public class RejectRefundCommandDTO implements Serializable {
     private Long refundId;
+    private Long version;
     private String rejectReason;
 }

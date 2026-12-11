@@ -6,6 +6,16 @@
         <result column="refund_no" property="refundNo"/>
         <result column="order_id" property="orderId"/>
         <result column="user_id" property="userId"/>
+        <result column="refund_amount" property="refundAmount"/>
+        <result column="refund_time" property="refundTime"/>
+        <result column="refund_type" property="refundType"/>
+        <result column="inspection_time" property="inspectionTime"/>
+        <result column="inspection_user_id" property="inspectionUserId"/>
+        <result column="restock" property="restock"/>
+        <result column="version" property="version"/>
+        <result column="return_logistics_company" property="returnLogisticsCompany"/>
+        <result column="return_logistics_no" property="returnLogisticsNo"/>
+        <result column="return_ship_time" property="returnShipTime"/>
         <result column="reason" property="reason"/>
         <result column="status" property="status"/>
         <result column="approve_user_id" property="approveUserId"/>
@@ -17,12 +27,36 @@
     </resultMap>
     <select id="selectById" resultMap="RefundOrderMap">select * from t_refund_order where id = #{id} limit 1</select>
     <select id="selectByRefundNo" resultMap="RefundOrderMap">select * from t_refund_order where refund_no = #{refundNo} limit 1</select>
+    <select id="lockByRefundNo" resultMap="RefundOrderMap">select * from t_refund_order where refund_no = #{refundNo} for update</select>
     <select id="selectByOrderId" resultMap="RefundOrderMap">select * from t_refund_order where order_id = #{orderId} limit 1</select>
+    <select id="lockById" resultMap="RefundOrderMap">
+        SELECT * FROM t_refund_order WHERE id = #{id} FOR UPDATE
+    </select>
+    <select id="lockByOrderId" resultMap="RefundOrderMap">
+        SELECT * FROM t_refund_order WHERE order_id = #{orderId} FOR UPDATE
+    </select>
+    <select id="list" resultMap="RefundOrderMap">
+        SELECT * FROM t_refund_order
+        <if test="status != null">WHERE status = #{status}</if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countStalledProcessing" resultType="long">
+        SELECT COUNT(*) FROM t_refund_order
+        WHERE status IN ('REFUNDING', 'WAIT_CANCEL_FULFILLMENT') AND update_time &lt; #{updatedBefore}
+    </select>
     <insert id="insert" parameterType="com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO">
-        insert into t_refund_order(id,refund_no,order_id,user_id,reason,status,approve_user_id,approve_time,reject_reason,fail_reason,create_time,update_time)
-        values(#{id},#{refundNo},#{orderId},#{userId},#{reason},#{status},#{approveUserId},#{approveTime},#{rejectReason},#{failReason},#{createTime},#{updateTime})
+        insert into t_refund_order(id,refund_no,order_id,user_id,refund_amount,refund_type,reason,status,version,restock,approve_user_id,approve_time,reject_reason,fail_reason,create_time,update_time)
+        values(#{id},#{refundNo},#{orderId},#{userId},#{refundAmount},#{refundType},#{reason},#{status},#{version},#{restock},#{approveUserId},#{approveTime},#{rejectReason},#{failReason},#{createTime},#{updateTime})
+        ON DUPLICATE KEY UPDATE order_id = order_id
     </insert>
     <update id="update" parameterType="com.github.chenzm77.refund.infrastructure.dao.po.RefundOrderPO">
-        update t_refund_order set status=#{status},approve_user_id=#{approveUserId},approve_time=#{approveTime},reject_reason=#{rejectReason},fail_reason=#{failReason},update_time=#{updateTime} where id=#{id}
+        UPDATE t_refund_order
+        SET status=#{status}, refund_type=#{refundType}, reason=#{reason}, version=#{version},
+            approve_user_id=#{approveUserId}, approve_time=#{approveTime}, reject_reason=#{rejectReason},
+            fail_reason=#{failReason}, refund_time=#{refundTime}, update_time=#{updateTime},
+            return_logistics_company=#{returnLogisticsCompany}, return_logistics_no=#{returnLogisticsNo},
+            return_ship_time=#{returnShipTime}, inspection_time=#{inspectionTime},
+            inspection_user_id=#{inspectionUserId}, restock=#{restock}
+        WHERE id=#{id}
     </update>
 </mapper>

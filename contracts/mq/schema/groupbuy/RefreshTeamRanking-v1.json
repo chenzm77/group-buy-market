@@ -16,5 +16,6 @@
   "x-consumers": [
     "groupbuy-refresh-team-ranking-v1"
   ],
-  "x-business-key": "teamId"
+  "x-business-key": "teamId",
+  "examples": [{"teamId": 10001}]
 }

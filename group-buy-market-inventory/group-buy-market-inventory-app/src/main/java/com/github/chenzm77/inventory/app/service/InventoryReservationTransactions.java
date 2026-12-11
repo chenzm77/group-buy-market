@@ -166,7 +166,7 @@ public class InventoryReservationTransactions {
 
     /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
     @Transactional
-    public void refundOrderInventory(String refundId, Long orderId) {
+    public void refundOrderInventory(String refundId, Long orderId, boolean restock) {
         OrderInventory reservation = requireByOrderId(orderId);
         boolean sold = reservation.isSold();
         String fromStatus = reservation.getStatus();
@@ -174,8 +174,14 @@ public class InventoryReservationTransactions {
             return;
         }
         for (OrderInventoryItem item : loadItems(reservation)) {
-            int updated = sold ? stockRepository.refundStock(item.getSkuId(), item.getQuantity())
-                    : stockRepository.releaseStock(item.getSkuId(), item.getQuantity());
+            int updated;
+            if (!restock) {
+                updated = stockRepository.markReturnedStockUnavailable(item.getSkuId(), item.getQuantity(), sold);
+            } else if (sold) {
+                updated = stockRepository.refundStock(item.getSkuId(), item.getQuantity());
+            } else {
+                updated = stockRepository.releaseStock(item.getSkuId(), item.getQuantity());
+            }
             if (updated != 1) {
                 throw new AppException(
                         ResponseCode.STOCK_INSUFFICIENT.getCode(),

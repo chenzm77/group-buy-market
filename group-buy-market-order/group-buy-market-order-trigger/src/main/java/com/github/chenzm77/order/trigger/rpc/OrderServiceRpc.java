@@ -10,7 +10,9 @@ import com.github.chenzm77.order.api.dto.CancelOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderCommandDTO;
 import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
+import com.github.chenzm77.order.api.dto.GroupPaymentReviewDTO;
 import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.RefundOrderSnapshotDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
@@ -66,8 +68,18 @@ public class OrderServiceRpc implements IOrderService {
     }
 
     @Override
+    public RefundOrderSnapshotDTO queryRefundOrder(Long orderId) {
+        return orderApplicationService.queryRefundOrder(orderId, rpcUserContext.getUserIdRequired());
+    }
+
+    @Override
     public void cancelOrder(CancelOrderCommandDTO request) {
         orderApplicationService.cancelOrder(request, rpcUserContext.getUserIdRequired());
+    }
+
+    @Override
+    public GroupPaymentReviewDTO reconcileGroupMemberPayment(Long orderId, Long teamId) {
+        return orderApplicationService.reconcileGroupMemberPayment(orderId, teamId);
     }
 
     @Override

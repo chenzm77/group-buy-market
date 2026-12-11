@@ -8,7 +8,13 @@ public class RefundOrderPO {
     private String refundNo;
     private Long orderId;
     private Long userId;
+    private Long refundAmount;
     private String reason;
+    private String refundType;
+    private Long inspectionTime;
+    private Long inspectionUserId;
+    private Boolean restock;
+    private long version;
     private String status;
     private Long approveUserId;
     private Long approveTime;

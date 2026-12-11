@@ -6,6 +6,10 @@ import com.github.chenzm77.fulfillment.infrastructure.dao.mapper.FulfillmentOrde
 import com.github.chenzm77.fulfillment.infrastructure.dao.po.FulfillmentOrderPO;
 import com.github.chenzm77.fulfillment.infrastructure.util.segment.SegmentIdGenerator;
 import org.springframework.stereotype.Repository;
+import com.alibaba.fastjson.JSON;
+import com.github.chenzm77.fulfillment.domain.fulfillment.model.valueobject.ShippingAddress;
+import com.github.chenzm77.fulfillment.domain.fulfillment.model.valueobject.FulfillmentItem;
+import java.util.List;
 
 import jakarta.annotation.Resource;
 
@@ -25,7 +29,18 @@ public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepositor
     }
 
     @Override
-    public void save(FulfillmentOrder order) {
+    public FulfillmentOrder lockByOrderId(Long orderId) {
+        var po = fulfillmentOrderMapper.lockByOrderId(orderId);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public List<FulfillmentOrder> list(String status, int limit, long offset) {
+        return fulfillmentOrderMapper.list(status, limit, offset).stream().map(this::toEntity).toList();
+    }
+
+    @Override
+    public void saveIfAbsent(FulfillmentOrder order) {
         if (order.getId() == null) {
             order.setId(idGenerator.nextId());
         }
@@ -40,7 +55,8 @@ public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepositor
 
     private FulfillmentOrder toEntity(FulfillmentOrderPO po) {
         return FulfillmentOrder.builder().id(po.getId()).orderId(po.getOrderId()).userId(po.getUserId())
-                .addressSnapshot(po.getAddressSnapshot()).status(po.getStatus()).logisticsCompany(po.getLogisticsCompany())
+                .addressSnapshot(JSON.parseObject(po.getAddressSnapshot(), ShippingAddress.class))
+                .items(JSON.parseArray(po.getItemsJson(), FulfillmentItem.class)).status(po.getStatus()).logisticsCompany(po.getLogisticsCompany())
                 .logisticsNo(po.getLogisticsNo()).shipTime(po.getShipTime()).receiveTime(po.getReceiveTime())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime()).build();
     }
@@ -50,7 +66,8 @@ public class FulfillmentOrderRepositoryImpl implements FulfillmentOrderRepositor
         po.setId(order.getId());
         po.setOrderId(order.getOrderId());
         po.setUserId(order.getUserId());
-        po.setAddressSnapshot(order.getAddressSnapshot());
+        po.setAddressSnapshot(order.getAddressSnapshot() == null ? null : JSON.toJSONString(order.getAddressSnapshot()));
+        po.setItemsJson(order.getItems() == null ? null : JSON.toJSONString(order.getItems()));
         po.setStatus(order.getStatus());
         po.setLogisticsCompany(order.getLogisticsCompany());
         po.setLogisticsNo(order.getLogisticsNo());

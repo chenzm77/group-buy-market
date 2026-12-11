@@ -4,8 +4,9 @@ CREATE TABLE IF NOT EXISTS t_fulfillment_order (
     id BIGINT NOT NULL COMMENT '履约单主键（号段模式）',
     order_id BIGINT NOT NULL COMMENT '关联订单ID，一笔订单对应一张履约单',
     user_id BIGINT NOT NULL COMMENT '收货用户ID',
-    address_snapshot LONGTEXT NOT NULL COMMENT '下单时收货地址快照JSON',
-    status VARCHAR(32) NOT NULL COMMENT '履约状态：WAIT_SHIP、SHIPPED、ARRIVED、RECEIVED、CANCELED、REFUNDED',
+    address_snapshot JSON NULL COMMENT '下单时收货地址快照，提前取消时为空',
+    items_json JSON NULL COMMENT '发货明细，提前取消时为空',
+    status VARCHAR(32) NOT NULL COMMENT '履约状态：WAIT_SHIP、SHIPPED、ARRIVED、RECEIVED、CANCELED',
     logistics_company VARCHAR(128) NULL COMMENT '物流公司',
     logistics_no VARCHAR(128) NULL COMMENT '物流单号',
     ship_time BIGINT NULL COMMENT '发货时间（Unix秒）',
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS t_fulfillment_order (
     PRIMARY KEY (id),
     UNIQUE KEY uk_fulfillment_order_id (order_id),
     KEY idx_fulfillment_user (user_id),
-    KEY idx_fulfillment_status (status)
+    KEY idx_fulfillment_status (status, create_time, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单履约单表';
 
 CREATE TABLE IF NOT EXISTS mq_outbox (

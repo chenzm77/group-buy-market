@@ -15,6 +15,8 @@ public class RefundPaymentCommandDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String refundNo;
+    private long refundVersion;
     private Long orderId;
+    private Long refundAmount;
     private String refundReason;
 }

@@ -56,11 +56,16 @@ public class StockRepositoryImpl implements StockRepository {
         return stockMapper.updateRefundStock(skuId, quantity);
     }
 
+    @Override
+    public int markReturnedStockUnavailable(Long skuId, Integer quantity, boolean sold) {
+        return stockMapper.updateReturnedStockUnavailable(skuId, quantity, sold);
+    }
+
     private Stock toEntity(StockPO po) {
         return Stock.builder()
                 .skuId(po.getSkuId())
                 .totalStock(po.getTotalStock()).availableStock(po.getAvailableStock())
-                .lockedStock(po.getLockedStock()).soldStock(po.getSoldStock())
+                .lockedStock(po.getLockedStock()).soldStock(po.getSoldStock()).unavailableStock(po.getUnavailableStock())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
     }
@@ -72,6 +77,7 @@ public class StockRepositoryImpl implements StockRepository {
         po.setAvailableStock(stock.getAvailableStock());
         po.setLockedStock(stock.getLockedStock());
         po.setSoldStock(stock.getSoldStock());
+        po.setUnavailableStock(stock.getUnavailableStock());
         po.setCreateTime(stock.getCreateTime());
         po.setUpdateTime(stock.getUpdateTime());
         return po;

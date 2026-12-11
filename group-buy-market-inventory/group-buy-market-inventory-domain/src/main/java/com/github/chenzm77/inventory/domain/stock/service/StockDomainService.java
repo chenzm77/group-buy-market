@@ -36,8 +36,8 @@ public class StockDomainService {
         }
         stockRepository.setTotalStock(skuId, totalStock, Instant.now().getEpochSecond());
         Stock stock = getStock(skuId);
-        if (totalStock < (long) stock.getLockedStock() + stock.getSoldStock()) {
-            throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "库存总量不能小于已锁定和已售数量之和",
+        if (!totalStock.equals(stock.getTotalStock())) {
+            throw new AppException(ResponseCode.STOCK_INSUFFICIENT.getCode(), "库存总量不能小于冻结、已售和不可售数量之和",
                     ResponseCode.STOCK_INSUFFICIENT.getCategory());
         }
         return stock;

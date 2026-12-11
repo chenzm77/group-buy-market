@@ -3,140 +3,212 @@ package com.github.chenzm77.payment.infrastructure.adapter.channel;
 import com.alibaba.fastjson.JSON;
 import com.alipay.api.AlipayApiException;
 import com.alipay.api.AlipayClient;
+import com.alipay.api.AlipayResponse;
 import com.alipay.api.domain.AlipayTradePagePayModel;
-import com.alipay.api.request.AlipayTradePagePayRequest;
-import com.alipay.api.request.AlipayTradeRefundRequest;
-import com.alipay.api.response.AlipayTradePagePayResponse;
-import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.alipay.api.internal.util.AlipaySignature;
-import com.github.chenzm77.payment.domain.acl.PayChannelProvider;
-import com.github.chenzm77.payment.app.config.AlipaySandboxProperties;
-import com.github.chenzm77.payment.types.enums.ResponseCode;
+import com.alipay.api.request.AlipayTradeCloseRequest;
+import com.alipay.api.request.AlipayTradeFastpayRefundQueryRequest;
+import com.alipay.api.request.AlipayTradePagePayRequest;
+import com.alipay.api.request.AlipayTradeQueryRequest;
+import com.alipay.api.request.AlipayTradeRefundRequest;
 import com.github.chenzm77.common.exception.AppException;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import jakarta.annotation.Resource;
+import com.github.chenzm77.payment.app.acl.PayChannelProvider;
+import com.github.chenzm77.payment.infrastructure.config.AlipaySandboxProperties;
+import com.github.chenzm77.payment.types.enums.ResponseCode;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.util.HashMap;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-@Slf4j
 @Component
+@RequiredArgsConstructor
 public class AlipaySandboxProviderImpl implements PayChannelProvider {
     private static final ZoneId CHANNEL_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter CHANNEL_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
 
-
-    @Resource
-    private AlipayClient alipayClient;
-    @Resource
-    private AlipaySandboxProperties properties;
+    private final AlipayClient alipayClient;
+    private final AlipaySandboxProperties properties;
 
     @Override
-    public PagePayResult pagePay(String paymentNo, Long amountFen, String subject, String body, long deadlineAt) {
+    public PaymentPage pagePay(String paymentNo, long amount, String subject, long deadlineAt) {
         try {
-            AlipayTradePagePayRequest request = new AlipayTradePagePayRequest();
+            var request = new AlipayTradePagePayRequest();
             request.setNotifyUrl(properties.getNotifyUrl());
             request.setReturnUrl(properties.getReturnUrl());
-
-            AlipayTradePagePayModel model = new AlipayTradePagePayModel();
+            var model = new AlipayTradePagePayModel();
             model.setOutTradeNo(paymentNo);
             model.setProductCode("FAST_INSTANT_TRADE_PAY");
-            model.setTotalAmount(toYuan(amountFen));
+            model.setTotalAmount(toYuan(amount));
             model.setSubject(subject);
-            model.setBody(body);
             model.setTimeExpire(CHANNEL_TIME.format(Instant.ofEpochMilli(deadlineAt).atZone(CHANNEL_ZONE)));
             request.setBizModel(model);
 
-            AlipayTradePagePayResponse response = alipayClient.pageExecute(request);
-            if (!response.isSuccess()) {
-                log.warn("event=payment.page_pay.channel_rejected paymentNo={} channelCode={}", paymentNo, response.getCode());
-                throw new AppException(
-                        ResponseCode.CHANNEL_CALL_FAILED.getCode(),
-                        response.getSubMsg(),
-                        ResponseCode.CHANNEL_CALL_FAILED.getCategory());
+            var response = alipayClient.pageExecute(request);
+            if (response == null || !response.isSuccess() || isBlank(response.getBody())) {
+                throw error(ResponseCode.CHANNEL_CALL_FAILED);
             }
-            return new PagePayResult(response.getBody(), null, JSON.toJSONString(response));
-        } catch (AlipayApiException e) {
-            log.warn("event=payment.channel.call_failed exceptionType={}", e.getClass().getSimpleName());
-            throw new AppException(
-                    ResponseCode.CHANNEL_CALL_FAILED.getCode(),
-                    e.getMessage(),
-                    ResponseCode.CHANNEL_CALL_FAILED.getCategory());
+            return new PaymentPage(response.getBody(), null);
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.CHANNEL_CALL_FAILED);
         }
     }
 
     @Override
-    public NotifyVerifyResult verifyNotify(Map<String, String> params) {
+    public TradeResult verifyNotify(Map<String, String> params) {
         try {
-            boolean verify = AlipaySignature.rsaCheckV1(
-                    params,
-                    properties.getAlipayPublicKey(),
-                    properties.getCharset(),
-                    properties.getSignType());
-            if (!verify) {
-                return new NotifyVerifyResult(false, null, null, null, null, JSON.toJSONString(params));
+            if (params == null || !AlipaySignature.rsaCheckV1(params, properties.getAlipayPublicKey(),
+                    properties.getCharset(), properties.getSignType())
+                    || !Objects.equals(properties.getAppId(), params.get("app_id"))
+                    || (isBlank(properties.getSellerId()) || !properties.getSellerId().equals(params.get("seller_id")))) {
+                throw error(ResponseCode.ALIPAY_VERIFY_FAILED);
             }
-            if (!properties.getAppId().equals(params.get("app_id"))) {
-                return new NotifyVerifyResult(false, null, null, null, null, JSON.toJSONString(params));
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.ALIPAY_VERIFY_FAILED);
+        }
+        return new TradeResult(tradeStatus(params.get("trade_status")), params.get("out_trade_no"),
+                params.get("trade_no"), toFen(params.get("total_amount")), parseTime(params.get("gmt_payment")),
+                JSON.toJSONString(params));
+    }
+
+    @Override
+    public TradeResult queryTrade(String paymentNo) {
+        var request = new AlipayTradeQueryRequest();
+        request.setBizContent(JSON.toJSONString(Map.of("out_trade_no", paymentNo)));
+        try {
+            var response = alipayClient.execute(request);
+            if (accepted(response) && paymentNo.equals(response.getOutTradeNo())) {
+                TradeStatus status = tradeStatus(response.getTradeStatus());
+                Long paidAt = time(response.getSendPayDate());
+                // 已关闭且带付款时间可能属于渠道侧退款，留待核实资金记录。
+                if (status == TradeStatus.CLOSED && paidAt != null) status = TradeStatus.UNKNOWN;
+                return new TradeResult(status, paymentNo, response.getTradeNo(),
+                        toFen(response.getTotalAmount()), paidAt, response.getBody());
             }
-            if (properties.getSellerId() != null && !properties.getSellerId().equals(params.get("seller_id"))) {
-                return new NotifyVerifyResult(false, null, null, null, null, JSON.toJSONString(params));
-            }
-            String paymentTime = params.get("gmt_payment");
-            Long paidAt = paymentTime == null || paymentTime.isBlank() ? null
-                    : LocalDateTime.parse(paymentTime, CHANNEL_TIME).atZone(CHANNEL_ZONE).toInstant().toEpochMilli();
-            return new NotifyVerifyResult(
-                    true,
-                    params.get("out_trade_no"),
-                    params.get("trade_no"),
-                    params.get("trade_status"),
-                    params.get("total_amount"),
-                    JSON.toJSONString(new HashMap<>(params)), paidAt
-            );
-        } catch (AlipayApiException e) {
-            log.warn("event=payment.channel.call_failed exceptionType={}", e.getClass().getSimpleName());
-            throw new AppException(
-                    ResponseCode.ALIPAY_VERIFY_FAILED.getCode(),
-                    e.getMessage(),
-                    ResponseCode.ALIPAY_VERIFY_FAILED.getCategory());
+            TradeStatus status = response != null && "ACQ.TRADE_NOT_EXIST".equals(response.getSubCode())
+                    ? TradeStatus.NOT_FOUND : TradeStatus.UNKNOWN;
+            return new TradeResult(status, paymentNo, null, null, null, null);
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.CHANNEL_CALL_FAILED);
         }
     }
 
     @Override
-    public RefundResult refund(String paymentNo, String channelOrderNo, Long amountFen, String refundNo, String refundReason) {
+    public void closeTrade(String paymentNo) {
+        var request = new AlipayTradeCloseRequest();
+        request.setBizContent(JSON.toJSONString(Map.of("out_trade_no", paymentNo)));
         try {
-            AlipayTradeRefundRequest request = new AlipayTradeRefundRequest();
-            Map<String, String> biz = new HashMap<>();
-            biz.put("out_trade_no", paymentNo);
-            biz.put("refund_amount", toYuan(amountFen));
-            biz.put("refund_reason", refundReason);
-            biz.put("out_request_no", refundNo);
-            if (channelOrderNo != null) {
-                biz.put("trade_no", channelOrderNo);
-            }
-            request.setBizContent(JSON.toJSONString(biz));
-            AlipayTradeRefundResponse response = alipayClient.execute(request);
-            boolean success = response.isSuccess() && "10000".equals(response.getCode());
-            return new RefundResult(success, JSON.toJSONString(response));
-        } catch (AlipayApiException e) {
-            log.warn("event=payment.channel.call_failed exceptionType={}", e.getClass().getSimpleName());
-            throw new AppException(
-                    ResponseCode.CHANNEL_CALL_FAILED.getCode(),
-                    e.getMessage(),
-                    ResponseCode.CHANNEL_CALL_FAILED.getCategory());
+            // 关单可能与付款并发，最终结果由紧随其后的交易查询确定。
+            alipayClient.execute(request);
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.CHANNEL_CALL_FAILED);
         }
     }
 
-    private String toYuan(Long fen) {
-        return BigDecimal.valueOf(fen)
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                .toPlainString();
+    @Override
+    public RefundResult refund(String paymentNo, long amount, String refundNo, String reason) {
+        var request = new AlipayTradeRefundRequest();
+        Map<String, String> params = new HashMap<>();
+        params.put("out_trade_no", paymentNo);
+        params.put("refund_amount", toYuan(amount));
+        params.put("out_request_no", refundNo);
+        if (!isBlank(reason)) {
+            int length = Math.min(256, reason.codePointCount(0, reason.length()));
+            params.put("refund_reason", reason.substring(0, reason.offsetByCodePoints(0, length)));
+        }
+        request.setBizContent(JSON.toJSONString(params));
+        try {
+            var response = alipayClient.execute(request);
+            if (accepted(response) && paymentNo.equals(response.getOutTradeNo()) && "Y".equals(response.getFundChange())) {
+                return new RefundResult(RefundStatus.SUCCEEDED, toFen(response.getRefundFee()),
+                        time(response.getGmtRefundPay()), response.getBody());
+            }
+            String subCode = response == null ? null : response.getSubCode();
+            RefundStatus status = "ACQ.TRADE_HAS_FINISHED".equals(subCode) || "ACQ.REFUND_AMT_NOT_EQUAL_TOTAL".equals(subCode)
+                    ? RefundStatus.REJECTED : RefundStatus.UNKNOWN;
+            return new RefundResult(status, null, null, subCode);
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.CHANNEL_CALL_FAILED);
+        }
+    }
+
+    @Override
+    public RefundResult queryRefund(String paymentNo, String refundNo) {
+        var request = new AlipayTradeFastpayRefundQueryRequest();
+        request.setBizContent(JSON.toJSONString(Map.of("out_trade_no", paymentNo, "out_request_no", refundNo)));
+        try {
+            var response = alipayClient.execute(request);
+            if (accepted(response)) {
+                if (paymentNo.equals(response.getOutTradeNo()) && refundNo.equals(response.getOutRequestNo())
+                        && "REFUND_SUCCESS".equals(response.getRefundStatus())) {
+                    return new RefundResult(RefundStatus.SUCCEEDED, toFen(response.getRefundAmount()),
+                            time(response.getGmtRefundPay()), response.getBody());
+                }
+                if (isBlank(response.getRefundStatus()) && isBlank(response.getRefundAmount())) {
+                    return new RefundResult(RefundStatus.NOT_FOUND, null, null, null);
+                }
+            }
+            if (response != null && "ACQ.REFUND_NOT_EXIST".equals(response.getSubCode())) {
+                return new RefundResult(RefundStatus.NOT_FOUND, null, null, null);
+            }
+            return new RefundResult(RefundStatus.UNKNOWN, null, null, null);
+        } catch (AlipayApiException failure) {
+            throw error(ResponseCode.CHANNEL_CALL_FAILED);
+        }
+    }
+
+    private boolean accepted(AlipayResponse response) {
+        return response != null && response.isSuccess() && "10000".equals(response.getCode());
+    }
+
+    private TradeStatus tradeStatus(String status) {
+        if (status == null) return TradeStatus.UNKNOWN;
+        return switch (status) {
+            case "TRADE_SUCCESS", "TRADE_FINISHED" -> TradeStatus.PAID;
+            case "WAIT_BUYER_PAY" -> TradeStatus.WAITING;
+            case "TRADE_CLOSED" -> TradeStatus.CLOSED;
+            default -> TradeStatus.UNKNOWN;
+        };
+    }
+
+    private Long time(Date time) {
+        return time == null ? null : time.getTime();
+    }
+
+    private Long parseTime(String time) {
+        if (isBlank(time)) return null;
+        try {
+            return LocalDateTime.parse(time, CHANNEL_TIME).atZone(CHANNEL_ZONE).toInstant().toEpochMilli();
+        } catch (DateTimeParseException malformedTime) {
+            return null;
+        }
+    }
+
+    private Long toFen(String amount) {
+        if (isBlank(amount)) return null;
+        try {
+            return new BigDecimal(amount).movePointRight(2).longValueExact();
+        } catch (ArithmeticException | NumberFormatException malformedAmount) {
+            return null;
+        }
+    }
+
+    private String toYuan(long amount) {
+        return BigDecimal.valueOf(amount, 2).toPlainString();
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private AppException error(ResponseCode code) {
+        return new AppException(code.getCode(), code.getInfo(), code.getCategory());
     }
 }

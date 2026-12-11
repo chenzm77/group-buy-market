@@ -16,12 +16,16 @@ public class PaymentRefundedEvent implements Serializable {
     private final Long orderId;
     private final String paymentNo;
     private final Long occurredAt;
+    private final Long refundAmount;
+    private final Long refundedAt;
 
-    public PaymentRefundedEvent(String refundNo, Long orderId, String paymentNo) {
+    public PaymentRefundedEvent(String refundNo, Long orderId, String paymentNo, Long refundAmount, long refundedAt) {
         this.eventId = UUID.randomUUID().toString();
         this.refundNo = refundNo;
         this.orderId = orderId;
         this.paymentNo = paymentNo;
-        this.occurredAt = Instant.now().getEpochSecond();
+        this.refundAmount = refundAmount;
+        this.refundedAt = refundedAt;
+        this.occurredAt = Instant.now().toEpochMilli();
     }
 }

@@ -19,6 +19,10 @@ logging:
     environment: ${APP_ENV:dev}
 
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 3
   main:
     web-application-type: none
   application:

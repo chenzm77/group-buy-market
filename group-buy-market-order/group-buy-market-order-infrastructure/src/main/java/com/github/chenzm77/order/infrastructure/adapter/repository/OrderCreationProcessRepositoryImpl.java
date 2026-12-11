@@ -94,7 +94,7 @@ public class OrderCreationProcessRepositoryImpl implements OrderCreationProcessR
                 .requestId(p.getRequestId()).orderId(p.getOrderId()).userId(p.getUserId())
                 .orderType(p.getOrderType()).userCouponId(p.getUserCouponId()).groupAction(p.getGroupAction())
                 .targetTeamId(p.getTargetTeamId()).requestFingerprint(p.getRequestFingerprint())
-                .requestSnapshotJson(p.getRequestSnapshotJson()).priceSnapshotJson(p.getPriceSnapshotJson())
+                .requestSnapshotJson(p.getRequestSnapshotJson()).priceSnapshotJson(p.getPriceSnapshotJson()).addressSnapshotJson(p.getAddressSnapshotJson())
                 .payableAmount(p.getPayableAmount()).quoteExpireAt(p.getQuoteExpireAt()).status(p.getStatus())
                 .ownerToken(p.getOwnerToken()).leaseUntil(p.getLeaseUntil()).decisionDeadline(p.getDecisionDeadline())
                 .lastProgressAt(p.getLastProgressAt()).failureCode(p.getFailureCode()).failureReason(p.getFailureReason())
@@ -109,7 +109,7 @@ public class OrderCreationProcessRepositoryImpl implements OrderCreationProcessR
         p.setUserId(e.getUserId()); p.setOrderType(e.getOrderType()); p.setUserCouponId(e.getUserCouponId());
         p.setGroupAction(e.getGroupAction()); p.setTargetTeamId(e.getTargetTeamId());
         p.setRequestFingerprint(e.getRequestFingerprint()); p.setRequestSnapshotJson(e.getRequestSnapshotJson());
-        p.setPriceSnapshotJson(e.getPriceSnapshotJson()); p.setPayableAmount(e.getPayableAmount());
+        p.setPriceSnapshotJson(e.getPriceSnapshotJson()); p.setAddressSnapshotJson(e.getAddressSnapshotJson()); p.setPayableAmount(e.getPayableAmount());
         p.setQuoteExpireAt(e.getQuoteExpireAt()); p.setStatus(e.getStatus()); p.setOwnerToken(e.getOwnerToken());
         p.setLeaseUntil(e.getLeaseUntil()); p.setDecisionDeadline(e.getDecisionDeadline());
         p.setLastProgressAt(e.getLastProgressAt()); p.setFailureCode(e.getFailureCode());

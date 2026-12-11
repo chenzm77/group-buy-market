@@ -162,35 +162,8 @@ class OrderDomainServiceImplTest {
 
     // ===== 退款乱序：Succeeded 先于 Applied/Approved =====
 
-    @Test
-    void markRefunded_fromReceivingState_advances() {
-        Order refunding = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.REFUNDING);
-        Order refunded = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.REFUNDED);
-        when(orderRepository.findById(1L)).thenReturn(refunding, refunded);
-        when(orderRepository.casUpdateStatusIn(eq(1L), anyCollection(), eq(Constants.OrderStatus.REFUNDED)))
-                .thenReturn(1);
 
-        assertTrue(service.markRefunded(1L).isChanged());
-    }
 
-    @Test
-    void markRefunded_thenLateApplied_doesNotRegress() {
-        Order refunded = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.REFUNDED);
-        when(orderRepository.findById(1L)).thenReturn(refunded);
-
-        OrderStateTransition r = service.markRefundApplying(1L);
-        assertFalse(r.isChanged());
-        assertEquals(Constants.OrderStatus.REFUNDED, r.getOrder().getStatus());
-    }
-
-    @Test
-    void markRefunded_duplicate_isNoOp() {
-        Order refunded = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.REFUNDED);
-        when(orderRepository.findById(1L)).thenReturn(refunded);
-
-        assertFalse(service.markRefunded(1L).isChanged());
-        verify(orderRepository, never()).casUpdateStatusIn(anyLong(), anyCollection(), anyString());
-    }
 
     // ===== 取消/超时幂等 =====
 
@@ -220,14 +193,14 @@ class OrderDomainServiceImplTest {
     @Test
     void handleTeamTimeout_waitGroup_refundsChanged() {
         Order waitGroup = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_GROUP);
-        Order refunding = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.REFUNDING);
+        Order refunding = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.CLOSED);
         when(orderRepository.findById(1L)).thenReturn(waitGroup, refunding);
-        when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.REFUNDING))
+        when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.CLOSED))
                 .thenReturn(1);
 
         OrderStateTransition r = service.handleTeamTimeout(1L);
 
         assertTrue(r.isChanged());
-        assertEquals(Constants.OrderStatus.REFUNDING, r.getOrder().getStatus());
+        assertEquals(Constants.OrderStatus.CLOSED, r.getOrder().getStatus());
     }
 }

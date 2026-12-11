@@ -125,15 +125,33 @@ class InventoryReservationMySqlTest {
 
         inventory.confirmOrderCreation(OrderCreationCommittedEventMessage.builder().orderId(id).build());
         var sold = ConfirmInventoryCommandMessage.builder().orderId(id).build();
-        var refund = RefundInventoryCommandMessage.builder().orderId(id).refundId("refund-" + id).build();
+        var refund = RefundInventoryCommandMessage.builder().restock(true).orderId(id).refundId("refund-" + id).build();
         race(() -> inventory.markOrderInventorySold(sold), () -> inventory.refundOrderInventory(refund));
         inventory.markOrderInventorySold(sold);
         inventory.refundOrderInventory(refund);
         assertThrows(AppException.class, () -> inventory.refundOrderInventory(
-                RefundInventoryCommandMessage.builder().orderId(id).refundId("another-refund").build()));
+                RefundInventoryCommandMessage.builder().restock(true).orderId(id).refundId("another-refund").build()));
         assertEquals("REFUNDED", reservations.findByOrderId(id).getStatus());
         assertCounts(id, id, 10, 0, 0, 5, 0, 0);
         assertCounts(id + 1, id, 10, 0, 0, 5, 0, 0);
+    }
+
+    @Test
+    void damagedReturnDoesNotIncreaseAvailableStockEvenWhenSoldMessageArrivesLate() {
+        long id = freshId();
+        inventory.setSkuStock(new SetSkuStockCommandDTO(id, 10));
+        inventory.initializeActivityQuotas(id, Map.of(id, 5));
+        inventory.tryReserveOrderInventory(request(id, item(id, 2)));
+        var refund = RefundInventoryCommandMessage.builder().restock(false).orderId(id).refundId("damaged-" + id).build();
+        inventory.refundOrderInventory(refund);
+        inventory.markOrderInventorySold(ConfirmInventoryCommandMessage.builder().orderId(id).build());
+        inventory.refundOrderInventory(refund);
+
+        assertCounts(id, id, 8, 0, 0, 5, 0, 0);
+        assertEquals(2, sql.queryForObject("SELECT unavailable_stock FROM t_sku_stock WHERE sku_id=?", Integer.class, id));
+        inventory.setSkuStock(new SetSkuStockCommandDTO(id, 12));
+        assertCounts(id, id, 10, 0, 0, 5, 0, 0);
+        assertThrows(AppException.class, () -> inventory.setSkuStock(new SetSkuStockCommandDTO(id, 1)));
     }
 
     @Test

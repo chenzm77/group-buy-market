@@ -17,6 +17,7 @@ import com.github.chenzm77.order.types.common.Constants;
 import com.github.chenzm77.order.types.enums.ResponseCode;
 import com.github.chenzm77.common.exception.AppException;
 import com.alibaba.fastjson.JSON;
+import com.github.chenzm77.order.domain.order.model.valueobject.ShippingAddress;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +52,7 @@ public class OrderCreationTxSupport {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public OrderCreationProcessState getOrCreate(NormalizedOrderRequest req, String fingerprint, PriceQuote quote,
+                                                 ShippingAddress shippingAddress,
                                                  String ownerToken, long leaseUntil, long decisionDeadline) {
         long now = Instant.now().getEpochSecond();
         Long orderId = orderIdGenerator.allocate(req.getRequestId());
@@ -60,6 +62,7 @@ public class OrderCreationTxSupport {
                 .requestFingerprint(fingerprint)
                 .requestSnapshotJson(JSON.toJSONString(req))
                 .priceSnapshotJson(JSON.toJSONString(quote))
+                .addressSnapshotJson(JSON.toJSONString(shippingAddress))
                 .payableAmount(quote.getPayableAmount())
                 .quoteExpireAt(decisionDeadline * 1000L)
                 .status(OrderCreationProcessState.TRYING)

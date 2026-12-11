@@ -12,6 +12,9 @@
         <result column="coupon_discount_amount" property="couponDiscountAmount"/><result column="payable_amount" property="payableAmount"/>
         <result column="price_rule_version" property="priceRuleVersion"/><result column="price_snapshot_json" property="priceSnapshotJson"/>
         <result column="version" property="version"/>
+        <result column="address_snapshot_json" property="addressSnapshotJson"/>
+        <result column="after_sales_status" property="afterSalesStatus"/>
+        <result column="refund_version" property="refundVersion"/>
         <result column="address_id" property="addressId"/><result column="user_coupon_id" property="userCouponId"/><result column="status" property="status"/>
         <result column="payment_deadline_at" property="paymentDeadlineAt"/>
         <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
@@ -31,11 +34,16 @@
     <insert id="insert">
         INSERT INTO t_order (id, order_no, request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id, team_member_id,
           quantity, amount, original_amount, activity_discount_amount, coupon_discount_amount, payable_amount,
-          price_rule_version, price_snapshot_json, version, address_id, user_coupon_id, payment_deadline_at, status, create_time, update_time)
+          price_rule_version, price_snapshot_json, version, address_id, address_snapshot_json, after_sales_status, refund_version, user_coupon_id, payment_deadline_at, status, create_time, update_time)
         VALUES (#{id}, #{orderNo}, #{requestId}, #{userId}, #{orderType}, #{spuId}, #{skuId}, #{activityId}, #{teamId}, #{teamMemberId},
           #{quantity}, #{amount}, #{originalAmount}, #{activityDiscountAmount}, #{couponDiscountAmount}, #{payableAmount},
-          #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{userCouponId}, #{paymentDeadlineAt}, #{status}, #{createTime}, #{updateTime})
+          #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{addressSnapshotJson}, #{afterSalesStatus}, #{refundVersion}, #{userCouponId}, #{paymentDeadlineAt}, #{status}, #{createTime}, #{updateTime})
     </insert>
+    <update id="updateAfterSales">
+        UPDATE t_order SET after_sales_status = #{afterSalesStatus}, refund_version = #{refundVersion},
+            update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id} AND refund_version &lt; #{refundVersion}
+    </update>
     <update id="casUpdateStatus">
         UPDATE t_order SET status = #{toStatus}, update_time = UNIX_TIMESTAMP()
         WHERE id = #{id} AND status = #{fromStatus}

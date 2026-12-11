@@ -1,6 +1,8 @@
 package com.github.chenzm77.order.infrastructure.adapter.repository;
 
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
+import com.github.chenzm77.order.domain.order.model.valueobject.ShippingAddress;
+import com.alibaba.fastjson.JSON;
 import com.github.chenzm77.order.domain.order.model.entity.OrderItem;
 import com.github.chenzm77.order.domain.order.repository.OrderRepository;
 import com.github.chenzm77.order.infrastructure.dao.mapper.OrderItemMapper;
@@ -53,6 +55,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public int updateAfterSales(Long orderId, long refundVersion, String status) {
+        return orderMapper.updateAfterSales(orderId, refundVersion, status);
+    }
+
+    @Override
     public int casUpdateStatus(Long orderId, String fromStatus, String toStatus) {
         return orderMapper.casUpdateStatus(orderId, fromStatus, toStatus);
     }
@@ -74,7 +81,9 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .originalAmount(po.getOriginalAmount()).activityDiscountAmount(po.getActivityDiscountAmount())
                 .couponDiscountAmount(po.getCouponDiscountAmount()).payableAmount(po.getPayableAmount())
                 .priceRuleVersion(po.getPriceRuleVersion()).priceSnapshotJson(po.getPriceSnapshotJson())
-                .version(po.getVersion()).addressId(po.getAddressId()).userCouponId(po.getUserCouponId())
+                .version(po.getVersion()).addressId(po.getAddressId())
+                .shippingAddress(JSON.parseObject(po.getAddressSnapshotJson(), ShippingAddress.class))
+                .afterSalesStatus(po.getAfterSalesStatus()).refundVersion(po.getRefundVersion()).userCouponId(po.getUserCouponId())
                 .paymentDeadlineAt(po.getPaymentDeadlineAt()).status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
         order.setItems(loadItems(po.getId()));
@@ -117,6 +126,9 @@ public class OrderRepositoryImpl implements OrderRepository {
         po.setPriceSnapshotJson(order.getPriceSnapshotJson());
         po.setVersion(order.getVersion());
         po.setAddressId(order.getAddressId());
+        po.setAddressSnapshotJson(JSON.toJSONString(order.getShippingAddress()));
+        po.setAfterSalesStatus(order.getAfterSalesStatus() == null ? "NONE" : order.getAfterSalesStatus());
+        po.setRefundVersion(order.getRefundVersion());
         po.setUserCouponId(order.getUserCouponId());
         po.setPaymentDeadlineAt(order.getPaymentDeadlineAt());
         po.setStatus(order.getStatus());

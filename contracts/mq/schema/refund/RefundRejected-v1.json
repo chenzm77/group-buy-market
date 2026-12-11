@@ -9,29 +9,75 @@
     "refundNo",
     "orderId",
     "userId",
-    "rejectReason"
+    "refundAmount",
+    "refundType",
+    "refundVersion",
+    "occurredAt",
+    "reason"
   ],
   "properties": {
     "refundId": {
-      "type": "string"
+      "type": "integer",
+      "minimum": 1
     },
     "refundNo": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "orderId": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "userId": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
-    "rejectReason": {
-      "type": "string"
+    "refundAmount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundType": {
+      "type": "string",
+      "enum": [
+        "SYSTEM_REFUND",
+        "BEFORE_SHIPMENT_REFUND",
+        "RETURN_AND_REFUND"
+      ]
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "restock": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "x-producer": "refund",
-  "x-consumers": ["order-refund-rejected-v1"],
-  "x-business-key": "refundId",
-  "x-idempotency": "RefundRejected:{refundId}",
+  "x-consumers": [
+    "order-refund-rejected-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundRejected:{refundNo}:{refundVersion}",
   "x-time-unit": "ms",
-  "examples": [{"refundId": "refund-1", "refundNo": "R202608170001", "orderId": 10001, "userId": 20001, "rejectReason": "REJECTED_BY_RULE"}]
+  "examples": [
+    {
+      "refundId": 40001,
+      "refundNo": "R1",
+      "orderId": 10001,
+      "userId": 20001,
+      "refundAmount": 9900,
+      "refundType": "RETURN_AND_REFUND",
+      "refundVersion": 4,
+      "occurredAt": 1786000000000,
+      "reason": "REJECTED"
+    }
+  ]
 }

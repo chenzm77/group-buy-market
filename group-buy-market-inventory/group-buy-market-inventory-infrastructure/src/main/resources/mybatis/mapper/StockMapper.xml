@@ -7,6 +7,7 @@
         <result column="total_stock" property="totalStock"/>
         <result column="available_stock" property="availableStock"/>
         <result column="locked_stock" property="lockedStock"/>
+        <result column="unavailable_stock" property="unavailableStock"/>
         <result column="sold_stock" property="soldStock"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -22,19 +23,19 @@
     </select>
 
     <insert id="insert">
-        INSERT INTO t_sku_stock (sku_id, total_stock, available_stock, locked_stock, sold_stock, create_time, update_time)
-        VALUES (#{skuId}, #{totalStock}, #{availableStock}, #{lockedStock}, #{soldStock}, #{createTime}, #{updateTime})
+        INSERT INTO t_sku_stock (sku_id, total_stock, available_stock, locked_stock, sold_stock, unavailable_stock, create_time, update_time)
+        VALUES (#{skuId}, #{totalStock}, #{availableStock}, #{lockedStock}, #{soldStock}, COALESCE(#{unavailableStock}, 0), #{createTime}, #{updateTime})
     </insert>
 
     <insert id="setTotalStock">
         INSERT INTO t_sku_stock (sku_id, total_stock, available_stock, locked_stock, sold_stock, create_time, update_time)
         VALUES (#{skuId}, #{totalStock}, #{totalStock}, 0, 0, #{updateTime}, #{updateTime})
         ON DUPLICATE KEY UPDATE
-            available_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock
-                                   THEN #{totalStock} - locked_stock - sold_stock ELSE available_stock END,
-            update_time = CASE WHEN #{totalStock} >= locked_stock + sold_stock AND #{totalStock} != total_stock
+            available_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock + unavailable_stock
+                                   THEN #{totalStock} - locked_stock - sold_stock - unavailable_stock ELSE available_stock END,
+            update_time = CASE WHEN #{totalStock} >= locked_stock + sold_stock + unavailable_stock AND #{totalStock} != total_stock
                                THEN #{updateTime} ELSE update_time END,
-            total_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock THEN #{totalStock} ELSE total_stock END
+            total_stock = CASE WHEN #{totalStock} >= locked_stock + sold_stock + unavailable_stock THEN #{totalStock} ELSE total_stock END
     </insert>
 
     <update id="updateLockStock">
@@ -69,4 +70,17 @@
           AND sold_stock >= #{quantity}
     </update>
 
+    <update id="updateReturnedStockUnavailable">
+        UPDATE t_sku_stock
+        <choose>
+            <when test="sold">
+                SET sold_stock = sold_stock - #{quantity}, unavailable_stock = unavailable_stock + #{quantity}
+                WHERE sku_id = #{skuId} AND sold_stock >= #{quantity}
+            </when>
+            <otherwise>
+                SET locked_stock = locked_stock - #{quantity}, unavailable_stock = unavailable_stock + #{quantity}
+                WHERE sku_id = #{skuId} AND locked_stock >= #{quantity}
+            </otherwise>
+        </choose>
+    </update>
 </mapper>
