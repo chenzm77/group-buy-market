@@ -68,6 +68,15 @@ class OrderCouponTccTest {
     }
 
     @Test
+    void refundBeforeUseConsumesLateUseAndConfirm() {
+        OrderCoupon branch = reserved();
+        assertTrue(branch.restore("refund-1"));
+        assertFalse(branch.markUsed());
+        assertFalse(branch.markCreationConfirmed());
+        assertEquals(Constants.OrderCouponStatus.RESTORED, branch.getStatus());
+    }
+
+    @Test
     void restore_differentRefundId_throws() {
         OrderCoupon oc = reserved();
         oc.markUsed();

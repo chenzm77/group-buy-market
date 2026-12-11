@@ -2,7 +2,8 @@ package com.github.chenzm77.marketing.trigger.rpc;
 
 import com.github.chenzm77.marketing.api.IMarketingService;
 import com.github.chenzm77.marketing.api.dto.*;
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.OrderCouponApplicationService;
+import com.github.chenzm77.marketing.app.service.CouponQueryApplicationService;
 import com.github.chenzm77.marketing.app.service.LotteryApplicationService;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.github.chenzm77.marketing.trigger.Application;
@@ -15,7 +16,10 @@ import java.util.List;
 public class MarketingServiceRpc implements IMarketingService {
 
     @Resource
-    private MarketingApplicationService marketingApplicationService;
+    private CouponQueryApplicationService couponQueryApplicationService;
+
+    @Resource
+    private OrderCouponApplicationService orderCouponApplicationService;
 
     @Resource
     private LotteryApplicationService lotteryApplicationService;
@@ -25,17 +29,17 @@ public class MarketingServiceRpc implements IMarketingService {
 
     @Override
     public List<AvailableCouponDTO> queryAvailableCoupons(Long userId, Long spuId) {
-        return marketingApplicationService.queryAvailableCoupons(userId, spuId);
+        return couponQueryApplicationService.queryAvailableCoupons(userId, spuId);
     }
 
     @Override
     public List<CouponPriceResultDTO> batchQueryBestCouponPrice(Long userId, List<SpuPriceContextDTO> contexts) {
-        return marketingApplicationService.batchQueryBestCouponPrice(userId, contexts);
+        return couponQueryApplicationService.batchQueryBestCouponPrice(userId, contexts);
     }
 
     @Override
     public CouponPreviewDTO previewCoupon(PreviewCouponRequestDTO request) {
-        return marketingApplicationService.previewCoupon(request);
+        return couponQueryApplicationService.previewCoupon(request);
     }
 
     @Override
@@ -49,12 +53,12 @@ public class MarketingServiceRpc implements IMarketingService {
     // ===== TCC 创建链路 =====
     @Override
     public TryReserveOrderCouponResponseDTO tryReserveOrderCoupon(TryReserveOrderCouponRequestDTO request) {
-        return marketingApplicationService.tryReserveOrderCoupon(request);
+        return orderCouponApplicationService.tryReserveOrderCoupon(request);
     }
 
     @Override
     public CouponReservationDTO queryOrderCouponReservation(Long orderId) {
-        return marketingApplicationService.queryOrderCouponReservation(orderId);
+        return orderCouponApplicationService.queryOrderCouponReservation(orderId);
     }
 
     @Override

@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * v2.1：用户券（券资源实体，本身就是有生命周期的状态机）。
@@ -170,6 +171,62 @@ public class UserCoupon implements Serializable {
         this.status = Constants.CouponStatus.EXPIRED;
         touch();
         return true;
+    }
+
+    public long previewDiscount(Long requestUserId, Long requestSpuId, Long baseAmount) {
+        if (!Objects.equals(requestUserId, userId)) {
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
+        }
+        if (!Objects.equals(requestSpuId, spuId)) {
+            throw new AppException(
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getCode(),
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getInfo(),
+                    ResponseCode.COUPON_NOT_MATCH_SPU.getCategory());
+        }
+        if (!isEffective()) {
+            throw new AppException(
+                    ResponseCode.COUPON_EXPIRED.getCode(),
+                    ResponseCode.COUPON_EXPIRED.getInfo(),
+                    ResponseCode.COUPON_EXPIRED.getCategory());
+        }
+        // 券已被其他订单预留/锁定：明确不可用，禁止静默按原价下单
+        if (!isAvailable()) {
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    ResponseCode.COUPON_STATUS_INVALID.getInfo(),
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
+        }
+        long discount = getDiscountAmountSnapshot() == null ? 0L : getDiscountAmountSnapshot();
+        if (baseAmount == null || discount <= 0 || discount >= baseAmount) {
+            throw new AppException(
+                    ResponseCode.COUPON_STATUS_INVALID.getCode(),
+                    "用券后实付金额必须大于零",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
+        }
+        return discount;
+    }
+
+    public void assertReservable(Long requestUserId, Long requestSpuId, Long baseAmount, Long expectedDiscount) {
+        if (!Objects.equals(userId, requestUserId) || !Objects.equals(spuId, requestSpuId)) {
+            throw new AppException(ResponseCode.COUPON_NOT_FOUND.getCode(), "券不存在/不匹配",
+                    ResponseCode.COUPON_NOT_FOUND.getCategory());
+        }
+        if (!isAvailable()) {
+            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券不可用",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
+        }
+        if (!isEffective()) {
+            throw new AppException(ResponseCode.COUPON_EXPIRED.getCode(), "券已过期",
+                    ResponseCode.COUPON_EXPIRED.getCategory());
+        }
+        if (!Objects.equals(expectedDiscount, discountAmountSnapshot) || expectedDiscount == null
+                || expectedDiscount <= 0 || baseAmount == null || expectedDiscount >= baseAmount) {
+            throw new AppException(ResponseCode.COUPON_STATUS_INVALID.getCode(), "券优惠与冻结报价不符",
+                    ResponseCode.COUPON_STATUS_INVALID.getCategory());
+        }
     }
 
     public boolean isEffective() {

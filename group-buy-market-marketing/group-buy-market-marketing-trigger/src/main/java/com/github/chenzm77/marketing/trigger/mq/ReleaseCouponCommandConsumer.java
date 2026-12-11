@@ -2,7 +2,7 @@ package com.github.chenzm77.marketing.trigger.mq;
 
 
 import com.github.chenzm77.marketing.app.integration.inbound.command.ReleaseCouponCommandMessage;
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.OrderCouponApplicationService;
 
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
@@ -18,10 +18,10 @@ import jakarta.annotation.Resource;
 public class ReleaseCouponCommandConsumer implements RocketMQListener<ReleaseCouponCommandMessage> {
 
     @Resource
-    private MarketingApplicationService marketingApplicationService;
+    private OrderCouponApplicationService orderCouponApplicationService;
 
     @Override
     public void onMessage(ReleaseCouponCommandMessage message) {
-        marketingApplicationService.handleReleaseCoupon(message);
+        orderCouponApplicationService.releaseOrderCoupon(message.getOrderId(), message.getReason());
     }
 }

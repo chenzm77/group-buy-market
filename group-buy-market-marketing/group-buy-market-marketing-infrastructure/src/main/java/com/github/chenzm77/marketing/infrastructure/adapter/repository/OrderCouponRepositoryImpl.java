@@ -5,7 +5,6 @@ import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRe
 import com.github.chenzm77.marketing.infrastructure.dao.mapper.MarketingMapper;
 import com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO;
 import org.springframework.stereotype.Repository;
-import org.springframework.dao.DuplicateKeyException;
 
 import jakarta.annotation.Resource;
 import java.util.Collections;
@@ -29,19 +28,9 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
     }
 
     @Override
-    public void save(OrderCoupon orderCoupon) {
-        OrderCouponPO po = toPO(orderCoupon);
-        mapper.insertOrderCoupon(po);
-    }
-
-    @Override
-    public boolean saveIfAbsent(OrderCoupon orderCoupon) {
-        try {
-            save(orderCoupon);
-            return true;
-        } catch (DuplicateKeyException duplicate) {
-            return false;
-        }
+    public OrderCoupon createOrLock(OrderCoupon proposed) {
+        mapper.insertOrLockOrderCoupon(toPO(proposed));
+        return findByOrderIdForUpdate(proposed.getOrderId());
     }
 
     @Override
@@ -50,8 +39,8 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
     }
 
     @Override
-    public List<OrderCoupon> findReservedBefore(long beforeSeconds, int limit) {
-        List<OrderCouponPO> pos = mapper.selectOrderCouponReservedBefore(beforeSeconds, limit);
+    public List<OrderCoupon> findReservedBefore(long beforeSeconds, Long afterCreatedAt, Long afterOrderId, int limit) {
+        List<OrderCouponPO> pos = mapper.selectOrderCouponReservedBefore(beforeSeconds, afterCreatedAt, afterOrderId, limit);
         if (pos == null || pos.isEmpty()) return Collections.emptyList();
         return pos.stream().map(this::toEntity).collect(Collectors.toList());
     }

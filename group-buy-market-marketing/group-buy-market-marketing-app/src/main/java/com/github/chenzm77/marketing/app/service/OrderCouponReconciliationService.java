@@ -6,56 +6,63 @@ import com.github.chenzm77.marketing.domain.ordercoupon.repository.OrderCouponRe
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import jakarta.annotation.Resource;
+import lombok.RequiredArgsConstructor;
 import java.time.Instant;
 import java.util.List;
 
 /** 订单券对账：扫描长期 RESERVED，按 Order 创建决策 Confirm/Cancel；Order 不可用时保留。 */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class OrderCouponReconciliationService {
 
     private static final int BATCH_SIZE = 100;
     private static final long RESERVED_AGE_SECONDS = 60;
 
-    @Resource
-    private OrderCouponRepository orderCouponRepository;
+    private final OrderCouponRepository orderCouponRepository;
 
-    @Resource
-    private OrderCreationDecisionProvider orderCreationDecisionProvider;
+    private final OrderCreationDecisionProvider orderCreationDecisionProvider;
 
-    @Resource
-    private MarketingApplicationService marketingApplicationService;
+    private final OrderCouponApplicationService orderCouponApplicationService;
 
-    public void reconcile() {
-        try {
-            long before = Instant.now().getEpochSecond() - RESERVED_AGE_SECONDS;
-            List<OrderCoupon> reserved = orderCouponRepository.findReservedBefore(before, BATCH_SIZE);
-            for (OrderCoupon oc : reserved) {
-                reconcileOne(oc);
+    // 每轮固定截止时间。页中仍处于 TRYING 的订单在下一轮重访，避免挡住后面的分支。
+    private Long afterCreatedAt;
+    private Long afterOrderId;
+    private long cutoff;
+
+    public synchronized void reconcile() {
+        if (afterOrderId == null) {
+            cutoff = Instant.now().getEpochSecond() - RESERVED_AGE_SECONDS;
+        }
+        List<OrderCoupon> page = orderCouponRepository.findReservedBefore(cutoff, afterCreatedAt, afterOrderId, BATCH_SIZE);
+        for (OrderCoupon branch : page) {
+            try {
+                reconcileOne(branch);
+            } catch (Exception error) {
+                log.warn("订单券对账失败 orderId={}", branch.getOrderId(), error);
             }
-        } catch (Exception e) {
-            log.error("OrderCouponReconciliationService failed", e);
+        }
+        if (page.size() < BATCH_SIZE) {
+            afterCreatedAt = null;
+            afterOrderId = null;
+        } else {
+            OrderCoupon last = page.getLast();
+            afterCreatedAt = last.getCreateTime();
+            afterOrderId = last.getOrderId();
         }
     }
 
-    private void reconcileOne(OrderCoupon oc) {
-        Long orderId = oc.getOrderId();
-        OrderCreationDecisionProvider.OrderCreationDecision decision;
-        try {
-            decision = orderCreationDecisionProvider.query(orderId);
-        } catch (Exception e) {
-            log.warn("Order decision query failed, keep reserved orderId={}", orderId, e);
-            return;
-        }
+    private void reconcileOne(OrderCoupon branch) {
+        Long orderId = branch.getOrderId();
+        var decision = orderCreationDecisionProvider.query(orderId);
         if (!decision.isFound()) {
             log.warn("Order decision not found, keep reserved orderId={} (no blind release)", orderId);
             return;
         }
         if (decision.isCommitted()) {
-            marketingApplicationService.confirmOrderCreation(orderId);
+            orderCouponApplicationService.confirmOrderCreation(orderId);
         } else if (decision.isAborted()) {
-            marketingApplicationService.cancelOrderCreation(orderId);
+            orderCouponApplicationService.cancelOrderCreation(orderId);
         }
         // TRYING：保留
     }

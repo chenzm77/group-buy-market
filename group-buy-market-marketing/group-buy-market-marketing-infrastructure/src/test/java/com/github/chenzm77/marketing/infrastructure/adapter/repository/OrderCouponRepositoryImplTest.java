@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.*;
+import org.mockito.ArgumentCaptor;
+import com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO;
 
 class OrderCouponRepositoryImplTest {
 
@@ -17,8 +19,11 @@ class OrderCouponRepositoryImplTest {
         ReflectionTestUtils.setField(repository, "mapper", mapper);
         OrderCoupon coupon = new OrderCoupon();
         coupon.reserveAsNew(1001L, 2001L, 3001L, 4001L, 500L, "fingerprint");
-        repository.save(coupon);
+        repository.createOrLock(coupon);
 
-        assertEquals(1001L, coupon.getOrderId());
+        var proposed = ArgumentCaptor.forClass(OrderCouponPO.class);
+        verify(mapper).insertOrLockOrderCoupon(proposed.capture());
+        assertEquals(1001L, proposed.getValue().getOrderId());
+        verify(mapper).selectOrderCouponByOrderIdForUpdate(1001L);
     }
 }

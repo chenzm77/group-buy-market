@@ -13,7 +13,7 @@ public interface MarketingMapper {
     UserCouponPO selectUserCouponByIdForUpdate(Long userCouponId);
     OrderCouponPO selectOrderCouponByOrderId(Long orderId);
     OrderCouponPO selectOrderCouponByOrderIdForUpdate(Long orderId);
-    void insertOrderCoupon(OrderCouponPO po);
+    void insertOrLockOrderCoupon(OrderCouponPO po);
     int updateOrderCouponStatusCas(@Param("branch") OrderCouponPO branch, @Param("expectedStatus") String expectedStatus);
     int updateUserCouponReservation(@Param("userCouponId") Long userCouponId, @Param("expectedStatus") String expectedStatus,
                                     @Param("targetStatus") String targetStatus, @Param("orderId") Long orderId,
@@ -28,7 +28,8 @@ public interface MarketingMapper {
     int casUserCouponRestore(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
                              @Param("refundId") String refundId, @Param("targetStatus") String targetStatus,
                              @Param("expectedVersion") Long expectedVersion);
-    List<OrderCouponPO> selectOrderCouponReservedBefore(@Param("beforeSeconds") long beforeSeconds, @Param("limit") int limit);
+    List<OrderCouponPO> selectOrderCouponReservedBefore(@Param("beforeSeconds") long beforeSeconds,
+            @Param("afterCreatedAt") Long afterCreatedAt, @Param("afterOrderId") Long afterOrderId, @Param("limit") int limit);
     UserCouponPO selectUserCouponByReservationRequestId(String requestId);
     List<UserCouponPO> selectUserCouponAvailable(@Param("userId") Long userId, @Param("spuId") Long spuId, @Param("nowMs") long nowMs);
     int countUserCouponByUserTemplate(@Param("userId") Long userId, @Param("templateId") Long templateId);

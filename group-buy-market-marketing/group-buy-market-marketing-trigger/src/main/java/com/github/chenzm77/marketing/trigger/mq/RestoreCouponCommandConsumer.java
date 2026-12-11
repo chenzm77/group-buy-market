@@ -1,14 +1,14 @@
 package com.github.chenzm77.marketing.trigger.mq;
 
 import com.github.chenzm77.marketing.app.integration.inbound.command.RestoreCouponCommandMessage;
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.OrderCouponApplicationService;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 
-/** 退款恢复：marketing.command.topic:RestoreCoupon → USED→AVAILABLE/补发 */
+/** 退款恢复：marketing.command.topic:RestoreCoupon → 有效期内归还，过期则标记 EXPIRED */
 @Component
 @RocketMQMessageListener(topic = "marketing.command.topic",
         selectorExpression = "RestoreCoupon",
@@ -16,10 +16,10 @@ import jakarta.annotation.Resource;
 public class RestoreCouponCommandConsumer implements RocketMQListener<RestoreCouponCommandMessage> {
 
     @Resource
-    private MarketingApplicationService marketingApplicationService;
+    private OrderCouponApplicationService orderCouponApplicationService;
 
     @Override
     public void onMessage(RestoreCouponCommandMessage message) {
-        marketingApplicationService.handleRestoreCoupon(message);
+        orderCouponApplicationService.restoreOrderCoupon(message.getRefundId(), message.getOrderId());
     }
 }

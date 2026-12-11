@@ -11,12 +11,10 @@ public interface OrderCouponRepository {
 
     OrderCoupon findByOrderIdForUpdate(Long orderId);
 
-    void save(OrderCoupon orderCoupon);
-
-    /** 并发空回滚时尝试插入墓碑；唯一键冲突返回 false。 */
-    boolean saveIfAbsent(OrderCoupon orderCoupon);
+    /** 首次插入，否则保留已有分支；在调用方事务持有该订单的排他锁并读取最新状态。 */
+    OrderCoupon createOrLock(OrderCoupon proposed);
 
     int updateStatus(OrderCoupon branch, String expectedStatus);
 
-    List<OrderCoupon> findReservedBefore(long beforeSeconds, int limit);
+    List<OrderCoupon> findReservedBefore(long beforeSeconds, Long afterCreatedAt, Long afterOrderId, int limit);
 }

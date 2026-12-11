@@ -1,7 +1,7 @@
 package com.github.chenzm77.marketing.trigger.mq;
 
 import com.github.chenzm77.marketing.app.integration.inbound.event.OrderCreationAbortedEventMessage;
-import com.github.chenzm77.marketing.app.service.MarketingApplicationService;
+import com.github.chenzm77.marketing.app.service.OrderCouponApplicationService;
 import com.github.chenzm77.marketing.types.common.Constants;
 import jakarta.annotation.Resource;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -16,13 +16,15 @@ import org.springframework.stereotype.Component;
 public class OrderCreationAbortedEventConsumer implements RocketMQListener<OrderCreationAbortedEventMessage> {
 
     @Resource
-    private MarketingApplicationService marketingApplicationService;
+    private OrderCouponApplicationService orderCouponApplicationService;
 
     @Override
     public void onMessage(OrderCreationAbortedEventMessage message) {
         if (message.getOrderId() == null) {
             throw new IllegalArgumentException("OrderCreationAborted 缺少必填 orderId");
         }
-        marketingApplicationService.cancelOrderCreation(message);
+        if (message.getUserCouponId() != null) {
+            orderCouponApplicationService.cancelOrderCreation(message.getOrderId());
+        }
     }
 }

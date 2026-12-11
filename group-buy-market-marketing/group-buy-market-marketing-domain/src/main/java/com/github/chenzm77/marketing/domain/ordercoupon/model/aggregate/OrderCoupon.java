@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * v2.1 TCC：订单级券分支（OrderCoupon）。
@@ -52,6 +53,48 @@ public class OrderCoupon implements Serializable {
         this.updateTime = now;
     }
 
+    public static String fingerprint(Long userId, Long userCouponId, Long spuId,
+                                     Long baseAmount, Long expectedDiscountAmount) {
+        String canonical = "v1|userId=" + userId + "|userCouponId=" + userCouponId
+                + "|spuId=" + spuId + "|baseAmount=" + baseAmount
+                + "|expectedDiscountAmount=" + expectedDiscountAmount;
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(bytes);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    public void assertSameReservation(String fingerprint) {
+        if (isCreationCancelled()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "订单创建已取消（墓碑），拒绝迟到券 Try orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+        if (!Objects.equals(getResourceFingerprint(), fingerprint)) {
+            throw new AppException(
+                    ResponseCode.COUPON_RESERVATION_CONFLICT.getCode(),
+                    "同一 orderId 不同券参数 orderId=" + orderId,
+                    ResponseCode.COUPON_RESERVATION_CONFLICT.getCategory());
+        }
+        if (isReleased() || isRestored()) {
+            throw new AppException(
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCode(),
+                    "券分支已经释放/恢复，不能重新声明 Try 成功 orderId=" + orderId,
+                    ResponseCode.ORDER_CREATION_PROTOCOL_CONFLICT.getCategory());
+        }
+    }
+
+    public static OrderCoupon cancellationTombstone(Long orderId) {
+        OrderCoupon tombstone = new OrderCoupon();
+        tombstone.reserveAsNew(orderId, null, null, null, null, null);
+        tombstone.markCreationCancelled("ORDER_CREATION_ABORTED");
+        return tombstone;
+    }
+
     /** 创建 Confirm：RESERVED -> ORDER_CONFIRMED */
     public boolean markCreationConfirmed() {
         if (isOrderConfirmed() || isUsed() || isReleased() || isRestored()) {
@@ -81,8 +124,8 @@ public class OrderCoupon implements Serializable {
 
     /** 支付核销：RESERVED/ORDER_CONFIRMED -> USED（生命周期事实证明已 COMMITTED，允许隐式确认） */
     public boolean markUsed() {
-        if (isUsed()) {
-            return false; // 幂等
+        if (isUsed() || isRestored()) {
+            return false; // 重复核销，或退款已先恢复该券。
         }
         if (!isReserved() && !isOrderConfirmed()) {
             throw invalidStatus("只有 RESERVED/ORDER_CONFIRMED 可核销");

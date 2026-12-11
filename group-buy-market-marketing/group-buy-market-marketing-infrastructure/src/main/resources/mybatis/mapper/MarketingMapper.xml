@@ -108,13 +108,14 @@
         SELECT * FROM t_order_coupon WHERE order_id = #{orderId} FOR UPDATE
     </select>
 
-    <insert id="insertOrderCoupon">
+    <insert id="insertOrLockOrderCoupon">
         INSERT INTO t_order_coupon
             (order_id, user_coupon_id, user_id, spu_id, discount_amount_snapshot, resource_fingerprint,
              status, cancel_reason, restore_refund_id, version, create_time, update_time)
         VALUES
             (#{orderId}, #{userCouponId}, #{userId}, #{spuId}, #{discountAmountSnapshot}, #{resourceFingerprint},
              #{status}, #{cancelReason}, #{restoreRefundId}, #{version}, #{createTime}, #{updateTime})
+        ON DUPLICATE KEY UPDATE order_id = t_order_coupon.order_id
     </insert>
 
     <update id="updateOrderCouponStatusCas">
@@ -126,7 +127,10 @@
     <select id="selectOrderCouponReservedBefore" resultType="com.github.chenzm77.marketing.infrastructure.dao.po.OrderCouponPO">
         SELECT * FROM t_order_coupon
         WHERE status = 'RESERVED' AND create_time &lt; #{beforeSeconds}
-        ORDER BY create_time ASC LIMIT #{limit}
+        <if test="afterOrderId != null">
+            AND (create_time &gt; #{afterCreatedAt} OR (create_time = #{afterCreatedAt} AND order_id &gt; #{afterOrderId}))
+        </if>
+        ORDER BY create_time, order_id LIMIT #{limit}
     </select>
 
     <!-- coupon_template -->
