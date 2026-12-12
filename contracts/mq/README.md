@@ -33,11 +33,13 @@ contracts/mq/
 
 ## 当前契约
 
-当前注册表包含 **13 个 Topic 和 37 类消息**。
+当前注册表包含 **12 个 Topic 和 36 类消息**。
 
 - 库存确认命令 `ConfirmInventory` 只携带 `orderId`。释放库存命令 `ReleaseInventory` 还需要 `reason`，库存退款命令 `RefundInventory` 还需要 `refundId` 和 `restock`。
 - `TeamSucceeded / TeamClosed` 的商品维度使用 `spuId`。开团、参团和成员释放只维护 Groupbuy 本地读模型，不进入 MQ。
 - `OrderReadyToShip` 按订单明细合计件数累计 SPU 销量，供商品详情和搜索展示。
+- `RefundPayment` 由 Order（`refundSource=ORDER`）或 Refund（`refundSource=AFTER_SALES`）发出。Payment 将来源随退款流水持久化，资金结果事件带回相同来源。两边各自处理自己发起的退款。
+- `FulfillmentCanceled` 和 `FulfillmentCancelRejected` 由 Refund 消费。`RefundProcessing`、`RefundSucceeded`、`RefundFailed` 都携带验收或取消履约后的 `restock` 决定，Order 可用最先收到的一条处理关单和资源退还。
 
 ## 可靠性职责
 

@@ -301,19 +301,6 @@ channels:
             payload:
               $ref: '#/components/schemas/PaymentRefunded'
               x-tag: PaymentRefunded
-  refund_command_topic:
-    publish:
-      summary: "refund.command.topic"
-      message:
-        oneOf:
-          - name: CreateSystemRefund
-            title: CreateSystemRefund (command)
-            messageId: CreateSystemRefund
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/CreateSystemRefund'
-              x-tag: CreateSystemRefund
   refund_event_topic:
     publish:
       summary: "refund.event.topic"
@@ -379,8 +366,6 @@ components:
       $ref: "schema/inventory/ConfirmInventory-v1.json"
     CreateFulfillment:
       $ref: "schema/fulfillment/CreateFulfillment-v1.json"
-    CreateSystemRefund:
-      $ref: "schema/refund/CreateSystemRefund-v1.json"
     FulfillmentArrived:
       $ref: "schema/fulfillment/FulfillmentArrived-v1.json"
     FulfillmentShipped:

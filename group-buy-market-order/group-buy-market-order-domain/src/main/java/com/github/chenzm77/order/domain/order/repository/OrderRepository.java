@@ -3,6 +3,7 @@ package com.github.chenzm77.order.domain.order.repository;
 import com.github.chenzm77.order.domain.order.model.aggregate.Order;
 
 import java.util.Collection;
+import java.util.List;
 
 public interface OrderRepository {
 
@@ -14,6 +15,11 @@ public interface OrderRepository {
     Order findByOrderNo(String orderNo);
 
     void save(Order order);
+
+    /** 在持有订单行锁的事务内保存系统退款状态。 */
+    void saveSystemRefund(Order order);
+
+    List<Order> findFailedSystemRefunds(long afterOrderId, int limit);
 
     int updateAfterSales(Long orderId, long refundVersion, String status);
 

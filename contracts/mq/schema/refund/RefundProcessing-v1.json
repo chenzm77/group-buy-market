@@ -12,7 +12,8 @@
     "refundAmount",
     "refundType",
     "refundVersion",
-    "occurredAt"
+    "occurredAt",
+    "restock"
   ],
   "properties": {
     "refundId": {
@@ -38,7 +39,6 @@
     "refundType": {
       "type": "string",
       "enum": [
-        "SYSTEM_REFUND",
         "BEFORE_SHIPMENT_REFUND",
         "RETURN_AND_REFUND"
       ]
@@ -75,6 +75,7 @@
       "refundAmount": 9900,
       "refundType": "RETURN_AND_REFUND",
       "refundVersion": 4,
+      "restock": true,
       "occurredAt": 1786000000000
     }
   ]

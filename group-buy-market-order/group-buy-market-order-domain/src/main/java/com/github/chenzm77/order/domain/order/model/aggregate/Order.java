@@ -11,6 +11,9 @@ import lombok.AllArgsConstructor; import lombok.Builder; import lombok.Data; imp
 
 import java.io.Serializable; import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+
+import static com.github.chenzm77.order.types.common.Constants.SystemRefundStatus.*;
 
 @Data
 @Builder
@@ -37,6 +40,11 @@ public class Order implements Serializable {
     private ShippingAddress shippingAddress;
     private String afterSalesStatus;
     private long refundVersion;
+    @Builder.Default
+    private String systemRefundStatus = NONE;
+    private String systemRefundNo;
+    private long systemRefundVersion;
+    private String systemRefundReason;
     /** v2.1：使用的用户券（可选） */
     private Long userCouponId;
     /** v2.1：权威计价字段 */
@@ -55,6 +63,42 @@ public class Order implements Serializable {
     private String status;
     private Long createTime;
     private Long updateTime;
+
+    public boolean startSystemRefund(String reason) {
+        if (systemRefundNo != null) return false;
+        systemRefundNo = "SYS_" + id;
+        systemRefundReason = reason;
+        systemRefundStatus = REFUNDING;
+        systemRefundVersion = 1;
+        return true;
+    }
+
+    public boolean retrySystemRefund(long expectedVersion) {
+        if (!FAILED.equals(systemRefundStatus) || systemRefundVersion != expectedVersion) return false;
+        systemRefundStatus = REFUNDING;
+        systemRefundVersion++;
+        return true;
+    }
+
+    public boolean recordSystemRefundSuccess() {
+        if (!REFUNDING.equals(systemRefundStatus) && !FAILED.equals(systemRefundStatus)) return false;
+        systemRefundStatus = REFUNDED;
+        return true;
+    }
+
+    public boolean recordSystemRefundFailure(long executionVersion) {
+        if (!REFUNDING.equals(systemRefundStatus) || systemRefundVersion != executionVersion) return false;
+        systemRefundStatus = FAILED;
+        return true;
+    }
+
+    public void assertSystemRefundMatches(String refundNo, Long refundAmount) {
+        Long expectedAmount = payableAmount == null ? amount : payableAmount;
+        if (systemRefundNo == null || !systemRefundNo.equals(refundNo)
+                || !Objects.equals(expectedAmount, refundAmount)) {
+            throw new IllegalArgumentException("系统退款结果与订单流水或金额不一致 orderId=" + id);
+        }
+    }
 
     // ===== 工厂方法 =====
     public static Order create(String requestId, Long userId, String orderType, Long spuId, Long skuId,

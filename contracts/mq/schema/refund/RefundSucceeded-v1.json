@@ -39,7 +39,6 @@
     "refundType": {
       "type": "string",
       "enum": [
-        "SYSTEM_REFUND",
         "BEFORE_SHIPMENT_REFUND",
         "RETURN_AND_REFUND"
       ]

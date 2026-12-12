@@ -23,6 +23,12 @@ public interface IOrderService {
     @GatewayApi(path = "/api/orders/cancel", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     void cancelOrder(CancelOrderCommandDTO request) throws AppException;
 
+    @GatewayApi(path = "/api/admin/orders/system-refunds/failed", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    java.util.List<SystemRefundDTO> listFailedSystemRefunds(ListFailedSystemRefundsRequestDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/admin/orders/system-refunds/retry", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void retrySystemRefund(RetrySystemRefundCommandDTO request) throws AppException;
+
     /** 售后内部读取，仍校验调用者所属订单。 */
     RefundOrderSnapshotDTO queryRefundOrder(Long orderId) throws AppException;
 

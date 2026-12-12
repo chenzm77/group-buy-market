@@ -65,19 +65,22 @@ public class PaymentTransactions {
     }
 
     @Transactional
-    public PaymentOrder requestRefund(Long orderId, String refundNo, Long amount, String reason, long refundVersion) {
+    public PaymentOrder requestRefund(Long orderId, String refundNo, String refundSource, Long amount, String reason, long refundVersion) {
         if (orderId == null || amount == null || refundVersion <= 0 || refundNo == null || !refundNo.matches("[A-Za-z0-9_-]{1,64}")
+                || (!"ORDER".equals(refundSource) && !"AFTER_SALES".equals(refundSource))
                 || (reason != null && reason.length() > 1024)) {
             throw failure(ResponseCode.INVALID_PARAMETER);
         }
         PaymentOrder payment = lock(orderId);
         if (!payment.getAmount().equals(amount)) throw failure(ResponseCode.AMOUNT_NOT_MATCH);
         if (payment.getRefundNo() != null) {
-            if (!payment.getRefundNo().equals(refundNo)) throw failure(ResponseCode.PAYMENT_STATUS_INVALID);
+            if (!payment.getRefundNo().equals(refundNo) || !Objects.equals(payment.getRefundSource(), refundSource)) {
+                throw failure(ResponseCode.PAYMENT_STATUS_INVALID);
+            }
             if (!REFUND_FAILED.equals(payment.getStatus()) || refundVersion <= payment.getRefundVersion()) return payment;
         }
         String previous = payment.getStatus();
-        payment.refunding(refundNo, refundVersion, reason, System.currentTimeMillis());
+        payment.refunding(refundNo, refundSource, refundVersion, reason, System.currentTimeMillis());
         update(payment, previous);
         return payment;
     }
@@ -92,7 +95,7 @@ public class PaymentTransactions {
             update(payment, REFUNDING);
             String key = orderId.toString();
             outbox.publish(PAYMENT_EVENT, com.github.chenzm77.payment.types.common.Constants.MqTag.PAYMENT_REFUND_FAILED,
-                    new PaymentRefundFailedEvent(orderId, refundNo, payment.getAmount(), refundVersion,
+                    new PaymentRefundFailedEvent(orderId, refundNo, payment.getRefundSource(), payment.getAmount(), refundVersion,
                             "CHANNEL_REFUND_REJECTED", System.currentTimeMillis()),
                     key, "PaymentRefundFailed:" + refundNo + ":" + refundVersion, key);
             log.error("event=payment.refund.rejected orderId={} refundNo={}", orderId, refundNo);
@@ -103,7 +106,7 @@ public class PaymentTransactions {
         payment.refunded(result.evidence(), result.refundedAt() == null ? System.currentTimeMillis() : result.refundedAt());
         update(payment, REFUNDING);
         String key = String.valueOf(orderId);
-        outbox.publish(PAYMENT_EVENT, PAYMENT_REFUNDED, new PaymentRefundedEvent(refundNo, orderId,
+        outbox.publish(PAYMENT_EVENT, PAYMENT_REFUNDED, new PaymentRefundedEvent(refundNo, payment.getRefundSource(), orderId,
                 payment.getPaymentNo(), payment.getAmount(), payment.getRefundedAt()),
                 key, PAYMENT_REFUNDED + ":" + refundNo, key);
         log.info("event=payment.refunded.staged orderId={} refundNo={}", orderId, refundNo);

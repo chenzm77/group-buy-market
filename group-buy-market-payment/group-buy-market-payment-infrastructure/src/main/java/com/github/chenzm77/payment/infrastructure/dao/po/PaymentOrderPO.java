@@ -21,6 +21,7 @@ public class PaymentOrderPO {
     private Long nextQueryAt;
     private int queryCount;
     private String refundNo;
+    private String refundSource;
     private long refundVersion;
     private String refundReason;
     private Long refundedAt;

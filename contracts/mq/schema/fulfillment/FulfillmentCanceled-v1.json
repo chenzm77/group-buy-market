@@ -35,8 +35,7 @@
   },
   "x-producer": "fulfillment",
   "x-consumers": [
-    "refund-fulfillment-canceled-v1",
-    "order-fulfillment-canceled-v1"
+    "refund-fulfillment-canceled-v1"
   ],
   "x-business-key": "orderId",
   "x-idempotency": "FulfillmentCanceled:{refundNo}:{refundVersion}",

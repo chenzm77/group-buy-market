@@ -46,12 +46,7 @@ public class RefundOrder {
         var refund = RefundOrder.builder().orderId(orderId).userId(userId).refundAmount(amount)
                 .refundNo(UUID.randomUUID().toString().replace("-", "")).refundType(type).reason(reason)
                 .createTime(now()).build();
-        if (type == SYSTEM_REFUND) {
-            refund.restock = true;
-            refund.transition(REFUNDING);
-        } else {
-            refund.transition(type == BEFORE_SHIPMENT_REFUND ? WAIT_CANCEL_FULFILLMENT : APPLIED);
-        }
+        refund.transition(type == BEFORE_SHIPMENT_REFUND ? WAIT_CANCEL_FULFILLMENT : APPLIED);
         return refund;
     }
 

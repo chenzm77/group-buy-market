@@ -16,6 +16,7 @@ public class PaymentRefundedEventMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String refundNo;
+    private String refundSource;
     private Long orderId;
     private String paymentNo;
     private Long refundAmount;

@@ -44,6 +44,7 @@ class ApplicationMessagePublishingTest {
     void refundCompletionPublishesAmountAndTimestampExactlyOnce() {
         PaymentOrder order = payment("REFUNDING");
         order.setRefundNo("R1");
+        order.setRefundSource("ORDER");
         when(repository.lockByOrderId(101L)).thenReturn(order);
         when(repository.updateState(order, "REFUNDING")).thenReturn(true);
         var result = new RefundResult(RefundStatus.SUCCEEDED, 900L, CHANNEL_TIME, "{}");
@@ -54,6 +55,7 @@ class ApplicationMessagePublishingTest {
         var event = ArgumentCaptor.forClass(PaymentRefundedEvent.class);
         verify(messages).publish(eq("payment.event.topic"), eq("PaymentRefunded"),
                 event.capture(), eq("101"), eq("PaymentRefunded:R1"), eq("101"));
+        assertEquals("ORDER", event.getValue().getRefundSource());
         assertEquals(900L, event.getValue().getRefundAmount());
         assertEquals(CHANNEL_TIME, event.getValue().getRefundedAt());
     }

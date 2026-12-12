@@ -35,7 +35,11 @@ CREATE TABLE IF NOT EXISTS t_order (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '订单版本号',
     address_snapshot_json JSON NOT NULL COMMENT '冻结的收货地址',
     after_sales_status VARCHAR(32) NOT NULL DEFAULT 'NONE' COMMENT '售后进度',
-    refund_version BIGINT NOT NULL DEFAULT 0 COMMENT '已投影的退款版本',
+    refund_version BIGINT NOT NULL DEFAULT 0 COMMENT '已投影的售后版本',
+    system_refund_status VARCHAR(32) NOT NULL DEFAULT 'NONE' COMMENT '系统退款状态：NONE、REFUNDING、REFUNDED、FAILED',
+    system_refund_no VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '系统退款的资金流水号',
+    system_refund_version BIGINT NOT NULL DEFAULT 0 COMMENT '系统退款执行版本',
+    system_refund_reason VARCHAR(64) NULL COMMENT '系统退款原因',
     address_id BIGINT NOT NULL COMMENT '收货地址ID',
     user_coupon_id BIGINT NULL COMMENT '使用的用户券ID',
     status VARCHAR(32) NOT NULL COMMENT '订单状态：CREATING、CREATE_FAILED、CREATED、WAIT_GROUP、WAIT_SHIP、SHIPPED、ARRIVED、RECEIVED、CANCELLED、CLOSED',
@@ -47,7 +51,8 @@ CREATE TABLE IF NOT EXISTS t_order (
     KEY idx_order_user_time (user_id, create_time),
     KEY idx_order_activity (activity_id),
     KEY idx_order_team (team_id),
-    KEY idx_order_status_time (status, create_time)
+    KEY idx_order_status_time (status, create_time),
+    KEY idx_order_system_refund (system_refund_status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单主表';
 
 CREATE TABLE IF NOT EXISTS t_order_item (

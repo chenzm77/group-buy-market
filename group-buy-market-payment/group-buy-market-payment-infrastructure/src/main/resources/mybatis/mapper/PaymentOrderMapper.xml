@@ -22,6 +22,7 @@
         <result column="query_count" property="queryCount"/>
         <result column="refund_version" property="refundVersion"/>
         <result column="refund_no" property="refundNo"/>
+        <result column="refund_source" property="refundSource"/>
         <result column="refund_reason" property="refundReason"/>
         <result column="refunded_at" property="refundedAt"/>
         <result column="next_refund_retry_at" property="nextRefundRetryAt"/>
@@ -46,12 +47,12 @@
         INSERT INTO t_payment_order (
             id, order_id, payment_no, pay_form, pay_url, channel,
             amount, subject, status, channel_order_no, channel_response, callback_time,
-            payment_deadline_at, paid_at, next_query_at, query_count, refund_no, refund_version, refund_reason,
+            payment_deadline_at, paid_at, next_query_at, query_count, refund_no, refund_source, refund_version, refund_reason,
             refunded_at, next_refund_retry_at, refund_retry_count, create_time, update_time
         ) VALUES (
             #{id}, #{orderId}, #{paymentNo}, #{payForm}, #{payUrl}, #{channel},
             #{amount}, #{subject}, #{status}, #{channelOrderNo}, #{channelResponse}, #{callbackTime},
-            #{paymentDeadlineAt}, #{paidAt}, #{nextQueryAt}, #{queryCount}, #{refundNo}, #{refundVersion}, #{refundReason},
+            #{paymentDeadlineAt}, #{paidAt}, #{nextQueryAt}, #{queryCount}, #{refundNo}, #{refundSource}, #{refundVersion}, #{refundReason},
             #{refundedAt}, #{nextRefundRetryAt}, #{refundRetryCount}, #{createTime}, #{updateTime}
         )
     </insert>
@@ -60,7 +61,7 @@
         UPDATE t_payment_order
         SET status = #{payment.status}, channel_order_no = #{payment.channelOrderNo},
             channel_response = #{payment.channelResponse}, callback_time = #{payment.callbackTime},
-            paid_at = #{payment.paidAt}, refund_no = #{payment.refundNo}, refund_version = #{payment.refundVersion}, refund_reason = #{payment.refundReason},
+            paid_at = #{payment.paidAt}, refund_no = #{payment.refundNo}, refund_source = #{payment.refundSource}, refund_version = #{payment.refundVersion}, refund_reason = #{payment.refundReason},
             refunded_at = #{payment.refundedAt}, next_refund_retry_at = #{payment.nextRefundRetryAt},
             refund_retry_count = #{payment.refundRetryCount},
             update_time = #{payment.updateTime}

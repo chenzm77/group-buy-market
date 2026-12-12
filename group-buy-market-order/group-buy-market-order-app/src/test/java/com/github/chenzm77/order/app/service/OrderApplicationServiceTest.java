@@ -2,6 +2,10 @@ package com.github.chenzm77.order.app.service;
 
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.dto.RetrySystemRefundCommandDTO;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentRefundedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentRefundFailedEventMessage;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundPaymentCommand;
 import com.github.chenzm77.order.app.acl.PaymentDecisionProvider;
 import com.github.chenzm77.order.app.acl.PaymentDecisionProvider.Decision;
 import com.github.chenzm77.order.app.acl.PaymentDecisionProvider.Status;
@@ -205,9 +209,12 @@ class OrderApplicationServiceTest {
         when(orderDomainService.getOrderForUpdate(2L)).thenReturn(cancelled);
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(2L).paidAt(1000L).paidAmount(1000L).build());
 
-        verify(messagePublisher).publish(eq(Constants.MqTopic.REFUND_COMMAND),
-                eq(Constants.MqTag.CREATE_SYSTEM_REFUND), any(), eq("2"),
-                eq("CreateSystemRefund:SYS_REFUND:2"), isNull());
+        verify(messagePublisher).publish(eq(Constants.MqTopic.PAYMENT_COMMAND),
+                eq(Constants.MqTag.REFUND_PAYMENT), argThat(value ->
+                        value instanceof RefundPaymentCommand command && "ORDER".equals(command.getRefundSource())),
+                eq("2"), eq("RefundPayment:SYS_2:1"), eq("2"));
+        verify(orders).saveSystemRefund(cancelled);
+        assertEquals("REFUNDING", cancelled.getSystemRefundStatus());
         verifyNoMoreInteractions(messagePublisher);
         verify(orderDomainService, never()).handlePaymentSuccess(anyLong());
     }
@@ -215,16 +222,30 @@ class OrderApplicationServiceTest {
     @Test
     void teamClosedRefundsPaidOrderEvenBeforeGroupBuySeesPayment() {
         Order paid = groupOrder(Constants.OrderStatus.WAIT_GROUP);
+        Order closed = groupOrder(Constants.OrderStatus.CLOSED);
+        closed.setUserCouponId(5L);
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(paid);
-        when(orderDomainService.handleTeamTimeout(2L))
-                .thenReturn(OrderStateTransition.changed(groupOrder(Constants.OrderStatus.CLOSED)));
-        service.handleTeamClosed(TeamClosedEventMessage.builder().teamId(10L).orderIds(List.of(2L)).build());
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(paid, closed);
+        when(orderDomainService.handleTeamTimeout(2L)).thenReturn(
+                OrderStateTransition.changed(closed), OrderStateTransition.noChange(closed));
+        var teamClosed = TeamClosedEventMessage.builder().teamId(10L).orderIds(List.of(2L)).build();
+        service.handleTeamClosed(teamClosed);
+        service.handleTeamClosed(teamClosed);
 
-        verify(messagePublisher).publish(eq(Constants.MqTopic.REFUND_COMMAND),
-                eq(Constants.MqTag.CREATE_SYSTEM_REFUND), any(), eq("2"),
-                eq("CreateSystemRefund:SYS_REFUND:2"), isNull());
+        verify(orders).saveSystemRefund(closed);
+        verify(messagePublisher).publish(eq(Constants.MqTopic.PAYMENT_COMMAND),
+                eq(Constants.MqTag.REFUND_PAYMENT), any(), eq("2"), eq("RefundPayment:SYS_2:1"), eq("2"));
+        verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
+                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:SYS_2:2"), isNull());
+        verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
+                eq(Constants.MqTag.RESTORE_COUPON), any(), eq("2"), eq("RestoreCoupon:SYS_2:2"), isNull());
         verifyNoMoreInteractions(messagePublisher);
+
+        service.handlePaymentRefunded(systemRefunded());
+        service.handlePaymentRefunded(systemRefunded());
+        verify(messagePublisher).publish(eq(Constants.MqTopic.GROUPBUY_COMMAND),
+                eq(Constants.MqTag.REFUND_GROUP_MEMBER), any(), eq("2"), eq("RefundGroupMember:SYS_2:2"), isNull());
+        assertEquals("REFUNDED", closed.getSystemRefundStatus());
     }
 
     @Test
@@ -260,21 +281,97 @@ class OrderApplicationServiceTest {
 
     @Test
     void latePaymentRefundDoesNotRestoreAlreadyReleasedResources() {
-        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.CANCELLED));
-        when(orders.updateAfterSales(2L, 2L, "REFUNDED")).thenReturn(1);
-        service.handleRefundProgress(refund(2L, "SYSTEM_REFUND"), "REFUNDED");
+        Order cancelled = groupOrder(Constants.OrderStatus.CANCELLED);
+        cancelled.startSystemRefund("PAYMENT_AFTER_ORDER_CLOSED");
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(cancelled);
+        service.handlePaymentRefunded(systemRefunded());
+        assertEquals("REFUNDED", cancelled.getSystemRefundStatus());
+        assertEquals("CANCELLED", cancelled.getStatus());
+        verify(orders).saveSystemRefund(cancelled);
         verifyNoInteractions(messagePublisher);
     }
 
     @Test
-    void successfulBeforeShipmentRefundCanArriveBeforeCancellationEvent() {
-        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.WAIT_SHIP));
+    void systemRefundRetryKeepsTheSameRefundNoAndIgnoresStaleFailure() {
+        Order cancelled = groupOrder(Constants.OrderStatus.CANCELLED);
+        cancelled.startSystemRefund("PAYMENT_AFTER_DEADLINE");
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(cancelled);
+        var failure = PaymentRefundFailedEventMessage.builder().refundNo("SYS_2").refundSource("ORDER")
+                .orderId(2L).refundAmount(1000L).refundVersion(1L).build();
+
+        service.handlePaymentRefundFailed(failure);
+        assertEquals("FAILED", cancelled.getSystemRefundStatus());
+
+        var retry = new RetrySystemRefundCommandDTO(2L, 1L);
+        service.retrySystemRefund(retry);
+        assertThrows(AppException.class, () -> service.retrySystemRefund(retry));
+        service.handlePaymentRefundFailed(failure);
+        assertEquals("REFUNDING", cancelled.getSystemRefundStatus());
+        assertEquals(2L, cancelled.getSystemRefundVersion());
+        verify(messagePublisher).publish(eq(Constants.MqTopic.PAYMENT_COMMAND), eq(Constants.MqTag.REFUND_PAYMENT),
+                any(), eq("2"), eq("RefundPayment:SYS_2:2"), eq("2"));
+
+        service.handlePaymentRefunded(systemRefunded());
+        service.handlePaymentRefundFailed(failure);
+        assertEquals("REFUNDED", cancelled.getSystemRefundStatus());
+        verify(orders, times(3)).saveSystemRefund(cancelled);
+        verifyNoMoreInteractions(messagePublisher);
+    }
+
+    @Test
+    void afterSalesPaymentResultDoesNotUpdateSystemRefund() {
+        var message = systemRefunded();
+        message.setRefundSource("AFTER_SALES");
+        service.handlePaymentRefunded(message);
+        verifyNoInteractions(orderDomainService, orders, messagePublisher);
+    }
+
+    @Test
+    void successfulBeforeShipmentRefundCanArriveBeforeProcessingEvent() {
+        Order order = groupOrder(Constants.OrderStatus.WAIT_SHIP);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(order);
         when(orders.casUpdateStatus(2L, "WAIT_SHIP", "CLOSED")).thenReturn(1);
-        when(orders.updateAfterSales(2L, 3L, "REFUNDED")).thenReturn(1);
+        when(orders.updateAfterSales(2L, 3L, "REFUNDED")).thenAnswer(call -> {
+            order.setStatus("CLOSED");
+            order.setAfterSalesStatus("REFUNDED");
+            order.setRefundVersion(3L);
+            return 1;
+        });
         var message = refund(3L, "BEFORE_SHIPMENT_REFUND");
         message.setRestock(true);
         service.handleRefundProgress(message, "REFUNDED");
+        service.handleRefundProgress(refund(2L, "BEFORE_SHIPMENT_REFUND"), "REFUNDING");
+
         verify(orders).casUpdateStatus(2L, "WAIT_SHIP", "CLOSED");
+        verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
+                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:R1:2"), isNull());
+    }
+
+    @Test
+    void acceptedBeforeShipmentRefundRestoresResourcesBeforeFundsSucceed() {
+        Order order = groupOrder(Constants.OrderStatus.WAIT_SHIP);
+        Order closed = groupOrder(Constants.OrderStatus.CLOSED);
+        closed.setAfterSalesStatus("REFUNDING");
+        closed.setRefundVersion(2L);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(order, closed);
+        when(orders.casUpdateStatus(2L, "WAIT_SHIP", "CLOSED")).thenReturn(1);
+        when(orders.updateAfterSales(2L, 2L, "REFUNDING")).thenReturn(1);
+        when(orders.updateAfterSales(2L, 3L, "FAILED")).thenReturn(1);
+
+        var processing = refund(2L, "BEFORE_SHIPMENT_REFUND");
+        processing.setRestock(true);
+        service.handleRefundProgress(processing, "REFUNDING");
+        service.handleRefundProgress(refund(3L, "BEFORE_SHIPMENT_REFUND"), "FAILED");
+
+        verify(orders).casUpdateStatus(2L, "WAIT_SHIP", "CLOSED");
+        verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
+                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:R1:2"), isNull());
+        verifyNoMoreInteractions(messagePublisher);
+    }
+
+    private PaymentRefundedEventMessage systemRefunded() {
+        return PaymentRefundedEventMessage.builder().refundNo("SYS_2").refundSource("ORDER")
+                .orderId(2L).refundAmount(1000L).refundedAt(2000L).build();
     }
 
     private RefundProgressEventMessage refund(long version, String type) {

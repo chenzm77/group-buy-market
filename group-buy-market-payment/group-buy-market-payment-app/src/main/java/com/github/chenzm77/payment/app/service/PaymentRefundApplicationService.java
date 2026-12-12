@@ -26,7 +26,7 @@ public class PaymentRefundApplicationService {
     private final PayChannelProvider channel;
 
     public RefundPaymentResponseDTO refundPayment(RefundPaymentCommandDTO request) {
-        PaymentOrder accepted = transactions.requestRefund(request.getOrderId(), request.getRefundNo(),
+        PaymentOrder accepted = transactions.requestRefund(request.getOrderId(), request.getRefundNo(), request.getRefundSource(),
                 request.getRefundAmount(), request.getRefundReason(), request.getRefundVersion());
         processRefund(accepted.getOrderId());
         PaymentOrder payment = payments.findByOrderId(accepted.getOrderId());
@@ -36,7 +36,7 @@ public class PaymentRefundApplicationService {
 
     public void handleRefundPayment(RefundPaymentCommandMessage message) {
         if (message.getRefundAmount() == null) throw failure(ResponseCode.INVALID_PARAMETER);
-        PaymentOrder accepted = transactions.requestRefund(message.getOrderId(), message.getRefundNo(),
+        PaymentOrder accepted = transactions.requestRefund(message.getOrderId(), message.getRefundNo(), message.getRefundSource(),
                 message.getRefundAmount(), message.getRefundReason(), message.getRefundVersion());
         processRefund(accepted.getOrderId());
     }

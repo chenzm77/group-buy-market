@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentArrivedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.FulfillmentShippedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentRefundedEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.PaymentRefundFailedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.RefundProgressEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamClosedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamSucceededEventMessage;
@@ -12,7 +14,7 @@ import com.github.chenzm77.order.app.integration.outbound.command.CancelGroupMem
 import com.github.chenzm77.order.app.integration.outbound.command.CancelUnpaidOrderCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.ConfirmInventoryCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.CreateFulfillmentCommand;
-import com.github.chenzm77.order.app.integration.outbound.command.CreateSystemRefundCommand;
+import com.github.chenzm77.order.app.integration.outbound.command.RefundPaymentCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.MarkGroupMemberPaidCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.RefundGroupMemberCommand;
 import com.github.chenzm77.order.app.integration.outbound.command.RefundInventoryCommand;
@@ -60,9 +62,9 @@ class MqContractRoundTripTest {
         assertRoundTrip(OrderReadyToShipEvent.builder().orderId(1L).spuId(100L)
                 .orderType("NORMAL").totalQuantity(2).occurredAt(1786000000000L).build(),
                 "orderId", "orderType", "totalQuantity", "occurredAt");
-        assertRoundTrip(CreateSystemRefundCommand.builder().requestId("SYS_REFUND:1").orderId(1L)
-                .userId(1L).refundAmount(1000L).reason("TEAM_TIMEOUT_REFUND").sourceBizId("1")
-                .build(), "requestId", "orderId", "refundAmount", "reason");
+        assertRoundTrip(new RefundPaymentCommand("SYS_1", "ORDER", 1L, 1000L,
+                "TEAM_TIMEOUT_REFUND", 1L, 1786000000000L),
+                "refundNo", "refundSource", "orderId", "refundAmount", "refundReason", "refundVersion");
         assertRoundTrip(UseCouponCommand.builder().orderId(1L).usedAt(1786000000000L).build(),
                 "orderId", "usedAt");
         assertRoundTrip(ReleaseCouponCommand.builder().orderId(1L).reason("USER_CANCEL").build(),
@@ -81,6 +83,14 @@ class MqContractRoundTripTest {
         assertConsume(PaymentSucceededEventMessage.class,
                 json("paymentNo", "NO-1", "orderId", 1L, "paidAmount", 2000L, "channel", "ALIPAY", "paidAt", 1786000000000L),
                 "paymentNo", "orderId", "paidAmount", "channel", "paidAt");
+        assertConsume(PaymentRefundedEventMessage.class,
+                json("refundNo", "SYS_1", "refundSource", "ORDER", "orderId", 1L, "paymentNo", "P1",
+                        "refundAmount", 2000L, "refundedAt", 1786000000000L),
+                "refundNo", "refundSource", "orderId", "paymentNo", "refundAmount", "refundedAt");
+        assertConsume(PaymentRefundFailedEventMessage.class,
+                json("refundNo", "SYS_1", "refundSource", "ORDER", "orderId", 1L, "refundVersion", 2L,
+                        "refundAmount", 2000L, "failureCode", "CHANNEL_REFUND_REJECTED", "occurredAt", 1786000000000L),
+                "refundNo", "refundSource", "orderId", "refundVersion", "refundAmount", "failureCode", "occurredAt");
         assertConsume(RefundProgressEventMessage.class,
                 json("refundId", 7L, "refundNo", "RN1", "orderId", 1L, "userId", 1L,
                         "refundAmount", 2000L, "refundVersion", 3L, "refundType", "RETURN_AND_REFUND",

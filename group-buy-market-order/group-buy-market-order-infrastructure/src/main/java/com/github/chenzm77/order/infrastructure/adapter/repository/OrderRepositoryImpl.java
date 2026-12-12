@@ -55,6 +55,25 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public void saveSystemRefund(Order order) {
+        OrderPO refund = new OrderPO();
+        refund.setId(order.getId());
+        refund.setSystemRefundStatus(order.getSystemRefundStatus());
+        refund.setSystemRefundNo(order.getSystemRefundNo());
+        refund.setSystemRefundVersion(order.getSystemRefundVersion());
+        refund.setSystemRefundReason(order.getSystemRefundReason());
+        if (orderMapper.updateSystemRefund(refund) != 1) {
+            throw new IllegalStateException("保存系统退款失败 orderId=" + order.getId());
+        }
+    }
+
+    @Override
+    public List<Order> findFailedSystemRefunds(long afterOrderId, int limit) {
+        return orderMapper.selectFailedSystemRefunds(afterOrderId, limit).stream()
+                .map(this::toOrder).toList();
+    }
+
+    @Override
     public int updateAfterSales(Long orderId, long refundVersion, String status) {
         return orderMapper.updateAfterSales(orderId, refundVersion, status);
     }
@@ -73,7 +92,13 @@ public class OrderRepositoryImpl implements OrderRepository {
         if (po == null) {
             return null;
         }
-        Order order = Order.builder()
+        Order order = toOrder(po);
+        order.setItems(loadItems(po.getId()));
+        return order;
+    }
+
+    private Order toOrder(OrderPO po) {
+        return Order.builder()
                 .id(po.getId()).orderNo(po.getOrderNo()).requestId(po.getRequestId()).userId(po.getUserId())
                 .orderType(po.getOrderType()).spuId(po.getSpuId()).skuId(po.getSkuId())
                 .activityId(po.getActivityId()).teamId(po.getTeamId()).teamMemberId(po.getTeamMemberId())
@@ -84,10 +109,10 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .version(po.getVersion()).addressId(po.getAddressId())
                 .shippingAddress(JSON.parseObject(po.getAddressSnapshotJson(), ShippingAddress.class))
                 .afterSalesStatus(po.getAfterSalesStatus()).refundVersion(po.getRefundVersion()).userCouponId(po.getUserCouponId())
+                .systemRefundStatus(po.getSystemRefundStatus()).systemRefundNo(po.getSystemRefundNo())
+                .systemRefundVersion(po.getSystemRefundVersion()).systemRefundReason(po.getSystemRefundReason())
                 .paymentDeadlineAt(po.getPaymentDeadlineAt()).status(po.getStatus()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
-        order.setItems(loadItems(po.getId()));
-        return order;
     }
 
     private List<OrderItem> loadItems(Long orderId) {

@@ -6,6 +6,7 @@
   "type": "object",
   "required": [
     "refundNo",
+    "refundSource",
     "orderId",
     "refundAmount",
     "refundReason",
@@ -20,6 +21,13 @@
     },
     "refundNo": {
       "type": "string"
+    },
+    "refundSource": {
+      "type": "string",
+      "enum": [
+        "ORDER",
+        "AFTER_SALES"
+      ]
     },
     "orderId": {
       "type": "integer"
@@ -36,7 +44,10 @@
       "minimum": 1
     }
   },
-  "x-producer": "refund",
+  "x-producer": [
+    "order",
+    "refund"
+  ],
   "x-consumers": [
     "payment-refund-v1"
   ],
@@ -49,7 +60,16 @@
       "orderId": 10001,
       "refundAmount": 9900,
       "refundReason": "USER_REQUEST",
-      "refundVersion": 2
+      "refundVersion": 2,
+      "refundSource": "AFTER_SALES"
+    },
+    {
+      "refundNo": "SYS_10002",
+      "refundSource": "ORDER",
+      "orderId": 10002,
+      "refundAmount": 9900,
+      "refundReason": "TEAM_TIMEOUT_REFUND",
+      "refundVersion": 1
     }
   ]
 }

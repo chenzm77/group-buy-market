@@ -35,6 +35,7 @@ public class PaymentOrder implements Serializable {
     private Long nextQueryAt;
     private int queryCount;
     private String refundNo;
+    private String refundSource;
     private long refundVersion;
     private String refundReason;
     private Long refundedAt;
@@ -91,11 +92,12 @@ public class PaymentOrder implements Serializable {
         touch();
     }
 
-    public void refunding(String refundNo, long refundVersion, String refundReason, long nextAttemptAt) {
+    public void refunding(String refundNo, String refundSource, long refundVersion, String refundReason, long nextAttemptAt) {
         if (!Constants.PaymentStatus.REFUND_FAILED.equals(this.status)) mustBe(Constants.PaymentStatus.SUCCESS);
         this.refundVersion = refundVersion;
         this.refundRetryCount = 0;
         this.refundNo = refundNo;
+        this.refundSource = refundSource;
         this.refundReason = refundReason;
         this.nextRefundRetryAt = nextAttemptAt;
         this.status = Constants.PaymentStatus.REFUNDING;

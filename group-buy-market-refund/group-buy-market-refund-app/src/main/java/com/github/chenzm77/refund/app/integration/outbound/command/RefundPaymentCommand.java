@@ -9,6 +9,7 @@ import java.io.Serializable;
 @Builder
 public class RefundPaymentCommand implements Serializable {
     private String refundNo;
+    private String refundSource;
     private Long orderId;
     private Long refundAmount;
     private String refundReason;

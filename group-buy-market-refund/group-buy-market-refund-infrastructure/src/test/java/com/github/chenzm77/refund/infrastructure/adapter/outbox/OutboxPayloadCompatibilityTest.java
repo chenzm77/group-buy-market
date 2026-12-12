@@ -24,6 +24,6 @@ class OutboxPayloadCompatibilityTest {
         return Stream.of(
                 new RefundProgressEvent(1L, "R1", 101L, 9L, 900L, "RETURN_AND_REFUND", 3L,
                         false, "reason", 1786000000000L),
-                new RefundPaymentCommand("R1", 101L, 900L, "reason", 2L, 1786000000000L));
+                new RefundPaymentCommand("R1", "AFTER_SALES", 101L, 900L, "reason", 2L, 1786000000000L));
     }
 }

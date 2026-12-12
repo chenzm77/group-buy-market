@@ -26,11 +26,13 @@ public class RefundApplicationService {
     private final RefundProcessingService processing;
 
     public ApplyRefundResponseDTO applyForRefundOrder(ApplyRefundCommandDTO request, Long userId) {
-        if (request.getOrderId() == null || userId == null) throw failure(ResponseCode.INVALID_PARAMETER);
+        if (request.getOrderId() == null || userId == null)
+            throw failure(ResponseCode.INVALID_PARAMETER);
         RefundOrder existing = refunds.findByOrderId(request.getOrderId());
         if (existing != null) {
             existing.assertOwner(userId);
-            if (!CANCEL_REJECTED.equals(existing.getStatus())) return applicationResult(existing);
+            if (!CANCEL_REJECTED.equals(existing.getStatus()))
+                return applicationResult(existing);
         }
         // 查询在本地写事务外完成。发货窗口最终仍由 Fulfillment 裁决。
         var order = orders.getOwnedOrder(request.getOrderId(), userId);
@@ -39,8 +41,10 @@ public class RefundApplicationService {
             case "ARRIVED", "RECEIVED" -> RETURN_AND_REFUND;
             default -> null;
         };
-        if (existing != null && type != RETURN_AND_REFUND) return applicationResult(existing);
-        if (type == null) throw failure(ResponseCode.REFUND_STATUS_INVALID);
+        if (existing != null && type != RETURN_AND_REFUND)
+            return applicationResult(existing);
+        if (type == null)
+            throw failure(ResponseCode.REFUND_STATUS_INVALID);
         return applicationResult(processing.openApplication(order, request.getReason(), type));
     }
 

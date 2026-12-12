@@ -15,6 +15,10 @@
         <result column="address_snapshot_json" property="addressSnapshotJson"/>
         <result column="after_sales_status" property="afterSalesStatus"/>
         <result column="refund_version" property="refundVersion"/>
+        <result column="system_refund_status" property="systemRefundStatus"/>
+        <result column="system_refund_no" property="systemRefundNo"/>
+        <result column="system_refund_version" property="systemRefundVersion"/>
+        <result column="system_refund_reason" property="systemRefundReason"/>
         <result column="address_id" property="addressId"/><result column="user_coupon_id" property="userCouponId"/><result column="status" property="status"/>
         <result column="payment_deadline_at" property="paymentDeadlineAt"/>
         <result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
@@ -39,6 +43,20 @@
           #{quantity}, #{amount}, #{originalAmount}, #{activityDiscountAmount}, #{couponDiscountAmount}, #{payableAmount},
           #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{addressSnapshotJson}, #{afterSalesStatus}, #{refundVersion}, #{userCouponId}, #{paymentDeadlineAt}, #{status}, #{createTime}, #{updateTime})
     </insert>
+    <select id="selectFailedSystemRefunds" resultMap="OrderResult">
+        SELECT id, user_id, payable_amount, system_refund_no, system_refund_status, system_refund_version,
+            system_refund_reason, update_time
+        FROM t_order
+        WHERE system_refund_status = 'FAILED' AND id &gt; #{afterOrderId}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+    <update id="updateSystemRefund">
+        UPDATE t_order SET system_refund_status = #{systemRefundStatus}, system_refund_no = #{systemRefundNo},
+            system_refund_version = #{systemRefundVersion}, system_refund_reason = #{systemRefundReason},
+            update_time = UNIX_TIMESTAMP()
+        WHERE id = #{id}
+    </update>
     <update id="updateAfterSales">
         UPDATE t_order SET after_sales_status = #{afterSalesStatus}, refund_version = #{refundVersion},
             update_time = UNIX_TIMESTAMP()

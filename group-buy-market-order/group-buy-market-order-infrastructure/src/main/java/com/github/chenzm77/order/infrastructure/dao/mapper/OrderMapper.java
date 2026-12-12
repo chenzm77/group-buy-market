@@ -4,8 +4,13 @@ import com.github.chenzm77.order.infrastructure.dao.po.OrderPO;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.Collection;
+import java.util.List;
 
 public interface OrderMapper {
+    int updateSystemRefund(OrderPO order);
+
+    List<OrderPO> selectFailedSystemRefunds(@Param("afterOrderId") long afterOrderId, @Param("limit") int limit);
+
     int updateAfterSales(@Param("id") Long id, @Param("refundVersion") long refundVersion,
                          @Param("afterSalesStatus") String afterSalesStatus);
 

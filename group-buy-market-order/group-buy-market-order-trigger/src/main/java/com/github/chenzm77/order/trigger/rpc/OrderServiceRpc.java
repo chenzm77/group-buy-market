@@ -14,6 +14,10 @@ import com.github.chenzm77.order.api.dto.GroupPaymentReviewDTO;
 import com.github.chenzm77.order.api.dto.OrderDTO;
 import com.github.chenzm77.order.api.dto.RefundOrderSnapshotDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
+import com.github.chenzm77.order.api.dto.ListFailedSystemRefundsRequestDTO;
+import com.github.chenzm77.order.api.dto.RetrySystemRefundCommandDTO;
+import com.github.chenzm77.order.api.dto.SystemRefundDTO;
+import java.util.List;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
 import com.github.chenzm77.order.trigger.observability.OrderCreationMetrics;
@@ -65,6 +69,18 @@ public class OrderServiceRpc implements IOrderService {
     @Override
     public OrderDTO queryOrder(QueryOrderRequestDTO request) {
         return orderApplicationService.queryOrder(request, rpcUserContext.getUserIdRequired());
+    }
+
+    @Override
+    public List<SystemRefundDTO> listFailedSystemRefunds(ListFailedSystemRefundsRequestDTO request) {
+        rpcUserContext.requireAdmin();
+        return orderApplicationService.listFailedSystemRefunds(request);
+    }
+
+    @Override
+    public void retrySystemRefund(RetrySystemRefundCommandDTO request) {
+        rpcUserContext.requireAdmin();
+        orderApplicationService.retrySystemRefund(request);
     }
 
     @Override

@@ -66,5 +66,21 @@ class OrderSettlementMySqlTest {
         assertEquals("RECEIVED", persisted.getStatus());
         assertEquals("REFUNDED", persisted.getAfterSalesStatus());
         assertEquals(address, persisted.getShippingAddress());
+
+        assertEquals("NONE", persisted.getSystemRefundStatus());
+        assertTrue(persisted.startSystemRefund("PAYMENT_AFTER_DEADLINE"));
+        assertTrue(persisted.recordSystemRefundFailure(1L));
+        orders.saveSystemRefund(persisted);
+
+        var failed = orders.findFailedSystemRefunds(orderId - 1L, 1).getFirst();
+        assertEquals(orderId, failed.getId());
+        assertEquals("SYS_" + orderId, failed.getSystemRefundNo());
+        assertEquals("PAYMENT_AFTER_DEADLINE", failed.getSystemRefundReason());
+        assertEquals(900L, failed.getPayableAmount());
+        assertTrue(orders.findFailedSystemRefunds(orderId, 1).stream().noneMatch(row -> row.getId() == orderId));
+        assertTrue(failed.retrySystemRefund(1L));
+        orders.saveSystemRefund(failed);
+        assertEquals(2L, orders.findById(orderId).getSystemRefundVersion());
+        assertEquals("REFUNDED", orders.findById(orderId).getAfterSalesStatus());
     }
 }

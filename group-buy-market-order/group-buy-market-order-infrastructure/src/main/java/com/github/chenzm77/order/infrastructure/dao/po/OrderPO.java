@@ -27,6 +27,10 @@ public class OrderPO {
     private String addressSnapshotJson;
     private String afterSalesStatus;
     private long refundVersion;
+    private String systemRefundStatus;
+    private String systemRefundNo;
+    private long systemRefundVersion;
+    private String systemRefundReason;
     private Long userCouponId;
     private Long paymentDeadlineAt; // Unix 毫秒
     private String status;

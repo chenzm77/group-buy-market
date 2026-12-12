@@ -53,7 +53,8 @@ public class FulfillmentApplicationService {
         orders.saveIfAbsent(FulfillmentOrder.canceled(orderId, command.getUserId()));
         FulfillmentOrder order = require(orders.lockByOrderId(orderId));
         order.assertOwner(command.getUserId());
-        if (order.cancel()) orders.update(order);
+        if (order.cancel())
+            orders.update(order);
         String tag = CANCELED.equals(order.getStatus()) ? FULFILLMENT_CANCELED : FULFILLMENT_CANCEL_REJECTED;
         var result = new FulfillmentCancellationResult(orderId, command.getRefundNo(),
                 command.getRefundVersion(), order.getStatus(), System.currentTimeMillis());
@@ -64,7 +65,8 @@ public class FulfillmentApplicationService {
     public void shipFulfillment(ShipFulfillmentCommandDTO request) {
         var logistics = new LogisticsInfo(request.getLogisticsCompany(), request.getLogisticsNo());
         FulfillmentOrder order = require(orders.lockByOrderId(request.getOrderId()));
-        if (!order.ship(logistics)) return;
+        if (!order.ship(logistics))
+            return;
         orders.update(order);
         publish(FULFILLMENT_SHIPPED, order.getOrderId(),
                 new FulfillmentShippedEvent(order.getOrderId(), logistics.company(), logistics.trackingNumber()),

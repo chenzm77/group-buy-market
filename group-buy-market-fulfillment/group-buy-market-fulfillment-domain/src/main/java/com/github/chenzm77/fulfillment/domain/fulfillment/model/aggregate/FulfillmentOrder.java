@@ -76,7 +76,8 @@ public class FulfillmentOrder implements Serializable {
     }
 
     public boolean cancel() {
-        if (!WAIT_SHIP.equals(status)) return false;
+        if (!WAIT_SHIP.equals(status))
+            return false;
         this.status = CANCELED;
         touch();
         return true;

@@ -13,15 +13,17 @@ public class PaymentRefundedEvent implements Serializable {
 
     private final String eventId;
     private final String refundNo;
+    private final String refundSource;
     private final Long orderId;
     private final String paymentNo;
     private final Long occurredAt;
     private final Long refundAmount;
     private final Long refundedAt;
 
-    public PaymentRefundedEvent(String refundNo, Long orderId, String paymentNo, Long refundAmount, long refundedAt) {
+    public PaymentRefundedEvent(String refundNo, String refundSource, Long orderId, String paymentNo, Long refundAmount, long refundedAt) {
         this.eventId = UUID.randomUUID().toString();
         this.refundNo = refundNo;
+        this.refundSource = refundSource;
         this.orderId = orderId;
         this.paymentNo = paymentNo;
         this.refundAmount = refundAmount;

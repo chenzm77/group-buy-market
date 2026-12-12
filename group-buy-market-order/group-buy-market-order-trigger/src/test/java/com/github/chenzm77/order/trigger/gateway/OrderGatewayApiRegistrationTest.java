@@ -39,7 +39,7 @@ class OrderGatewayApiRegistrationTest {
 
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
-    void readyEventPublishesThreeRoutesOnceAndNeverPublishesInternalDecisionQuery() throws Exception {
+    void readyEventPublishesUserAndAdminRoutesOnceAndOmitsInternalDecisionQuery() throws Exception {
         ConfigService nacos = mock(ConfigService.class);
         java.util.Map<String, String> remote = new java.util.HashMap<>();
         when(nacos.getConfig(anyString(), eq("GROUP_BUY_MARKET"), eq(3000L)))
@@ -66,9 +66,10 @@ class OrderGatewayApiRegistrationTest {
                     eq("GROUP_BUY_MARKET"), json.capture(), anyString(), eq("json"));
             GatewayApiManifest manifest = new ObjectMapper().readValue(json.getValue(), GatewayApiManifest.class);
             assertEquals("1.0.0", manifest.getServiceVersion());
-            assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
+            assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder"),
                     manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
-            assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN));
+            assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.ADMIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN),
+                    manifest.getRoutes().stream().map(route -> route.getAccess()).toList());
             assertFalse(json.getValue().contains("queryOrderCreationDecision"));
         }
         verify(nacos, never()).removeConfig(anyString(), anyString());

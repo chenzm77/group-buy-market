@@ -21,12 +21,16 @@ class GatewayApiScannerTest {
         when(service.getGroup()).thenReturn("wrong-unresolved-bean-group");
         when(service.getVersion()).thenReturn("wrong-unresolved-bean-version");
         GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", "1.0.0");
-        assertEquals(List.of("cancelOrder", "createOrder", "queryOrder"),
+        assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder"),
                 manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
-        assertTrue(manifest.getRoutes().stream().allMatch(route -> route.getAccess() == GatewayAccess.LOGIN
-                && route.getBackend().dubbo().dubboGroup().equals("resolved-group") && route.getBackend().dubbo().dubboVersion().equals("1.0.0")));
+        assertTrue(manifest.getRoutes().stream().allMatch(route ->
+                route.getBackend().dubbo().dubboGroup().equals("resolved-group")
+                        && route.getBackend().dubbo().dubboVersion().equals("1.0.0")));
+        var createOrder = manifest.getRoutes().stream()
+                .filter(route -> route.getBackend().dubbo().methodName().equals("createOrder"))
+                .findFirst().orElseThrow();
         assertEquals("com.github.chenzm77.order.api.dto.CreateOrderCommandDTO",
-                manifest.getRoutes().get(1).getBackend().dubbo().parameterTypes().getFirst());
+                createOrder.getBackend().dubbo().parameterTypes().getFirst());
         verify(service, never()).getRef(); // 不读取目标实例或代理类，所以不会漏掉接口注解。
     }
 

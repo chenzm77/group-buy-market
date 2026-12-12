@@ -10,6 +10,7 @@ import java.io.Serializable;
 public class PaymentRefundFailedEventMessage implements Serializable {
     private Long orderId;
     private String refundNo;
+    private String refundSource;
     private Long refundAmount;
     private long refundVersion;
     private String failureCode;

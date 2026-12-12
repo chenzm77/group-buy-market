@@ -129,11 +129,11 @@
 创建：CREATED
 支付成功：CREATED →（拼团）WAIT_GROUP |（普通）WAIT_SHIP
 拼团：WAIT_GROUP → WAIT_SHIP（成团）
-超时关团：CREATED → CANCELLED；WAIT_GROUP → REFUNDING
+超时关团：CREATED → CANCELLED；WAIT_GROUP → CLOSED
 履约：WAIT_SHIP → SHIPPED → ARRIVED → RECEIVED
 取消：CREATED → CANCELLED
-退款：RECEIVED → REFUND_APPLYING → REFUNDING → REFUNDED；分支 REFUND_APPLYING → REFUND_REJECTED
-关闭：任意 → CLOSED
+发货前售后获准：WAIT_SHIP → CLOSED
+售后进度和系统退款进度各自记录
 ```
 
 聚合方法均含 `mustBe(前置状态)` 校验 + `assertOwner` 归属校验。落库用 `Repository.casUpdateStatus(from, to)` 双状态 CAS。
@@ -184,23 +184,22 @@ INIT → PAYING → SUCCESS → REFUNDING → REFUNDED
 ### 6.5 fulfillment —— FulfillmentOrder 状态机
 
 ```
-WAIT_SHIP → SHIPPED → ARRIVED → RECEIVED；旁支 CANCELED / REFUNDED
+WAIT_SHIP → SHIPPED → ARRIVED → RECEIVED
+WAIT_SHIP → CANCELED
 ```
 
 - 语义：SHIPPED=运输中、ARRIVED=已到货（新增中间态）、RECEIVED=已收货。
-- **防消息环**：用户确认收货入口在订单服务（order ARRIVED→RECEIVED 后发 ReceiveFulfillmentCommand），履约消费后只改履约单状态，**不再反向发布收货事件**。
+- 履约负责发货、送达和用户确认收货，Order 消费履约事件并更新订单状态。发货前取消的命令与结果由 Refund 编排。
 
 ### 6.6 refund —— RefundOrder 状态机
 
 ```
-APPLIED → APPROVED → RETURN_SHIPPED → REFUNDING → SUCCESS
-APPLIED → REJECTED
-REFUNDING → FAILED（可重试回 REFUNDING）
+发货前退款：WAIT_CANCEL_FULFILLMENT → REFUNDING 或 CANCEL_REJECTED
+退货退款：APPLIED → APPROVED → RETURN_SHIPPED → REFUNDING；APPLIED → REJECTED
+退款结果：REFUNDING → SUCCESS 或 FAILED；FAILED 可人工重试回 REFUNDING
 ```
 
-- 业务语义：**收到货后退货退款**（非"审批即退款"）。
-- 关键字段：returnLogisticsCompany/No、returnShipTime、refundTime。
-- **职责边界**：refund=退款单状态机；payment=资金退款执行方；order=订单状态机主权方并统一中转库存/拼团。inventory/groupbuy 只响应 order 消息，**不直接消费退款事件**。
+- 发货前由 Fulfillment 裁决能否停发。送达后的售后由管理员审批，收到退货并验货后启动退款。
 
 ### 6.7 goods —— Spu / Activity
 
@@ -266,7 +265,19 @@ REFUNDING → FAILED（可重试回 REFUNDING）
 
 **链路 2 拼团订单**：createOrder 前 RPC `occupyTeamSeat`（开团/参团），下单后 `bindOrder` → 支付成功 order 发 `groupbuy.member.paid` → groupbuy 成团判断发 `groupbuy.event.topic`(TeamSucceededEvent) → order `handleGroupSuccessForOrder` 发 `inventory.confirm` + `fulfillment.command.topic`。
 
-**链路 3 退款**：refund 四事件(`refund.event.topic`) → order 推进退款状态 → order `handleRefundSucceeded` 发 `inventory.refund` + `groupbuy.member.refund`；refund `executeRefund` 发 `payment.command.topic`(RefundPaymentCommand) → payment 退款发 `payment.event.topic`(PaymentRefundedEvent) → refund REFUNDING→SUCCESS 发 `refund.event.topic`(RefundSucceededEvent)。
+**链路 3 退款与资源归还**
+
+| 场景 | 关单和资源 | 资金退款 |
+|---|---|---|
+| 未付款关单 | Order 取消订单并通过 Outbox 释放库存、团位和预留券 | 无 |
+| 已付款拼团失败 | Order 关闭订单，同时安排库存和优惠券归还 | Order 直接向 Payment 发 `RefundPayment` |
+| 关单后才发现付款，或付款超期 | 保留已取消状态，沿用关单事务安排的资源释放 | Order 直接向 Payment 发 `RefundPayment` |
+| 发货前用户退款 | Refund 请求 Fulfillment 停发，收到取消成功后发布售后进度，Order 关单并归还资源 | Refund 向 Payment 发 `RefundPayment` |
+| 送达后用户退货退款 | Refund 验收后发布售后进度，Order 按 `restock` 处理库存并归还优惠券 | Refund 向 Payment 发 `RefundPayment` |
+
+Payment 在结果事件中携带 `refundSource`。系统退款由 Order 更新订单上的 `systemRefundStatus`，用户售后由 Refund 更新退款单并发布进度给 Order。涉及团成员的真实退款状态在资金退款成功后更新。退款失败保留关单和已归还资源，人工重试沿用同一流水号并递增执行版本。
+
+系统退款可在用户订单详情查看。管理员可通过 `GET /api/admin/orders/system-refunds/failed` 翻页查询明确失败的订单（`afterOrderId`、`limit`），用 `POST /api/admin/orders/system-refunds/retry` 提交 `orderId` 和 `expectedVersion` 重试。支付渠道结果未知时，由 Payment 继续核对。
 
 **链路 4 拼团投影**：TeamCreated/Joined/Succeeded/Closed → stats 表 + Redis ZSet 更新。
 

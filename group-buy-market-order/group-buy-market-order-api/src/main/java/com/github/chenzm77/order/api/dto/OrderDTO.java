@@ -36,6 +36,7 @@ public class OrderDTO implements Serializable {
     private Long paymentDeadlineAt; // Unix 毫秒
     private String status;
     private String afterSalesStatus;
+    private String systemRefundStatus;
     private Long createTime;
     private Long updateTime;
     /** 多 SKU 明细 */

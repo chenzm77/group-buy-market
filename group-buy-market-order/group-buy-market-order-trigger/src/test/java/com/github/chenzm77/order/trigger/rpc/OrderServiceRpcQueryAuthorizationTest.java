@@ -3,6 +3,8 @@ package com.github.chenzm77.order.trigger.rpc;
 import com.github.chenzm77.common.enums.ErrorCategory;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.ListFailedSystemRefundsRequestDTO;
+import com.github.chenzm77.order.api.dto.RetrySystemRefundCommandDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.app.service.OrderApplicationService;
 import com.github.chenzm77.order.trigger.context.RpcUserContext;
@@ -31,6 +33,19 @@ class OrderServiceRpcQueryAuthorizationTest {
         RpcUserContext users = mock(RpcUserContext.class);
         when(users.getUserIdRequired()).thenThrow(new AppException("401", "未登录", ErrorCategory.UNAUTHENTICATED));
         assertThrows(AppException.class, () -> rpc(application, users).queryOrder(new QueryOrderRequestDTO(9001L)));
+        verifyNoInteractions(application);
+    }
+
+    @Test
+    void systemRefundAdministrationRejectsNonAdminRpcCallers() {
+        OrderApplicationService application = mock(OrderApplicationService.class);
+        RpcUserContext users = spy(new RpcUserContext());
+        doReturn(7L).when(users).getUserIdRequired();
+        doReturn("USER").when(users).getRole();
+        OrderServiceRpc rpc = rpc(application, users);
+
+        assertThrows(AppException.class, () -> rpc.listFailedSystemRefunds(new ListFailedSystemRefundsRequestDTO()));
+        assertThrows(AppException.class, () -> rpc.retrySystemRefund(new RetrySystemRefundCommandDTO(1L, 1L)));
         verifyNoInteractions(application);
     }
 

@@ -20,7 +20,6 @@ public class Constants {
         public static final String REFUND_EVENT = "refund.event.topic";
         public static final String PAYMENT_COMMAND = "payment.command.topic";
         public static final String PAYMENT_EVENT = "payment.event.topic";
-        public static final String REFUND_COMMAND = "refund.command.topic";
     }
 
     public static class MqTag {
@@ -39,8 +38,6 @@ public class Constants {
         public static final String REFUND_PAYMENT = "RefundPayment";
         // payment.event.topic
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
-        // refund.command.topic
-        public static final String CREATE_SYSTEM_REFUND = "CreateSystemRefund";
     }
 
     /** 系统退款审批人 ID（拼团失败等系统触发） */

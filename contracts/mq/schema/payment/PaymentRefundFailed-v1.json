@@ -7,6 +7,7 @@
   "required": [
     "orderId",
     "refundNo",
+    "refundSource",
     "refundAmount",
     "refundVersion",
     "failureCode",
@@ -20,6 +21,13 @@
     "refundNo": {
       "type": "string",
       "minLength": 1
+    },
+    "refundSource": {
+      "type": "string",
+      "enum": [
+        "ORDER",
+        "AFTER_SALES"
+      ]
     },
     "refundAmount": {
       "type": "integer",
@@ -40,7 +48,8 @@
   },
   "x-producer": "payment",
   "x-consumers": [
-    "refund-payment-refund-failed-v1"
+    "refund-payment-refund-failed-v1",
+    "order-payment-refund-failed-v1"
   ],
   "x-business-key": "orderId",
   "x-idempotency": "PaymentRefundFailed:{refundNo}:{refundVersion}",
@@ -52,7 +61,8 @@
       "refundAmount": 9900,
       "refundVersion": 2,
       "failureCode": "CHANNEL_REFUND_REJECTED",
-      "occurredAt": 1786000000000
+      "occurredAt": 1786000000000,
+      "refundSource": "AFTER_SALES"
     }
   ]
 }

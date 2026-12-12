@@ -1,7 +1,6 @@
 package com.github.chenzm77.refund.app.service;
 
 import com.github.chenzm77.refund.app.acl.OrderProvider.OrderSnapshot;
-import com.github.chenzm77.refund.app.integration.inbound.command.CreateSystemRefundCommandMessage;
 import com.github.chenzm77.refund.app.integration.inbound.event.*;
 import com.github.chenzm77.refund.app.integration.outbound.command.CancelFulfillmentCommand;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
@@ -43,18 +42,6 @@ public class RefundProcessingService {
     }
 
     @Transactional
-    public void handleCreateSystemRefund(CreateSystemRefundCommandMessage message) {
-        RefundOrder candidate = RefundOrder.create(message.getOrderId(), message.getUserId(),
-                message.getRefundAmount(), message.getReason(), SYSTEM_REFUND);
-        RefundOrder current = storeOrLoad(candidate);
-        if (candidate.getRefundNo().equals(current.getRefundNo())) {
-            publishPaymentRequest(current);
-        } else if (current.getRefundType() != SYSTEM_REFUND) {
-            throw new IllegalStateException("系统退款与已有售后冲突 orderId=" + current.getOrderId());
-        }
-    }
-
-    @Transactional
     public void handleCancellationResult(FulfillmentCancellationResultMessage event, boolean canceled) {
         RefundOrder refund = lock(event.getRefundNo());
         if (!refund.getOrderId().equals(event.getOrderId())) throw new IllegalArgumentException("履约取消结果的订单不匹配");
@@ -69,6 +56,7 @@ public class RefundProcessingService {
 
     @Transactional
     public void handlePaymentRefunded(PaymentRefundedEventMessage event) {
+        if (!"AFTER_SALES".equals(event.getRefundSource())) return;
         RefundOrder refund = lock(event.getRefundNo());
         if (!refund.complete(event.getOrderId(), event.getRefundAmount(), event.getRefundedAt())) return;
         refunds.update(refund);
@@ -77,6 +65,7 @@ public class RefundProcessingService {
 
     @Transactional
     public void handlePaymentRefundFailed(PaymentRefundFailedEventMessage event) {
+        if (!"AFTER_SALES".equals(event.getRefundSource())) return;
         RefundOrder refund = lock(event.getRefundNo());
         if (!refund.fail(event.getOrderId(), event.getRefundAmount(), event.getRefundVersion(), event.getFailureCode())) return;
         refunds.update(refund);
@@ -87,7 +76,7 @@ public class RefundProcessingService {
     void publishPaymentRequest(RefundOrder refund) {
         publishProgress(REFUND_PROCESSING, refund, null);
         publish(PAYMENT_COMMAND, REFUND_PAYMENT, refund, new RefundPaymentCommand(
-                refund.getRefundNo(), refund.getOrderId(), refund.getRefundAmount(),
+                refund.getRefundNo(), "AFTER_SALES", refund.getOrderId(), refund.getRefundAmount(),
                 refund.getReason() == null || refund.getReason().isBlank() ? "USER_REQUEST" : refund.getReason(),
                 refund.getVersion(), System.currentTimeMillis()));
     }

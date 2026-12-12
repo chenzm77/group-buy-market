@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS t_payment_order (
     query_count INT NOT NULL DEFAULT 0,
     refund_version BIGINT NOT NULL DEFAULT 0 COMMENT '退款执行版本',
     refund_no VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '资金退款请求号',
+    refund_source VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '退款来源：ORDER 或 AFTER_SALES',
     refund_reason VARCHAR(1024) NULL COMMENT '退款原因',
     refunded_at BIGINT NULL COMMENT '退款确认时间（Unix毫秒）',
     next_refund_retry_at BIGINT NULL COMMENT '下次退款恢复时间（Unix毫秒）',

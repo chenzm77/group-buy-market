@@ -49,19 +49,28 @@ class ApplicationMessagePublishingTest {
         verify(messages).publish(eq("payment.command.topic"), eq("RefundPayment"), any(),
                 eq("101"), eq("RefundPayment:" + refundNo + ":2"), eq("101"));
 
-        var failure = new PaymentRefundFailedEventMessage(101L, refundNo, 900L, 2L, "REJECTED", 1000L);
+        var failure = new PaymentRefundFailedEventMessage(101L, refundNo, "AFTER_SALES", 900L, 2L, "REJECTED", 1000L);
         processing.handlePaymentRefundFailed(failure);
         assertEquals("FAILED", refund.getStatus());
         refund.retry(3L);
         processing.handlePaymentRefundFailed(failure);
         assertEquals("REFUNDING", refund.getStatus());
-        var success = PaymentRefundedEventMessage.builder().refundNo(refundNo).orderId(101L)
+        var success = PaymentRefundedEventMessage.builder().refundNo(refundNo).refundSource("AFTER_SALES").orderId(101L)
                 .paymentNo("P1").refundAmount(900L).refundedAt(1786000000000L).build();
         processing.handlePaymentRefunded(success);
         processing.handlePaymentRefunded(success);
         assertEquals("SUCCESS", refund.getStatus());
         verify(messages).publish(eq("refund.event.topic"), eq("RefundSucceeded"), any(),
                 eq("101"), eq("RefundSucceeded:" + refundNo + ":5"), eq("101"));
+    }
+
+    @Test
+    void systemRefundResultsDoNotLookUpAnAfterSalesCase() {
+        processing.handlePaymentRefunded(PaymentRefundedEventMessage.builder()
+                .orderId(101L).refundNo("SYS_101").refundSource("ORDER").build());
+        processing.handlePaymentRefundFailed(PaymentRefundFailedEventMessage.builder()
+                .orderId(101L).refundNo("SYS_101").refundSource("ORDER").build());
+        verifyNoInteractions(refunds, messages);
     }
 
     @Test

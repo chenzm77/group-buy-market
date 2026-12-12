@@ -1,5 +1,6 @@
 package com.github.chenzm77.payment.infrastructure.adapter.outbox;
 
+import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.PaymentDecisionDTO;
@@ -199,14 +200,14 @@ class PaymentRecoveryIntegrationTest {
             var refunds = context.getBean(PaymentRefundApplicationService.class);
             context.getBean(AtomicBoolean.class).set(true);
 
-            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", 1L, 101L, 9900L, "reason"));
+            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", "AFTER_SALES", 1L, 101L, 9900L, "reason"));
             assertEquals("REFUNDING", repository.findByOrderId(101L).getStatus());
             assertEquals(0, eventCount(jdbc(context), "PaymentRefunded"));
 
             when(gateway.queryRefund(paymentNo, "R1")).thenReturn(result);
             jdbc(context).update("UPDATE t_payment_order SET next_refund_retry_at = 0 WHERE order_id = 101");
             refunds.scanDueRefunds();
-            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", 1L, 101L, 9900L, "reason"));
+            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", "AFTER_SALES", 1L, 101L, 9900L, "reason"));
 
             assertEquals("REFUNDED", repository.findByOrderId(101L).getStatus());
             assertEquals(1, eventCount(jdbc(context), "PaymentRefunded"));
@@ -229,16 +230,23 @@ class PaymentRecoveryIntegrationTest {
                     .thenReturn(new RefundResult(RefundStatus.REJECTED, null, null, "CHANNEL_REJECTION"),
                             new RefundResult(RefundStatus.SUCCEEDED, 9900L, now + 1000, "{}"));
 
-            var first = new RefundPaymentCommandMessage("R1", 2L, 101L, 9900L, "reason");
+            var first = new RefundPaymentCommandMessage("R1", "ORDER", 2L, 101L, 9900L, "reason");
             refunds.handleRefundPayment(first);
             refunds.handleRefundPayment(first);
             assertEquals("REFUND_FAILED", repository.findByOrderId(101L).getStatus());
+            assertEquals("ORDER", repository.findByOrderId(101L).getRefundSource());
             assertEquals(1, eventCount(jdbc(context), "PaymentRefundFailed"));
+            assertThrows(AppException.class, () -> refunds.handleRefundPayment(
+                    new RefundPaymentCommandMessage("R1", "AFTER_SALES", 4L, 101L, 9900L, "reason")));
             verify(gateway, times(1)).refund(paymentNo, 9900L, "R1", "reason");
 
-            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", 4L, 101L, 9900L, "reason"));
+            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", "ORDER", 4L, 101L, 9900L, "reason"));
             assertEquals("REFUNDED", repository.findByOrderId(101L).getStatus());
             assertEquals(1, eventCount(jdbc(context), "PaymentRefunded"));
+            for (String tag : new String[]{"PaymentRefundFailed", "PaymentRefunded"}) {
+                String payload = jdbc(context).queryForObject("SELECT payload_json FROM mq_outbox WHERE tag = ?", String.class, tag);
+                assertEquals("ORDER", com.alibaba.fastjson.JSON.parseObject(payload).getString("refundSource"));
+            }
             verify(gateway, times(2)).refund(paymentNo, 9900L, "R1", "reason");
         }
     }

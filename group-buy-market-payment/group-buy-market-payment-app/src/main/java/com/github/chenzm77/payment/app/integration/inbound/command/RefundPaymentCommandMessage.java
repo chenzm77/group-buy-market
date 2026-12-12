@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RefundPaymentCommandMessage implements Serializable {
     private String refundNo;
+    private String refundSource;
     private long refundVersion;
     private Long orderId;
     private Long refundAmount;
@@ -18,7 +19,7 @@ public class RefundPaymentCommandMessage implements Serializable {
     /** 渠道命令所需字段，投递时间为可选元数据。 */
     private Long requestedAt;
 
-    public RefundPaymentCommandMessage(String refundNo, long refundVersion, Long orderId, Long refundAmount, String refundReason) {
-        this(refundNo, refundVersion, orderId, refundAmount, refundReason, null);
+    public RefundPaymentCommandMessage(String refundNo, String refundSource, long refundVersion, Long orderId, Long refundAmount, String refundReason) {
+        this(refundNo, refundSource, refundVersion, orderId, refundAmount, refundReason, null);
     }
 }

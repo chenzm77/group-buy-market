@@ -9,7 +9,7 @@ public class Constants {
         public static final String ORDER_COMMAND = "order.command.topic";
         public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
         public static final String INVENTORY_COMMAND = "inventory.command.topic";
-        public static final String REFUND_COMMAND = "refund.command.topic";
+        public static final String PAYMENT_COMMAND = "payment.command.topic";
         public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
         public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
         public static final String PAYMENT_EVENT = "payment.event.topic";
@@ -31,7 +31,6 @@ public class Constants {
 
     public static class MqTag {
         public static final String FULFILLMENT_RECEIVED = "FulfillmentReceived";
-        public static final String FULFILLMENT_CANCELED = "FulfillmentCanceled";
         public static final String REFUND_FAILED = "RefundFailed";
         public static final String REFUND_PROCESSING = "RefundProcessing";
         // groupbuy.command.topic
@@ -48,8 +47,8 @@ public class Constants {
         // fulfillment.command.topic
         public static final String CREATE_FULFILLMENT = "CreateFulfillment";
 
-        // refund.command.topic
-        public static final String CREATE_SYSTEM_REFUND = "CreateSystemRefund";
+        // payment.command.topic
+        public static final String REFUND_PAYMENT = "RefundPayment";
 
         // order.event.topic
         public static final String ORDER_READY_TO_SHIP = "OrderReadyToShip";
@@ -69,6 +68,7 @@ public class Constants {
         // payment.event.topic
         public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
+        public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
 
         // refund.event.topic
         public static final String REFUND_APPLIED = "RefundApplied";
@@ -107,6 +107,13 @@ public class Constants {
         public static final String RECEIVED = "RECEIVED";
         public static final String CANCELLED = "CANCELLED";
                 public static final String CLOSED = "CLOSED";
+    }
+
+    public static class SystemRefundStatus {
+        public static final String NONE = "NONE";
+        public static final String REFUNDING = "REFUNDING";
+        public static final String REFUNDED = "REFUNDED";
+        public static final String FAILED = "FAILED";
     }
 
     public static class GroupAction {
