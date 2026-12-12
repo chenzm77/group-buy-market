@@ -27,6 +27,14 @@ public class RpcUserContext {
         return userId;
     }
 
+    public void requireAdmin() {
+        getUserIdRequired();
+        if (!"ADMIN".equals(getRole())) {
+            var denied = ResponseCode.PAYMENT_ACCESS_DENIED;
+            throw new AppException(denied.getCode(), denied.getInfo(), denied.getCategory());
+        }
+    }
+
     public String getRole() {
         return getAttachment(ROLE);
     }

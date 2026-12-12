@@ -87,8 +87,8 @@ class OutboxTransactionTest {
         }
         assertEquals(1, count("business_marker"));
         assertEquals(2, count("mq_outbox"));
-        verify(dispatcher).dispatch(ids[0]);
-        verify(dispatcher).dispatch(ids[1]);
+        verify(dispatcher).dispatchAsync(ids[0]);
+        verify(dispatcher).dispatchAsync(ids[1]);
         MqOutboxPO stored = repository.findById(ids[0]);
         assertEquals("00-11111111111111111111111111111111-1111111111111111-01", stored.getTraceParent());
         assertEquals("PENDING", stored.getStatus());
@@ -126,7 +126,7 @@ class OutboxTransactionTest {
             return first;
         });
         assertEquals(1, count("mq_outbox"));
-        verify(dispatcher).dispatch(id);
+        verify(dispatcher).dispatchAsync(id);
         verifyNoMoreInteractions(dispatcher);
     }
 
@@ -139,12 +139,13 @@ class OutboxTransactionTest {
         ReflectionTestUtils.setField(writer, "dispatcher", realDispatcher);
         when(template.syncSend(anyString(), any(Message.class), anyLong()))
                 .thenThrow(new IllegalStateException("broker unavailable"))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
         String id = transaction.execute(status -> {
             jdbc.update("INSERT INTO business_marker VALUES (1)");
             return publish("FirstEvent", "first");
         });
         assertEquals(1, count("business_marker"));
+        realDispatcher.shutdown(); // 等待独立投递线程完成第一次发送和退避记录提交。
         MqOutboxPO failed = repository.findById(id);
         assertEquals("PENDING", failed.getStatus());
         assertEquals(1, failed.getRetryCount());
@@ -162,5 +163,11 @@ class OutboxTransactionTest {
 
     private int count(String table) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+    }
+
+    private static SendResult sent() {
+        SendResult result = new SendResult();
+        result.setSendStatus(org.apache.rocketmq.client.producer.SendStatus.SEND_OK);
+        return result;
     }
 }

@@ -6,6 +6,9 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import lombok.extern.slf4j.Slf4j;
+import com.github.chenzm77.common.outbox.OutboxExecutor;
+import jakarta.annotation.PreDestroy;
+import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.apache.rocketmq.spring.support.RocketMQHeaders;
@@ -28,6 +31,16 @@ import java.util.List;
 @Slf4j
 @Component
 public class OutboxDispatcher {
+    private final OutboxExecutor executor = new OutboxExecutor();
+
+    public void dispatchAsync(String messageId) {
+        executor.submit(() -> dispatch(messageId));
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.close();
+    }
 
     public static final String HEADER_MESSAGE_ID = "messageId";
     public static final String HEADER_SOURCE = "source";
@@ -130,11 +143,12 @@ public class OutboxDispatcher {
                 ? rocketMQTemplate.syncSend(destination, message, SEND_TIMEOUT_MS, delayLevel)
                 : rocketMQTemplate.syncSend(destination, message, SEND_TIMEOUT_MS);
 
-        if (result != null) {
-            outboxRepository.markSent(po.getMessageId());
-            log.info("outbox sent messageId={} topic={} tag={} delayLevel={}",
-                    po.getMessageId(), po.getTopic(), po.getTag(), delayLevel);
+        if (result == null || result.getSendStatus() != SendStatus.SEND_OK) {
+            throw new IllegalStateException("RocketMQ 未确认发送: " + (result == null ? null : result.getSendStatus()));
         }
+        outboxRepository.markSent(po.getMessageId());
+        log.info("outbox sent messageId={} topic={} tag={} delayLevel={}",
+                    po.getMessageId(), po.getTopic(), po.getTag(), delayLevel);
     }
 
     /** 简单有上限的退避：5s、30s、1m、5m、10m */

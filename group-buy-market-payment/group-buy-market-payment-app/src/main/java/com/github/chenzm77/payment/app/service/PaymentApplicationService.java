@@ -56,6 +56,11 @@ public class PaymentApplicationService {
         payment.setPaymentDeadlineAt(deadline);
         payment.setNextQueryAt(Math.min(deadline, now + FIRST_QUERY_DELAY_MS));
         PaymentOrder stored = payments.saveOrGet(payment);
+        // 关单命令可能在支付单插入前就已消费。首次交付表单前再核对一次订单。
+        if (stored.isPaying() && !canPay(orders.getOrderInfo(stored.getOrderId()))) {
+            transactions.requestClose(stored.getOrderId());
+            throw failure(ResponseCode.ORDER_STATUS_INVALID, "订单已不可支付");
+        }
         log.info("event=payment.create.completed orderId={} paymentId={}", stored.getOrderId(), stored.getId());
         return createResponse(stored);
     }
@@ -90,14 +95,20 @@ public class PaymentApplicationService {
         PaymentOrder payment = request.getPaymentNo() == null
                 ? payments.findByOrderId(request.getOrderId()) : payments.findByPaymentNo(request.getPaymentNo());
         if (payment == null) throw failure(ResponseCode.PAYMENT_NOT_FOUND);
-        assertOwner(orders.getOrderInfo(payment.getOrderId()), userId);
+        var order = orders.getOrderInfo(payment.getOrderId());
+        assertOwner(order, userId);
         var detail = PaymentDTO.builder().paymentId(payment.getId()).orderId(payment.getOrderId())
                 .paymentNo(payment.getPaymentNo()).channel(payment.getChannel()).amount(payment.getAmount())
                 .subject(payment.getSubject()).status(payment.getStatus()).channelOrderNo(payment.getChannelOrderNo())
                 .paidAt(payment.getPaidAt()).callbackTime(payment.getCallbackTime())
                 .createTime(payment.getCreateTime()).updateTime(payment.getUpdateTime());
-        if (payment.isPaying()) detail.payForm(payment.getPayForm()).payUrl(payment.getPayUrl());
+        if (payment.isPaying() && canPay(order)) detail.payForm(payment.getPayForm()).payUrl(payment.getPayUrl());
         return detail.build();
+    }
+
+    private boolean canPay(OrderProvider.OrderInfo order) {
+        return order != null && "CREATED".equals(order.getStatus()) && order.getPaymentDeadlineAt() != null
+                && System.currentTimeMillis() < order.getPaymentDeadlineAt();
     }
 
     private void assertOwner(OrderProvider.OrderInfo order, Long userId) {

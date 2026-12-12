@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * Outbox 消息写入器：职责只有两项——
  * 1. 把 payload 序列化并插入 mq_outbox(PENDING)；
- * 2. 当前事务提交后触发一次 dispatcher.dispatch(messageId)。
+ * 2. 当前事务提交后触发一次 dispatcher.dispatchAsync(messageId)。
  *
  * 约束：
  * - 当前存在 Spring 事务时，Outbox INSERT 自动加入同一个数据源事务；回滚时绝不能发送。
@@ -74,10 +74,10 @@ public class OutboxWriter {
         }
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { dispatcher.dispatch(messageId); }
+                @Override public void afterCommit() { dispatcher.dispatchAsync(messageId); }
             });
         } else {
-            dispatcher.dispatch(messageId);
+            dispatcher.dispatchAsync(messageId);
         }
         return messageId;
     }

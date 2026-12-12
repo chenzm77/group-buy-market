@@ -27,6 +27,7 @@ public class PaymentOrderPO {
     private Long refundedAt;
     private Long nextRefundRetryAt;
     private int refundRetryCount;
+    private String refundReviewReason;
 
     private Long createTime;
     private Long updateTime;

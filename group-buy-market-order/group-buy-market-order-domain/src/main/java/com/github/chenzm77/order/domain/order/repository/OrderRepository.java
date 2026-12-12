@@ -19,6 +19,8 @@ public interface OrderRepository {
     /** 在持有订单行锁的事务内保存系统退款状态。 */
     void saveSystemRefund(Order order);
 
+    List<Long> findExpiredUnpaid(long now, long afterOrderId, int limit);
+
     List<Order> findFailedSystemRefunds(long afterOrderId, int limit);
 
     int updateAfterSales(Long orderId, long refundVersion, String status);

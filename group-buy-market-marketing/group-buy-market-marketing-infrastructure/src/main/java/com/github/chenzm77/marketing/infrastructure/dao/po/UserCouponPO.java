@@ -24,7 +24,7 @@ public class UserCouponPO {
     private Long reservationExpireTime;
     private Long lockOrderId;
     private Long usedOrderId;
-    private String restoreRefundId;
+    private String restoreRefundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;

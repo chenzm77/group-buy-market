@@ -9,6 +9,9 @@ import java.util.List;
 public interface OrderMapper {
     int updateSystemRefund(OrderPO order);
 
+    List<Long> selectExpiredUnpaid(@Param("now") long now, @Param("afterOrderId") long afterOrderId,
+                                   @Param("limit") int limit);
+
     List<OrderPO> selectFailedSystemRefunds(@Param("afterOrderId") long afterOrderId, @Param("limit") int limit);
 
     int updateAfterSales(@Param("id") Long id, @Param("refundVersion") long refundVersion,

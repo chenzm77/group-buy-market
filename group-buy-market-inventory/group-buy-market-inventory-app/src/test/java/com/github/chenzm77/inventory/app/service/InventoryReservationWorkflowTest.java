@@ -5,8 +5,8 @@ import com.github.chenzm77.inventory.api.dto.SetSkuStockCommandDTO;
 import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryItemDTO;
 import com.github.chenzm77.inventory.api.dto.TryReserveOrderInventoryRequestDTO;
 import com.github.chenzm77.inventory.app.acl.OrderCreationDecisionProvider;
-import com.github.chenzm77.inventory.app.integration.inbound.command.ConfirmInventoryCommandMessage;
-import com.github.chenzm77.inventory.app.integration.inbound.command.ReleaseInventoryCommandMessage;
+import com.github.chenzm77.inventory.app.integration.inbound.command.MarkOrderInventorySoldCommandMessage;
+import com.github.chenzm77.inventory.app.integration.inbound.command.ReleaseOrderInventoryCommandMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
@@ -110,7 +110,7 @@ class InventoryReservationWorkflowTest {
         when(orderInventoryRepository.updateStatus(any(), anyString()))
                 .thenReturn(1);
 
-        service.markOrderInventorySold(ConfirmInventoryCommandMessage.builder().orderId(10001L).build());
+        service.markOrderInventorySold(MarkOrderInventorySoldCommandMessage.builder().orderId(10001L).build());
 
         verify(orderInventoryRepository).updateStatus(inventory, Constants.OrderInventoryStatus.ORDER_CONFIRMED);
         assertEquals(Constants.OrderInventoryStatus.SOLD, inventory.getStatus());
@@ -125,7 +125,7 @@ class InventoryReservationWorkflowTest {
         when(orderInventoryRepository.updateStatus(any(), anyString()))
                 .thenReturn(1);
 
-        service.releaseOrderInventory(ReleaseInventoryCommandMessage.builder().orderId(10001L).reason("CANCEL").build());
+        service.releaseOrderInventory(ReleaseOrderInventoryCommandMessage.builder().orderId(10001L).reason("CANCEL").build());
 
         verify(orderInventoryRepository).updateStatus(inventory, Constants.OrderInventoryStatus.RESERVED);
         assertEquals(Constants.OrderInventoryStatus.RELEASED, inventory.getStatus());
@@ -138,7 +138,7 @@ class InventoryReservationWorkflowTest {
         when(stockRepository.confirmStock(201L, 2)).thenReturn(1);
         when(quotaRepository.confirmQuota(300L, 201L, 2)).thenReturn(0);
 
-        assertThrows(AppException.class, () -> service.markOrderInventorySold(ConfirmInventoryCommandMessage.builder().orderId(10001L).build()));
+        assertThrows(AppException.class, () -> service.markOrderInventorySold(MarkOrderInventorySoldCommandMessage.builder().orderId(10001L).build()));
         verify(orderInventoryRepository, never()).updateStatus(any(), anyString());
     }
 

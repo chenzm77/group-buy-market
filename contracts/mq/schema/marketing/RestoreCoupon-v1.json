@@ -5,12 +5,12 @@
   "description": "RestoreCoupon (Command marketing)",
   "type": "object",
   "required": [
-    "refundId",
+    "refundNo",
     "orderId",
     "reason"
   ],
   "properties": {
-    "refundId": {
+    "refundNo": {
       "type": "string"
     },
     "orderId": {
@@ -25,11 +25,11 @@
     "marketing-restore-coupon-v1"
   ],
   "x-business-key": "orderId",
-  "x-idempotency": "RestoreCoupon:{refundId}:{orderId}",
+  "x-idempotency": "RestoreCoupon:{refundNo}:{orderId}",
   "x-time-unit": "ms",
   "examples": [
     {
-      "refundId": "R1",
+      "refundNo": "R1",
       "orderId": 10001,
       "reason": "ORDER_REFUNDED"
     }

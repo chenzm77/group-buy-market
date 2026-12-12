@@ -1,7 +1,7 @@
 package com.github.chenzm77.refund.infrastructure.adapter.outbox;
 
 import com.alibaba.fastjson.JSON;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundProgressEvent;
+import com.github.chenzm77.refund.app.integration.outbound.event.RefundStatusChangedEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,7 +22,7 @@ class OutboxPayloadCompatibilityTest {
 
     private static Stream<Object> messages() {
         return Stream.of(
-                new RefundProgressEvent(1L, "R1", 101L, 9L, 900L, "RETURN_AND_REFUND", 3L,
+                new RefundStatusChangedEvent(1L, "R1", 101L, 9L, 900L, "RETURN_AND_REFUND", "REFUNDING", 3L,
                         false, "reason", 1786000000000L),
                 new RefundPaymentCommand("R1", "AFTER_SALES", 101L, 900L, "reason", 2L, 1786000000000L));
     }

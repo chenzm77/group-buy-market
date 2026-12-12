@@ -74,12 +74,12 @@ class OrderInventoryTccTest {
     }
 
     @Test
-    void refund_soldToRefunded_idempotentSameRefundId() {
+    void refund_soldToRefunded_idempotentSameRefundNo() {
         OrderInventory oi = reserved();
         oi.markOrderSold();
         assertTrue(oi.refund("R1"));
         assertEquals(Constants.OrderInventoryStatus.REFUNDED, oi.getStatus());
-        assertEquals("R1", oi.getRefundId());
+        assertEquals("R1", oi.getRefundNo());
         assertFalse(oi.refund("R1"));
     }
 
@@ -96,7 +96,7 @@ class OrderInventoryTccTest {
     }
 
     @Test
-    void refund_differentRefundId_throws() {
+    void refund_differentRefundNo_throws() {
         OrderInventory oi = reserved();
         oi.markOrderSold();
         oi.refund("R1");

@@ -60,8 +60,8 @@ class ApplicationMessagePublishingTest {
         processing.handlePaymentRefunded(success);
         processing.handlePaymentRefunded(success);
         assertEquals("SUCCESS", refund.getStatus());
-        verify(messages).publish(eq("refund.event.topic"), eq("RefundSucceeded"), any(),
-                eq("101"), eq("RefundSucceeded:" + refundNo + ":5"), eq("101"));
+        verify(messages).publish(eq("refund.event.topic"), eq("RefundStatusChanged"), any(),
+                eq("101"), eq("RefundStatusChanged:" + refundNo + ":5"), eq("101"));
     }
 
     @Test

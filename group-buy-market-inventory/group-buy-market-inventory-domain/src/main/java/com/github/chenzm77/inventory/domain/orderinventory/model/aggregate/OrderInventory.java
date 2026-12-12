@@ -39,7 +39,7 @@ public class OrderInventory implements Serializable {
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
-    private String refundId;
+    private String refundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;
@@ -177,27 +177,27 @@ public class OrderInventory implements Serializable {
     }
 
     /** 退款：SOLD -> REFUNDED（sold->available）；RESERVED/ORDER_CONFIRMED -> REFUNDED（locked->available，拼团未成团） */
-    public boolean refund(String refundId) {
+    public boolean refund(String refundNo) {
         if (isRefunded()) {
-            if (Objects.equals(this.refundId, refundId)) {
+            if (Objects.equals(this.refundNo, refundNo)) {
                 return false; // 幂等
             }
             throw new AppException(
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCode(),
-                    "已退款，重复退款 refundId 不一致 orderId=" + orderId,
+                    "已退款，重复退款 refundNo 不一致 orderId=" + orderId,
                     ResponseCode.ORDER_INVENTORY_STATUS_INVALID.getCategory());
         }
-        if (refundId == null || refundId.trim().isEmpty()) {
+        if (refundNo == null || refundNo.trim().isEmpty()) {
             throw new AppException(
                     ResponseCode.INVALID_PARAMETER.getCode(),
-                    "refundId不能为空",
+                    "refundNo不能为空",
                     ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (!isSold() && !isReserved() && !isOrderConfirmed()) {
             throw invalidStatus("只有 SOLD/RESERVED/ORDER_CONFIRMED 可退款");
         }
         this.status = Constants.OrderInventoryStatus.REFUNDED;
-        this.refundId = refundId;
+        this.refundNo = refundNo;
         touch();
         return true;
     }

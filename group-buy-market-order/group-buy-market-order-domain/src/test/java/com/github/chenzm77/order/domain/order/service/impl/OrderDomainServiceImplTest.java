@@ -40,6 +40,7 @@ class OrderDomainServiceImplTest {
     private Order order(Long id, String orderType, String status) {
         Order o = Order.create("req-" + id, 1L, orderType, 100L, 200L, null, null, null, 1, 1000L, 1L);
         o.setId(id);
+        o.setTeamId(10L);
         o.setStatus(status);
         return o;
     }
@@ -62,12 +63,10 @@ class OrderDomainServiceImplTest {
     @Test
     void handlePaymentSuccess_firstChange_returnsChanged() {
         Order created = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CREATED);
-        Order waitShip = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.WAIT_SHIP);
-        when(orderRepository.findById(1L)).thenReturn(created, waitShip);
         when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.CREATED, Constants.OrderStatus.WAIT_SHIP))
                 .thenReturn(1);
 
-        OrderStateTransition r = service.handlePaymentSuccess(1L);
+        OrderStateTransition r = service.handlePaymentSuccess(created);
 
         assertTrue(r.isChanged());
         assertEquals(Constants.OrderStatus.WAIT_SHIP, r.getOrder().getStatus());
@@ -76,9 +75,8 @@ class OrderDomainServiceImplTest {
     @Test
     void handlePaymentSuccess_duplicate_isNoOp() {
         Order waitShip = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.WAIT_SHIP);
-        when(orderRepository.findById(1L)).thenReturn(waitShip);
 
-        OrderStateTransition r = service.handlePaymentSuccess(1L);
+        OrderStateTransition r = service.handlePaymentSuccess(waitShip);
 
         assertFalse(r.isChanged());
         verify(orderRepository, never()).casUpdateStatus(anyLong(), anyString(), anyString());
@@ -87,22 +85,17 @@ class OrderDomainServiceImplTest {
     @Test
     void handlePaymentSuccess_cancelledOrder_throws() {
         Order cancelled = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CANCELLED);
-        when(orderRepository.findById(1L)).thenReturn(cancelled);
 
-        assertThrows(AppException.class, () -> service.handlePaymentSuccess(1L));
+        assertThrows(AppException.class, () -> service.handlePaymentSuccess(cancelled));
     }
 
     @Test
-    void handlePaymentSuccess_casConcurrentLost_reReadNoOp() {
+    void handlePaymentSuccess_casConflict_doesNotPublish() {
         Order created = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CREATED);
-        Order waitShip = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.WAIT_SHIP);
-        when(orderRepository.findById(1L)).thenReturn(created, waitShip);
         when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.CREATED, Constants.OrderStatus.WAIT_SHIP))
                 .thenReturn(0);
 
-        OrderStateTransition r = service.handlePaymentSuccess(1L);
-
-        assertFalse(r.isChanged());
+        assertThrows(IllegalStateException.class, () -> service.handlePaymentSuccess(created));
     }
 
     // ===== 成团成功 =====
@@ -110,20 +103,19 @@ class OrderDomainServiceImplTest {
     @Test
     void handleGroupSuccess_beforePayment_throwsRetry() {
         Order created = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.CREATED);
-        when(orderRepository.findById(1L)).thenReturn(created);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(created);
 
-        assertThrows(AppException.class, () -> service.handleGroupSuccessForOrder(1L));
+        assertThrows(AppException.class, () -> service.handleGroupSuccessForOrder(1L, 10L));
     }
 
     @Test
     void handleGroupSuccess_firstChange_returnsChanged() {
         Order waitGroup = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_GROUP);
-        Order waitShip = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_SHIP);
-        when(orderRepository.findById(1L)).thenReturn(waitGroup, waitShip);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(waitGroup);
         when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.WAIT_SHIP))
                 .thenReturn(1);
 
-        OrderStateTransition r = service.handleGroupSuccessForOrder(1L);
+        OrderStateTransition r = service.handleGroupSuccessForOrder(1L, 10L);
 
         assertTrue(r.isChanged());
     }
@@ -131,9 +123,18 @@ class OrderDomainServiceImplTest {
     @Test
     void handleGroupSuccess_duplicate_isNoOp() {
         Order waitShip = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_SHIP);
-        when(orderRepository.findById(1L)).thenReturn(waitShip);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(waitShip);
 
-        assertFalse(service.handleGroupSuccessForOrder(1L).isChanged());
+        assertFalse(service.handleGroupSuccessForOrder(1L, 10L).isChanged());
+    }
+
+    @Test
+    void anotherTeamCannotAdvanceThisOrder() {
+        Order waiting = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_GROUP);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(waiting);
+        assertThrows(IllegalArgumentException.class, () -> service.handleGroupSuccessForOrder(1L, 11L));
+        assertTrue(waiting.isWaitGroup());
+        verify(orderRepository, never()).casUpdateStatus(anyLong(), anyString(), anyString());
     }
 
     // ===== 履约乱序：到货先于发货 =====
@@ -141,12 +142,13 @@ class OrderDomainServiceImplTest {
     @Test
     void markArrived_fromWaitShip_orShipped_advances() {
         Order waitShip = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.WAIT_SHIP);
-        Order arrived = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.ARRIVED);
-        when(orderRepository.findById(1L)).thenReturn(waitShip, arrived);
+        when(orderRepository.findById(1L)).thenReturn(waitShip);
         when(orderRepository.casUpdateStatusIn(eq(1L), anyCollection(), eq(Constants.OrderStatus.ARRIVED)))
                 .thenReturn(1);
 
         assertTrue(service.markArrived(1L).isChanged());
+        assertEquals(Constants.OrderStatus.ARRIVED, waitShip.getStatus());
+        verify(orderRepository).findById(1L);
     }
 
     @Test
@@ -160,22 +162,15 @@ class OrderDomainServiceImplTest {
         assertEquals(Constants.OrderStatus.ARRIVED, r.getOrder().getStatus());
     }
 
-    // ===== 退款乱序：Succeeded 先于 Applied/Approved =====
-
-
-
-
     // ===== 取消/超时幂等 =====
 
     @Test
     void handleTeamTimeout_created_cancelsChanged() {
         Order created = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CREATED);
-        Order cancelled = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CANCELLED);
-        when(orderRepository.findById(1L)).thenReturn(created, cancelled);
         when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED))
                 .thenReturn(1);
 
-        OrderStateTransition r = service.handleTeamTimeout(1L);
+        OrderStateTransition r = service.handleTeamTimeout(created);
 
         assertTrue(r.isChanged());
         assertEquals(Constants.OrderStatus.CANCELLED, r.getOrder().getStatus());
@@ -184,23 +179,33 @@ class OrderDomainServiceImplTest {
     @Test
     void handleTeamTimeout_alreadyCancelled_isNoOp() {
         Order cancelled = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.CANCELLED);
-        when(orderRepository.findById(1L)).thenReturn(cancelled);
 
-        assertFalse(service.handleTeamTimeout(1L).isChanged());
+        assertFalse(service.handleTeamTimeout(cancelled).isChanged());
         verify(orderRepository, never()).casUpdateStatus(anyLong(), anyString(), anyString());
     }
 
     @Test
     void handleTeamTimeout_waitGroup_refundsChanged() {
         Order waitGroup = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.WAIT_GROUP);
-        Order refunding = order(1L, Constants.OrderType.GROUP_BUY, Constants.OrderStatus.CLOSED);
-        when(orderRepository.findById(1L)).thenReturn(waitGroup, refunding);
         when(orderRepository.casUpdateStatus(1L, Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.CLOSED))
                 .thenReturn(1);
 
-        OrderStateTransition r = service.handleTeamTimeout(1L);
+        OrderStateTransition r = service.handleTeamTimeout(waitGroup);
 
         assertTrue(r.isChanged());
         assertEquals(Constants.OrderStatus.CLOSED, r.getOrder().getStatus());
+    }
+
+    @Test
+    void lostShippingRaceReadsTheCommittedStatusWithoutMovingItBack() {
+        Order snapshot = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.WAIT_SHIP);
+        Order received = order(1L, Constants.OrderType.NORMAL, Constants.OrderStatus.RECEIVED);
+        when(orderRepository.findById(1L)).thenReturn(snapshot);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(received);
+        when(orderRepository.casUpdateStatusIn(eq(1L), anyCollection(), eq(Constants.OrderStatus.SHIPPED)))
+                .thenReturn(0);
+        var result = service.markShipped(1L);
+        assertFalse(result.isChanged());
+        assertSame(received, result.getOrder());
     }
 }

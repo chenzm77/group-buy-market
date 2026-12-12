@@ -27,13 +27,7 @@ public class Constants {
         public static final String FULFILLMENT_CANCEL_REJECTED = "FulfillmentCancelRejected";
         public static final String FULFILLMENT_CANCELED = "FulfillmentCanceled";
         public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
-        public static final String REFUND_FAILED = "RefundFailed";
-        public static final String REFUND_PROCESSING = "RefundProcessing";
-        // refund.event.topic
-        public static final String REFUND_APPLIED = "RefundApplied";
-        public static final String REFUND_APPROVED = "RefundApproved";
-        public static final String REFUND_REJECTED = "RefundRejected";
-        public static final String REFUND_SUCCEEDED = "RefundSucceeded";
+        public static final String REFUND_STATUS_CHANGED = "RefundStatusChanged";
         // payment.command.topic
         public static final String REFUND_PAYMENT = "RefundPayment";
         // payment.event.topic

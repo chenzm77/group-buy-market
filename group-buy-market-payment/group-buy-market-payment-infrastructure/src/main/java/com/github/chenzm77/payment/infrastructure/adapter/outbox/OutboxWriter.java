@@ -63,11 +63,11 @@ public class OutboxWriter {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    dispatcher.dispatch(messageId);
+                    dispatcher.dispatchAsync(messageId);
                 }
             });
         } else {
-            dispatcher.dispatch(messageId);
+            dispatcher.dispatchAsync(messageId);
         }
         return messageId;
     }

@@ -52,9 +52,9 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
     }
 
     @Override
-    public int restoreByRefundCas(Long userCouponId, Long orderId, String refundId,
+    public int restoreByRefundCas(Long userCouponId, Long orderId, String refundNo,
                                   String targetStatus, Long expectedVersion) {
-        return mapper.casUserCouponRestore(userCouponId, orderId, refundId, targetStatus, expectedVersion);
+        return mapper.casUserCouponRestore(userCouponId, orderId, refundNo, targetStatus, expectedVersion);
     }
 
     @Override
@@ -91,7 +91,7 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
                 .status(p.getStatus()).receivedAt(p.getReceivedAt()).validFrom(p.getValidFrom())
                 .validUntil(p.getValidUntil()).reservationRequestId(p.getReservationRequestId())
                 .reservationExpireTime(p.getReservationExpireTime()).reservationOrderId(p.getReservationOrderId()).lockOrderId(p.getLockOrderId())
-                .usedOrderId(p.getUsedOrderId()).restoreRefundId(p.getRestoreRefundId())
+                .usedOrderId(p.getUsedOrderId()).restoreRefundNo(p.getRestoreRefundNo())
                 .version(p.getVersion()).createTime(p.getCreateTime()).updateTime(p.getUpdateTime())
                 .build();
     }
@@ -103,7 +103,7 @@ public class UserCouponRepositoryImpl implements UserCouponRepository {
                 .status(c.getStatus()).receivedAt(c.getReceivedAt()).validFrom(c.getValidFrom())
                 .validUntil(c.getValidUntil()).reservationRequestId(c.getReservationRequestId())
                 .reservationExpireTime(c.getReservationExpireTime()).reservationOrderId(c.getReservationOrderId()).lockOrderId(c.getLockOrderId())
-                .usedOrderId(c.getUsedOrderId()).restoreRefundId(c.getRestoreRefundId())
+                .usedOrderId(c.getUsedOrderId()).restoreRefundNo(c.getRestoreRefundNo())
                 .version(c.getVersion()).createTime(c.getCreateTime()).updateTime(c.getUpdateTime())
                 .build();
     }

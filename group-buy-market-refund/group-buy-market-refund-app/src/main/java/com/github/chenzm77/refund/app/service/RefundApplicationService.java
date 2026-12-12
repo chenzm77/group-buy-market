@@ -16,7 +16,6 @@ import java.util.List;
 import static com.github.chenzm77.refund.domain.refund.model.valueobject.RefundType.*;
 import static com.github.chenzm77.refund.types.common.Constants.RefundStatus.*;
 
-import static com.github.chenzm77.refund.types.common.Constants.MqTag.*;
 
 @Service
 @RequiredArgsConstructor
@@ -53,7 +52,7 @@ public class RefundApplicationService {
         RefundOrder refund = require(refunds.lockById(request.getRefundId()));
         refund.approve(operatorId, request.getVersion());
         refunds.update(refund);
-        processing.publishProgress(REFUND_APPROVED, refund, null);
+        processing.publishProgress(refund, null);
     }
 
     @Transactional
@@ -61,7 +60,7 @@ public class RefundApplicationService {
         RefundOrder refund = require(refunds.lockById(request.getRefundId()));
         refund.reject(operatorId, request.getRejectReason(), request.getVersion());
         refunds.update(refund);
-        processing.publishProgress(REFUND_REJECTED, refund, refund.getRejectReason());
+        processing.publishProgress(refund, refund.getRejectReason());
     }
 
     @Transactional
@@ -71,6 +70,7 @@ public class RefundApplicationService {
         refund.assertOwner(userId);
         refund.shipGoods(request.getReturnLogisticsCompany(), request.getReturnLogisticsNo(), request.getVersion());
         refunds.update(refund);
+        processing.publishProgress(refund, null);
     }
 
     @Transactional

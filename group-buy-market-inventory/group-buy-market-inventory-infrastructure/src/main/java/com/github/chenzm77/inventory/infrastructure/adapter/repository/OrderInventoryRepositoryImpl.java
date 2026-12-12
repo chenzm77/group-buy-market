@@ -53,7 +53,7 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
         return OrderInventory.builder()
                 .orderId(po.getOrderId()).spuId(po.getSpuId()).activityId(po.getActivityId())
                 .resourceFingerprint(po.getResourceFingerprint())
-                .status(po.getStatus()).cancelReason(po.getCancelReason()).refundId(po.getRefundId())
+                .status(po.getStatus()).cancelReason(po.getCancelReason()).refundNo(po.getRefundNo())
                 .version(po.getVersion())
                 .createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
                 .build();
@@ -67,7 +67,7 @@ public class OrderInventoryRepositoryImpl implements OrderInventoryRepository {
         po.setResourceFingerprint(entity.getResourceFingerprint());
         po.setStatus(entity.getStatus());
         po.setCancelReason(entity.getCancelReason());
-        po.setRefundId(entity.getRefundId());
+        po.setRefundNo(entity.getRefundNo());
         po.setVersion(entity.getVersion());
         po.setCreateTime(entity.getCreateTime());
         po.setUpdateTime(entity.getUpdateTime());

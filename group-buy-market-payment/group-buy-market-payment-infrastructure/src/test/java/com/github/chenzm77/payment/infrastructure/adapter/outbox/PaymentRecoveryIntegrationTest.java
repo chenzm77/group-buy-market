@@ -4,6 +4,7 @@ import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.PaymentDecisionDTO;
+import com.github.chenzm77.payment.api.dto.RetryReviewedRefundDTO;
 import com.github.chenzm77.payment.app.acl.OrderProvider;
 import com.github.chenzm77.payment.app.acl.PayChannelProvider;
 import com.github.chenzm77.payment.app.acl.PayChannelProvider.*;
@@ -271,5 +272,107 @@ class PaymentRecoveryIntegrationTest {
 
     private int eventCount(JdbcTemplate jdbc, String tag) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM mq_outbox WHERE tag = ?", Integer.class, tag);
+    }
+
+    @Test
+    void closeBeforeDeadlineStillRecordsPaymentThatWonTheRace() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            String paymentNo = create(context, 101L);
+            var gateway = context.getBean(PayChannelProvider.class);
+            when(gateway.queryTrade(paymentNo)).thenReturn(
+                    new TradeResult(TradeStatus.WAITING, paymentNo, null, null, null, null),
+                    new TradeResult(TradeStatus.PAID, paymentNo, "A1", 9900L, System.currentTimeMillis(), "{}"));
+            var reconciliation = context.getBean(PaymentReconciliationService.class);
+            reconciliation.closePayment(101L);
+            reconciliation.closePayment(101L);
+            verify(gateway).closeTrade(paymentNo);
+            assertEquals(1, eventCount(jdbc(context), "PaymentSucceeded"));
+            assertEquals(PaymentDecisionDTO.Status.PAID, reconciliation.queryPaymentDecision(101L, 0).getStatus());
+        }
+    }
+
+    @Test
+    void failedCloseCheckIsResumedByTheScanner() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            String paymentNo = create(context, 101L);
+            var gateway = context.getBean(PayChannelProvider.class);
+            when(gateway.queryTrade(paymentNo)).thenReturn(
+                    new TradeResult(TradeStatus.UNKNOWN, paymentNo, null, null, null, null),
+                    new TradeResult(TradeStatus.CLOSED, paymentNo, null, null, null, null));
+            var reconciliation = context.getBean(PaymentReconciliationService.class);
+            var payments = context.getBean(PaymentOrderRepository.class);
+            reconciliation.closePayment(101L);
+            assertEquals("CLOSING", payments.findByOrderId(101L).getStatus());
+            jdbc(context).update("UPDATE t_payment_order SET next_query_at = 0 WHERE order_id = 101");
+            reconciliation.scanDuePayments();
+            assertEquals("CLOSED", payments.findByOrderId(101L).getStatus());
+            assertEquals(0, eventCount(jdbc(context), "PaymentSucceeded"));
+        }
+    }
+
+    @Test
+    void uncertainRefundStopsAtFiveChecksAndReviewRecoversWithoutPayingTwice() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            String paymentNo = create(context, 101L);
+            long now = System.currentTimeMillis();
+            context.getBean(PaymentTransactions.class).confirmPayment(101L,
+                    new TradeResult(TradeStatus.PAID, paymentNo, "A1", 9900L, now, "{}"), false);
+            var gateway = context.getBean(PayChannelProvider.class);
+            var refunds = context.getBean(PaymentRefundApplicationService.class);
+            when(gateway.queryRefund(paymentNo, "R1"))
+                    .thenReturn(new RefundResult(RefundStatus.NOT_FOUND, null, null, null))
+                    .thenThrow(new IllegalStateException("timeout"));
+            when(gateway.refund(paymentNo, 9900L, "R1", "reason"))
+                    .thenReturn(new RefundResult(RefundStatus.UNKNOWN, null, null, null));
+            var command = new RefundPaymentCommandMessage("R1", "ORDER", 1L, 101L, 9900L, "reason");
+            refunds.handleRefundPayment(command);
+            for (int i = 1; i < 5; i++) {
+                jdbc(context).update("UPDATE t_payment_order SET next_refund_retry_at = 0 WHERE order_id = 101");
+                refunds.scanDueRefunds();
+            }
+            refunds.handleRefundPayment(command);
+            refunds.scanDueRefunds();
+            verify(gateway, times(5)).queryRefund(paymentNo, "R1");
+            var review = refunds.listRefundReviews(null).getFirst();
+            assertEquals(5, review.getAttempt());
+            assertEquals("RESULT_UNKNOWN", review.getReviewReason());
+            assertEquals("R1", review.getRefundNo());
+            assertEquals(0, eventCount(jdbc(context), "PaymentRefundFailed"));
+            assertThrows(AppException.class, () -> refunds.retryReviewedRefund(
+                    new RetryReviewedRefundDTO(101L, "R1", 1L, 4)));
+
+            doReturn(new RefundResult(RefundStatus.SUCCEEDED, 9900L, now + 1000, "{}"))
+                    .when(gateway).queryRefund(paymentNo, "R1");
+            var retry = new RetryReviewedRefundDTO(101L, "R1", 1L, 5);
+            refunds.retryReviewedRefund(retry);
+            assertThrows(AppException.class, () -> refunds.retryReviewedRefund(retry));
+            assertTrue(refunds.listRefundReviews(null).isEmpty());
+            assertEquals(1, eventCount(jdbc(context), "PaymentRefunded"));
+            verify(gateway).refund(paymentNo, 9900L, "R1", "reason");
+        }
+    }
+
+    @Test
+    void mismatchedRefundAmountAllowsOnlyQueriesUntilConfirmed() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            String paymentNo = create(context, 101L);
+            long now = System.currentTimeMillis();
+            context.getBean(PaymentTransactions.class).confirmPayment(101L,
+                    new TradeResult(TradeStatus.PAID, paymentNo, "A1", 9900L, now, "{}"), false);
+            var gateway = context.getBean(PayChannelProvider.class);
+            var refunds = context.getBean(PaymentRefundApplicationService.class);
+            when(gateway.queryRefund(paymentNo, "R1")).thenReturn(
+                    new RefundResult(RefundStatus.SUCCEEDED, 500L, now, "{}"),
+                    new RefundResult(RefundStatus.NOT_FOUND, null, null, null),
+                    new RefundResult(RefundStatus.SUCCEEDED, 9900L, now, "{}"));
+            refunds.handleRefundPayment(new RefundPaymentCommandMessage("R1", "ORDER", 1L, 101L, 9900L, "reason"));
+            assertEquals("AMOUNT_MISMATCH", refunds.listRefundReviews(null).getFirst().getReviewReason());
+            refunds.retryReviewedRefund(new RetryReviewedRefundDTO(101L, "R1", 1L, 1));
+            assertEquals("AMOUNT_MISMATCH", refunds.listRefundReviews(null).getFirst().getReviewReason());
+            assertEquals(0, eventCount(jdbc(context), "PaymentRefunded"));
+            refunds.retryReviewedRefund(new RetryReviewedRefundDTO(101L, "R1", 1L, 2));
+            assertEquals(1, eventCount(jdbc(context), "PaymentRefunded"));
+            verify(gateway, never()).refund(anyString(), anyLong(), anyString(), anyString());
+        }
     }
 }

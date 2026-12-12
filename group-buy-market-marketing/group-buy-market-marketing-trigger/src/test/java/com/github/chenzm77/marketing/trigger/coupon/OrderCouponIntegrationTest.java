@@ -158,7 +158,7 @@ class OrderCouponIntegrationTest {
     }
 
     @Test
-    void refundReplayLoadsTheSameRefundIdAndRestoresTheCouponOnlyOnce() {
+    void refundReplayLoadsTheSameRefundNoAndRestoresTheCouponOnlyOnce() {
         try (var context = new AnnotationConfigApplicationContext(MarketingIntegrationTestConfig.class)) {
             var coupons = context.getBean(UserCouponRepository.class);
             var marketing = context.getBean(OrderCouponApplicationService.class);

@@ -25,7 +25,7 @@ class OutboxWriterTest {
         verify(repository).insert(record.capture());
         assertEquals("PENDING", record.getValue().getStatus());
         assertEquals("ProductSalesChanged:10:2", record.getValue().getDedupKey());
-        verify(dispatcher).dispatch(id);
+        verify(dispatcher).dispatchAsync(id);
     }
 
     @Test

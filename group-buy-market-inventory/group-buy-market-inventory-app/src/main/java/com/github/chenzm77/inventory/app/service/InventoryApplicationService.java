@@ -3,9 +3,9 @@ package com.github.chenzm77.inventory.app.service;
 import com.github.chenzm77.common.exception.AppException;
 import com.github.chenzm77.inventory.api.dto.*;
 import com.github.chenzm77.inventory.app.acl.OrderCreationDecisionProvider;
-import com.github.chenzm77.inventory.app.integration.inbound.command.ConfirmInventoryCommandMessage;
-import com.github.chenzm77.inventory.app.integration.inbound.command.RefundInventoryCommandMessage;
-import com.github.chenzm77.inventory.app.integration.inbound.command.ReleaseInventoryCommandMessage;
+import com.github.chenzm77.inventory.app.integration.inbound.command.MarkOrderInventorySoldCommandMessage;
+import com.github.chenzm77.inventory.app.integration.inbound.command.ReverseOrderInventoryCommandMessage;
+import com.github.chenzm77.inventory.app.integration.inbound.command.ReleaseOrderInventoryCommandMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationAbortedEventMessage;
 import com.github.chenzm77.inventory.app.integration.inbound.event.OrderCreationCommittedEventMessage;
 import com.github.chenzm77.inventory.domain.activityquota.model.aggregate.ActivityQuota;
@@ -213,28 +213,28 @@ public class InventoryApplicationService {
         return false;
     }
 
-    /** ConfirmInventory：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
-    public void markOrderInventorySold(ConfirmInventoryCommandMessage message) {
+    /** MarkOrderInventorySold：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
+    public void markOrderInventorySold(MarkOrderInventorySoldCommandMessage message) {
         Long orderId = message.getOrderId();
         reservationTransactions.markOrderInventorySold(orderId);
         log.info("event=inventory.sold.handled orderId={}", orderId);
     }
 
-    /** ReleaseInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
-    public void releaseOrderInventory(ReleaseInventoryCommandMessage message) {
+    /** ReleaseOrderInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
+    public void releaseOrderInventory(ReleaseOrderInventoryCommandMessage message) {
         Long orderId = message.getOrderId();
         String reason = message.getReason();
         reservationTransactions.releaseOrderInventory(orderId, reason);
         log.info("event=inventory.release.handled orderId={}", orderId);
     }
 
-    /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
-    public void refundOrderInventory(RefundInventoryCommandMessage message) {
-        String refundId = message.getRefundId();
+    /** ReverseOrderInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
+    public void reverseOrderInventory(ReverseOrderInventoryCommandMessage message) {
+        String refundNo = message.getRefundNo();
         Long orderId = message.getOrderId();
         if (message.getRestock() == null) throw new IllegalArgumentException("缺少退货入库决定");
-        reservationTransactions.refundOrderInventory(refundId, orderId, message.getRestock());
-        log.info("event=inventory.refund.handled orderId={} refundId={}", orderId, refundId);
+        reservationTransactions.reverseOrderInventory(refundNo, orderId, message.getRestock());
+        log.info("event=inventory.refund.handled orderId={} refundNo={}", orderId, refundNo);
     }
 
     // ===================== 对账用例：扫描长期 RESERVED，按 Order 创建决策 Confirm/Cancel =====================

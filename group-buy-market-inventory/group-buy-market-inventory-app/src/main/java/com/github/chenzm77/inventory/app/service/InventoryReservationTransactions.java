@@ -107,7 +107,7 @@ public class InventoryReservationTransactions {
         }
     }
 
-    /** ConfirmInventory：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
+    /** MarkOrderInventorySold：RESERVED/ORDER_CONFIRMED -> SOLD（locked -> sold） */
     @Transactional
     public void markOrderInventorySold(Long orderId) {
         OrderInventory reservation = requireByOrderId(orderId);
@@ -143,7 +143,7 @@ public class InventoryReservationTransactions {
         }
     }
 
-    /** ReleaseInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
+    /** ReleaseOrderInventory：RESERVED/ORDER_CONFIRMED -> RELEASED（locked -> available） */
     @Transactional
     public void releaseOrderInventory(Long orderId, String reason) {
         OrderInventory reservation = orderInventoryRepository.findByOrderIdForUpdate(orderId);
@@ -164,13 +164,13 @@ public class InventoryReservationTransactions {
         }
     }
 
-    /** RefundInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
+    /** ReverseOrderInventory：SOLD/RESERVED/ORDER_CONFIRMED -> REFUNDED（sold/locked -> available） */
     @Transactional
-    public void refundOrderInventory(String refundId, Long orderId, boolean restock) {
+    public void reverseOrderInventory(String refundNo, Long orderId, boolean restock) {
         OrderInventory reservation = requireByOrderId(orderId);
         boolean sold = reservation.isSold();
         String fromStatus = reservation.getStatus();
-        if (!reservation.refund(refundId)) {
+        if (!reservation.refund(refundNo)) {
             return;
         }
         for (OrderInventoryItem item : loadItems(reservation)) {

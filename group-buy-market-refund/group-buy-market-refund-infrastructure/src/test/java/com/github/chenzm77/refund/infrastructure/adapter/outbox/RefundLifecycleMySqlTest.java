@@ -91,7 +91,7 @@ class RefundLifecycleMySqlTest {
         var original = tx.execute(status -> app.applyForRefundOrder(request, 9L));
         long refundId = applied.getRefundId();
         assertEquals(refundId, original.getRefundId());
-        assertEquals(1, eventCount(orderId, "RefundApplied"));
+        assertEquals(1, eventCount(orderId, "RefundStatusChanged"));
 
         tx.executeWithoutResult(status -> app.approveRefund(new ApproveRefundCommandDTO(refundId, 1L), 8L));
         assertThrows(AppException.class, () -> tx.executeWithoutResult(status ->
@@ -130,7 +130,7 @@ class RefundLifecycleMySqlTest {
             start.countDown();
             assertNotEquals(approval.get(10, TimeUnit.SECONDS), rejection.get(10, TimeUnit.SECONDS));
         }
-        assertEquals(1, eventCount(orderId, "RefundApproved") + eventCount(orderId, "RefundRejected"));
+        assertEquals(2, eventCount(orderId, "RefundStatusChanged"));
     }
 
     private boolean attempt(CountDownLatch start, Runnable operation) throws InterruptedException {

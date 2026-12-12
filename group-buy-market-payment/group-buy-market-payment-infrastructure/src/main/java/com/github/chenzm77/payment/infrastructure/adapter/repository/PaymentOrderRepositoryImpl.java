@@ -84,4 +84,9 @@ public class PaymentOrderRepositoryImpl implements PaymentOrderRepository {
         BeanUtils.copyProperties(source, result);
         return result;
     }
+
+    @Override
+    public List<PaymentOrder> findRefundReviews(long afterOrderId, int limit) {
+        return mapper.findRefundReviews(afterOrderId, limit).stream().map(this::toEntity).toList();
+    }
 }

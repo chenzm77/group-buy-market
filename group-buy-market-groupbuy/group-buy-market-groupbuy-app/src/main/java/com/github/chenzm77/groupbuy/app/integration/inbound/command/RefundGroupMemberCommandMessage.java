@@ -15,7 +15,7 @@ import java.io.Serializable;
 public class RefundGroupMemberCommandMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String refundId;
+    private String refundNo;
     private Long orderId;
     private String reason;
 }

@@ -41,21 +41,21 @@ RPC 描述调用方式，Command 描述业务意图。同一个「请 Inventory 
 
 Order 在 TCC 的 Try 阶段直接 RPC 调 Inventory 的 `tryReserveOrderInventory`。库存预留结果是订单创建决策的输入。用户点下单后，这条链路要给出创建结果，所以同步取得 Try 结果很自然。假如改成 MQ，接口可以先受理请求并返回「处理中」，然后由订单状态承接后续的库存结果和创建决策。 [Order 创建流程](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/process/OrderCreationTccProcess.java:149)
 
-### 订单推进后确认库存
+### 订单进入待发货后把预留转为已售
 
-下单时已经预留了货。普通订单支付成功后，或者拼团订单成团推进后，Order 发 `ConfirmInventory`，Inventory 把这笔订单的预留转成已售。命令 Body 只要 `orderId`，Inventory 用它找到自己保存的预留明细。Order 这一步能先提交订单状态和待发命令，Inventory 稍后执行。 [Order 的库存确认命令](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/service/OrderApplicationService.java:177) · [ConfirmInventory 契约](/Users/zhemengchen/group-buy-market/contracts/mq/schema/inventory/ConfirmInventory-v1.json:4)
+下单时已经预留了货。普通订单支付成功后，或者拼团订单成团推进后，Order 发 `MarkOrderInventorySold`，Inventory 把这笔订单的预留转成已售。命令 Body 只要 `orderId`，Inventory 用它找到自己保存的预留明细。Order 这一步能先提交订单状态和待发命令，Inventory 稍后执行。 [Order 的库存转已售命令](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/service/OrderApplicationService.java:479) · [MarkOrderInventorySold 契约](/Users/zhemengchen/group-buy-market/contracts/mq/schema/inventory/MarkOrderInventorySold-v1.json:4)
 
 ### 订单进入待发货后更新销量
 
 Order 发出 `OrderReadyToShip`，表达这笔订单已经进入 `WAIT_SHIP`。Goods 订阅后用 `spuId` 和 `totalQuantity` 更新销量投影。销量短暂滞后在业务上可以接受，Order 也无需等 Goods 更新才能确认自己的状态。 [Order 发布待发货事件](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/service/OrderApplicationService.java:452) · [Goods 销量处理](/Users/zhemengchen/group-buy-market/group-buy-market-goods/group-buy-market-goods-app/src/main/java/com/github/chenzm77/goods/app/service/SalesProjectionService.java:28)
 
-这几步也让我更容易理解**可靠性的交接点**。Order 把业务变更和 Outbox 记录放进本地事务，防止状态提交后，进程在发送前退出，丢掉待发消息。派发器负责把记录送到 Broker。Broker 接收确认表达的是消息已按配置受理，下游执行成功还得看消费结果。重复投递时，库存用订单资源分支的状态约束重复操作，销量投影用业务消费记录控制重复加销量。 [Order 本地事务与 Outbox](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/process/OrderCreationTxSupport.java:80) · [库存确认状态推进](/Users/zhemengchen/group-buy-market/group-buy-market-inventory/group-buy-market-inventory-domain/src/main/java/com/github/chenzm77/inventory/domain/service/impl/InventoryDomainServiceImpl.java:325) · [Goods 销量幂等](/Users/zhemengchen/group-buy-market/group-buy-market-goods/group-buy-market-goods-domain/src/main/java/com/github/chenzm77/goods/domain/sales/service/impl/SalesDomainServiceImpl.java:24)
+这几步也让我更容易理解**可靠性的交接点**。Order 把业务变更和 Outbox 记录放进本地事务，防止状态提交后，进程在发送前退出，丢掉待发消息。派发器负责把记录送到 Broker。Broker 接收确认表达的是消息已按配置受理，下游执行成功还得看消费结果。重复投递时，库存用订单资源分支的状态约束重复操作，销量投影用业务消费记录控制重复加销量。 [Order 本地事务与 Outbox](/Users/zhemengchen/group-buy-market/group-buy-market-order/group-buy-market-order-app/src/main/java/com/github/chenzm77/order/app/process/OrderCreationTxSupport.java:80) · [库存确认状态推进](/Users/zhemengchen/group-buy-market/group-buy-market-inventory/group-buy-market-inventory-app/src/main/java/com/github/chenzm77/inventory/app/service/InventoryReservationTransactions.java:112) · [Goods 销量幂等](/Users/zhemengchen/group-buy-market/group-buy-market-goods/group-buy-market-goods-domain/src/main/java/com/github/chenzm77/goods/domain/sales/service/impl/SalesDomainServiceImpl.java:24)
 
 ## 五、MQ 契约怎样把两个服务接起来
 
 ### 契约的单位和归属
 
-**一类消息有一份契约，按负责它的服务组织。** 同一个 Topic 上可以有多种消息，所以 `OrderReadyToShip` 有自己的 Schema，`OrderRefunded` 也有自己的 Schema。事件通常由掌握这个事实的服务定义。定向命令通常由提供能力的一方定义入参，发起方按这个约定构造消息。因此 `OrderReadyToShip` 归 Order，`ConfirmInventory` 归 Inventory，实际发布这两条消息的可以都是 Order。 [待发货事件 Schema](/Users/zhemengchen/group-buy-market/contracts/mq/schema/order/OrderReadyToShip-v1.json:4) · [库存确认命令 Schema](/Users/zhemengchen/group-buy-market/contracts/mq/schema/inventory/ConfirmInventory-v1.json:4)
+**一类消息有一份契约，按负责它的服务组织。** 同一个 Topic 上可以有多种消息，所以 `OrderReadyToShip` 有自己的 Schema，`OrderCreationCommitted` 也有自己的 Schema。事件通常由掌握这个事实的服务定义。定向命令通常由提供能力的一方定义入参，发起方按这个约定构造消息。因此 `OrderReadyToShip` 归 Order，`MarkOrderInventorySold` 归 Inventory，实际发布这两条消息的可以都是 Order。 [待发货事件 Schema](/Users/zhemengchen/group-buy-market/contracts/mq/schema/order/OrderReadyToShip-v1.json:4) · [库存转已售命令 Schema](/Users/zhemengchen/group-buy-market/contracts/mq/schema/inventory/MarkOrderInventorySold-v1.json:4)
 
 ### 用 OrderReadyToShip 看一次接入
 

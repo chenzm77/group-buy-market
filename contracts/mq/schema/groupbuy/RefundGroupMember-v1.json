@@ -5,12 +5,12 @@
   "description": "RefundGroupMember (Command groupbuy)",
   "type": "object",
   "required": [
-    "refundId",
+    "refundNo",
     "orderId",
     "reason"
   ],
   "properties": {
-    "refundId": {
+    "refundNo": {
       "type": "string"
     },
     "orderId": {
@@ -25,11 +25,11 @@
     "groupbuy-refund-member-v1"
   ],
   "x-business-key": "orderId",
-  "x-idempotency": "RefundGroupMember:{refundId}:{orderId}",
+  "x-idempotency": "RefundGroupMember:{refundNo}:{orderId}",
   "x-time-unit": "ms",
   "examples": [
     {
-      "refundId": "R1",
+      "refundNo": "R1",
       "orderId": 10001,
       "reason": "ORDER_REFUNDED"
     }

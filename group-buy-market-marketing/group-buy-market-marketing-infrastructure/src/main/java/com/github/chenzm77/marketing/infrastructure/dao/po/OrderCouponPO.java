@@ -18,7 +18,7 @@ public class OrderCouponPO {
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
-    private String restoreRefundId;
+    private String restoreRefundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;

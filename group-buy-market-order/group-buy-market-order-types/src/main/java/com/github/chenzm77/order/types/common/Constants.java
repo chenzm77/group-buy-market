@@ -3,9 +3,8 @@ package com.github.chenzm77.order.types.common;
 public class Constants {
 
     public static class MqTopic {
-        // ===== v2.1 目标 Topic =====
         public static final String ORDER_EVENT = "order.event.topic";
-        /** v2.1：未支付延时关单命令；延时是投递属性，不再用独立的 delay Topic */
+        /** 未支付延时关单命令，延时是投递属性。 */
         public static final String ORDER_COMMAND = "order.command.topic";
         public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
         public static final String INVENTORY_COMMAND = "inventory.command.topic";
@@ -16,23 +15,10 @@ public class Constants {
         public static final String REFUND_EVENT = "refund.event.topic";
         public static final String FULFILLMENT_EVENT = "fulfillment.event.topic";
         public static final String MARKETING_COMMAND = "marketing.command.topic";
-
-        // ===== v2.0 旧行为 topic，迁移过渡期保留（双写/旧 consumer 兼容），稳定后删除 =====
-        public static final String ORDER_DELAY_CANCEL = "order.delay.cancel";
-        public static final String INVENTORY_CONFIRM = "inventory.confirm";
-        public static final String INVENTORY_RELEASE = "inventory.release";
-        public static final String INVENTORY_REFUND = "inventory.refund";
-        public static final String GROUPBUY_MEMBER_PAID = "groupbuy.member.paid";
-        public static final String GROUPBUY_MEMBER_CANCEL = "groupbuy.member.cancel";
-        public static final String GROUPBUY_MEMBER_REFUND = "groupbuy.member.refund";
-        public static final String GROUPBUY_TEAM_TIMEOUT = "groupbuy.team.timeout";
-        public static final String FULFILLMENT_CREATE = "fulfillment.command.topic";
     }
 
     public static class MqTag {
         public static final String FULFILLMENT_RECEIVED = "FulfillmentReceived";
-        public static final String REFUND_FAILED = "RefundFailed";
-        public static final String REFUND_PROCESSING = "RefundProcessing";
         // groupbuy.command.topic
         public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
         public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
@@ -40,14 +26,15 @@ public class Constants {
         public static final String CLOSE_EXPIRED_TEAM = "CloseExpiredTeam";
 
         // inventory.command.topic
-        public static final String CONFIRM_INVENTORY = "ConfirmInventory";
-        public static final String RELEASE_INVENTORY = "ReleaseInventory";
-        public static final String REFUND_INVENTORY = "RefundInventory";
+        public static final String MARK_ORDER_INVENTORY_SOLD = "MarkOrderInventorySold";
+        public static final String RELEASE_ORDER_INVENTORY = "ReleaseOrderInventory";
+        public static final String REVERSE_ORDER_INVENTORY = "ReverseOrderInventory";
 
         // fulfillment.command.topic
         public static final String CREATE_FULFILLMENT = "CreateFulfillment";
 
         // payment.command.topic
+        public static final String CLOSE_PAYMENT = "ClosePayment";
         public static final String REFUND_PAYMENT = "RefundPayment";
 
         // order.event.topic
@@ -70,11 +57,7 @@ public class Constants {
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
         public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
 
-        // refund.event.topic
-        public static final String REFUND_APPLIED = "RefundApplied";
-        public static final String REFUND_APPROVED = "RefundApproved";
-        public static final String REFUND_REJECTED = "RefundRejected";
-        public static final String REFUND_SUCCEEDED = "RefundSucceeded";
+        public static final String REFUND_STATUS_CHANGED = "RefundStatusChanged";
 
         // fulfillment.event.topic
         public static final String FULFILLMENT_SHIPPED = "FulfillmentShipped";

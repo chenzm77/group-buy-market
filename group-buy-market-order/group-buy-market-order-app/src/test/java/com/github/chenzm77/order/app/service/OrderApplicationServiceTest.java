@@ -11,7 +11,7 @@ import com.github.chenzm77.order.app.acl.PaymentDecisionProvider.Decision;
 import com.github.chenzm77.order.app.acl.PaymentDecisionProvider.Status;
 import com.github.chenzm77.order.app.integration.inbound.command.CancelUnpaidOrderCommandMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.PaymentSucceededEventMessage;
-import com.github.chenzm77.order.app.integration.inbound.event.RefundProgressEventMessage;
+import com.github.chenzm77.order.app.integration.inbound.event.RefundStatusChangedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamClosedEventMessage;
 import com.github.chenzm77.order.app.integration.inbound.event.TeamSucceededEventMessage;
 import com.github.chenzm77.order.app.port.IntegrationMessagePublisher;
@@ -60,17 +60,17 @@ class OrderApplicationServiceTest {
     @Test
     void teamSuccessCommitsEachOrderAndContinuesAfterOneItemFails() {
         when(transactionManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
-        when(orderDomainService.handleGroupSuccessForOrder(1L)).thenThrow(new IllegalStateException("failed item"));
-        when(orderDomainService.handleGroupSuccessForOrder(2L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.WAIT_SHIP)));
-        when(orderDomainService.handleGroupSuccessForOrder(3L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.WAIT_SHIP)));
+        when(orderDomainService.handleGroupSuccessForOrder(1L, 10L)).thenThrow(new IllegalStateException("failed item"));
+        when(orderDomainService.handleGroupSuccessForOrder(2L, 10L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.WAIT_SHIP)));
+        when(orderDomainService.handleGroupSuccessForOrder(3L, 10L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.WAIT_SHIP)));
 
         TeamSucceededEventMessage message = TeamSucceededEventMessage.builder()
                 .teamId(10L).orderIds(Arrays.asList(1L, 2L, null, 2L, 3L)).build();
         assertThrows(RuntimeException.class, () -> service.handleTeamSucceeded(message));
 
-        verify(orderDomainService).handleGroupSuccessForOrder(1L);
-        verify(orderDomainService).handleGroupSuccessForOrder(2L);
-        verify(orderDomainService).handleGroupSuccessForOrder(3L);
+        verify(orderDomainService).handleGroupSuccessForOrder(1L, 10L);
+        verify(orderDomainService).handleGroupSuccessForOrder(2L, 10L);
+        verify(orderDomainService).handleGroupSuccessForOrder(3L, 10L);
         verify(transactionManager, times(2)).commit(any());
         verify(transactionManager).rollback(any());
         verifyNoInteractions(messagePublisher);
@@ -89,17 +89,19 @@ class OrderApplicationServiceTest {
     @Test
     void teamClosedKeepsProcessingRefundsAfterCancellationFails() {
         when(transactionManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
-        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(groupOrder(Constants.OrderStatus.CREATED));
-        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.WAIT_GROUP));
-        when(orderDomainService.handleTeamTimeout(1L)).thenThrow(new IllegalStateException("failed cancel"));
-        when(orderDomainService.handleTeamTimeout(2L)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.CLOSED)));
+        Order first = groupOrder(Constants.OrderStatus.CREATED);
+        when(orderDomainService.getOrderForUpdate(1L)).thenReturn(first);
+        Order second = groupOrder(Constants.OrderStatus.WAIT_GROUP);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(second);
+        when(orderDomainService.handleTeamTimeout(first)).thenThrow(new IllegalStateException("failed cancel"));
+        when(orderDomainService.handleTeamTimeout(second)).thenReturn(OrderStateTransition.noChange(groupOrder(Constants.OrderStatus.CLOSED)));
         TeamClosedEventMessage message = TeamClosedEventMessage.builder()
                 .teamId(10L).orderIds(Arrays.asList(1L, null, 1L, 2L, 2L)).build();
 
         assertThrows(RuntimeException.class, () -> service.handleTeamClosed(message));
 
-        verify(orderDomainService).handleTeamTimeout(1L);
-        verify(orderDomainService).handleTeamTimeout(2L);
+        verify(orderDomainService).handleTeamTimeout(first);
+        verify(orderDomainService).handleTeamTimeout(second);
         verify(transactionManager).commit(any());
         verify(transactionManager).rollback(any());
         verifyNoInteractions(messagePublisher);
@@ -162,15 +164,14 @@ class OrderApplicationServiceTest {
     @Test
     void handlePaymentSuccess_changed_writesOneSetOfOutbox() {
         Order waitShip = normalOrder(Constants.OrderStatus.WAIT_SHIP);
-        when(orderDomainService.handlePaymentSuccess(1L)).thenReturn(OrderStateTransition.changed(waitShip));
-        when(orderDomainService.getOrder(1L)).thenReturn(waitShip);
+        when(orderDomainService.handlePaymentSuccess(any(Order.class))).thenReturn(OrderStateTransition.changed(waitShip));
         when(orderDomainService.getOrderForUpdate(1L)).thenReturn(normalOrder(Constants.OrderStatus.CREATED));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(1L).paidAt(1786000000000L).paidAmount(1000L).build());
 
-        // ConfirmInventory + CreateFulfillment + OrderReadyToShip + UseCoupon
+        // MarkOrderInventorySold + CreateFulfillment + OrderReadyToShip + UseCoupon
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.CONFIRM_INVENTORY), any(), anyString(), eq("ConfirmInventory:1"), isNull());
+                eq(Constants.MqTag.MARK_ORDER_INVENTORY_SOLD), any(), anyString(), eq("MarkOrderInventorySold:1"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.FULFILLMENT_COMMAND),
                 eq(Constants.MqTag.CREATE_FULFILLMENT), any(), anyString(), eq("CreateFulfillment:1"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.ORDER_EVENT),
@@ -183,7 +184,7 @@ class OrderApplicationServiceTest {
     void handlePaymentSuccess_group_changed_writesMarkGroupMemberPaid() {
         Order waitGroup = groupOrder(Constants.OrderStatus.WAIT_GROUP);
         when(orderDomainService.getOrderForUpdate(2L)).thenReturn(groupOrder(Constants.OrderStatus.CREATED));
-        when(orderDomainService.handlePaymentSuccess(2L)).thenReturn(OrderStateTransition.changed(waitGroup));
+        when(orderDomainService.handlePaymentSuccess(any(Order.class))).thenReturn(OrderStateTransition.changed(waitGroup));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(2L).paidAt(1786000000000L).paidAmount(1000L).build());
 
@@ -195,7 +196,7 @@ class OrderApplicationServiceTest {
     @Test
     void handlePaymentSuccess_noChange_writesNothing() {
         when(orderDomainService.getOrderForUpdate(1L)).thenReturn(normalOrder(Constants.OrderStatus.WAIT_SHIP));
-        when(orderDomainService.handlePaymentSuccess(1L))
+        when(orderDomainService.handlePaymentSuccess(any(Order.class)))
                 .thenReturn(OrderStateTransition.noChange(normalOrder(Constants.OrderStatus.WAIT_SHIP)));
 
         service.handlePaymentSuccess(PaymentSucceededEventMessage.builder().orderId(1L).paidAt(1786000000000L).paidAmount(1000L).build());
@@ -216,7 +217,7 @@ class OrderApplicationServiceTest {
         verify(orders).saveSystemRefund(cancelled);
         assertEquals("REFUNDING", cancelled.getSystemRefundStatus());
         verifyNoMoreInteractions(messagePublisher);
-        verify(orderDomainService, never()).handlePaymentSuccess(anyLong());
+        verify(orderDomainService, never()).handlePaymentSuccess(any(Order.class));
     }
 
     @Test
@@ -226,7 +227,7 @@ class OrderApplicationServiceTest {
         closed.setUserCouponId(5L);
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         when(orderDomainService.getOrderForUpdate(2L)).thenReturn(paid, closed);
-        when(orderDomainService.handleTeamTimeout(2L)).thenReturn(
+        when(orderDomainService.handleTeamTimeout(any(Order.class))).thenReturn(
                 OrderStateTransition.changed(closed), OrderStateTransition.noChange(closed));
         var teamClosed = TeamClosedEventMessage.builder().teamId(10L).orderIds(List.of(2L)).build();
         service.handleTeamClosed(teamClosed);
@@ -236,7 +237,7 @@ class OrderApplicationServiceTest {
         verify(messagePublisher).publish(eq(Constants.MqTopic.PAYMENT_COMMAND),
                 eq(Constants.MqTag.REFUND_PAYMENT), any(), eq("2"), eq("RefundPayment:SYS_2:1"), eq("2"));
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:SYS_2:2"), isNull());
+                eq(Constants.MqTag.REVERSE_ORDER_INVENTORY), any(), eq("2"), eq("ReverseOrderInventory:SYS_2:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
                 eq(Constants.MqTag.RESTORE_COUPON), any(), eq("2"), eq("RestoreCoupon:SYS_2:2"), isNull());
         verifyNoMoreInteractions(messagePublisher);
@@ -255,12 +256,12 @@ class OrderApplicationServiceTest {
         when(orderDomainService.getOrderForUpdate(2L)).thenReturn(received);
         when(orders.updateAfterSales(2L, 5L, "REFUNDED")).thenReturn(1);
 
-        service.handleRefundProgress(refund(5L, "RETURN_AND_REFUND"), "REFUNDED");
+        service.handleRefundStatusChanged(refund(5L, "RETURN_AND_REFUND", "SUCCESS"));
 
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.REFUND_INVENTORY), argThat(command ->
-                        command instanceof com.github.chenzm77.order.app.integration.outbound.command.RefundInventoryCommand inventory
-                                && Boolean.FALSE.equals(inventory.getRestock())), eq("2"), eq("RefundInventory:R1:2"), isNull());
+                eq(Constants.MqTag.REVERSE_ORDER_INVENTORY), argThat(command ->
+                        command instanceof com.github.chenzm77.order.app.integration.outbound.command.ReverseOrderInventoryCommand inventory
+                                && Boolean.FALSE.equals(inventory.getRestock())), eq("2"), eq("ReverseOrderInventory:R1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.GROUPBUY_COMMAND),
                 eq(Constants.MqTag.REFUND_GROUP_MEMBER), any(), eq("2"), eq("RefundGroupMember:R1:2"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
@@ -274,8 +275,8 @@ class OrderApplicationServiceTest {
         Order received = groupOrder(Constants.OrderStatus.RECEIVED);
         received.setRefundVersion(5L);
         when(orderDomainService.getOrderForUpdate(2L)).thenReturn(received);
-        service.handleRefundProgress(refund(3L, "RETURN_AND_REFUND"), "REFUNDING");
-        service.handleRefundProgress(refund(5L, "RETURN_AND_REFUND"), "REFUNDED");
+        service.handleRefundStatusChanged(refund(3L, "RETURN_AND_REFUND", "REFUNDING"));
+        service.handleRefundStatusChanged(refund(5L, "RETURN_AND_REFUND", "SUCCESS"));
         verifyNoInteractions(orders, messagePublisher);
     }
 
@@ -337,14 +338,14 @@ class OrderApplicationServiceTest {
             order.setRefundVersion(3L);
             return 1;
         });
-        var message = refund(3L, "BEFORE_SHIPMENT_REFUND");
+        var message = refund(3L, "BEFORE_SHIPMENT_REFUND", "SUCCESS");
         message.setRestock(true);
-        service.handleRefundProgress(message, "REFUNDED");
-        service.handleRefundProgress(refund(2L, "BEFORE_SHIPMENT_REFUND"), "REFUNDING");
+        service.handleRefundStatusChanged(message);
+        service.handleRefundStatusChanged(refund(2L, "BEFORE_SHIPMENT_REFUND", "REFUNDING"));
 
         verify(orders).casUpdateStatus(2L, "WAIT_SHIP", "CLOSED");
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:R1:2"), isNull());
+                eq(Constants.MqTag.REVERSE_ORDER_INVENTORY), any(), eq("2"), eq("ReverseOrderInventory:R1:2"), isNull());
     }
 
     @Test
@@ -358,14 +359,14 @@ class OrderApplicationServiceTest {
         when(orders.updateAfterSales(2L, 2L, "REFUNDING")).thenReturn(1);
         when(orders.updateAfterSales(2L, 3L, "FAILED")).thenReturn(1);
 
-        var processing = refund(2L, "BEFORE_SHIPMENT_REFUND");
+        var processing = refund(2L, "BEFORE_SHIPMENT_REFUND", "REFUNDING");
         processing.setRestock(true);
-        service.handleRefundProgress(processing, "REFUNDING");
-        service.handleRefundProgress(refund(3L, "BEFORE_SHIPMENT_REFUND"), "FAILED");
+        service.handleRefundStatusChanged(processing);
+        service.handleRefundStatusChanged(refund(3L, "BEFORE_SHIPMENT_REFUND", "FAILED"));
 
         verify(orders).casUpdateStatus(2L, "WAIT_SHIP", "CLOSED");
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.REFUND_INVENTORY), any(), eq("2"), eq("RefundInventory:R1:2"), isNull());
+                eq(Constants.MqTag.REVERSE_ORDER_INVENTORY), any(), eq("2"), eq("ReverseOrderInventory:R1:2"), isNull());
         verifyNoMoreInteractions(messagePublisher);
     }
 
@@ -374,8 +375,8 @@ class OrderApplicationServiceTest {
                 .orderId(2L).refundAmount(1000L).refundedAt(2000L).build();
     }
 
-    private RefundProgressEventMessage refund(long version, String type) {
-        return RefundProgressEventMessage.builder().orderId(2L).userId(1L).refundId(7L).refundNo("R1")
+    private RefundStatusChangedEventMessage refund(long version, String type, String status) {
+        return RefundStatusChangedEventMessage.builder().refundStatus(status).orderId(2L).userId(1L).refundId(7L).refundNo("R1")
                 .refundAmount(1000L).refundVersion(version).refundType(type).restock(false).build();
     }
 
@@ -387,7 +388,7 @@ class OrderApplicationServiceTest {
         assertThrows(AppException.class,
                 () -> service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)
                 .expectedStatus(Constants.OrderStatus.CREATED).deadlineAt(future).build()));
-        verify(orderDomainService, never()).handleTeamTimeout(anyLong());
+        verify(orderDomainService, never()).handleTeamTimeout(any(Order.class));
     }
 
     @Test
@@ -399,7 +400,7 @@ class OrderApplicationServiceTest {
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)
                 .expectedStatus(Constants.OrderStatus.CREATED).deadlineAt(System.currentTimeMillis() - 1000).build());
 
-        verify(orderDomainService, never()).handleTeamTimeout(anyLong());
+        verify(orderDomainService, never()).handleTeamTimeout(any(Order.class));
         verify(messagePublisher, never()).publish(anyString(), anyString(), any(), anyString(), anyString(), anyString());
     }
 
@@ -411,13 +412,13 @@ class OrderApplicationServiceTest {
         when(orderDomainService.getOrderForUpdate(1L)).thenReturn(created);
         when(paymentDecisions.query(eq(1L), anyLong())).thenReturn(new Decision(Status.UNPAID, null, null, null, null));
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        when(orderDomainService.handleTeamTimeout(1L)).thenReturn(OrderStateTransition.changed(cancelled));
+        when(orderDomainService.handleTeamTimeout(any(Order.class))).thenReturn(OrderStateTransition.changed(cancelled));
 
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L)
                 .expectedStatus(Constants.OrderStatus.CREATED).deadlineAt(System.currentTimeMillis() - 1000).build());
 
         verify(messagePublisher).publish(eq(Constants.MqTopic.INVENTORY_COMMAND),
-                eq(Constants.MqTag.RELEASE_INVENTORY), any(), anyString(), eq("ReleaseInventory:1"), isNull());
+                eq(Constants.MqTag.RELEASE_ORDER_INVENTORY), any(), anyString(), eq("ReleaseOrderInventory:1"), isNull());
         verify(messagePublisher).publish(eq(Constants.MqTopic.MARKETING_COMMAND),
                 eq(Constants.MqTag.RELEASE_COUPON), any(), anyString(), eq("ReleaseCoupon:1"), isNull());
     }
@@ -455,13 +456,13 @@ class OrderApplicationServiceTest {
         Order paid = normalOrder(Constants.OrderStatus.WAIT_SHIP);
         when(orderDomainService.getOrder(1L)).thenReturn(awaiting, paid);
         when(orderDomainService.getOrderForUpdate(1L)).thenReturn(awaiting);
-        when(orderDomainService.handlePaymentSuccess(1L)).thenReturn(OrderStateTransition.changed(paid));
+        when(orderDomainService.handlePaymentSuccess(any(Order.class))).thenReturn(OrderStateTransition.changed(paid));
         when(paymentDecisions.query(1L, deadline))
                 .thenReturn(new Decision(Status.PAID, "P1", 1000L, "ALIPAY", deadline - 500));
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
 
         service.handleCancelUnpaidOrder(CancelUnpaidOrderCommandMessage.builder().orderId(1L).deadlineAt(deadline).build());
-        verify(orderDomainService, never()).handleTeamTimeout(anyLong());
+        verify(orderDomainService, never()).handleTeamTimeout(any(Order.class));
         verify(messagePublisher).publish(eq(Constants.MqTopic.FULFILLMENT_COMMAND),
                 eq(Constants.MqTag.CREATE_FULFILLMENT), any(), anyString(), eq("CreateFulfillment:1"), isNull());
         var callOrder = inOrder(paymentDecisions, transactionManager);
@@ -474,5 +475,28 @@ class OrderApplicationServiceTest {
         service.markReceived(1L);
         verify(orderDomainService).markReceived(1L);
         verifyNoInteractions(messagePublisher);
+    }
+
+    @Test
+    void expiredOrderScanContinuesPastFailedItemsAndWrapsTheCursor() {
+        when(orders.findExpiredUnpaid(anyLong(), eq(0L), eq(2))).thenReturn(List.of(1L, 2L));
+        when(orders.findExpiredUnpaid(anyLong(), eq(2L), eq(2))).thenReturn(List.of());
+        when(orderDomainService.getOrder(1L)).thenThrow(new IllegalStateException("temporary failure"));
+        Order order = normalOrder(Constants.OrderStatus.CREATED);
+        order.setId(2L);
+        order.setPaymentDeadlineAt(System.currentTimeMillis() - 1000);
+        when(orderDomainService.getOrder(2L)).thenReturn(order);
+        when(orderDomainService.getOrderForUpdate(2L)).thenReturn(order);
+        when(paymentDecisions.query(2L, order.getPaymentDeadlineAt()))
+                .thenReturn(new Decision(Status.UNPAID, null, null, null, null));
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        when(orderDomainService.handleTeamTimeout(order)).thenReturn(OrderStateTransition.changed(order));
+
+        long cursor = service.scanExpiredUnpaid(0, 2);
+        assertEquals(2L, cursor);
+        assertEquals(0L, service.scanExpiredUnpaid(cursor, 2));
+        verify(messagePublisher).publish(eq(Constants.MqTopic.PAYMENT_COMMAND), eq(Constants.MqTag.CLOSE_PAYMENT),
+                any(), eq("2"), eq("ClosePayment:2"), eq("2"));
+        verify(transactionManager).commit(any());
     }
 }

@@ -2,9 +2,7 @@
 
 > 本文档是给新接手的大模型（如 Codex + GPT）快速建立项目全局认知的 onboarding 文档。
 > 基于全项目代码扫描 + 路径下所有 md 文档（coding 文档、评审意见、架构规范）提炼而成。
-> 撰写时间：2026-08-06。**代码优先**：文档与代码冲突时以代码为准，文档中标出的"待决项"需你后续处理。
-> 异常契约于 2026-10-13 同步为公共 AppException；其余历史内容未在本次全量同步，仍须以当前代码核对。异常机制的最新说明见 `group-buy-market-common/README.md`。
-> 2026-10-14：十二个服务已接入网关接口注解、ApplicationReadyEvent 扫描和 Nacos 完整快照发布。公共运行设施在普通 JAR `group-buy-market-gateway-support`，common 保持纯契约；共 46 条对外路由，Inventory/Groupbuy 保持内部 RPC。注册失败记录日志不阻止业务启动，网关本身尚未开发。机制和完整路由见 `deploy/nacos/GATEWAY-API.md`。
+> 本轮同步了交易链路、支付复核和消息契约。其他历史内容仍以当前代码为准。网关接口声明见 `deploy/nacos/GATEWAY-API.md`，异常契约见 `group-buy-market-common/README.md`。
 
 ---
 
@@ -14,7 +12,7 @@
 
 - **平台是唯一商家**：负责商品采购 / 上架 / 定价 / 活动配置 / 履约 / 售后。
 - **明确不做**：商家入驻、店铺体系、购物车、跨店满减、复杂促销、多商品订单、多包裹履约、部分退款。
-- **业务硬约束**：一个订单只含一个 SKU；只支持整单退；无购物车、无确认页（详情页浮层选 SKU 后直接下单支付）。
+- **业务硬约束**：一个订单只含一个 SPU，可选多个 SKU；只支持整单退；无购物车、无确认页（详情页浮层选 SKU 后直接下单支付）。
 - **拼团是核心玩法且深度侵入状态机**：拼团会侵入订单、库存、支付、履约、退单的状态机；普通订单可视为拼团订单的子集（无活动限额、无团/团成员、无 WAIT_GROUP 阶段）。
 
 ### 核心业务链路
@@ -24,7 +22,7 @@
 拼团：下单锁库存+占团位 → 创建订单 → 支付成功 → WAIT_GROUP → 团成功 → WAIT_SHIP →（同普通单）→ 售后
 ```
 
-**统一点**：无论普通还是拼团订单，进入 `WAIT_SHIP` 后统一调用库存 `confirm` 并统一创建履约单。
+**统一点**：无论普通还是拼团订单，进入 `WAIT_SHIP` 后统一发出 `MarkOrderInventorySold` 并统一创建履约单。
 
 ---
 
@@ -56,19 +54,18 @@
 
 | 层 | 职责 | 禁止 |
 |---|---|---|
-| **domain** | 聚合根、实体、值对象、领域服务、Repository 接口、ACL 接口、领域事件 | 依赖 api DTO / Mapper / PO / Dubbo API / RedisTemplate / RocketMQTemplate / 外部服务 DTO |
-| **app** | 用例编排、事务边界、DTO↔Domain 转换、调 DomainService、发跨服务消息 | 承载复杂领域判断、直连 Mapper/Redis/第三方 SDK |
+| **domain** | 聚合根、实体、值对象、领域服务、Repository 接口、领域事件 | 依赖 api DTO / Mapper / PO / Dubbo API / RedisTemplate / RocketMQTemplate / 外部服务 DTO |
+| **app** | 用例编排、事务边界、ACL 接口、DTO↔Domain 转换、调 DomainService、发跨服务消息 | 承载复杂领域判断、直连 Mapper/Redis/第三方 SDK |
 | **infrastructure** | Repository/ACL 实现、DAO/Mapper、PO 转换、MQ Publisher、Redis/ES/MyBatis/支付宝 SDK 适配 | 写业务规则 |
 | **trigger** | Dubbo provider、MQ consumer、HTTP、定时任务；参数接收、上下文读取、异常透出 | 写业务规则；越过 app 直调 domain/infrastructure |
-| **api** | RPC 接口 + DTO + Event/Command 契约 | 依赖 domain/application/infrastructure |
+| **api** | RPC 接口 + DTO | 依赖 domain/application/infrastructure |
 | **types** | Constants、服务自己的 ResponseCode、业务枚举；依赖 common 获取公共 AppException / ErrorCategory | 不依赖其他服务的实现层 |
 
-### Domain Service 职责规则（关键规范，用户明确要求）
+### 交易服务的分层约定
 
-- **聚合包内 domain service**（如 `domain/product/service/`）：实现**单聚合**能完成的业务逻辑，以及 Repository / 防腐层调用。
-- **跨聚合统领 domain service**（`domain/service/` 根包下）：专门负责**跨聚合业务编排**。
-- **application service 不做跨聚合编排**，只做委托 + DTO 转换 + 事务边界。
-- 例：goods 的 `GoodsDomainService.queryProductDetail` 编排 Spu + Activity + ACL(拼团统计)，`GoodsApplicationService` 只调用它再转 DTO；search 的 `SearchDomainService` 编排 GoodsProvider + SpuIndexRepository，app 只委托。
+- 应用服务编排跨聚合、跨上下文用例，调用防腐层、领域服务或仓储，并在本地事务内写入 Outbox。
+- 聚合和领域服务维护业务规则。Order 校验状态能否推进，应用服务依据变更结果安排后续消息。
+- MQ 出入站类型放在应用层的 `integration` 中，收发双方遵循 `contracts/mq` 的消息契约。
 
 ### 实体建模规则：资源实体 vs 状态机实体
 
@@ -88,11 +85,11 @@
 | **auth** | AuthSession、RefreshToken、UserPrincipal | 验证码、手机号验证码登录（内部自动注册用户）、刷新/登出会话 |
 | **goods** | Spu、Sku、SpecKey/Value、Activity、ActivityItem | 商品主数据 + 规格 + 活动基础配置 + 商品详情聚合 + 发布商品变更事件 |
 | **search** | SpuIndexDoc | ES 搜索读模型维护；消费商品变更事件重建/删除索引；提供搜索 RPC |
-| **inventory** | Stock、ActivityQuota、OrderInventory | SKU 库存 + 活动限额双重锁定，订单库存行为状态主权方（纯消费者，被动响应） |
-| **groupbuy** | GroupTeam、TeamMember、ActivityStats、TeamRanking | 拼团团/成员生命周期（事实源）；对外零 RPC，与 order 全走 MQ |
+| **inventory** | Stock、ActivityQuota、OrderInventory | SKU 库存 + 活动限额双重锁定，订单库存行为状态主权方 |
+| **groupbuy** | GroupTeam、TeamMember、ActivityStats、TeamRanking | 拼团团/成员生命周期（事实源）；RPC 预留团位，MQ 通知成团或关团 |
 | **order** | Order | 订单状态机主权方 + **正向链路主编排者**（同步 RPC 编排库存/占团/校验，MQ 通知下游） |
 | **payment** | PaymentOrder、PaymentRecord | 创建支付单、支付宝 pagePay、收异步回调、标记支付成功、资金退款 |
-| **fulfillment** | FulfillmentOrder、Shipment | 履约单创建/发货/到货/收货/查询（创建、收货已改 MQ Command） |
+| **fulfillment** | FulfillmentOrder、Shipment | MQ 创建或取消履约，RPC 发货、到货、收货和查询 |
 | **refund** | RefundOrder、RefundRecord | 退款单状态机主权方；资金退款通过 MQ 委托 payment |
 
 ### 限界上下文映射
@@ -100,30 +97,26 @@
 同一词跨服务含义分裂，因此拆成独立服务（服务是限界上下文的物理实现）：
 - goods 里"活动"是**基础配置**，groupbuy 里"活动"是**拼团运行态**；
 - goods 里 SKU 是**可售卖单元**，inventory 里只是**库存维度 ID**，order 里是**历史交易快照**；
-- 跨服务不共享领域模型，跨服务调用必须走**防腐层（ACL）**：domain 定义接口，infrastructure 做 Dubbo 适配。
+- 跨服务不共享领域模型，跨服务调用必须走**防腐层（ACL）**：应用层组织调用，infrastructure 做 Dubbo 适配。
 
 ---
 
-## 5. 服务间依赖矩阵
+## 5. 交易链路的服务间依赖
 
-| 服务 | 依赖的其他服务 api | 用途 |
-|------|-------------------|------|
-| order | inventory-api、groupbuy-api、goods-api | 锁库存/占团位/下单前商品校验（同步 RPC） |
-| order | fulfillment-api | 消费履约发货/到货事件（MQ） |
-| auth | user-api | 登录查用户、首次登录自动注册 |
-| goods | groupbuy-api | 商品详情页拼团统计（ACL，不可用降级） |
-| payment | order-api | 创建支付单时查订单金额/用户/状态 |
-| fulfillment | order-api | 发货时查订单收货地址/状态 |
-| search | goods-api | 拉商品详情写索引 |
-| user / inventory / groupbuy | — | 无出站依赖（纯 provider / 被动方） |
-
-> refund 的 POM 声明了 order-api/payment-api/inventory-api/groupbuy-api/fulfillment-api，但 v2.0 后已改 MQ 异步，代码中这些 api 实际未 import（遗留声明）。
+| 发起方 | 调用或通知 | 业务目的 |
+|---|---|---|
+| Order | RPC 调 Goods、Inventory、Marketing、Groupbuy | 报价和按需预留库存、券、团位 |
+| Order | RPC 调 Payment | 到期关单前核对付款 |
+| Payment | RPC 调 Order | 获取订单归属、金额、支付时限与当前状态 |
+| Refund | RPC 调 Order，MQ 通知 Fulfillment 和 Payment | 判断售后入口、申请停发、发起退款 |
+| Fulfillment | MQ 通知 Order 或 Refund | 推进正向订单状态，向售后反馈能否停发 |
+| Inventory、Groupbuy | RPC 调 Order | 核对预留或支付决定 |
 
 ---
 
 ## 6. 各服务领域模型与状态机
 
-### 6.1 order —— 订单状态机（12 状态，核心）
+### 6.1 order —— 订单状态机
 
 ```
 创建：CREATED
@@ -142,19 +135,12 @@
 
 下单由应用层的 `OrderCreationTccProcess` 编排。它通过 `app.acl` 向 Goods 取价、向 Inventory 预留库存，有券时向 Marketing 试算并预留优惠券，拼团单还向 GroupBuy 预留团位。必需的预留全部成功后，Order 在同一个本地事务中保存订单、创建决定和 Outbox 消息。
 
-### 6.2 inventory —— OrderInventory 状态机（7 状态，充血聚合根样例）
+### 6.2 inventory —— 订单预留与库存变动
 
-```
-LOCK_PROCESSING → LOCKED → CONFIRMED → REFUNDED
-                 → COMPENSATED（幽灵锁单超时）
-                 → FAILED
-        LOCKED → RELEASED（CONFIRMED 不可释放，只能退款）
-```
-
-- 业务动作方法返回 boolean：`true`=真实状态变化才落库/改资源计数，`false`=幂等命中。
-- `StockDomainService`（跨聚合）编排 **OrderInventory**（状态机）+ **Stock** / **ActivityQuota**（资源计数器 CAS）。
-- **关键**：confirm/release/refund 只信 orderId/refundId，skuId/activityId/quantity 一律从 OrderInventory 本地取，**不信任 MQ 携带的库存字段**。
-- 幽灵补偿 `compensateGhostLocks` 只扫 `LOCK_PROCESSING` 超时记录，不碰 `LOCKED`。
+- Try 在一个本地事务中插入 `OrderInventory`，冻结库存与活动额度，记录 SKU 明细。
+- `OrderCreationCommitted` 将 `RESERVED` 推进为 `ORDER_CONFIRMED`。`OrderCreationAborted` 释放预留并记录 `CREATION_CANCELLED`，先到时也会留下取消记录。
+- 待发货用 `MarkOrderInventorySold` 转为 `SOLD`，未付款取消用 `ReleaseOrderInventory` 转为 `RELEASED`，退款用 `ReverseOrderInventory` 处理 `REFUNDED` 和是否回补库存。
+- 库存服务按 `orderId` 取本地预留明细。创建确认迟到时，已经推进的库存状态保持不变。
 
 ### 6.3 groupbuy —— GroupTeam + TeamMember 状态机
 
@@ -168,18 +154,14 @@ LOCK_PROCESSING → LOCKED → CONFIRMED → REFUNDED
 - `ActivityStats`：successTeamCount / activeTeamCount / successMemberCount / joinedMemberCount，由 Team 系列事件投影
 - `TeamRankingRepository`（Redis ZSet）：可参团团排名，score=还差支付人数
 
-**`GroupBuyDomainService`**（跨聚合）：occupyTeamSeat（开团/参团）、bindOrder、memberPaid（成团判断）、cancelMember、refundMember、closeTimeoutTeam（**终态关团，按成员状态分流**，发 TeamClosedEvent 携带 cancelOrderIds/refundOrderIds）、serveForShopDetail（读模型优先）。
+Groupbuy 发布 `TeamSucceeded` 或 `TeamClosed`，携带 `teamId` 和 `orderIds`。Order 逐单校验所属团，在独立事务里按订单状态推进，某一笔失败不阻塞其他订单。
 
-### 6.4 payment —— PaymentOrder 状态机
+### 6.4 payment —— 支付核对与资金退款
 
-```
-INIT → PAYING → SUCCESS → REFUNDING → REFUNDED
-              → FAILED / CLOSED
-```
-
-- `success()` 已 SUCCESS 幂等；`refunded()` 已 REFUNDED 幂等。
-- `PayNotifyResult{paymentOrder, statusChanged}`：只有真实 `PAYING→SUCCESS` 才发 PaymentSuccessEvent，重复回调只返回 success 不发 MQ。
-- 回调验签 + 校验 out_trade_no/trade_no/trade_status/total_amount/app_id，金额用 BigDecimal。
+- 支付单进入 `PAYING` 后，支付宝回调和主动查询共用同一笔入账事务。首次确认付款时发布 `PaymentSucceeded`。
+- Order 取消未付款订单会发 `ClosePayment`。Payment 将待支付单置为 `CLOSING`，查询渠道并在需要时关单、复查。已关闭的支付单收到真实付款凭据仍会入账，由 Order 处理迟到付款。
+- `RefundPayment` 按原 `refundNo` 先查后退。确认到账后进入 `REFUNDED`，明确拒绝进入 `REFUND_FAILED`。资金结果事件带回 `refundSource`。
+- 连续 5 次核对仍不确定，或渠道报告成功但金额不符时，转入 `REFUND_REVIEW` 并停止自动处理。管理员用 `GET /api/admin/payments/refund-reviews` 按 `afterOrderId`、`limit` 查询，用 `POST /api/admin/payments/refund-reviews/retry` 提交 `orderId`、`refundNo`、`refundVersion`、`expectedAttempt`。最后一项取列表里的 `attempt`，过期操作会被拒绝。复核仍使用原流水号。`reviewReason=RESULT_UNKNOWN` 时先查后退，`AMOUNT_MISMATCH` 时只允许查询，即便下一次查无记录也不会重新出款。查到成功且金额一致才补记结果。
 
 ### 6.5 fulfillment —— FulfillmentOrder 状态机
 
@@ -223,24 +205,11 @@ WAIT_SHIP → CANCELED
 - **Event**：已发生的业务事实，由**事实发生方**定义（`XxxEvent`，过去式/完成态命名）。
 - **Command**：要求目标服务执行动作，由**命令处理方/能力提供方**定义（`XxxCommand`）。
 - **DTO**：仅用于 RPC/HTTP 查询入参出参，不作为 MQ 消息命名。
-- 幂等键体系：下单/库存锁定/拼团占位=`requestId`；支付流水=`paymentNo`；库存确认/释放=`orderId+动作`；退款=`refundId/refundNo`；MQ 消费=`messageId+consumerGroup`。
+- 浏览器用 `requestId` 重试下单，三个资源分支用 `orderId` 识别同一次预留。退款用 `refundNo` 标识资金流水，`refundVersion` 区分状态变化或执行请求。`refundId` 仅表示售后单数字主键。
 
-### 7.2 MQ Topic 汇总表
+### 7.2 MQ 消息目录
 
-| Topic | 生产者 | 消费者 |
-|-------|--------|--------|
-| `payment.event.topic` | payment（PaymentSuccessEvent） | order（PaymentSuccessConsumer）、refund（PaymentRefundedConsumer） |
-| `groupbuy.event.topic` | groupbuy（TeamCreated/Joined/Succeeded/Closed） | groupbuy（stats/zset 投影）、order（GroupTeamSuccess/TeamTimeout） |
-| `groupbuy.member.paid` | order | groupbuy（GroupMemberPaidConsumer） |
-| `inventory.confirm` | order | inventory（ConfirmInventoryConsumer） |
-| `inventory.release` | order | inventory（ReleaseInventoryConsumer） |
-| `inventory.refund` | order | inventory（RefundInventoryConsumer） |
-| `fulfillment.command.topic` | order | fulfillment（CreateFulfillment/ReceiveFulfillmentConsumer） |
-| `fulfillment.event.topic` | fulfillment（Shipped/ArrivedEvent） | order（markShipped/markArrived） |
-| `refund.event.topic` | refund（Applied/Approved/Rejected/SucceededEvent） | order（4 个 refund consumer） |
-| `payment.command.topic` | refund（RefundPaymentCommand） | payment（RefundPaymentConsumer） |
-| `goods.event.topic` | goods（ProductChangedEvent） | search（ProductChangedConsumer） |
-| `order.delay.cancel` | order（下单后延时 15min 关单） | order（OrderDelayCancelConsumer） |
+[契约说明](contracts/mq/README.md) 和 [AsyncAPI 注册表](contracts/mq/asyncapi.yaml) 维护 Topic、Tag、收发方、幂等键与消息结构。双方按各自的应用层模型收发，不通过引用对方 Java API 包共享消息类型。
 
 ### 7.3 Dubbo RPC 服务清单
 
@@ -250,10 +219,10 @@ WAIT_SHIP → CANCELED
 | IAuthService | AuthServiceRpc | sendVerifyCode/login/refresh/logout |
 | IGoodsService | GoodsServiceRpc | queryProductDetail + SPU/SKU/Activity/ActivityItem 全套 CRUD |
 | IGroupBuyService | GroupBuyServiceRpc | serveForShopDetail/tryReserveGroupSeat/queryGroupOrderReservation |
-| IInventoryService | InventoryServiceRpc | lockInventory/markDeductionSuccess/queryStock |
+| IInventoryService | InventoryServiceRpc | tryReserveOrderInventory/queryOrderInventoryReservation/queryStock |
 | IOrderService | OrderServiceRpc | createOrder/queryOrder/cancelOrder |
-| IPaymentService | PaymentServiceRpc | createPayment/refundPayment/queryPayment/handleAlipayNotify |
-| IFulfillmentService | FulfillmentServiceRpc | shipFulfillment/arriveFulfillment/queryFulfillment |
+| IPaymentService | PaymentServiceRpc | createPayment/refundPayment/queryPayment/handleAlipayNotify/listRefundReviews/retryReviewedRefund |
+| IFulfillmentService | FulfillmentServiceRpc | shipFulfillment/arriveFulfillment/receiveFulfillment/queryFulfillment |
 | IRefundService | RefundServiceRpc | applyForRefundOrder/approveRefund/rejectRefund/shipRefundGoods/executeRefund/queryRefund |
 | ISearchService | SearchServiceRpc | searchProducts |
 
@@ -261,9 +230,11 @@ WAIT_SHIP → CANCELED
 
 ### 7.4 跨服务完整链路
 
-**链路 1 普通订单**：createOrder(RPC) → 发 `order.delay.cancel`(15min) → payment 回调发 `payment.event.topic` → order 发 `inventory.confirm` + `fulfillment.command.topic`，转 WAIT_SHIP → fulfillment 发货/到货发 `fulfillment.event.topic` → order markShipped/markArrived。
+**链路 1 普通订单**。支付成功后，Order 进入 `WAIT_SHIP`，在本地事务中写入 `MarkOrderInventorySold`、`CreateFulfillment` 和 `OrderReadyToShip`。履约服务负责发货、送达、确认收货，Order 消费对应事件并单向推进。
 
-**链路 2 拼团订单**：createOrder 前 RPC `occupyTeamSeat`（开团/参团），下单后 `bindOrder` → 支付成功 order 发 `groupbuy.member.paid` → groupbuy 成团判断发 `groupbuy.event.topic`(TeamSucceededEvent) → order `handleGroupSuccessForOrder` 发 `inventory.confirm` + `fulfillment.command.topic`。
+**链路 2 拼团订单**。支付成功后，Order 进入 `WAIT_GROUP` 并发送 `MarkGroupMemberPaid`。成团后按普通订单的待发货流程处理。关团时，Order 按每笔订单的支付状态决定释放资源或发起系统退款。
+
+普通和拼团订单共用 `CancelUnpaidOrder` 延时消息与到期扫描。扫描默认每轮最多 100 笔，轮次间隔 15 秒。两条路径都先向 Payment 核对，再在订单事务中重新判断。付款结果不明时保留两分钟宽限，关单后才确认到账的订单走系统退款。
 
 **链路 3 退款与资源归还**
 
@@ -277,7 +248,7 @@ WAIT_SHIP → CANCELED
 
 Payment 在结果事件中携带 `refundSource`。系统退款由 Order 更新订单上的 `systemRefundStatus`，用户售后由 Refund 更新退款单并发布进度给 Order。涉及团成员的真实退款状态在资金退款成功后更新。退款失败保留关单和已归还资源，人工重试沿用同一流水号并递增执行版本。
 
-系统退款可在用户订单详情查看。管理员可通过 `GET /api/admin/orders/system-refunds/failed` 翻页查询明确失败的订单（`afterOrderId`、`limit`），用 `POST /api/admin/orders/system-refunds/retry` 提交 `orderId` 和 `expectedVersion` 重试。支付渠道结果未知时，由 Payment 继续核对。
+系统退款可在用户订单详情查看。管理员可通过 `GET /api/admin/orders/system-refunds/failed` 翻页查询明确失败的订单（`afterOrderId`、`limit`），用 `POST /api/admin/orders/system-refunds/retry` 提交 `orderId` 和 `expectedVersion` 重试。支付渠道结果未知时，按 6.4 的核对流程处理。
 
 **链路 4 拼团投影**：TeamCreated/Joined/Succeeded/Closed → stats 表 + Redis ZSet 更新。
 
@@ -288,29 +259,20 @@ Payment 在结果事件中携带 `refundSource`。系统退款由 Order 更新�
 ## 8. 关键架构决策与规范
 
 1. **RPC vs MQ 选择**：查询/需立即知道结果 → RPC（Dubbo）；状态通知 → MQ；超时任务 → 延时 MQ；读模型投影 → 领域事件。
-2. **分布式一致性**：关键推进统一用 **CAS 状态机**（谁 CAS 成功谁继续）；每服务必须幂等；不采用 Seata，下单主链路手写 Saga（业务接口 + 延时消息 + 幽灵扫描补偿）。
-3. **跨服务可靠通信**：意向采用 RocketMQ 事务消息（半消息→本地事务→回查）；不采用 Outbox 作主方案。
+2. **分布式一致性**：关键推进统一用 **CAS 状态机**（谁 CAS 成功谁继续）；每服务必须幂等；不采用 Seata，Order 编排下单 TCC，持久化决策后用 Outbox 发布二阶段事件。
+3. **跨服务可靠通信**：本地事务写 Outbox，提交后异步投递，只有 `SEND_OK` 才标记发送成功，定时扫描补发。
 4. **异常机制**：所有服务依赖普通 JAR `group-buy-market-common`，共用 AppException 与 ErrorCategory；中间服务默认原样传播异常，不做 ACL 异常翻译。Provider SPI Filter 在响应完成后保留 AppException，将未知故障记录日志后归一化；HTTP 状态由网关按 category 决定，不从业务 code 推测。所有服务在 Dubbo 初始化前关闭 `dubbo.compact.enable`，避免旧版泛化异常包装丢失字段；未来网关也遵守此项。Order TCC 依照当前步骤和明确错误码做取消决策，不依赖异常子类；通信超时和未知结果保留恢复路径。完整说明见 `group-buy-market-common/README.md`。
-5. **库存一致性**：恒等式 `total = available + locked + sold`；`LOCK_PROCESSING` 超 5 分钟视为幽灵扣减由定时任务补偿。
+5. **库存一致性**：恒等式 `total = available + locked + sold`；长期 `RESERVED` 的预留由库存服务向 Order 核对创建决定。
 6. **拼团退款规则**：团成功后成员退款不影响其他成员、不回滚 SUCCESS，通过 `refund_count+1`、`has_refund_after_success=true` 记录派生状态；**禁止 `(activity_id, user_id)` 唯一键**（同一活动可多次参加）。
 7. **拼团 Top N**：Redis ZSet 只按"还差支付人数"排序，不引入剩余时间因子；统计允许最终一致。
-8. **支付**：`out_trade_no`=支付流水号；支付成功事实以异步 notify 为准；`handleAlipayNotify` 返回纯文本 `success`。
+8. **支付**：`out_trade_no`=支付流水号；验签回调和渠道查询都可以确认付款；`handleAlipayNotify` 返回纯文本 `success`。
 9. **履约**：发货/到货必须发事件通知订单推进（否则订单卡死）；一个订单一个履约单。
 
 ---
 
-## 9. 已知问题与待决项（扫描代码发现，需后续处理）
+## 9. 交易消息验证
 
-> 这些是当前代码中**实际存在**的缺口/不一致，做需求前先看这里。
-
-1. **groupbuy 成员取消/退款消息断链**：order 发到 `groupbuy.member.cancel` / `groupbuy.member.refund`，但 groupbuy 的 `CancelGroupMemberConsumer`/`RefundGroupMemberConsumer` 监听旧 topic `groupbuy.command.topic` → 消息到不了 groupbuy。
-2. **关团超时无触发源**：`GroupTeamTimeoutConsumer` 存在但无生产者、无定时任务发布 `CloseTimeoutTeamCommandDTO`。
-3. **成团/超时消费类型不匹配**：order 的 `GroupTeamSuccessConsumer`/`TeamTimeoutConsumer` 用 `OrderCancelledEvent`(期望 orderId) 反序列化 `groupbuy.event.topic`，但 groupbuy 在该 topic 发的 `TeamSucceededEvent`/`TeamClosedEvent` 不含 orderId（TeamClosedEvent 含 cancelOrderIds/refundOrderIds 列表）。
-4. **履约创建消息类型不一致**：order 发 `OrderCancelledEvent` 到 `fulfillment.command.topic`，fulfillment 期望 `CreateFulfillmentCommand`，仅靠共有 orderId 松散工作。
-5. **PaymentRefundedEvent 未发布**：refund 的 `PaymentRefundedConsumer` 依赖它收尾，但 payment `refundPayment` 当前不发布任何事件 → 退款 REFUNDING→SUCCESS 收尾断链。
-6. **ReceiveFulfillmentCommand 无生产者**：`ReceiveFulfillmentConsumer` 存在，但 order `markReceived` 未发布该命令，确认收货依赖 RPC 旧路径。
-7. **MQ 契约规范冲突（文档层面）**：`文档合集/MQ消息契约统一修改准则.md`（强契约：契约统一定义在 api.event/api.command，消费者依赖生产者 api 包）与 `v2.1意见.md`（弱契约：收发双方各自定义消息类、字段名一致即可，消费者消息放 trigger/mq/dto）**相互矛盾**，需择一统一。当前代码实践接近弱契约（如 search 的 `ProductChangedEventMessage` 自定义于 trigger 侧）。
-8. **goods 事件发布位置**：`ProductChangedEvent` 定义在 goods-api/api.event，但 goods 的 `DomainEventPublisher.publish(topic, event)` 模式与部分服务不一致，个别服务仍在 domain.event 或自定义 Message。
+运行 `python3 contracts/mq/check.py` 检查注册表、Schema 和消息样例。投递采用至少一次语义，测试要覆盖重复、乱序和同一订单的并发处理。联调时分别检查本地业务与 Outbox 提交、Broker 确认、下游落库三处结果。
 
 ---
 

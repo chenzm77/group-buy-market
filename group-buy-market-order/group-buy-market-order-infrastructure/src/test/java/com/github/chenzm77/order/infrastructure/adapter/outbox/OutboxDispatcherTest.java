@@ -59,19 +59,32 @@ class OutboxDispatcherTest {
 
     private MqOutboxPO pendingPo(String messageId) {
         return MqOutboxPO.builder()
-                .messageId(messageId).messageType("ConfirmInventory")
-                .topic("inventory.command.topic").tag("ConfirmInventory")
-                .sourceService("order").businessKey("10001").dedupKey("ConfirmInventory:10001")
+                .messageId(messageId).messageType("MarkOrderInventorySold")
+                .topic("inventory.command.topic").tag("MarkOrderInventorySold")
+                .sourceService("order").businessKey("10001").dedupKey("MarkOrderInventorySold:10001")
                 .payloadJson("{\"orderId\":10001}").deliverAt(null)
                 .status(OutboxStatus.PENDING).retryCount(0)
                 .build();
     }
 
     @Test
+    void unconfirmedSendRemainsPendingForRetry() {
+        when(outboxRepository.findById("m1")).thenReturn(pendingPo("m1"));
+        SendResult uncertain = new SendResult();
+        uncertain.setSendStatus(org.apache.rocketmq.client.producer.SendStatus.FLUSH_DISK_TIMEOUT);
+        when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong())).thenReturn(uncertain);
+
+        dispatcher.dispatch("m1");
+
+        verify(outboxRepository, never()).markSent(anyString());
+        verify(outboxRepository).markRetry(eq("m1"), anyLong(), contains("FLUSH_DISK_TIMEOUT"));
+    }
+
+    @Test
     void dispatch_success_marksSent() {
         when(outboxRepository.findById("m1")).thenReturn(pendingPo("m1"));
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong()))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
 
         dispatcher.dispatch("m1");
 
@@ -83,12 +96,12 @@ class OutboxDispatcherTest {
     void dispatch_success_keepsSameMessageIdAndSetsKeysHeader() {
         when(outboxRepository.findById("m1")).thenReturn(pendingPo("m1"));
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong()))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
 
         dispatcher.dispatch("m1");
 
         ArgumentCaptor<Message> msgCaptor = ArgumentCaptor.forClass(Message.class);
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:ConfirmInventory"),
+        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
                 msgCaptor.capture(), anyLong());
         Message<?> msg = msgCaptor.getValue();
         assertEquals("m1", msg.getHeaders().get(OutboxDispatcher.HEADER_MESSAGE_ID));
@@ -120,11 +133,11 @@ class OutboxDispatcherTest {
         po.setDeliverAt(now + 900); // 15 分钟 → level 15（≤20m）
         when(outboxRepository.findById("m1")).thenReturn(po);
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong(), anyInt()))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
 
         dispatcher.dispatch("m1");
 
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:ConfirmInventory"),
+        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
                 any(Message.class), anyLong(), eq(15));
         verify(outboxRepository).markSent("m1");
     }
@@ -136,11 +149,11 @@ class OutboxDispatcherTest {
         po.setDeliverAt(now - 100); // 已过期 → 立即发送，不带 delayLevel
         when(outboxRepository.findById("m1")).thenReturn(po);
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong()))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
 
         dispatcher.dispatch("m1");
 
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:ConfirmInventory"),
+        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
                 any(Message.class), anyLong());
         verify(rocketMQTemplate, never()).syncSend(anyString(), any(Message.class), anyLong(), anyInt());
         verify(outboxRepository).markSent("m1");
@@ -167,7 +180,7 @@ class OutboxDispatcherTest {
                 .thenReturn(Arrays.asList(po));
         when(outboxRepository.findById("m1")).thenReturn(po);
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong()))
-                .thenReturn(mock(SendResult.class));
+                .thenReturn(sent());
 
         int count = dispatcher.dispatchDue(100);
 
@@ -202,7 +215,7 @@ class OutboxDispatcherTest {
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong())).thenAnswer(call -> {
             // 模拟 Agent 在发送入口读取当前父上下文，不在单测里伪造 Producer Span。
             seen.add(Span.current().getSpanContext());
-            return mock(SendResult.class);
+            return sent();
         });
         Context scheduler = schedulerContext();
         try (Scope scope = scheduler.makeCurrent()) {
@@ -228,7 +241,7 @@ class OutboxDispatcherTest {
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong())).thenAnswer(call -> {
             seen.add(Span.current().getSpanContext().getTraceId());
             if (seen.size() == 1) throw new RuntimeException("broker down");
-            return mock(SendResult.class);
+            return sent();
         });
         doAnswer(call -> {
             // 失败处理也在消息上下文里，相关日志可关联回原 Trace。
@@ -261,7 +274,7 @@ class OutboxDispatcherTest {
         List<Boolean> validity = new ArrayList<>();
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong())).thenAnswer(call -> {
             validity.add(Span.current().getSpanContext().isValid());
-            return mock(SendResult.class);
+            return sent();
         });
         Context scheduler = schedulerContext();
         try (Scope scope = scheduler.makeCurrent()) {
@@ -284,7 +297,7 @@ class OutboxDispatcherTest {
         when(outboxRepository.findById("m1")).thenReturn(po);
         when(rocketMQTemplate.syncSend(anyString(), any(Message.class), anyLong(), eq(15))).thenAnswer(call -> {
             assertEquals("11111111111111111111111111111111", Span.current().getSpanContext().getTraceId());
-            return mock(SendResult.class);
+            return sent();
         });
         Context scheduler = schedulerContext();
         try (Scope scope = scheduler.makeCurrent()) {
@@ -308,5 +321,11 @@ class OutboxDispatcherTest {
         assertEquals(expectedSpan.getSpanId(), actualSpan.getSpanId());
         assertEquals(expectedSpan.getTraceFlags(), actualSpan.getTraceFlags());
         assertEquals("dispatch-scan", Context.current().get(SCHEDULER_TASK));
+    }
+
+    private static SendResult sent() {
+        SendResult result = new SendResult();
+        result.setSendStatus(org.apache.rocketmq.client.producer.SendStatus.SEND_OK);
+        return result;
     }
 }

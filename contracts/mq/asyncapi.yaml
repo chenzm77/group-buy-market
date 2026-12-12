@@ -3,7 +3,7 @@ info:
   title: group-buy-market MQ contract
   version: '1.0.0'
   description: >-
-    13 个 Topic、37 类消息，生产者和消费者遵循同一份 JSON Schema。
+    消息按 Topic 和 Tag 注册，生产者和消费者遵循同一份 JSON Schema。
     messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。Body 为裸 payload，元数据在 Header。
 channels:
   fulfillment_command_topic:
@@ -164,30 +164,30 @@ channels:
       summary: "inventory.command.topic"
       message:
         oneOf:
-          - name: ConfirmInventory
-            title: ConfirmInventory (command)
-            messageId: ConfirmInventory
+          - name: MarkOrderInventorySold
+            title: MarkOrderInventorySold (command)
+            messageId: MarkOrderInventorySold
             contentType: application/json
             schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
             payload:
-              $ref: '#/components/schemas/ConfirmInventory'
-              x-tag: ConfirmInventory
-          - name: ReleaseInventory
-            title: ReleaseInventory (command)
-            messageId: ReleaseInventory
+              $ref: '#/components/schemas/MarkOrderInventorySold'
+              x-tag: MarkOrderInventorySold
+          - name: ReleaseOrderInventory
+            title: ReleaseOrderInventory (command)
+            messageId: ReleaseOrderInventory
             contentType: application/json
             schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
             payload:
-              $ref: '#/components/schemas/ReleaseInventory'
-              x-tag: ReleaseInventory
-          - name: RefundInventory
-            title: RefundInventory (command)
-            messageId: RefundInventory
+              $ref: '#/components/schemas/ReleaseOrderInventory'
+              x-tag: ReleaseOrderInventory
+          - name: ReverseOrderInventory
+            title: ReverseOrderInventory (command)
+            messageId: ReverseOrderInventory
             contentType: application/json
             schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
             payload:
-              $ref: '#/components/schemas/RefundInventory'
-              x-tag: RefundInventory
+              $ref: '#/components/schemas/ReverseOrderInventory'
+              x-tag: ReverseOrderInventory
   marketing_command_topic:
     publish:
       summary: "marketing.command.topic"
@@ -264,6 +264,14 @@ channels:
       summary: "payment.command.topic"
       message:
         oneOf:
+          - name: ClosePayment
+            title: ClosePayment (command)
+            messageId: ClosePayment
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/ClosePayment'
+              x-tag: ClosePayment
           - name: RefundPayment
             title: RefundPayment (command)
             messageId: RefundPayment
@@ -306,54 +314,14 @@ channels:
       summary: "refund.event.topic"
       message:
         oneOf:
-          - name: RefundProcessing
-            title: RefundProcessing (event)
-            messageId: RefundProcessing
+          - name: RefundStatusChanged
+            title: RefundStatusChanged (event)
+            messageId: RefundStatusChanged
             contentType: application/json
             schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
             payload:
-              $ref: '#/components/schemas/RefundProcessing'
-              x-tag: RefundProcessing
-          - name: RefundFailed
-            title: RefundFailed (event)
-            messageId: RefundFailed
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundFailed'
-              x-tag: RefundFailed
-          - name: RefundApplied
-            title: RefundApplied (event)
-            messageId: RefundApplied
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundApplied'
-              x-tag: RefundApplied
-          - name: RefundApproved
-            title: RefundApproved (event)
-            messageId: RefundApproved
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundApproved'
-              x-tag: RefundApproved
-          - name: RefundRejected
-            title: RefundRejected (event)
-            messageId: RefundRejected
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundRejected'
-              x-tag: RefundRejected
-          - name: RefundSucceeded
-            title: RefundSucceeded (event)
-            messageId: RefundSucceeded
-            contentType: application/json
-            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
-            payload:
-              $ref: '#/components/schemas/RefundSucceeded'
-              x-tag: RefundSucceeded
+              $ref: '#/components/schemas/RefundStatusChanged'
+              x-tag: RefundStatusChanged
 components:
   schemas:
     CancelGroupMember:
@@ -362,8 +330,8 @@ components:
       $ref: "schema/order/CancelUnpaidOrder-v1.json"
     CloseExpiredTeam:
       $ref: "schema/groupbuy/CloseExpiredTeam-v1.json"
-    ConfirmInventory:
-      $ref: "schema/inventory/ConfirmInventory-v1.json"
+    MarkOrderInventorySold:
+      $ref: "schema/inventory/MarkOrderInventorySold-v1.json"
     CreateFulfillment:
       $ref: "schema/fulfillment/CreateFulfillment-v1.json"
     FulfillmentArrived:
@@ -388,24 +356,18 @@ components:
       $ref: "schema/goods/ProductChanged-v1.json"
     ProductSalesChanged:
       $ref: "schema/goods/ProductSalesChanged-v1.json"
-    RefundApplied:
-      $ref: "schema/refund/RefundApplied-v1.json"
-    RefundApproved:
-      $ref: "schema/refund/RefundApproved-v1.json"
     RefundGroupMember:
       $ref: "schema/groupbuy/RefundGroupMember-v1.json"
-    RefundInventory:
-      $ref: "schema/inventory/RefundInventory-v1.json"
+    ReverseOrderInventory:
+      $ref: "schema/inventory/ReverseOrderInventory-v1.json"
+    ClosePayment:
+      $ref: "schema/payment/ClosePayment-v1.json"
     RefundPayment:
       $ref: "schema/payment/RefundPayment-v1.json"
-    RefundRejected:
-      $ref: "schema/refund/RefundRejected-v1.json"
-    RefundSucceeded:
-      $ref: "schema/refund/RefundSucceeded-v1.json"
     ReleaseCoupon:
       $ref: "schema/marketing/ReleaseCoupon-v1.json"
-    ReleaseInventory:
-      $ref: "schema/inventory/ReleaseInventory-v1.json"
+    ReleaseOrderInventory:
+      $ref: "schema/inventory/ReleaseOrderInventory-v1.json"
     RestoreCoupon:
       $ref: "schema/marketing/RestoreCoupon-v1.json"
     TeamClosed:
@@ -424,7 +386,5 @@ components:
       $ref: "schema/fulfillment/FulfillmentCancelRejected-v1.json"
     PaymentRefundFailed:
       $ref: "schema/payment/PaymentRefundFailed-v1.json"
-    RefundProcessing:
-      $ref: "schema/refund/RefundProcessing-v1.json"
-    RefundFailed:
-      $ref: "schema/refund/RefundFailed-v1.json"
+    RefundStatusChanged:
+      $ref: "schema/refund/RefundStatusChanged-v1.json"

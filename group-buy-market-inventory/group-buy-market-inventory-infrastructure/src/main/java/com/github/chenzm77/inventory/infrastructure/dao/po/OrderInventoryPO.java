@@ -10,7 +10,7 @@ public class OrderInventoryPO {
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
-    private String refundId;
+    private String refundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;

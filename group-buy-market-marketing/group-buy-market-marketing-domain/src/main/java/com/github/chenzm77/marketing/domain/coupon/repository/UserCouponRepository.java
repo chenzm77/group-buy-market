@@ -23,8 +23,8 @@ public interface UserCouponRepository {
     /** Use：LOCKED/RESERVING->USED（校验 reservation_order_id=orderId，version+1） */
     int useByOrderIdCas(Long userCouponId, Long orderId, Long expectedVersion);
 
-    /** Restore：USED/RESERVING/LOCKED->AVAILABLE/EXPIRED，校验订单归属并写入 refundId */
-    int restoreByRefundCas(Long userCouponId, Long orderId, String refundId,
+    /** Restore：USED/RESERVING/LOCKED->AVAILABLE/EXPIRED，校验订单归属并写入 refundNo */
+    int restoreByRefundCas(Long userCouponId, Long orderId, String refundNo,
                            String targetStatus, Long expectedVersion);
 
     UserCoupon findByReservationRequestId(String requestId);

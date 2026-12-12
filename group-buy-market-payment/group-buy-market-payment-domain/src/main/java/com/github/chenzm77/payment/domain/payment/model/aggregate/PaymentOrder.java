@@ -41,6 +41,7 @@ public class PaymentOrder implements Serializable {
     private Long refundedAt;
     private Long nextRefundRetryAt;
     private int refundRetryCount;
+    private String refundReviewReason;
     private Long createTime;
     private Long updateTime;
 
@@ -67,7 +68,7 @@ public class PaymentOrder implements Serializable {
     }
 
     public void success(String channelOrderNo, String channelResponse, long paidAt, boolean callback) {
-        if (!Constants.PaymentStatus.PAYING.equals(this.status) && !Constants.PaymentStatus.CLOSED.equals(this.status)) {
+        if (!awaitsTradeResult() && !Constants.PaymentStatus.CLOSED.equals(this.status)) {
             throw new AppException(
                     ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
                     "当前状态不可支付成功",
@@ -81,8 +82,19 @@ public class PaymentOrder implements Serializable {
         touch();
     }
 
+    public boolean awaitsTradeResult() {
+        return isPaying() || Constants.PaymentStatus.CLOSING.equals(status);
+    }
+
+    public void requestClose() {
+        mustBe(Constants.PaymentStatus.PAYING);
+        status = Constants.PaymentStatus.CLOSING;
+        nextQueryAt = System.currentTimeMillis();
+        touch();
+    }
+
     public void close() {
-        if (!Constants.PaymentStatus.INIT.equals(this.status) && !Constants.PaymentStatus.PAYING.equals(this.status)) {
+        if (!Constants.PaymentStatus.INIT.equals(this.status) && !awaitsTradeResult()) {
             throw new AppException(
                     ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
                     "当前状态不可关闭",
@@ -96,6 +108,7 @@ public class PaymentOrder implements Serializable {
         if (!Constants.PaymentStatus.REFUND_FAILED.equals(this.status)) mustBe(Constants.PaymentStatus.SUCCESS);
         this.refundVersion = refundVersion;
         this.refundRetryCount = 0;
+        this.refundReviewReason = null;
         this.refundNo = refundNo;
         this.refundSource = refundSource;
         this.refundReason = refundReason;
@@ -105,7 +118,7 @@ public class PaymentOrder implements Serializable {
     }
 
     public void refunded(String channelResponse, long refundedAt) {
-        if (!Constants.PaymentStatus.REFUNDING.equals(this.status) && !Constants.PaymentStatus.REFUNDED.equals(this.status)) {
+        if (!Constants.PaymentStatus.REFUNDING.equals(this.status) && !Constants.PaymentStatus.REFUND_REVIEW.equals(this.status) && !Constants.PaymentStatus.REFUNDED.equals(this.status)) {
             throw new AppException(
                     ResponseCode.PAYMENT_STATUS_INVALID.getCode(),
                     "当前状态不可退款成功",
@@ -113,7 +126,33 @@ public class PaymentOrder implements Serializable {
         }
         this.channelResponse = channelResponse;
         this.refundedAt = refundedAt;
+        this.refundReviewReason = null;
+        this.nextRefundRetryAt = null;
         this.status = Constants.PaymentStatus.REFUNDED;
+        touch();
+    }
+
+    public boolean hasRefundAmountMismatch() {
+        return "AMOUNT_MISMATCH".equals(refundReviewReason);
+    }
+
+    public void requireRefundReview(boolean amountMismatch) {
+        mustBe(Constants.PaymentStatus.REFUNDING);
+        // 一旦出现渠道金额冲突，后续复核只能查询原流水，不能因一次查无记录而再次出款。
+        refundReviewReason = amountMismatch || hasRefundAmountMismatch() ? "AMOUNT_MISMATCH" : "RESULT_UNKNOWN";
+        status = Constants.PaymentStatus.REFUND_REVIEW;
+        nextRefundRetryAt = null;
+        touch();
+    }
+
+    public void resumeRefund(String expectedNo, long expectedVersion, int expectedAttempt) {
+        mustBe(Constants.PaymentStatus.REFUND_REVIEW);
+        if (!refundNo.equals(expectedNo) || refundVersion != expectedVersion || refundRetryCount != expectedAttempt) {
+            throw new AppException(ResponseCode.PAYMENT_STATUS_INVALID.getCode(), "退款核对信息已变化",
+                    ResponseCode.PAYMENT_STATUS_INVALID.getCategory());
+        }
+        status = Constants.PaymentStatus.REFUNDING;
+        nextRefundRetryAt = System.currentTimeMillis();
         touch();
     }
 

@@ -20,6 +20,6 @@ public class RestoreCouponCommandConsumer implements RocketMQListener<RestoreCou
 
     @Override
     public void onMessage(RestoreCouponCommandMessage message) {
-        orderCouponApplicationService.restoreOrderCoupon(message.getRefundId(), message.getOrderId());
+        orderCouponApplicationService.restoreOrderCoupon(message.getRefundNo(), message.getOrderId());
     }
 }

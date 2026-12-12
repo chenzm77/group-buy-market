@@ -25,4 +25,6 @@ public interface PaymentOrderMapper {
 
     int claimRefundAttempt(@Param("orderId") Long orderId, @Param("now") long now,
                             @Param("nextAttemptAt") long nextAttemptAt);
+
+    List<PaymentOrderPO> findRefundReviews(@Param("afterOrderId") long afterOrderId, @Param("limit") int limit);
 }

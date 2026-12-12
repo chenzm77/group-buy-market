@@ -9,7 +9,7 @@
         <result column="resource_fingerprint" property="resourceFingerprint"/>
         <result column="status" property="status"/>
         <result column="cancel_reason" property="cancelReason"/>
-        <result column="refund_id" property="refundId"/>
+        <result column="refund_no" property="refundNo"/>
         <result column="version" property="version"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -26,15 +26,15 @@
     <insert id="insert">
         INSERT INTO t_order_inventory
             (order_id, spu_id, activity_id, resource_fingerprint,
-             status, cancel_reason, refund_id, version, create_time, update_time)
+             status, cancel_reason, refund_no, version, create_time, update_time)
         VALUES
             (#{orderId}, #{spuId}, #{activityId}, #{resourceFingerprint},
-             #{status}, #{cancelReason}, #{refundId}, #{version}, #{createTime}, #{updateTime})
+             #{status}, #{cancelReason}, #{refundNo}, #{version}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateStatus">
         UPDATE t_order_inventory
-        SET status = #{reservation.status}, cancel_reason = #{reservation.cancelReason}, refund_id = #{reservation.refundId},
+        SET status = #{reservation.status}, cancel_reason = #{reservation.cancelReason}, refund_no = #{reservation.refundNo},
             version = version + 1, update_time = UNIX_TIMESTAMP()
         WHERE order_id = #{reservation.orderId} AND status = #{expectedStatus} AND version = #{reservation.version}
     </update>

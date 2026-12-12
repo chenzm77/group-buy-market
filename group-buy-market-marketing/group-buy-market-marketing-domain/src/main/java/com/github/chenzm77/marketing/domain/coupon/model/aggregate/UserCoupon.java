@@ -38,7 +38,7 @@ public class UserCoupon implements Serializable {
     private Long reservationExpireTime;
     private Long lockOrderId;
     private Long usedOrderId;
-    private String restoreRefundId;
+    private String restoreRefundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;
@@ -144,7 +144,7 @@ public class UserCoupon implements Serializable {
     }
 
     /** 退款恢复：USED → AVAILABLE（未过期）；已过期由业务层补发新券 */
-    public boolean restoreByRefund(String refundId) {
+    public boolean restoreByRefund(String refundNo) {
         if (isAvailable()) {
             return false; // 幂等
         }
@@ -155,7 +155,7 @@ public class UserCoupon implements Serializable {
             this.status = Constants.CouponStatus.AVAILABLE;
         }
         // 过期则保持 USED，由业务层补发
-        this.restoreRefundId = refundId;
+        this.restoreRefundNo = refundNo;
         touch();
         return true;
     }

@@ -24,6 +24,16 @@ public class PaymentReconciliationService {
     private final PayChannelProvider channel;
     private final PaymentTransactions transactions;
 
+    public void closePayment(Long orderId) {
+        if (orderId == null || orderId <= 0) throw new IllegalArgumentException("关闭支付缺少订单号");
+        PaymentOrder payment = transactions.requestClose(orderId);
+        if (payment == null || !payment.awaitsTradeResult()) return;
+        long now = System.currentTimeMillis();
+        if (payments.claimPaymentQuery(orderId, now, now + 30_000L)) {
+            reconcilePayment(payment, now);
+        }
+    }
+
     public PaymentDecisionDTO queryPaymentDecision(Long orderId, long orderDeadlineAt) {
         PaymentOrder payment = payments.findByOrderId(orderId);
         long now = System.currentTimeMillis();
@@ -31,7 +41,7 @@ public class PaymentReconciliationService {
             // 用户能提交的表单只来自已经提交的支付单。
             return decision(now >= orderDeadlineAt ? UNPAID : UNKNOWN);
         }
-        if (!payment.isPaying() || now < payment.getPaymentDeadlineAt()) return decision(payment);
+        if (!payment.awaitsTradeResult() || (payment.isPaying() && now < payment.getPaymentDeadlineAt())) return decision(payment);
         try {
             return decision(reconcilePayment(payment, now));
         } catch (RuntimeException failure) {
@@ -45,7 +55,7 @@ public class PaymentReconciliationService {
         for (Long orderId : payments.findDuePayments(System.currentTimeMillis(), BATCH_SIZE)) {
             try {
                 PaymentOrder payment = payments.findByOrderId(orderId);
-                if (payment == null || !payment.isPaying()) continue;
+                if (payment == null || !payment.awaitsTradeResult()) continue;
                 long now = System.currentTimeMillis();
                 long delay = payment.getQueryCount() < 5 ? 30_000L
                         : Math.min(900_000L, 30_000L * payment.getQueryCount());
@@ -53,7 +63,7 @@ public class PaymentReconciliationService {
                         ? Math.min(now + delay, payment.getPaymentDeadlineAt()) : now + delay;
                 if (payments.claimPaymentQuery(orderId, now, nextQueryAt)) {
                     PaymentOrder latest = reconcilePayment(payment, now);
-                    if (latest.isPaying() && now - payment.getPaymentDeadlineAt() >= NEVER_OPENED_WINDOW_MS) {
+                    if (latest.awaitsTradeResult() && now - payment.getPaymentDeadlineAt() >= NEVER_OPENED_WINDOW_MS) {
                         log.warn("event=payment.reconcile.unresolved orderId={} paymentId={}", orderId, payment.getId());
                     }
                 }
@@ -65,7 +75,7 @@ public class PaymentReconciliationService {
 
     private PaymentOrder reconcilePayment(PaymentOrder payment, long now) {
         TradeResult result = channel.queryTrade(payment.getPaymentNo());
-        if (result.status() == TradeStatus.WAITING && now >= payment.getPaymentDeadlineAt()) {
+        if (result.status() == TradeStatus.WAITING && (!payment.isPaying() || now >= payment.getPaymentDeadlineAt())) {
             channel.closeTrade(payment.getPaymentNo());
             result = channel.queryTrade(payment.getPaymentNo());
         }

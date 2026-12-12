@@ -4,7 +4,7 @@ import com.github.chenzm77.refund.app.acl.OrderProvider.OrderSnapshot;
 import com.github.chenzm77.refund.app.integration.inbound.event.*;
 import com.github.chenzm77.refund.app.integration.outbound.command.CancelFulfillmentCommand;
 import com.github.chenzm77.refund.app.integration.outbound.command.RefundPaymentCommand;
-import com.github.chenzm77.refund.app.integration.outbound.event.RefundProgressEvent;
+import com.github.chenzm77.refund.app.integration.outbound.event.RefundStatusChangedEvent;
 import com.github.chenzm77.refund.app.port.IntegrationMessagePublisher;
 import com.github.chenzm77.refund.domain.refund.model.aggregate.RefundOrder;
 import com.github.chenzm77.refund.domain.refund.model.valueobject.RefundType;
@@ -29,14 +29,14 @@ public class RefundProcessingService {
         RefundOrder candidate = RefundOrder.create(order.orderId(), order.userId(), order.payableAmount(), reason, type);
         RefundOrder current = storeOrLoad(candidate);
         if (candidate.getRefundNo().equals(current.getRefundNo())) {
-            publishProgress(REFUND_APPLIED, current, null);
+            publishProgress(current, null);
             if (type == BEFORE_SHIPMENT_REFUND) {
                 publish(FULFILLMENT_COMMAND, CANCEL_FULFILLMENT, current, new CancelFulfillmentCommand(
                         current.getOrderId(), current.getUserId(), current.getRefundNo(), current.getVersion()));
             }
         } else if (type == RETURN_AND_REFUND && current.requestReturn(reason)) {
             refunds.update(current);
-            publishProgress(REFUND_APPLIED, current, null);
+            publishProgress(current, null);
         }
         return current;
     }
@@ -50,7 +50,7 @@ public class RefundProcessingService {
         if (canceled) {
             publishPaymentRequest(refund);
         } else {
-            publishProgress(REFUND_REJECTED, refund, refund.getRejectReason());
+            publishProgress(refund, refund.getRejectReason());
         }
     }
 
@@ -60,7 +60,7 @@ public class RefundProcessingService {
         RefundOrder refund = lock(event.getRefundNo());
         if (!refund.complete(event.getOrderId(), event.getRefundAmount(), event.getRefundedAt())) return;
         refunds.update(refund);
-        publishProgress(REFUND_SUCCEEDED, refund, null);
+        publishProgress(refund, null);
     }
 
     @Transactional
@@ -69,22 +69,22 @@ public class RefundProcessingService {
         RefundOrder refund = lock(event.getRefundNo());
         if (!refund.fail(event.getOrderId(), event.getRefundAmount(), event.getRefundVersion(), event.getFailureCode())) return;
         refunds.update(refund);
-        publishProgress(REFUND_FAILED, refund, refund.getFailReason());
+        publishProgress(refund, refund.getFailReason());
     }
 
     // 调用方的事务负责退款状态和 Outbox 原子提交。
     void publishPaymentRequest(RefundOrder refund) {
-        publishProgress(REFUND_PROCESSING, refund, null);
+        publishProgress(refund, null);
         publish(PAYMENT_COMMAND, REFUND_PAYMENT, refund, new RefundPaymentCommand(
                 refund.getRefundNo(), "AFTER_SALES", refund.getOrderId(), refund.getRefundAmount(),
                 refund.getReason() == null || refund.getReason().isBlank() ? "USER_REQUEST" : refund.getReason(),
                 refund.getVersion(), System.currentTimeMillis()));
     }
 
-    void publishProgress(String tag, RefundOrder refund, String reason) {
-        publish(REFUND_EVENT, tag, refund, new RefundProgressEvent(
+    void publishProgress(RefundOrder refund, String reason) {
+        publish(REFUND_EVENT, REFUND_STATUS_CHANGED, refund, new RefundStatusChangedEvent(
                 refund.getId(), refund.getRefundNo(), refund.getOrderId(), refund.getUserId(), refund.getRefundAmount(),
-                refund.getRefundType().name(), refund.getVersion(), refund.getRestock(), reason, System.currentTimeMillis()));
+                refund.getRefundType().name(), refund.getStatus(), refund.getVersion(), refund.getRestock(), reason, System.currentTimeMillis()));
     }
 
     private void publish(String topic, String tag, RefundOrder refund, Object payload) {

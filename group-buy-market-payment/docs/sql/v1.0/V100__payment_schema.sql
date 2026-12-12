@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS t_payment_order (
     channel VARCHAR(32) NULL COMMENT '支付渠道，如ALIPAY',
     amount BIGINT NOT NULL COMMENT '支付金额（分）',
     subject VARCHAR(255) NOT NULL COMMENT '支付主题',
-    status VARCHAR(32) NOT NULL COMMENT '支付状态：INIT、PAYING、SUCCESS、FAILED、CLOSED、REFUNDING、REFUNDED、REFUND_FAILED',
+    status VARCHAR(32) NOT NULL COMMENT '支付状态：INIT、PAYING、CLOSING、SUCCESS、FAILED、CLOSED、REFUNDING、REFUNDED、REFUND_FAILED、REFUND_REVIEW',
     channel_order_no VARCHAR(128) NULL COMMENT '第三方支付渠道流水号',
     channel_response LONGTEXT NULL COMMENT '第三方支付渠道原始响应',
     callback_time BIGINT NULL COMMENT '支付回调时间（Unix秒）',
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS t_payment_order (
     refunded_at BIGINT NULL COMMENT '退款确认时间（Unix毫秒）',
     next_refund_retry_at BIGINT NULL COMMENT '下次退款恢复时间（Unix毫秒）',
     refund_retry_count INT NOT NULL DEFAULT 0,
+    refund_review_reason VARCHAR(32) NULL COMMENT '核对原因 RESULT_UNKNOWN 或 AMOUNT_MISMATCH',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (id),
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS t_payment_order (
     UNIQUE KEY uk_payment_order_id (order_id),
     UNIQUE KEY uk_payment_refund_no (refund_no),
     KEY idx_payment_query_due (status, next_query_at, order_id),
+    KEY idx_payment_review (status, order_id),
     KEY idx_payment_refund_due (status, next_refund_retry_at, order_id),
     KEY idx_payment_channel_order_no (channel_order_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付单表';

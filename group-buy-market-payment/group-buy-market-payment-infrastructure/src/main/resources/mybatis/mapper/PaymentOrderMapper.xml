@@ -27,6 +27,7 @@
         <result column="refunded_at" property="refundedAt"/>
         <result column="next_refund_retry_at" property="nextRefundRetryAt"/>
         <result column="refund_retry_count" property="refundRetryCount"/>
+        <result column="refund_review_reason" property="refundReviewReason"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
@@ -61,16 +62,17 @@
         UPDATE t_payment_order
         SET status = #{payment.status}, channel_order_no = #{payment.channelOrderNo},
             channel_response = #{payment.channelResponse}, callback_time = #{payment.callbackTime},
+            next_query_at = #{payment.nextQueryAt},
             paid_at = #{payment.paidAt}, refund_no = #{payment.refundNo}, refund_source = #{payment.refundSource}, refund_version = #{payment.refundVersion}, refund_reason = #{payment.refundReason},
             refunded_at = #{payment.refundedAt}, next_refund_retry_at = #{payment.nextRefundRetryAt},
-            refund_retry_count = #{payment.refundRetryCount},
+            refund_retry_count = #{payment.refundRetryCount}, refund_review_reason = #{payment.refundReviewReason},
             update_time = #{payment.updateTime}
         WHERE id = #{payment.id} AND status = #{previousStatus}
     </update>
 
     <select id="findDuePayments" resultType="long">
         SELECT order_id FROM t_payment_order
-        WHERE status = 'PAYING' AND next_query_at &lt;= #{now}
+        WHERE status IN ('PAYING','CLOSING') AND next_query_at &lt;= #{now}
         ORDER BY next_query_at, order_id LIMIT #{limit}
     </select>
 
@@ -82,11 +84,17 @@
 
     <update id="claimPaymentQuery">
         UPDATE t_payment_order SET next_query_at = #{nextAttemptAt}, query_count = query_count + 1
-        WHERE order_id = #{orderId} AND status = 'PAYING' AND next_query_at &lt;= #{now}
+        WHERE order_id = #{orderId} AND status IN ('PAYING','CLOSING') AND next_query_at &lt;= #{now}
     </update>
 
     <update id="claimRefundAttempt">
         UPDATE t_payment_order SET next_refund_retry_at = #{nextAttemptAt}, refund_retry_count = refund_retry_count + 1
         WHERE order_id = #{orderId} AND status = 'REFUNDING' AND next_refund_retry_at &lt;= #{now}
     </update>
+    <select id="findRefundReviews" resultMap="PaymentOrderMap">
+        SELECT order_id, payment_no, refund_no, refund_source, amount, refund_version, refund_retry_count, refund_review_reason, update_time
+        FROM t_payment_order
+        WHERE status = 'REFUND_REVIEW' AND order_id &gt; #{afterOrderId}
+        ORDER BY order_id LIMIT #{limit}
+    </select>
 </mapper>

@@ -51,7 +51,7 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
                 .orderId(p.getOrderId()).userCouponId(p.getUserCouponId())
                 .userId(p.getUserId()).spuId(p.getSpuId()).discountAmountSnapshot(p.getDiscountAmountSnapshot())
                 .resourceFingerprint(p.getResourceFingerprint()).status(p.getStatus())
-                .cancelReason(p.getCancelReason()).restoreRefundId(p.getRestoreRefundId())
+                .cancelReason(p.getCancelReason()).restoreRefundNo(p.getRestoreRefundNo())
                 .version(p.getVersion()).createTime(p.getCreateTime()).updateTime(p.getUpdateTime())
                 .build();
     }
@@ -61,7 +61,7 @@ public class OrderCouponRepositoryImpl implements OrderCouponRepository {
                 .orderId(c.getOrderId()).userCouponId(c.getUserCouponId())
                 .userId(c.getUserId()).spuId(c.getSpuId()).discountAmountSnapshot(c.getDiscountAmountSnapshot())
                 .resourceFingerprint(c.getResourceFingerprint()).status(c.getStatus())
-                .cancelReason(c.getCancelReason()).restoreRefundId(c.getRestoreRefundId())
+                .cancelReason(c.getCancelReason()).restoreRefundNo(c.getRestoreRefundNo())
                 .version(c.getVersion()).createTime(c.getCreateTime()).updateTime(c.getUpdateTime())
                 .build();
     }

@@ -68,6 +68,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public List<Long> findExpiredUnpaid(long now, long afterOrderId, int limit) {
+        return orderMapper.selectExpiredUnpaid(now, afterOrderId, limit);
+    }
+
+    @Override
     public List<Order> findFailedSystemRefunds(long afterOrderId, int limit) {
         return orderMapper.selectFailedSystemRefunds(afterOrderId, limit).stream()
                 .map(this::toOrder).toList();

@@ -32,7 +32,7 @@ public class OrderCoupon implements Serializable {
     private String resourceFingerprint;
     private String status;
     private String cancelReason;
-    private String restoreRefundId;
+    private String restoreRefundNo;
     private Long version;
     private Long createTime;
     private Long updateTime;
@@ -153,24 +153,24 @@ public class OrderCoupon implements Serializable {
     }
 
     /** 退款恢复：USED/RESERVED/ORDER_CONFIRMED -> RESTORED（退款是后继事实） */
-    public boolean restore(String refundId) {
-        if (refundId == null || refundId.trim().isEmpty()) {
+    public boolean restore(String refundNo) {
+        if (refundNo == null || refundNo.trim().isEmpty()) {
             throw new AppException(
                     ResponseCode.INVALID_PARAMETER.getCode(),
-                    "refundId不能为空",
+                    "refundNo不能为空",
                     ResponseCode.INVALID_PARAMETER.getCategory());
         }
         if (isRestored()) {
-            if (refundId.equals(this.restoreRefundId)) {
+            if (refundNo.equals(this.restoreRefundNo)) {
                 return false; // 幂等
             }
-            throw invalidStatus("已恢复，重复退款 refundId 不一致");
+            throw invalidStatus("已恢复，重复退款 refundNo 不一致");
         }
         if (!isUsed() && !isReserved() && !isOrderConfirmed()) {
             throw invalidStatus("只有 USED/RESERVED/ORDER_CONFIRMED 可恢复");
         }
         this.status = Constants.OrderCouponStatus.RESTORED;
-        this.restoreRefundId = refundId;
+        this.restoreRefundNo = refundNo;
         touch();
         return true;
     }

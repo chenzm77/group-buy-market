@@ -26,7 +26,7 @@ public interface MarketingMapper {
     int casUserCouponUse(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
                          @Param("expectedVersion") Long expectedVersion);
     int casUserCouponRestore(@Param("userCouponId") Long userCouponId, @Param("orderId") Long orderId,
-                             @Param("refundId") String refundId, @Param("targetStatus") String targetStatus,
+                             @Param("refundNo") String refundNo, @Param("targetStatus") String targetStatus,
                              @Param("expectedVersion") Long expectedVersion);
     List<OrderCouponPO> selectOrderCouponReservedBefore(@Param("beforeSeconds") long beforeSeconds,
             @Param("afterCreatedAt") Long afterCreatedAt, @Param("afterOrderId") Long afterOrderId, @Param("limit") int limit);

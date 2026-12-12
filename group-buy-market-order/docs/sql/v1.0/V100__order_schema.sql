@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS t_order (
     KEY idx_order_user_time (user_id, create_time),
     KEY idx_order_activity (activity_id),
     KEY idx_order_team (team_id),
+    KEY idx_order_expired (status, id, payment_deadline_at),
     KEY idx_order_status_time (status, create_time),
     KEY idx_order_system_refund (system_refund_status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单主表';

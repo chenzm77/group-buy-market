@@ -70,21 +70,21 @@ class OutboxLifecycleTest {
 
     @Test
     void publish_noTransaction_insertsPendingAndDispatchesImmediately() {
-        String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
-                payload(), "10001", "ConfirmInventory:10001", null);
+        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+                payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNotNull(messageId);
         ArgumentCaptor<MqOutboxPO> poCaptor = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(outboxRepository).insert(poCaptor.capture());
         MqOutboxPO po = poCaptor.getValue();
         assertEquals("PENDING", po.getStatus());
-        assertEquals("ConfirmInventory", po.getTag());
-        assertEquals("ConfirmInventory", po.getMessageType());
+        assertEquals("MarkOrderInventorySold", po.getTag());
+        assertEquals("MarkOrderInventorySold", po.getMessageType());
         assertEquals("goods", po.getSourceService());
         assertEquals("10001", po.getBusinessKey());
-        assertEquals("ConfirmInventory:10001", po.getDedupKey());
+        assertEquals("MarkOrderInventorySold:10001", po.getDedupKey());
         assertNotNull(po.getPayloadJson());
-        verify(outboxDispatcher).dispatch(messageId);
+        verify(outboxDispatcher).dispatchAsync(messageId);
     }
 
 
@@ -92,11 +92,11 @@ class OutboxLifecycleTest {
     void publish_withTransaction_defersDispatchToAfterCommit() {
         TransactionSynchronizationManager.initSynchronization();
         try {
-            String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
-                    payload(), "10001", "ConfirmInventory:10001", null);
+            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+                    payload(), "10001", "MarkOrderInventorySold:10001", null);
 
             // 提交前不得派发
-            verify(outboxDispatcher, never()).dispatch(anyString());
+            verify(outboxDispatcher, never()).dispatchAsync(anyString());
             assertNotNull(messageId);
 
             // 模拟事务提交：afterCommit 触发派发
@@ -106,7 +106,7 @@ class OutboxLifecycleTest {
             for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) {
                 s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
             }
-            verify(outboxDispatcher).dispatch(messageId);
+            verify(outboxDispatcher).dispatchAsync(messageId);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -117,11 +117,11 @@ class OutboxLifecycleTest {
         doThrow(new DuplicateKeyException("dup key"))
                 .when(outboxRepository).insert(any(MqOutboxPO.class));
 
-        String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
-                payload(), "10001", "ConfirmInventory:10001", null);
+        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+                payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNull(messageId);
-        verify(outboxDispatcher, never()).dispatch(anyString());
+        verify(outboxDispatcher, never()).dispatchAsync(anyString());
     }
 
     @Test
@@ -129,8 +129,8 @@ class OutboxLifecycleTest {
         doThrow(new RuntimeException("db down")).when(outboxRepository).insert(any(MqOutboxPO.class));
 
         assertThrows(RuntimeException.class, () -> publisher.publish(
-                "inventory.command.topic", "ConfirmInventory", payload(), "10001", null, null));
-        verify(outboxDispatcher, never()).dispatch(anyString());
+                "inventory.command.topic", "MarkOrderInventorySold", payload(), "10001", null, null));
+        verify(outboxDispatcher, never()).dispatchAsync(anyString());
     }
 
     @Test
@@ -143,8 +143,8 @@ class OutboxLifecycleTest {
 
         String messageId;
         try (Scope scope = context.makeCurrent()) {
-            messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
-                    payload(), "10001", "ConfirmInventory:10001", "10001");
+            messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+                    payload(), "10001", "MarkOrderInventorySold:10001", "10001");
         }
 
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
@@ -159,7 +159,7 @@ class OutboxLifecycleTest {
 
         // 原上下文已经退出，提交后的发送仍只能使用表内捕获的上下文。
         TransactionSynchronizationManager.getSynchronizations().getFirst().afterCommit();
-        verify(outboxDispatcher).dispatch(messageId);
+        verify(outboxDispatcher).dispatchAsync(messageId);
         assertEquals("00-12345678901234567890123456789012-1234567890123456-01", po.getTraceParent());
     }
 
@@ -167,9 +167,9 @@ class OutboxLifecycleTest {
     @Test
     void publish_withoutTrace_stillPersistsAndDispatches() {
         try (Scope scope = Context.root().makeCurrent()) {
-            String messageId = publisher.publish("inventory.command.topic", "ConfirmInventory",
+            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
                     payload(), "10001", null, null);
-            verify(outboxDispatcher).dispatch(messageId);
+            verify(outboxDispatcher).dispatchAsync(messageId);
         }
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(outboxRepository).insert(captor.capture());

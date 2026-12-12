@@ -171,14 +171,14 @@ public class OrderCouponApplicationService {
     }
 
     @Transactional
-    public void restoreOrderCoupon(String refundId, Long orderId) {
+    public void restoreOrderCoupon(String refundNo, Long orderId) {
         OrderCoupon branch = requireOrderCouponForUpdate(orderId);
         String fromStatus = branch.getStatus();
-        if (!branch.restore(refundId)) {
+        if (!branch.restore(refundNo)) {
             return;
         }
         UserCoupon coupon = requireOwnedCouponForUpdate(branch, orderId);
-        if (userCouponRepository.restoreByRefundCas(coupon.getUserCouponId(), orderId, refundId,
+        if (userCouponRepository.restoreByRefundCas(coupon.getUserCouponId(), orderId, refundNo,
                 availableOrExpired(coupon), coupon.getVersion()) != 1) {
             throw couponStateConflict(orderId, "退款恢复 UserCoupon CAS 失败");
         }

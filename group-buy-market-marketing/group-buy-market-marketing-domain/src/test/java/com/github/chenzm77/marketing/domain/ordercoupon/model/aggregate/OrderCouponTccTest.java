@@ -77,7 +77,7 @@ class OrderCouponTccTest {
     }
 
     @Test
-    void restore_differentRefundId_throws() {
+    void restore_differentRefundNo_throws() {
         OrderCoupon oc = reserved();
         oc.markUsed();
         oc.restore("R1");

@@ -23,4 +23,6 @@ public interface PaymentOrderRepository {
     boolean claimPaymentQuery(Long id, long now, long nextQueryAt);
 
     boolean claimRefundAttempt(Long id, long now, long nextRetryAt);
+
+    List<PaymentOrder> findRefundReviews(long afterOrderId, int limit);
 }

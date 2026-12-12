@@ -6,6 +6,9 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import lombok.extern.slf4j.Slf4j;
+import com.github.chenzm77.common.outbox.OutboxExecutor;
+import jakarta.annotation.PreDestroy;
+import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.apache.rocketmq.spring.support.RocketMQHeaders;
@@ -20,6 +23,17 @@ import java.util.List;
 @Slf4j
 @Component
 public class OutboxDispatcher {
+    private final OutboxExecutor executor = new OutboxExecutor();
+
+    public void dispatchAsync(String messageId) {
+        executor.submit(() -> dispatch(messageId));
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.close();
+    }
+
     private static final TextMapGetter<MqOutboxPO> TRACE_GETTER = new TextMapGetter<>() {
         @Override
         public Iterable<String> keys(MqOutboxPO po) {
@@ -59,8 +73,8 @@ public class OutboxDispatcher {
                 String destination = po.getTopic() + (po.getTag() == null ? "" : ":" + po.getTag());
                 // Agent 创建 PRODUCER Span，并注入发送上下文。
                 SendResult result = rocketMQTemplate.syncSend(destination, message, 3000);
-                if (result == null) {
-                    throw new IllegalStateException("RocketMQ returned null SendResult");
+                if (result == null || result.getSendStatus() != SendStatus.SEND_OK) {
+                    throw new IllegalStateException("RocketMQ 未确认发送: " + (result == null ? null : result.getSendStatus()));
                 }
                 repository.markSent(messageId);
                 log.debug("event=goods.outbox.sent messageId={} topic={} tag={}", messageId, po.getTopic(), po.getTag());

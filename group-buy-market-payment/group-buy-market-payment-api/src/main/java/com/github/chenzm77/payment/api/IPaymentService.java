@@ -6,6 +6,9 @@ import com.github.chenzm77.common.gateway.GatewayPlugin;
 import com.github.chenzm77.common.gateway.GatewayAccess;
 import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 
+import com.github.chenzm77.payment.api.dto.RefundReviewDTO;
+import com.github.chenzm77.payment.api.dto.ListRefundReviewsRequestDTO;
+import com.github.chenzm77.payment.api.dto.RetryReviewedRefundDTO;
 import com.github.chenzm77.payment.api.dto.AlipayNotifyCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentCommandDTO;
 import com.github.chenzm77.payment.api.dto.CreatePaymentResponseDTO;
@@ -35,4 +38,11 @@ public interface IPaymentService {
             responseAdapter = "alipay-text.v1",
             errorAdapter = "alipay-error.v1")
     String handleAlipayNotify(AlipayNotifyCommandDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/admin/payments/refund-reviews", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    java.util.List<RefundReviewDTO> listRefundReviews(ListRefundReviewsRequestDTO request) throws AppException;
+
+    /** 人工核对后仅授权一次原流水重试。仍先查渠道，不允许人工直接指定资金终态。 */
+    @GatewayApi(path = "/api/admin/payments/refund-reviews/retry", method = GatewayHttpMethod.POST, access = GatewayAccess.ADMIN)
+    void retryReviewedRefund(RetryReviewedRefundDTO request) throws AppException;
 }

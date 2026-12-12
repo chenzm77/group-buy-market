@@ -26,7 +26,7 @@ class OutboxWriterTest {
         assertEquals("PENDING", po.getStatus());
         assertEquals("10", po.getShardingKey()); // shardingKey 由调用方传
         assertEquals("TeamSucceeded:10", po.getDedupKey());
-        verify(dispatcher).dispatch(id);
+        verify(dispatcher).dispatchAsync(id);
     }
 
     @Test

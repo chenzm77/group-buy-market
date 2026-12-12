@@ -19,13 +19,13 @@ public interface OrderDomainService {
     OrderStateTransition cancelOrder(Long orderId, Long userId);
 
     /** 支付成功：CREATED→WAIT_GROUP/WAIT_SHIP；已推进或更后 no-op；CANCELLED/CREATE_FAILED 抛异常不恢复 */
-    OrderStateTransition handlePaymentSuccess(Long orderId);
+    OrderStateTransition handlePaymentSuccess(Order order);
 
     /** 成团成功：WAIT_GROUP→WAIT_SHIP；已推进或更后 no-op；仍为 CREATED 抛异常让 TeamSucceeded 重试 */
-    OrderStateTransition handleGroupSuccessForOrder(Long orderId);
+    OrderStateTransition handleGroupSuccessForOrder(Long orderId, Long teamId);
 
     /** 团超时：CREATED→CANCELLED / WAIT_GROUP→CLOSED；其他状态 no-op */
-    OrderStateTransition handleTeamTimeout(Long orderId);
+    OrderStateTransition handleTeamTimeout(Order order);
 
     /** 履约已发货（单调投影）：WAIT_SHIP→SHIPPED */
     OrderStateTransition markShipped(Long orderId);
@@ -33,10 +33,6 @@ public interface OrderDomainService {
     /** 履约已到货（单调投影）：WAIT_SHIP|SHIPPED→ARRIVED（抗乱序） */
     OrderStateTransition markArrived(Long orderId);
 
-    /** 用户收货：ARRIVED→RECEIVED */
+    /** 用户收货：WAIT_SHIP|SHIPPED|ARRIVED→RECEIVED */
     OrderStateTransition markReceived(Long orderId);
-
-
-
-
 }

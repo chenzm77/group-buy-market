@@ -85,148 +85,48 @@ public class OrderDomainServiceImpl implements OrderDomainService {
 
     @Override
     public OrderStateTransition cancelOrder(Long orderId, Long userId) {
-        Order order = getOrder(orderId);
+        Order order = getOrderForUpdate(orderId);
         order.assertOwner(userId);
         if (Constants.OrderStatus.CANCELLED.equals(order.getStatus())) {
             log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
             return OrderStateTransition.noChange(order);
         }
-        if (!Constants.OrderStatus.CREATED.equals(order.getStatus())) {
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "当前状态不可取消",
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        }
-        int updated = orderRepository.casUpdateStatus(orderId,
-                Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
-        if (updated == 1) {
-            log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.CANCELLED);
-            return OrderStateTransition.changed(orderRepository.findById(orderId));
-        }
-        Order latest = orderRepository.findById(orderId);
-        if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
-            log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
-            return OrderStateTransition.noChange(latest);
-        }
-        throw new AppException(
-                ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "取消失败，状态已变更",
-                ResponseCode.ORDER_STATUS_INVALID.getCategory());
+        order.cancelByUser();
+        return saveTransition(order, Constants.OrderStatus.CREATED);
     }
 
     @Override
-    public OrderStateTransition handlePaymentSuccess(Long orderId) {
-        Order order = getOrder(orderId);
-        String status = order.getStatus();
-        if (PAID_OR_AFTER.contains(status)) {
-            // 已支付成功或更后：重复消息 no-op
-            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
-            return OrderStateTransition.noChange(order);
-        }
-        if (Constants.OrderStatus.CANCELLED.equals(status)
-                || Constants.OrderStatus.CREATE_FAILED.equals(status)) {
-            // 不得恢复已取消/创建失败的订单，抛出明确异常交给支付退款/人工排查边界
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "订单已取消/创建失败，支付成功不可恢复订单",
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        }
-        if (!Constants.OrderStatus.CREATED.equals(status)) {
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "当前状态不可支付成功: " + status,
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        }
-        String target = order.isGroupBuy() ? Constants.OrderStatus.WAIT_GROUP : Constants.OrderStatus.WAIT_SHIP;
-        int updated = orderRepository.casUpdateStatus(orderId, Constants.OrderStatus.CREATED, target);
-        if (updated == 1) {
-            log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), target);
-            return OrderStateTransition.changed(orderRepository.findById(orderId));
-        }
-        Order latest = orderRepository.findById(orderId);
-        if (PAID_OR_AFTER.contains(latest.getStatus())) {
-            log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
-            return OrderStateTransition.noChange(latest);
-        }
-        throw new AppException(
-                ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "支付成功状态推进失败，请重试: " + latest.getStatus(),
-                ResponseCode.ORDER_STATUS_INVALID.getCategory());
+    public OrderStateTransition handlePaymentSuccess(Order order) {
+        if (PAID_OR_AFTER.contains(order.getStatus())) return OrderStateTransition.noChange(order);
+        order.paySuccess();
+        return saveTransition(order, Constants.OrderStatus.CREATED);
     }
 
     @Override
-    public OrderStateTransition handleGroupSuccessForOrder(Long orderId) {
-        Order order = getOrder(orderId);
-        String status = order.getStatus();
-        if (WAIT_SHIP_OR_AFTER.contains(status)) {
-            log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
-            return OrderStateTransition.noChange(order);
+    public OrderStateTransition handleGroupSuccessForOrder(Long orderId, Long teamId) {
+        Order order = getOrderForUpdate(orderId);
+        if (!order.isGroupBuy() || teamId == null || !teamId.equals(order.getTeamId())) {
+            throw new IllegalArgumentException("成团事件与订单所属团不匹配 orderId=" + orderId);
         }
-        if (Constants.OrderStatus.WAIT_GROUP.equals(status)) {
-            int updated = orderRepository.casUpdateStatus(orderId,
-                    Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.WAIT_SHIP);
-            if (updated == 1) {
-                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.WAIT_SHIP);
-                return OrderStateTransition.changed(orderRepository.findById(orderId));
-            }
-            Order latest = orderRepository.findById(orderId);
-            if (WAIT_SHIP_OR_AFTER.contains(latest.getStatus())) {
-                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
-                return OrderStateTransition.noChange(latest);
-            }
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "成团推进失败，请重试: " + latest.getStatus(),
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        }
-        // 仍为 CREATED：PaymentSucceeded 的推进尚未完成，抛异常让 TeamSucceeded 重试，不能直接 ACK 丢失
-        throw new AppException(
-                ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                "订单尚未支付成功，成团事件稍后重试: " + status,
-                ResponseCode.ORDER_STATUS_INVALID.getCategory());
+        if (WAIT_SHIP_OR_AFTER.contains(order.getStatus())) return OrderStateTransition.noChange(order);
+        order.groupSuccess();
+        return saveTransition(order, Constants.OrderStatus.WAIT_GROUP);
     }
 
     @Override
-    public OrderStateTransition handleTeamTimeout(Long orderId) {
-        Order order = getOrder(orderId);
-        String status = order.getStatus();
-        if (Constants.OrderStatus.CREATED.equals(status)) {
-            int updated = orderRepository.casUpdateStatus(orderId,
-                    Constants.OrderStatus.CREATED, Constants.OrderStatus.CANCELLED);
-            if (updated == 1) {
-                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), Constants.OrderStatus.CANCELLED);
-                return OrderStateTransition.changed(orderRepository.findById(orderId));
-            }
-            Order latest = orderRepository.findById(orderId);
-            if (Constants.OrderStatus.CANCELLED.equals(latest.getStatus())) {
-                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
-                return OrderStateTransition.noChange(latest);
-            }
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "未支付超时取消失败，请重试",
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
+    public OrderStateTransition handleTeamTimeout(Order order) {
+        String previous = order.getStatus();
+        order.timeoutByGroupFailed();
+        if (previous.equals(order.getStatus())) return OrderStateTransition.noChange(order);
+        return saveTransition(order, previous);
+    }
+
+    /** 复用本事务已锁定的聚合，只有成功变更状态才允许应用层发消息。 */
+    private OrderStateTransition saveTransition(Order order, String previous) {
+        if (orderRepository.casUpdateStatus(order.getId(), previous, order.getStatus()) != 1) {
+            throw new IllegalStateException("订单状态更新冲突 orderId=" + order.getId());
         }
-        if (Constants.OrderStatus.WAIT_GROUP.equals(status)) {
-            int updated = orderRepository.casUpdateStatus(orderId,
-                    Constants.OrderStatus.WAIT_GROUP, Constants.OrderStatus.CLOSED);
-            if (updated == 1) {
-                log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus());
-                return OrderStateTransition.changed(orderRepository.findById(orderId));
-            }
-            Order latest = orderRepository.findById(orderId);
-            if (PAID_OR_AFTER.contains(latest.getStatus())) {
-                log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
-                return OrderStateTransition.noChange(latest);
-            }
-            throw new AppException(
-                    ResponseCode.ORDER_STATUS_INVALID.getCode(),
-                    "团超时退款状态推进失败，请重试: " + latest.getStatus(),
-                    ResponseCode.ORDER_STATUS_INVALID.getCategory());
-        }
-        // 其他状态（已取消/已发货等）：无副作用，no-op
-        log.debug("event=order.state_change.ignored orderId={} currentStatus={}", orderId, order.getStatus());
-        return OrderStateTransition.noChange(order);
+        return OrderStateTransition.changed(order);
     }
 
     @Override
@@ -271,9 +171,11 @@ public class OrderDomainServiceImpl implements OrderDomainService {
         int updated = orderRepository.casUpdateStatusIn(orderId, fromStatuses, toStatus);
         if (updated == 1) {
             log.info("event=order.state_change.staged orderId={} from={} to={}", orderId, order.getStatus(), toStatus);
-            return OrderStateTransition.changed(orderRepository.findById(orderId));
+            order.setStatus(toStatus);
+            return OrderStateTransition.changed(order);
         }
-        Order latest = orderRepository.findById(orderId);
+        // 条件更新未命中时用当前读核实并发推进结果，避免重复读到事务旧快照。
+        Order latest = getOrderForUpdate(orderId);
         if (noOpStatuses.contains(latest.getStatus()) || toStatus.equals(latest.getStatus())) {
             log.debug("event=order.state_change.concurrent_noop orderId={} currentStatus={}", orderId, latest.getStatus());
             return OrderStateTransition.noChange(latest);

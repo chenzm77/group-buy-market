@@ -15,9 +15,9 @@ public class Constants {
     }
 
     public static class MqTag {
-        public static final String CONFIRM_INVENTORY = "ConfirmInventory";
-        public static final String RELEASE_INVENTORY = "ReleaseInventory";
-        public static final String REFUND_INVENTORY = "RefundInventory";
+        public static final String MARK_ORDER_INVENTORY_SOLD = "MarkOrderInventorySold";
+        public static final String RELEASE_ORDER_INVENTORY = "ReleaseOrderInventory";
+        public static final String REVERSE_ORDER_INVENTORY = "ReverseOrderInventory";
         public static final String ORDER_CREATION_COMMITTED = "OrderCreationCommitted";
         public static final String ORDER_CREATION_ABORTED = "OrderCreationAborted";
     }

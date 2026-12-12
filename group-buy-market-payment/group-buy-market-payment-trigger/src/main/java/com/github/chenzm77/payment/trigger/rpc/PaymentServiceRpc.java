@@ -51,4 +51,16 @@ public class PaymentServiceRpc implements IPaymentService {
     public String handleAlipayNotify(AlipayNotifyCommandDTO request) {
         return paymentApplicationService.handleAlipayNotify(request);
     }
+
+    @Override
+    public java.util.List<RefundReviewDTO> listRefundReviews(ListRefundReviewsRequestDTO request) {
+        rpcUserContext.requireAdmin();
+        return paymentRefundApplicationService.listRefundReviews(request);
+    }
+
+    @Override
+    public void retryReviewedRefund(RetryReviewedRefundDTO request) {
+        rpcUserContext.requireAdmin();
+        paymentRefundApplicationService.retryReviewedRefund(request);
+    }
 }

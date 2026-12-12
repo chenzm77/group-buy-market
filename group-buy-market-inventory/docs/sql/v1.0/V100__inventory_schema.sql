@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS t_order_inventory (
     resource_fingerprint VARCHAR(255) NULL COMMENT '预留资源参数指纹；取消墓碑可为空',
     status VARCHAR(32) NOT NULL COMMENT '预留状态：RESERVED、ORDER_CONFIRMED、SOLD、RELEASED、REFUNDED、CREATION_CANCELLED',
     cancel_reason VARCHAR(1024) NULL COMMENT '取消或释放原因',
-    refund_id VARCHAR(128) NULL COMMENT '退款操作ID，用于退款幂等',
+    refund_no VARCHAR(128) NULL COMMENT '退款流水号，用于退款幂等',
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     create_time BIGINT NOT NULL COMMENT '创建时间（Unix秒）',
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',

@@ -43,6 +43,11 @@
           #{quantity}, #{amount}, #{originalAmount}, #{activityDiscountAmount}, #{couponDiscountAmount}, #{payableAmount},
           #{priceRuleVersion}, #{priceSnapshotJson}, #{version}, #{addressId}, #{addressSnapshotJson}, #{afterSalesStatus}, #{refundVersion}, #{userCouponId}, #{paymentDeadlineAt}, #{status}, #{createTime}, #{updateTime})
     </insert>
+    <select id="selectExpiredUnpaid" resultType="long">
+        SELECT id FROM t_order
+        WHERE status = 'CREATED' AND payment_deadline_at &lt;= #{now} AND id &gt; #{afterOrderId}
+        ORDER BY id LIMIT #{limit}
+    </select>
     <select id="selectFailedSystemRefunds" resultMap="OrderResult">
         SELECT id, user_id, payable_amount, system_refund_no, system_refund_status, system_refund_version,
             system_refund_reason, update_time

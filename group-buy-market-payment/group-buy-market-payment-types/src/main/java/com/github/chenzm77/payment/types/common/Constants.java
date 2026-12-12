@@ -13,6 +13,7 @@ public class Constants {
         public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
         // payment.command.topic
+        public static final String CLOSE_PAYMENT = "ClosePayment";
         public static final String REFUND_PAYMENT = "RefundPayment";
     }
 
@@ -22,6 +23,8 @@ public class Constants {
 
     public static class PaymentStatus {
         public static final String INIT = "INIT";
+        public static final String CLOSING = "CLOSING";
+        public static final String REFUND_REVIEW = "REFUND_REVIEW";
         public static final String PAYING = "PAYING";
         public static final String SUCCESS = "SUCCESS";
         public static final String FAILED = "FAILED";
