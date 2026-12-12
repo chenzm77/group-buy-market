@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/MarkOrderInventorySold-v1.json",
+  "title": "MarkOrderInventorySold",
+  "description": "订单进入待发货，按本地预留明细将冻结库存转为已售。",
+  "type": "object",
+  "required": [
+    "orderId"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-mark-sold-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "MarkOrderInventorySold:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001
+    }
+  ]
+}

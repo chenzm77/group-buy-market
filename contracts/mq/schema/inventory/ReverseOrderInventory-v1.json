@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/ReverseOrderInventory-v1.json",
+  "title": "ReverseOrderInventory",
+  "description": "退款获准后按原流水处理库存逆向，restock 指示是否重新入库。",
+  "type": "object",
+  "required": [
+    "refundNo",
+    "orderId",
+    "restock"
+  ],
+  "properties": {
+    "refundNo": {
+      "type": "string"
+    },
+    "orderId": {
+      "type": "integer"
+    },
+    "restock": {
+      "type": "boolean"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-reverse-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "ReverseOrderInventory:{refundNo}:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundNo": "R1",
+      "orderId": 10001,
+      "restock": true
+    }
+  ]
+}

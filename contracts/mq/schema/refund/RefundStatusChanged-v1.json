@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/refund/RefundStatusChanged-v1.json",
+  "title": "RefundStatusChanged",
+  "description": "售后状态快照。按 refundVersion 单调更新，获准退款后的所有快照携带入库决定。",
+  "type": "object",
+  "required": [
+    "refundId",
+    "refundNo",
+    "orderId",
+    "userId",
+    "refundAmount",
+    "refundType",
+    "refundVersion",
+    "occurredAt",
+    "refundStatus"
+  ],
+  "properties": {
+    "refundId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundNo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "orderId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "userId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundAmount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "refundType": {
+      "type": "string",
+      "enum": [
+        "BEFORE_SHIPMENT_REFUND",
+        "RETURN_AND_REFUND"
+      ]
+    },
+    "refundVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "restock": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "refundStatus": {
+      "type": "string",
+      "enum": [
+        "WAIT_CANCEL_FULFILLMENT",
+        "CANCEL_REJECTED",
+        "APPLIED",
+        "APPROVED",
+        "REJECTED",
+        "RETURN_SHIPPED",
+        "REFUNDING",
+        "SUCCESS",
+        "FAILED"
+      ]
+    }
+  },
+  "x-producer": "refund",
+  "x-consumers": [
+    "order-refund-status-changed-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "RefundStatusChanged:{refundNo}:{refundVersion}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "refundId": 40001,
+      "refundNo": "R1",
+      "orderId": 10001,
+      "userId": 20001,
+      "refundAmount": 9900,
+      "refundType": "RETURN_AND_REFUND",
+      "refundVersion": 4,
+      "restock": true,
+      "occurredAt": 1786000000000,
+      "refundStatus": "REFUNDING"
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "refundStatus": {
+            "enum": [
+              "REFUNDING",
+              "SUCCESS",
+              "FAILED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "restock"
+        ]
+      }
+    }
+  ]
+}

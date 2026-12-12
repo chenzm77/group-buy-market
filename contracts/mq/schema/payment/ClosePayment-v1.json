@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/payment/ClosePayment-v1.json",
+  "title": "ClosePayment",
+  "description": "订单取消后请求停止收款，已付款仍按渠道事实发出支付成功事件。",
+  "type": "object",
+  "required": [
+    "orderId"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "payment-close-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "ClosePayment:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001
+    }
+  ]
+}

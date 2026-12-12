@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/inventory/ReleaseOrderInventory-v1.json",
+  "title": "ReleaseOrderInventory",
+  "description": "订单未付款取消，按本地预留明细释放库存与活动额度。",
+  "type": "object",
+  "required": [
+    "orderId",
+    "reason"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "x-producer": "order",
+  "x-consumers": [
+    "inventory-release-v1"
+  ],
+  "x-business-key": "orderId",
+  "x-idempotency": "ReleaseOrderInventory:{orderId}",
+  "x-time-unit": "ms",
+  "examples": [
+    {
+      "orderId": 10001,
+      "reason": "USER_CANCEL"
+    }
+  ]
+}
