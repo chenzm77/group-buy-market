@@ -19,6 +19,7 @@ import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
 import com.github.chenzm77.goods.domain.activity.service.ActivityDomainService;
 import com.github.chenzm77.goods.domain.product.model.aggregate.Spu;
 import com.github.chenzm77.goods.domain.product.model.entity.Sku;
+import com.github.chenzm77.goods.domain.product.model.valueobject.SkuSpec;
 import com.github.chenzm77.goods.domain.product.service.ProductDomainService;
 import com.github.chenzm77.goods.domain.sales.model.aggregate.ProductSalesStats;
 import com.github.chenzm77.goods.domain.sales.service.SalesDomainService;
@@ -63,7 +64,7 @@ class GoodsApplicationQueriesTest {
         ReflectionTestUtils.setField(service, "inventoryStockProvider", inventory);
         ReflectionTestUtils.setField(service, "marketingCouponProvider", marketing);
         ReflectionTestUtils.setField(service, "salesDomainService", sales);
-        Spu product = Spu.builder().id(100L).skus(Collections.emptyList()).build();
+        Spu product = Spu.builder().id(100L).status(1).skus(Collections.emptyList()).build();
         when(products.requireSpu(100L)).thenReturn(product);
         when(detailCache.requireSpu(100L)).thenReturn(product);
     }
@@ -71,7 +72,9 @@ class GoodsApplicationQueriesTest {
     @Test
     void orderProductChecksMultipleSkusLocallyAndReturnsTheirActivityPrices() {
         when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1)
-                .skus(List.of(Sku.builder().id(101L).status(1).price(800L).build(),
+                .name("短袖").mainImage("spu.jpg")
+                .skus(List.of(Sku.builder().id(101L).status(1).price(800L).image("blue.jpg")
+                                .specs(List.of(SkuSpec.builder().specName("颜色").specValue("蓝").build())).build(),
                         Sku.builder().id(102L).status(1).price(900L).build())).build());
         when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).groupSize(3)
                 .items(List.of(ActivityItem.builder().skuId(101L).seckillPrice(500L).build(),
@@ -84,6 +87,10 @@ class GoodsApplicationQueriesTest {
         assertEquals(2, result.getSkuPrices().size());
         assertEquals(101L, result.getSkuPrices().getFirst().getSkuId());
         assertEquals(800L, result.getSkuPrices().getFirst().getSkuPrice());
+        assertEquals("短袖", result.getSkuPrices().getFirst().getSpuName());
+        assertEquals("blue.jpg", result.getSkuPrices().getFirst().getImage());
+        assertEquals("颜色：蓝", result.getSkuPrices().getFirst().getSpecDescription());
+        assertEquals("spu.jpg", result.getSkuPrices().getLast().getImage());
         assertEquals(600L, result.getSkuPrices().getLast().getActivityPrice());
         verifyNoInteractions(detailCache, groupbuy, inventory, marketing, sales);
     }
@@ -170,7 +177,7 @@ class GoodsApplicationQueriesTest {
 
     @Test
     void startsAllThreeCallsBeforeAnyCompletesAndRestoresContextWhenAssembling() throws Exception {
-        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
+        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1)
                 .skus(List.of(Sku.builder().id(101L).build())).build());
         when(activities.getCurrentActivity(100L)).thenReturn(Activity.builder().id(200L).build());
         CompletableFuture<GroupBuyShopDetail> group = new CompletableFuture<>();
@@ -223,7 +230,7 @@ class GoodsApplicationQueriesTest {
 
     @Test
     void inventoryAndCouponFailuresOnlyDegradeTheirOwnBlocks() {
-        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L)
+        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(1)
                 .skus(List.of(Sku.builder().id(101L).build())).build());
         when(inventory.batchQuerySaleableInventoryAsync(List.of(101L), null))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("inventory unavailable")));
@@ -237,6 +244,7 @@ class GoodsApplicationQueriesTest {
         assertEquals(100L, result.getSpuId());
         assertEquals(8L, result.getSales());
         assertFalse(result.getInventoryAvailable());
+        assertEquals("UNKNOWN", result.getSkus().getFirst().getStockStatus());
         assertNull(result.getSkus().getFirst().getAvailableStock());
         assertFalse(result.getCouponInfoAvailable());
         assertTrue(result.getAvailableCoupons().isEmpty());
@@ -260,5 +268,19 @@ class GoodsApplicationQueriesTest {
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> service.queryProductDetailAsync(7L, DETAIL_REQUEST)));
         verifyNoInteractions(groupbuy, inventory, marketing, sales);
+    }
+
+    @Test
+    void publicDetailRejectsDraftBeforeAnyRemoteCall() {
+        when(detailCache.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(0).build());
+        assertThrows(AppException.class, () -> service.queryProductDetailAsync(7L, DETAIL_REQUEST));
+        verifyNoInteractions(groupbuy, inventory, marketing, sales);
+    }
+
+    @Test
+    void adminPreviewIncludesDraftAndSkipsRemoteCalls() {
+        when(products.requireSpu(100L)).thenReturn(Spu.builder().id(100L).status(0).build());
+        assertEquals(0, service.previewProduct(DETAIL_REQUEST).getStatus());
+        verifyNoInteractions(detailCache, groupbuy, inventory, marketing);
     }
 }

@@ -144,6 +144,21 @@ public class OrderApplicationService {
         return toOrderDTOWithItems(order);
     }
 
+    public List<OrderDTO> listOrders(ListOrdersRequestDTO request, Long userId) {
+        if (request == null) request = new ListOrdersRequestDTO();
+        int limit = request.getLimit() == null ? 20 : request.getLimit();
+        Long time = request.getBeforeCreateTime();
+        Long id = request.getBeforeOrderId();
+        String filter = request.getFilter() == null ? "ALL" : request.getFilter();
+        if (userId == null || userId <= 0 || limit < 1 || limit > 100 || (time == null) != (id == null)
+                || (time != null && (time <= 0 || id <= 0))
+                || !List.of("ALL", "CREATED", "WAIT_GROUP", "WAIT_SHIP", "WAIT_RECEIVE", "RECEIVED",
+                            "AFTER_SALES", "CLOSED", "CANCELLED").contains(filter)) {
+            throw failure(ResponseCode.INVALID_PARAMETER);
+        }
+        return orders.findUserOrders(userId, filter, time, id, limit).stream().map(this::toOrderDTOWithItems).toList();
+    }
+
     public RefundOrderSnapshotDTO queryRefundOrder(Long orderId, Long userId) {
         Order order = orderDomainService.getUserOrder(orderId, userId);
         Long amount = order.getPayableAmount() == null ? order.getAmount() : order.getPayableAmount();
@@ -616,6 +631,7 @@ public class OrderApplicationService {
             for (OrderItem it : o.getItems()) {
                 itemDtos.add(OrderItemDTO.builder()
                         .skuId(it.getSkuId()).quantity(it.getQuantity())
+                        .spuName(it.getSpuName()).image(it.getImage()).specDescription(it.getSpecDescription())
                         .originalUnitPrice(it.getOriginalUnitPrice()).dealUnitPrice(it.getDealUnitPrice())
                         .originalSubtotal(it.getOriginalSubtotal())
                         .activityDiscountSubtotal(it.getActivityDiscountSubtotal())

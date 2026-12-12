@@ -33,9 +33,26 @@ public class SearchDomainServiceImpl implements SearchDomainService {
             log.info("event=search.index.removed spuId={} reason=missing_or_inactive", spuId);
             return;
         }
+        spuIndexRepository.upsertProduct(toDocument(snapshot));
+        log.info("event=search.index.rebuilt spuId={}", spuId);
+    }
+
+    @Override
+    public void restoreMissingSales(ProductIndexVO snapshot, long sales, long version) {
+        // 下架商品不因销量消息重新上架。重新上架时由商品快照带回累计销量。
+        if (snapshot == null || !Integer.valueOf(1).equals(snapshot.getStatus())) return;
+        SpuIndexDoc initial = toDocument(snapshot);
+        if (version > initial.getProjectionVersion()) {
+            initial.setSales(sales);
+            initial.setProjectionVersion(version);
+        }
+        spuIndexRepository.upsertSales(initial);
+    }
+
+    private SpuIndexDoc toDocument(ProductIndexVO snapshot) {
         Long minPrice = calculateMinPrice(snapshot.getSkuPrices());
         ProductIndexVO.SalesIndex sales = snapshot.getSales();
-        SpuIndexDoc doc = SpuIndexDoc.builder()
+        return SpuIndexDoc.builder()
                 .spuId(snapshot.getSpuId())
                 .spuName(snapshot.getName())
                 .tags(snapshot.getTags())
@@ -48,8 +65,6 @@ public class SearchDomainServiceImpl implements SearchDomainService {
                 .createTime(snapshot.getCreateTime() != null ? snapshot.getCreateTime()
                         : Instant.now().getEpochSecond())
                 .build();
-        spuIndexRepository.save(doc);
-        log.info("event=search.index.rebuilt spuId={}", spuId);
     }
 
     @Override

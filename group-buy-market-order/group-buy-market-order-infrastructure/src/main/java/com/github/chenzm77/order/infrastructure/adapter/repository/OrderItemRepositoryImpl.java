@@ -10,7 +10,6 @@ import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Repository
 public class OrderItemRepositoryImpl implements OrderItemRepository {
@@ -24,6 +23,9 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
         OrderItemPO po = new OrderItemPO();
         po.setOrderId(item.getOrderId());
         po.setSkuId(item.getSkuId());
+        po.setSpuName(item.getSpuName());
+        po.setImage(item.getImage());
+        po.setSpecDescription(item.getSpecDescription());
         po.setQuantity(item.getQuantity());
         po.setOriginalUnitPrice(item.getOriginalUnitPrice());
         po.setDealUnitPrice(item.getDealUnitPrice());
@@ -41,11 +43,16 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
         if (pos == null || pos.isEmpty()) {
             return Collections.emptyList();
         }
-        return pos.stream().map(po -> OrderItem.builder()
+        return pos.stream().map(OrderItemRepositoryImpl::toItem).toList();
+    }
+
+    static OrderItem toItem(OrderItemPO po) {
+        return OrderItem.builder()
                 .orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
+                .spuName(po.getSpuName()).image(po.getImage()).specDescription(po.getSpecDescription())
                 .originalUnitPrice(po.getOriginalUnitPrice()).dealUnitPrice(po.getDealUnitPrice())
                 .originalSubtotal(po.getOriginalSubtotal()).activityDiscountSubtotal(po.getActivityDiscountSubtotal())
                 .dealSubtotal(po.getDealSubtotal()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
-                .build()).collect(Collectors.toList());
+                .build();
     }
 }

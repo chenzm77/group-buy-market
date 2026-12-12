@@ -18,6 +18,6 @@ public class ActivityItemDTO implements Serializable {
     private Long seckillPrice;
     /** v2.1：活动剩余额度 */
     private Integer availableQuota;
-    /** v2.1：AVAILABLE / EXHAUSTED */
+    /** AVAILABLE / EXHAUSTED / UNKNOWN（额度暂不可知） */
     private String quotaStatus;
 }

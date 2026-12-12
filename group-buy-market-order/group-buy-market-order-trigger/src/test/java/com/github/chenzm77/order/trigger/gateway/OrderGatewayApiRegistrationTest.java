@@ -66,9 +66,9 @@ class OrderGatewayApiRegistrationTest {
                     eq("GROUP_BUY_MARKET"), json.capture(), anyString(), eq("json"));
             GatewayApiManifest manifest = new ObjectMapper().readValue(json.getValue(), GatewayApiManifest.class);
             assertEquals("1.0.0", manifest.getServiceVersion());
-            assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder"),
+            assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder", "listOrders"),
                     manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
-            assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.ADMIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN),
+            assertEquals(List.of(GatewayAccess.ADMIN, GatewayAccess.ADMIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN, GatewayAccess.LOGIN),
                     manifest.getRoutes().stream().map(route -> route.getAccess()).toList());
             assertFalse(json.getValue().contains("queryOrderCreationDecision"));
         }

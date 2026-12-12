@@ -34,5 +34,6 @@ public interface OrderCreationProcessMapper {
     int casToAbortedByRecovery(@Param("orderId") Long orderId, @Param("code") String code,
                                @Param("reason") String reason, @Param("nowSeconds") Long nowSeconds);
 
-    List<OrderCreationProcessPO> selectRecoverable(@Param("nowSeconds") Long nowSeconds, @Param("limit") int limit);
+    List<OrderCreationProcessPO> selectRecoverable(@Param("nowSeconds") Long nowSeconds,
+                                                    @Param("afterOrderId") long afterOrderId, @Param("limit") int limit);
 }

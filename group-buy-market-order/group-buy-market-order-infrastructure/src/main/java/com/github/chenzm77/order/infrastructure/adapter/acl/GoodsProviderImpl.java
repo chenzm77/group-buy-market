@@ -22,7 +22,8 @@ public class GoodsProviderImpl implements GoodsProvider {
         OrderProductDTO result = selectedGoodsService.get().queryOrderProduct(OrderProductRequestDTO.builder()
                 .spuId(spuId).skuIds(skuIds).activityId(activityId).build());
         var prices = result.getSkuPrices().stream().collect(Collectors.toMap(
-                OrderProductDTO.SkuPrice::getSkuId, price -> new SkuPrice(price.getSkuPrice(), price.getActivityPrice())));
+                OrderProductDTO.SkuPrice::getSkuId, price -> new SkuPrice(price.getSkuPrice(), price.getActivityPrice(),
+                        price.getSpuName(), price.getImage(), price.getSpecDescription())));
         return new OrderProduct(prices, result.getGroupSize());
     }
 }

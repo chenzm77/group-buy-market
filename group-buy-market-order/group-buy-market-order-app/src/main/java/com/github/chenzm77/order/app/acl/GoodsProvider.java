@@ -10,5 +10,5 @@ public interface GoodsProvider {
 
     record OrderProduct(Map<Long, SkuPrice> skuPrices, Integer groupSize) {}
 
-    record SkuPrice(Long skuPrice, Long activityPrice) {}
+    record SkuPrice(Long skuPrice, Long activityPrice, String spuName, String image, String specDescription) {}
 }

@@ -78,8 +78,8 @@ public class OrderCreationProcessRepositoryImpl implements OrderCreationProcessR
     }
 
     @Override
-    public List<OrderCreationProcessState> findRecoverable(long nowSeconds, int limit) {
-        List<OrderCreationProcessPO> pos = mapper.selectRecoverable(nowSeconds, limit);
+    public List<OrderCreationProcessState> findRecoverable(long nowSeconds, long afterOrderId, int limit) {
+        List<OrderCreationProcessPO> pos = mapper.selectRecoverable(nowSeconds, afterOrderId, limit);
         if (pos == null || pos.isEmpty()) {
             return Collections.emptyList();
         }

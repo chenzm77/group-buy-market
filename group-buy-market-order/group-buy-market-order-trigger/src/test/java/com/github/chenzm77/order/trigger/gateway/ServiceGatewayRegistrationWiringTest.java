@@ -52,7 +52,7 @@ class ServiceGatewayRegistrationWiringTest {
             GatewayApiManifest manifest = new ObjectMapper().readValue(content.getValue(), GatewayApiManifest.class);
             assertEquals(OrderGatewayApiRegistration.SERVICE_NAME, manifest.getServiceName());
             assertEquals(Application.SERVICE_VERSION, manifest.getServiceVersion());
-            assertEquals(5, manifest.getRoutes().size());
+            assertEquals(6, manifest.getRoutes().size());
             ArgumentCaptor<String> catalog = ArgumentCaptor.forClass(String.class);
             verify(client, times(1)).publishConfigCas(eq("group-buy-market-gateway-catalog.json"),
                     eq("GROUP_BUY_MARKET"), catalog.capture(), anyString(), eq("json"));

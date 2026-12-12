@@ -78,6 +78,7 @@ public class OrderPricingPolicy {
             long itemDiscount = Math.max(0L, originalSubtotal - dealSubtotal);
             items.add(PriceQuoteItem.builder()
                     .skuId(item.getSkuId()).quantity(item.getQuantity())
+                    .spuName(price.spuName()).image(price.image()).specDescription(price.specDescription())
                     .originalUnitPrice(originalUnitPrice).dealUnitPrice(dealUnitPrice)
                     .originalSubtotal(originalSubtotal).activityDiscountSubtotal(itemDiscount)
                     .dealSubtotal(dealSubtotal).build());

@@ -83,7 +83,7 @@ HTTP 路由和插件声明在 `IAuthService` 上。网关把请求转成 Dubbo �
 
 只删除短期 Session，仍持有有效 Refresh Token 的用户可以再续期。注销完整的 `LoginSession` 则只结束其中一次登录，正常账号仍可再次登录。**封禁要同时覆盖已有登录以及以后发起的登录和刷新。**
 
-User 先提交账号封禁，再通过 `AccountBanSynchronizer` 通知 Auth。Auth 写入 `auth:banned-user:<userId>`，值为 `1`，当前标记没有 TTL。网关在鉴权时读取这条标记，一个账号的多个设备共用这个判断。登录和刷新也会通过 User 获取账号状态，领域模型看到封禁就拒绝签发。两个阶段各自提交，网关从标记落地后开始拦已有会话。如果同步失败，重复执行封禁可以补写标记。[User 封禁用例](../group-buy-market-user/group-buy-market-user-app/src/main/java/com/github/chenzm77/user/app/user/UserApplicationService.java) · [Auth 封禁标记写入](group-buy-market-auth-infrastructure/src/main/java/com/github/chenzm77/auth/infrastructure/adapter/redis/RedisAccountBanWriter.java) · [网关封禁检查](../group-buy-market-gateway/internal/auth/redis.go)
+User 在本地事务里写入账号封禁和 `UserBanned` 事件，提交后通过 `AccountBanSynchronizer` 同步通知 Auth。Auth 写入 `auth:banned-user:<userId>`，值为 `1`，当前标记没有 TTL。网关在鉴权时读取这条标记，一个账号的多个设备共用这个判断。登录和刷新也会通过 User 获取账号状态，领域模型看到封禁就拒绝签发。两个阶段各自提交，网关从标记落地后开始拦已有会话。如果同步失败，User 的 Outbox 会继续投递，Auth 通过 [UserBanned 消费者](group-buy-market-auth-trigger/src/main/java/com/github/chenzm77/auth/trigger/mq/UserBannedEventConsumer.java) 幂等补写。这里依赖永久封禁的业务约定，若以后开放解封，消息还需要携带状态版本，避免旧封禁覆盖新状态。[User 封禁用例](../group-buy-market-user/group-buy-market-user-app/src/main/java/com/github/chenzm77/user/app/user/UserApplicationService.java) · [Auth 封禁标记写入](group-buy-market-auth-infrastructure/src/main/java/com/github/chenzm77/auth/infrastructure/adapter/redis/RedisAccountBanWriter.java) · [网关封禁检查](../group-buy-market-gateway/internal/auth/redis.go)
 
 ## Session 和 JWT 的取舍
 

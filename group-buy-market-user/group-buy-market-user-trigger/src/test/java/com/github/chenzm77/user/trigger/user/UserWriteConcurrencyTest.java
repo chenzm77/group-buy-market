@@ -8,6 +8,12 @@ import com.github.chenzm77.user.api.dto.UpdateAddressRequestDTO;
 import com.github.chenzm77.user.api.dto.UpdateProfileRequestDTO;
 import com.github.chenzm77.user.app.config.UserProfileProperties;
 import com.github.chenzm77.user.app.user.UserApplicationService;
+import com.github.chenzm77.user.app.user.AccountBanTransaction;
+import com.github.chenzm77.user.infrastructure.adapter.outbox.OutboxDispatcher;
+import com.github.chenzm77.user.infrastructure.adapter.outbox.OutboxIntegrationMessagePublisher;
+import com.github.chenzm77.user.infrastructure.adapter.outbox.OutboxRepository;
+import com.github.chenzm77.user.infrastructure.adapter.outbox.OutboxWriter;
+import com.github.chenzm77.user.infrastructure.dao.mapper.MqOutboxMapper;
 import com.github.chenzm77.user.app.acl.AccountBanSynchronizer;
 import com.github.chenzm77.user.domain.user.model.entity.AddressEntity;
 import com.github.chenzm77.user.domain.user.model.entity.UserEntity;
@@ -82,7 +88,7 @@ class UserWriteConcurrencyTest {
         jdbc = new JdbcTemplate(dataSource);
         String ddl = Files.readString(Path.of(System.getProperty("basedir", "."))
                 .resolve("../docs/sql/v1.0/V100__user_schema.sql").normalize());
-        for (String table : List.of("t_user", "t_address")) {
+        for (String table : List.of("t_user", "t_address", "mq_outbox")) {
             int start = ddl.indexOf("CREATE TABLE IF NOT EXISTS " + table);
             jdbc.execute(ddl.substring(start, ddl.indexOf(';', start))
                     .replace(" CHARACTER SET ascii", "")
@@ -93,7 +99,8 @@ class UserWriteConcurrencyTest {
         SqlSessionFactoryBean factory = new SqlSessionFactoryBean();
         factory.setDataSource(dataSource);
         factory.setMapperLocations(new ClassPathResource("mybatis/mapper/UserMapper.xml"),
-                new ClassPathResource("mybatis/mapper/AddressMapper.xml"));
+                new ClassPathResource("mybatis/mapper/AddressMapper.xml"),
+                new ClassPathResource("mybatis/mapper/MqOutboxMapper.xml"));
         SqlSessionTemplate sql = new SqlSessionTemplate(factory.getObject());
         SegmentIdGenerator ids = mock(SegmentIdGenerator.class);
         AtomicLong sequence = new AtomicLong(1000);
@@ -104,6 +111,10 @@ class UserWriteConcurrencyTest {
         context.registerBean(DataSource.class, () -> dataSource);
         context.registerBean("transactionManager", DataSourceTransactionManager.class,
                 () -> new DataSourceTransactionManager(dataSource));
+        context.registerBean(MqOutboxMapper.class, () -> sql.getMapper(MqOutboxMapper.class));
+        context.getBeanFactory().registerSingleton("outboxDispatcher", mock(OutboxDispatcher.class));
+        context.register(AccountBanTransaction.class, OutboxWriter.class, OutboxRepository.class,
+                OutboxIntegrationMessagePublisher.class);
         context.registerBean(UserMapper.class, () -> sql.getMapper(UserMapper.class));
         context.registerBean(AddressMapper.class, () -> sql.getMapper(AddressMapper.class));
         context.registerBean(SegmentIdGenerator.class, () -> ids);
@@ -141,7 +152,10 @@ class UserWriteConcurrencyTest {
         }).when(accountBanSynchronizer).synchronize(USER_ID);
 
         assertThatThrownBy(() -> application.banUser(42L, request)).hasMessage("Auth unavailable");
+        assertThat(jdbc.queryForObject("SELECT payload_json FROM mq_outbox WHERE tag='UserBanned' AND status='PENDING'",
+                String.class)).contains("\"userId\":1");
         application.banUser(42L, request);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mq_outbox", Integer.class)).isOne();
 
         verify(users).banUser(USER_ID);
         verify(accountBanSynchronizer, times(2)).synchronize(USER_ID);
@@ -381,5 +395,16 @@ class UserWriteConcurrencyTest {
     @TestConfiguration
     @EnableTransactionManagement(proxyTargetClass = true)
     static class TransactionConfiguration {
+    }
+
+    @Test
+    void banRollsBackIfTheOutboxCannotBeWritten() {
+        String publicId = jdbc.queryForObject("SELECT public_user_id FROM t_user WHERE id = ?", String.class, USER_ID);
+        jdbc.execute("DROP TABLE mq_outbox");
+        var request = BanUserRequestDTO.builder().publicUserId(publicId).build();
+        assertThatThrownBy(() -> application.banUser(42L, request))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(jdbc.queryForObject("SELECT status FROM t_user WHERE id = ?", Integer.class, USER_ID)).isOne();
+        org.mockito.Mockito.verifyNoInteractions(accountBanSynchronizer);
     }
 }

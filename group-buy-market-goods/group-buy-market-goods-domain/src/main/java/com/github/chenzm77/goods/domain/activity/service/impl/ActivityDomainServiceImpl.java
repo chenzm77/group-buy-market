@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.Resource;
@@ -45,7 +44,7 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
 
     @Override
     public void createActivity(Activity activity, int finalStatus) {
-        requireActivitySkus(activity.getSpuId(), activity.getItems());
+        requireActivitySkus(activity.getSpuId(), activity.getItems(), finalStatus == 1);
         if (finalStatus == 1) {
             requireNonOverlappingWindow(activity);
         }
@@ -86,7 +85,7 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
     @Override
     public void createActivityItem(ActivityItem item, Long spuId) {
         requireConfigurable(item.getActivityId(), spuId);
-        requireActivitySkus(spuId, List.of(item));
+        requireActivitySkus(spuId, List.of(item), false);
         item.setCreateTime(Instant.now().getEpochSecond());
         activityRepository.saveItem(item);
     }
@@ -105,14 +104,24 @@ public class ActivityDomainServiceImpl implements ActivityDomainService {
         return activity.getSpuId();
     }
 
-    private void requireActivitySkus(Long spuId, List<ActivityItem> items) {
-        Set<Long> skuIds = productDomainService.requireSpu(spuId).getSkus().stream()
-                .map(Sku::getId).collect(Collectors.toSet());
+    private void requireActivitySkus(Long spuId, List<ActivityItem> items, boolean enabling) {
+        var skus = productDomainService.requireSpu(spuId).getSkus().stream()
+                .collect(Collectors.toMap(Sku::getId, sku -> sku));
+        boolean hasSaleableSku = false;
         for (ActivityItem item : items) {
-            if (!skuIds.contains(item.getSkuId())) {
+            Sku sku = skus.get(item.getSkuId());
+            if (sku == null) {
                 throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(),
                         "SKU 不属于活动商品 skuId=" + item.getSkuId(), ResponseCode.SKU_NOT_FOUND.getCategory());
             }
+            if (sku.isEnabled() && sku.getPrice() != null && sku.getPrice() > 0
+                    && item.getSeckillPrice() != null && item.getSeckillPrice() > 0) {
+                hasSaleableSku = true;
+            }
+        }
+        if (enabling && !hasSaleableSku) {
+            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "启用活动至少需要一个可售 SKU",
+                    ResponseCode.ACTIVITY_INVALID.getCategory());
         }
     }
 

@@ -38,5 +38,5 @@ public interface OrderCreationProcessRepository {
     int casToAbortedByRecovery(Long orderId, String code, String reason, long nowSeconds);
 
     /** RecoveryJob 扫描 */
-    List<OrderCreationProcessState> findRecoverable(long nowSeconds, int limit);
+    List<OrderCreationProcessState> findRecoverable(long nowSeconds, long afterOrderId, int limit);
 }

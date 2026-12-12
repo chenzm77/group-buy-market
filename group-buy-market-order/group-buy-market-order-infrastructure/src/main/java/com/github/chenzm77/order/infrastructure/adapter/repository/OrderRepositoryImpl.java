@@ -125,13 +125,20 @@ public class OrderRepositoryImpl implements OrderRepository {
         if (items == null || items.isEmpty()) {
             return Collections.emptyList();
         }
-        return items.stream().map(po -> OrderItem.builder()
-                .orderId(po.getOrderId()).skuId(po.getSkuId()).quantity(po.getQuantity())
-                .originalUnitPrice(po.getOriginalUnitPrice()).dealUnitPrice(po.getDealUnitPrice())
-                .originalSubtotal(po.getOriginalSubtotal())
-                .activityDiscountSubtotal(po.getActivityDiscountSubtotal())
-                .dealSubtotal(po.getDealSubtotal()).createTime(po.getCreateTime()).updateTime(po.getUpdateTime())
-                .build()).collect(Collectors.toList());
+        return items.stream().map(OrderItemRepositoryImpl::toItem).toList();
+    }
+
+    @Override
+    public List<Order> findUserOrders(Long userId, String filter, Long beforeTime, Long beforeId, int limit) {
+        List<Order> page = orderMapper.selectUserOrders(userId, filter, beforeTime, beforeId, limit)
+                .stream().map(this::toOrder).toList();
+        if (page.isEmpty()) return page;
+
+        var ids = page.stream().map(Order::getId).toList();
+        var items = orderItemMapper.selectByOrderIds(ids).stream().map(OrderItemRepositoryImpl::toItem)
+                .collect(Collectors.groupingBy(OrderItem::getOrderId));
+        page.forEach(order -> order.setItems(items.getOrDefault(order.getId(), List.of())));
+        return page;
     }
 
     private OrderPO toPO(Order order) {

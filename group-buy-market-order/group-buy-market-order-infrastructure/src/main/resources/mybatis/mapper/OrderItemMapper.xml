@@ -5,6 +5,9 @@
     <resultMap id="itemMap" type="com.github.chenzm77.order.infrastructure.dao.po.OrderItemPO">
         <id property="orderId" column="order_id"/>
         <result property="skuId" column="sku_id"/>
+        <result property="spuName" column="spu_name"/>
+        <result property="image" column="image"/>
+        <result property="specDescription" column="spec_description"/>
         <result property="quantity" column="quantity"/>
         <result property="originalUnitPrice" column="original_unit_price"/>
         <result property="dealUnitPrice" column="deal_unit_price"/>
@@ -17,10 +20,10 @@
 
     <insert id="insert">
         INSERT INTO t_order_item
-            (order_id, sku_id, quantity, original_unit_price, deal_unit_price,
+            (order_id, sku_id, spu_name, image, spec_description, quantity, original_unit_price, deal_unit_price,
              original_subtotal, activity_discount_subtotal, deal_subtotal, create_time, update_time)
         VALUES
-            (#{orderId}, #{skuId}, #{quantity}, #{originalUnitPrice}, #{dealUnitPrice},
+            (#{orderId}, #{skuId}, #{spuName}, #{image}, #{specDescription}, #{quantity}, #{originalUnitPrice}, #{dealUnitPrice},
              #{originalSubtotal}, #{activityDiscountSubtotal}, #{dealSubtotal}, #{createTime}, #{updateTime})
     </insert>
 
@@ -28,4 +31,9 @@
         SELECT * FROM t_order_item WHERE order_id = #{orderId}
     </select>
 
+    <select id="selectByOrderIds" resultMap="itemMap">
+        SELECT * FROM t_order_item WHERE order_id IN
+        <foreach collection="orderIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        ORDER BY order_id, sku_id
+    </select>
 </mapper>

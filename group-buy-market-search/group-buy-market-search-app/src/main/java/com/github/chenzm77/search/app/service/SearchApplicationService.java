@@ -99,7 +99,9 @@ public class SearchApplicationService {
         Long spuId = message.getSpuId();
         if (!searchDomainService.updateSalesIfPresent(spuId, message.getEffectiveSaleQuantity(),
                 message.getProjectionVersion())) {
-            rebuildSpuIndex(spuId);
+            // 销量先到才需要拉商品。补建期间可能已经有人建档，不能把商品字段再覆盖一次。
+            searchDomainService.restoreMissingSales(goodsProvider.getProductIndexSnapshot(spuId),
+                    message.getEffectiveSaleQuantity(), message.getProjectionVersion());
         }
     }
 

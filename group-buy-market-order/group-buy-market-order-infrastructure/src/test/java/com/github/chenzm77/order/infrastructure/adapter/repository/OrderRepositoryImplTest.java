@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -81,5 +82,27 @@ class OrderRepositoryImplTest {
         java.lang.reflect.Field field = OrderRepositoryImpl.class.getDeclaredField(fieldName);
         field.setAccessible(true);
         field.set(repository, value);
+    }
+
+    @Test
+    void orderPageBatchLoadsFrozenDetailsByOrderId() {
+        OrderPO first = new OrderPO();
+        first.setId(8L);
+        OrderPO second = new OrderPO();
+        second.setId(6L);
+        var item = item(8L, 201L, 2);
+        item.setSpuName("下单时名称");
+        item.setSpecDescription("颜色：蓝");
+        item.setImage("blue.jpg");
+        when(orderMapper.selectUserOrders(1L, "ALL", 100L, 9L, 20)).thenReturn(List.of(first, second));
+        when(orderItemMapper.selectByOrderIds(List.of(8L, 6L))).thenReturn(List.of(item(6L, 202L, 1), item));
+
+        var page = repository.findUserOrders(1L, "ALL", 100L, 9L, 20);
+        var frozen = page.getFirst().getItems().getFirst();
+        assertEquals("下单时名称", frozen.getSpuName());
+        assertEquals("颜色：蓝", frozen.getSpecDescription());
+        assertEquals("blue.jpg", frozen.getImage());
+        assertEquals(202L, page.getLast().getItems().getFirst().getSkuId());
+        verify(orderItemMapper, never()).selectByOrderId(anyLong());
     }
 }

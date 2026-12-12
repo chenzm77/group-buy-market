@@ -40,4 +40,40 @@ class ScheduledActivityPricesTest {
             assertEquals(new ScheduledActivityPrice(2L, 4000000001L, 4000000002L, null), prices.getLast());
         }
     }
+
+    @Test
+    void publicationChecksUseTheActualSpuAndIncludeFutureActivities() throws Exception {
+        JdbcDataSource db = new JdbcDataSource();
+        db.setURL("jdbc:h2:mem:publication;MODE=MySQL");
+        Configuration config = new Configuration(new Environment("test", new JdbcTransactionFactory(), db));
+        String mapper = "mybatis/mapper/SpuMapper.xml";
+        try (var input = Resources.getResourceAsStream(mapper)) {
+            new XMLMapperBuilder(input, config, mapper, config.getSqlFragments()).parse();
+        }
+        try (var session = new SqlSessionFactoryBuilder().build(config).openSession();
+             var sql = session.getConnection().createStatement()) {
+            sql.execute("CREATE TABLE spu(id BIGINT PRIMARY KEY, status INT)");
+            sql.execute("CREATE TABLE activity(id BIGINT, spu_id BIGINT, status INT, end_time BIGINT)");
+            sql.execute("CREATE TABLE sku(id BIGINT, spu_id BIGINT, status INT, price BIGINT)");
+            sql.execute("CREATE TABLE activity_item(activity_id BIGINT, sku_id BIGINT, seckill_price BIGINT)");
+            sql.execute("INSERT INTO spu VALUES (10,1), (11,0)");
+            sql.execute("INSERT INTO activity VALUES (1,10,1,4000000000), (2,10,1,1), (3,10,0,4000000000)");
+            sql.execute("INSERT INTO sku VALUES (101,10,1,9900), (102,10,0,5000)");
+            sql.execute("INSERT INTO activity_item VALUES (1,102,800)");
+            var checks = session.getMapper(SpuMapper.class);
+            assertEquals(10L, checks.lockById(10L));
+            assertEquals(10L, checks.lockBySku(101L));
+            assertEquals(10L, checks.lockByActivity(1L));
+            assertFalse(checks.publishedWithoutSku(11L));
+            assertFalse(checks.publishedWithoutSku(10L));
+            assertTrue(checks.enabledActivityWithoutSku(10L));
+            sql.execute("INSERT INTO activity_item VALUES (1,101,800)");
+            session.clearCache();
+            assertFalse(checks.enabledActivityWithoutSku(10L));
+            sql.execute("UPDATE sku SET status = 0 WHERE id = 101");
+            session.clearCache();
+            assertTrue(checks.publishedWithoutSku(10L));
+            assertTrue(checks.enabledActivityWithoutSku(10L));
+        }
+    }
 }

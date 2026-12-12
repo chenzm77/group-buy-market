@@ -115,4 +115,9 @@ public class GoodsServiceRpc implements IGoodsService {
     public void deleteActivityItem(ActivityItemCommandDTO request) {
         goodsApplicationService.deleteActivityItem(request);
     }
+
+    @Override
+    public ProductDetailDTO previewProduct(ProductDetailRequestDTO request) {
+        return goodsApplicationService.previewProduct(request);
+    }
 }

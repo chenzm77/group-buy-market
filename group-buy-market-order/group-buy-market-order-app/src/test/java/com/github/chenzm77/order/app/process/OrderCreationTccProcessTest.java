@@ -88,7 +88,7 @@ class OrderCreationTccProcessTest {
         lenient().when(processRepository.markProgress(anyLong(), anyString(), anyLong(), nullable(String.class)))
                 .thenReturn(1);
         lenient().when(txSupport.getOrCreate(any(), anyString(), any(), eq(address), anyString(), anyLong(), anyLong()))
-                .thenAnswer(invocation -> state(invocation.getArgument(4), invocation.getArgument(6), quote,
+                .thenAnswer(invocation -> state(invocation.getArgument(4), invocation.getArgument(6), invocation.getArgument(1), quote,
                         invocation.getArgument(0)));
         lenient().when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
                 .thenReturn(CompletableFuture.completedFuture(inventoryReserved()));
@@ -113,7 +113,7 @@ class OrderCreationTccProcessTest {
         var previousAddress = new ShippingAddress("first recipient", "13800000000", "p", "c", "d", "old street");
         when(txSupport.getOrCreate(any(), anyString(), any(), eq(address), anyString(), anyLong(), anyLong()))
                 .thenAnswer(invocation -> {
-                    var existing = state(invocation.getArgument(4), invocation.getArgument(6), quote, invocation.getArgument(0));
+                    var existing = state(invocation.getArgument(4), invocation.getArgument(6), invocation.getArgument(1), quote, invocation.getArgument(0));
                     existing.setAddressSnapshotJson(JSON.toJSONString(previousAddress));
                     return existing;
                 });
@@ -385,11 +385,11 @@ class OrderCreationTccProcessTest {
                 .quotedAt(System.currentTimeMillis()).build();
     }
 
-    private OrderCreationProcessState state(String ownerToken, Long deadline, PriceQuote frozen,
+    private OrderCreationProcessState state(String ownerToken, Long deadline, String fingerprint, PriceQuote frozen,
                                             NormalizedOrderRequest request) {
         long now = Instant.now().getEpochSecond();
         return OrderCreationProcessState.builder()
-                .orderId(9001L).requestId("request-1").userId(7L)
+                .orderId(9001L).requestId("request-1").userId(7L).requestFingerprint(fingerprint)
                 .orderType(request.getOrderType()).userCouponId(frozen.getUserCouponId())
                 .priceSnapshotJson(JSON.toJSONString(frozen)).addressSnapshotJson(JSON.toJSONString(address))
                 .status(OrderCreationProcessState.TRYING).ownerToken(ownerToken)
@@ -401,5 +401,15 @@ class OrderCreationTccProcessTest {
         java.lang.reflect.Field field = OrderCreationTccProcess.class.getDeclaredField(fieldName);
         field.setAccessible(true);
         field.set(process, value);
+    }
+
+    @Test
+    void concurrentWinnerMustMatchEvenWhenAlreadyCommitted() {
+        when(txSupport.getOrCreate(any(), anyString(), any(), eq(address), anyString(), anyLong(), anyLong()))
+                .thenReturn(OrderCreationProcessState.builder().userId(8L).requestFingerprint("other")
+                        .status(OrderCreationProcessState.COMMITTED).build());
+        var error = assertThrows(AppException.class, () -> process.createOrder(normalRequest(null), 7L));
+        assertEquals(ResponseCode.IDEMPOTENCY_CONFLICT.getCode(), error.getCode());
+        verifyNoInteractions(inventoryProvider, marketingProvider);
     }
 }

@@ -91,13 +91,7 @@ public class OrderCreationTccProcess {
 
         OrderCreationProcessState process = processRepository.findByRequestId(normalized.getRequestId());
         if (process != null) {
-            if (!process.assertSameUserAndFingerprint(userId, fingerprint)) {
-                log.warn("event=order.creation.idempotency_conflict orderId={} userId={}", process.getOrderId(), userId);
-                throw new AppException(
-                        ResponseCode.IDEMPOTENCY_CONFLICT.getCode(),
-                        "同一 requestId 携带不同业务参数",
-                        ResponseCode.IDEMPOTENCY_CONFLICT.getCategory());
-            }
+            requireSameRequest(process, userId, fingerprint);
             if (process.isCommitted()) {
                 return finishCommitted(process);
             }
@@ -139,6 +133,8 @@ public class OrderCreationTccProcess {
             long decisionDeadline = now + decisionTimeoutSeconds;
             long leaseUntil = now + leaseSeconds;
             process = txSupport.getOrCreate(normalized, fingerprint, quote, shippingAddress, ownerToken, leaseUntil, decisionDeadline);
+            // 并发插入可能由另一个请求胜出，必须先校验归属再读取终态。
+            requireSameRequest(process, userId, fingerprint);
             if (process.isCommitted()) {
                 return finishCommitted(process);
             }
@@ -238,6 +234,7 @@ public class OrderCreationTccProcess {
                 for (PriceQuoteItem qi : frozen.getItems()) {
                     orderItems.add(OrderItem.builder()
                             .skuId(qi.getSkuId()).quantity(qi.getQuantity())
+                            .spuName(qi.getSpuName()).image(qi.getImage()).specDescription(qi.getSpecDescription())
                             .originalUnitPrice(qi.getOriginalUnitPrice()).dealUnitPrice(qi.getDealUnitPrice())
                             .originalSubtotal(qi.getOriginalSubtotal())
                             .activityDiscountSubtotal(qi.getActivityDiscountSubtotal())
@@ -469,5 +466,15 @@ public class OrderCreationTccProcess {
                 ResponseCode.INVALID_PARAMETER.getCode(),
                 "不支持的订单类型: " + orderType,
                 ResponseCode.INVALID_PARAMETER.getCategory());
+    }
+
+    private void requireSameRequest(OrderCreationProcessState process, Long userId, String fingerprint) {
+        if (!process.assertSameUserAndFingerprint(userId, fingerprint)) {
+            log.warn("event=order.creation.idempotency_conflict orderId={} userId={}", process.getOrderId(), userId);
+            throw new AppException(
+                    ResponseCode.IDEMPOTENCY_CONFLICT.getCode(),
+                    "同一 requestId 携带不同业务参数",
+                    ResponseCode.IDEMPOTENCY_CONFLICT.getCategory());
+        }
     }
 }

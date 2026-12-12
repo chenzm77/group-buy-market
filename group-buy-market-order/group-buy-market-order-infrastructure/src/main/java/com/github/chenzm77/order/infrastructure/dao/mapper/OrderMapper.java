@@ -34,4 +34,8 @@ public interface OrderMapper {
     int casUpdateStatusIn(@Param("id") Long id,
                           @Param("fromStatuses") Collection<String> fromStatuses,
                           @Param("toStatus") String toStatus);
+
+    List<OrderPO> selectUserOrders(@Param("userId") Long userId, @Param("filter") String filter,
+                                   @Param("beforeTime") Long beforeTime, @Param("beforeId") Long beforeId,
+                                   @Param("limit") int limit);
 }

@@ -115,7 +115,8 @@
     <select id="selectRecoverable" resultMap="processMap">
         SELECT * FROM t_order_create_process
         WHERE status = 'TRYING' AND lease_until &lt; #{nowSeconds} AND decision_deadline &lt;= #{nowSeconds}
-        ORDER BY last_progress_at ASC LIMIT #{limit}
+          AND order_id &gt; #{afterOrderId}
+        ORDER BY order_id ASC LIMIT #{limit}
     </select>
 
 </mapper>

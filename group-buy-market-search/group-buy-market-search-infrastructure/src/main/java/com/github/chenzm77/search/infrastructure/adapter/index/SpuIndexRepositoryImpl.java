@@ -6,6 +6,7 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.core.UpdateRequest;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Component;
 import jakarta.annotation.Resource;
 import java.io.IOException;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Component
@@ -32,12 +35,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     private int pageSize;
 
     @Override
-    public void save(SpuIndexDoc doc) {
+    public void upsertProduct(SpuIndexDoc doc) {
         try {
-            elasticsearchClient.index(i -> i
-                    .index(Constants.EsIndex.SPU_INDEX)
-                    .id(String.valueOf(doc.getSpuId()))
-                    .document(doc));
+            // 文档不存在时才用 Goods 的完整快照初始化。冲突重试时 ES 会在最新文档上合并商品字段。
+            elasticsearchClient.update(productUpdate(doc), SpuIndexDoc.class);
         } catch (IOException e) {
             throw new AppException(
                     ResponseCode.ES_INDEX_SAVE_ERROR.getCode(),
@@ -46,27 +47,56 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
         }
     }
 
+    // 明确列出基础信息，允许清空图片、标签等旧值。销量和投影版本只由销量事件更新。
+    static UpdateRequest<SpuIndexDoc, Map<String, Object>> productUpdate(SpuIndexDoc doc) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("spuId", doc.getSpuId());
+        fields.put("spuName", doc.getSpuName());
+        fields.put("tags", doc.getTags());
+        fields.put("mainImage", doc.getMainImage());
+        fields.put("minPrice", doc.getMinPrice());
+        fields.put("pricePeriods", doc.getPricePeriods());
+        fields.put("status", doc.getStatus());
+        fields.put("createTime", doc.getCreateTime());
+        return UpdateRequest.of(update -> update.index(Constants.EsIndex.SPU_INDEX)
+                .id(doc.getSpuId().toString()).retryOnConflict(3).doc(fields).upsert(doc));
+    }
+
     @Override
     public boolean updateSalesIfPresent(Long spuId, long sales, long version) {
-        // 销量事件只改自己的字段，避免并发时把旧活动排期整份写回。
         try {
-            elasticsearchClient.update(update -> update.index(Constants.EsIndex.SPU_INDEX).id(spuId.toString())
-                    .retryOnConflict(3).script(script -> script.inline(inline -> inline
-                            .source("""
-                                    if (ctx._source.projectionVersion == null || params.version > ctx._source.projectionVersion) {
-                                        ctx._source.sales = params.sales;
-                                        ctx._source.projectionVersion = params.version;
-                                    } else {
-                                        ctx.op = 'noop';
-                                    }
-                                    """)
-                            .params("sales", JsonData.of(sales)).params("version", JsonData.of(version)))), SpuIndexDoc.class);
+            writeSales(salesUpdate(spuId, sales, version, null));
             return true;
         } catch (ElasticsearchException error) {
-            if ("document_missing_exception".equals(error.error().type())) {
-                return false;
-            }
+            if ("document_missing_exception".equals(error.error().type())) return false;
             throw error;
+        }
+    }
+
+    @Override
+    public void upsertSales(SpuIndexDoc initial) {
+        writeSales(salesUpdate(initial.getSpuId(), initial.getSales(), initial.getProjectionVersion(), initial));
+    }
+
+    // 正常销量事件不回源。只有缺档补建才提供 upsert，若已并发建档，ES 仍只执行销量脚本。
+    static UpdateRequest<SpuIndexDoc, Void> salesUpdate(Long spuId, long sales, long version, SpuIndexDoc initial) {
+        var update = new UpdateRequest.Builder<SpuIndexDoc, Void>()
+                .index(Constants.EsIndex.SPU_INDEX).id(spuId.toString()).retryOnConflict(3)
+                .script(script -> script.inline(inline -> inline.source("""
+                        if (ctx._source.projectionVersion == null || params.version > ctx._source.projectionVersion) {
+                            ctx._source.sales = params.sales;
+                            ctx._source.projectionVersion = params.version;
+                        } else {
+                            ctx.op = 'noop';
+                        }
+                        """).params("sales", JsonData.of(sales)).params("version", JsonData.of(version))));
+        if (initial != null) update.upsert(initial);
+        return update.build();
+    }
+
+    private void writeSales(UpdateRequest<SpuIndexDoc, Void> update) {
+        try {
+            elasticsearchClient.update(update, SpuIndexDoc.class);
         } catch (IOException error) {
             throw new AppException(ResponseCode.ES_INDEX_SAVE_ERROR.getCode(), ResponseCode.ES_INDEX_SAVE_ERROR.getInfo(),
                     ResponseCode.ES_INDEX_SAVE_ERROR.getCategory());

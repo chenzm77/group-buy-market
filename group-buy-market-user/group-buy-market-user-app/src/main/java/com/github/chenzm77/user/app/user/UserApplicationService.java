@@ -31,6 +31,9 @@ public class UserApplicationService {
     @Resource
     private AccountBanSynchronizer accountBanSynchronizer;
 
+    @Resource
+    private AccountBanTransaction accountBanTransaction;
+
     public UserProfileResponseDTO getProfile(Long userId) {
         return toUserProfileDTO(userService.getProfile(userId));
     }
@@ -58,8 +61,8 @@ public class UserApplicationService {
     }
 
     public void banUser(Long adminId, BanUserRequestDTO request) {
-        Long userId = userService.banUser(request == null ? null : request.getPublicUserId());
-        // 数据库状态已提交。重复封禁时也需要补发网关标记。
+        Long userId = accountBanTransaction.ban(request == null ? null : request.getPublicUserId());
+        // 本地事务已提交。同步写 Auth 让已有会话尽快失效，RPC 失败时事件仍会投递。
         accountBanSynchronizer.synchronize(userId);
         log.info("event=user.account_banned adminId={} userId={}", adminId, userId);
     }

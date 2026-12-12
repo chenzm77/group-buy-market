@@ -71,7 +71,9 @@ class SearchIndexProjectionTest {
         applicationService.updateSalesProjection(salesEvent());
 
         verify(goodsProvider).getProductIndexSnapshot(42L);
-        verifySnapshotSaved();
+        verify(spuIndexRepository).upsertSales(argThat(doc -> doc.getSales() == 30L && doc.getProjectionVersion() == 3L));
+        verify(spuIndexRepository).updateSalesIfPresent(42L, 20L, 2L);
+        verifyNoMoreInteractions(spuIndexRepository);
     }
 
     private ProductSalesChangedEventMessage salesEvent() {
@@ -87,8 +89,25 @@ class SearchIndexProjectionTest {
     }
 
     private void verifySnapshotSaved() {
-        verify(spuIndexRepository).save(argThat(doc -> Long.valueOf(42L).equals(doc.getSpuId())
+        verify(spuIndexRepository).upsertProduct(argThat(doc -> Long.valueOf(42L).equals(doc.getSpuId())
                 && Long.valueOf(30L).equals(doc.getSales())
                 && Long.valueOf(3L).equals(doc.getProjectionVersion())));
+    }
+
+    @Test
+    void firstSalesEventMayBeNewerThanTheInitialSnapshot() {
+        when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
+                .spuId(42L).status(1).activities(List.of()).build());
+        applicationService.updateSalesProjection(salesEvent());
+        verify(spuIndexRepository).upsertSales(argThat(doc -> doc.getSales() == 20L && doc.getProjectionVersion() == 2L));
+    }
+
+    @Test
+    void salesEventDoesNotRepublishAnOffShelfProduct() {
+        when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
+                .spuId(42L).status(2).build());
+        applicationService.updateSalesProjection(salesEvent());
+        verify(spuIndexRepository).updateSalesIfPresent(42L, 20L, 2L);
+        verifyNoMoreInteractions(spuIndexRepository);
     }
 }

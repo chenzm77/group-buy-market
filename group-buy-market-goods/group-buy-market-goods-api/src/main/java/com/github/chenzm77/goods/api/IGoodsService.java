@@ -59,4 +59,7 @@ public interface IGoodsService {
 
     @GatewayApi(path = "/api/admin/goods/activity-items/delete", method = GatewayHttpMethod.DELETE, access = GatewayAccess.ADMIN)
     void deleteActivityItem(ActivityItemCommandDTO request) throws AppException;
+
+    @GatewayApi(path = "/api/admin/goods/spus/preview", method = GatewayHttpMethod.GET, access = GatewayAccess.ADMIN)
+    ProductDetailDTO previewProduct(ProductDetailRequestDTO request) throws AppException;
 }

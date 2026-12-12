@@ -60,7 +60,7 @@ class OrderPricingPolicyTest {
     }
 
     private GoodsProvider.OrderProduct product(Long skuPrice, Long activityPrice, Integer groupSize) {
-        return new GoodsProvider.OrderProduct(Map.of(200L, new GoodsProvider.SkuPrice(skuPrice, activityPrice)),
+        return new GoodsProvider.OrderProduct(Map.of(200L, new GoodsProvider.SkuPrice(skuPrice, activityPrice, "商品", "image", "颜色：红")),
                 groupSize);
     }
 
@@ -74,6 +74,8 @@ class OrderPricingPolicyTest {
 
         assertEquals(Long.valueOf(1000L), q.getItems().get(0).getOriginalUnitPrice());
         assertEquals(Long.valueOf(1000L), q.getItems().get(0).getDealUnitPrice());
+        assertEquals("商品", q.getItems().getFirst().getSpuName());
+        assertEquals("颜色：红", q.getItems().getFirst().getSpecDescription());
         assertEquals(Long.valueOf(3000L), q.getGoodsOriginalAmount());
         assertEquals(Long.valueOf(0L), q.getActivityDiscountAmount());
         assertEquals(Long.valueOf(0L), q.getCouponDiscountAmount());

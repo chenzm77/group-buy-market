@@ -57,7 +57,7 @@ Media 的 OSS Client 用配置的 AccessKey 在本地生成签名。上传使用
 
 换头像和换商品图是对业务引用的修改。`ACTIVE` 只记录 Media 验收结果，连已下架、可恢复的商品草稿或历史记录都可能继续引用一张旧图。已确认素材以保留为默认策略。长期 `PENDING` 的记录和对象属于待验收上传的清理范围，当前服务尚无自动回收任务。规模化清理正式素材要先定义哪些引用需要保留，例如 Shopify 用 `Used in` 筛选素材，阿里巴巴国际站还把回收站里的商品计作引用。[Shopify 素材查询](https://shopify.dev/docs/api/admin-graphql/latest/queries/files) · [国际站图片银行](https://so.alibaba.com/s/CGS/category?category=1000059839&categoryId=1000059839&knowledge=20143843&language=zh&pageId=127&questionId=20143843)
 
-`confirm` 读 OSS，写 MySQL。仓库仍暴露的 `DELETE /api/media/assets/delete` 则会改动两边。它校验上传者，先删 OSS 对象，再在 MySQL 标记 `DELETED`。Spring 事务只覆盖 MySQL。OSS 删除成功后，数据库若更新冲突或提交失败，可能留下仍为 `ACTIVE` 的记录。`confirm` 也可能刚读完 OSS 元数据，就遇到这类删除。[现有删除实现](group-buy-market-media-app/src/main/java/com/github/chenzm77/media/app/asset/MediaApplicationService.java) · [删除契约](group-buy-market-media-api/src/main/java/com/github/chenzm77/media/api/IMediaService.java)
+用户取消选图、替换头像只改变业务引用。Media 不向网关或 RPC 调用方暴露删除接口，避免上传者删除仍被引用的对象。内部删除方法仅用于受控清理，如 OSS 集成测试回收测试文件。
 
 若以后落地正式的删除用例，可以先用乐观锁提交 `DELETING`，再调用 OSS 删除，最后标记 `DELETED`。删除和确认先在数据库竞争状态，OSS 失败时保留可重试记录。`DELETING` 属于讨论过的方案，当前状态只有 `PENDING`、`ACTIVE` 和 `DELETED`。[资源状态](group-buy-market-media-domain/src/main/java/com/github/chenzm77/media/domain/asset/model/vo/MediaAssetStatus.java)
 

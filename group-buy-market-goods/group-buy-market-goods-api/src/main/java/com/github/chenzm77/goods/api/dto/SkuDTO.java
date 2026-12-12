@@ -22,6 +22,6 @@ public class SkuDTO implements Serializable {
     private Integer status;
     /** v2.1：可售库存（inventory 批量查询） */
     private Integer availableStock;
-    /** v2.1：IN_STOCK / LOW_STOCK / SOLD_OUT */
+    /** IN_STOCK / SOLD_OUT / UNKNOWN（库存暂不可知） */
     private String stockStatus;
 }

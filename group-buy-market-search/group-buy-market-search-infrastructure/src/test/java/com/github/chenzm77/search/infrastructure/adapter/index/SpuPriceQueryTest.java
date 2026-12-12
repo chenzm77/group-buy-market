@@ -59,4 +59,29 @@ class SpuPriceQueryTest {
         assertEquals("pricePeriods.endTime", ranges.getLast().range().field());
         assertEquals("100", ranges.getLast().range().gte().toString());
     }
+
+    @Test
+    void productRefreshNeverWritesSalesOrItsVersion() {
+        var snapshot = SpuIndexDoc.builder()
+                .spuId(42L).spuName("新名称").sales(10L).projectionVersion(1L).build();
+        var request = SpuIndexRepositoryImpl.productUpdate(snapshot);
+        assertSame(snapshot, request.upsert());
+        assertEquals("新名称", request.doc().get("spuName"));
+        assertFalse(request.doc().containsKey("sales"));
+        assertFalse(request.doc().containsKey("projectionVersion"));
+        assertTrue(request.retryOnConflict() > 0);
+    }
+
+    @Test
+    void onlyMissingSalesProjectionSuppliesAnInitialDocument() {
+        var event = SpuIndexRepositoryImpl.salesUpdate(42L, 20L, 2L, null);
+        assertNull(event.upsert());
+        assertNull(event.doc());
+        var initial = SpuIndexDoc.builder().spuId(42L).sales(20L).projectionVersion(2L).build();
+        var recovery = SpuIndexRepositoryImpl.salesUpdate(42L, 20L, 2L, initial);
+        assertSame(initial, recovery.upsert());
+        assertNull(recovery.doc());
+        assertEquals(event.script().inline().source(), recovery.script().inline().source());
+        assertTrue(recovery.script().inline().source().contains("params.version > ctx._source.projectionVersion"));
+    }
 }

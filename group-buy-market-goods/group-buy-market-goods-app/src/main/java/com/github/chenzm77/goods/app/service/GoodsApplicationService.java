@@ -35,6 +35,7 @@ import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.goods.app.integration.outbound.event.ProductChangedEvent;
 import com.github.chenzm77.goods.app.port.IntegrationMessagePublisher;
+import com.github.chenzm77.goods.app.port.ProductPublication;
 import com.github.chenzm77.goods.app.port.ProductDetailCache;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
@@ -79,6 +80,9 @@ public class GoodsApplicationService {
     private ProductDomainService productDomainService;
 
     @Resource
+    private ProductPublication publication;
+
+    @Resource
     private ProductDetailCache productDetailCache;
 
     @Resource
@@ -110,6 +114,10 @@ public class GoodsApplicationService {
         Context requestContext = Context.current();
         Long spuId = request.getSpuId();
         Spu spu = productDetailCache.requireSpu(spuId);
+        if (!spu.isSearchable() && !Integer.valueOf(2).equals(spu.getStatus())) {
+            throw new AppException(ResponseCode.SPU_NOT_FOUND.getCode(), ResponseCode.SPU_NOT_FOUND.getInfo(),
+                    ResponseCode.SPU_NOT_FOUND.getCategory());
+        }
         Activity activity = activityDomainService.getCurrentActivity(spuId);
         Long activityId = activity == null ? null : activity.getId();
 
@@ -164,13 +172,13 @@ public class GoodsApplicationService {
         Map<Long, ActivityItem> activityItems = activity == null || activity.getItems() == null ? Map.of()
                 : activity.getItems().stream().collect(Collectors.toMap(ActivityItem::getSkuId, item -> item));
         List<OrderProductDTO.SkuPrice> prices = request.getSkuIds().stream().distinct()
-                .map(skuId -> toOrderSkuPrice(skuId, skus.get(skuId), activityItems.get(skuId), activity != null))
+                .map(skuId -> toOrderSkuPrice(spu, skuId, skus.get(skuId), activityItems.get(skuId), activity != null))
                 .toList();
         return OrderProductDTO.builder().skuPrices(prices)
                 .groupSize(activity == null ? null : activity.getGroupSize()).build();
     }
 
-    private OrderProductDTO.SkuPrice toOrderSkuPrice(Long skuId, Sku sku, ActivityItem item, boolean groupBuy) {
+    private OrderProductDTO.SkuPrice toOrderSkuPrice(Spu spu, Long skuId, Sku sku, ActivityItem item, boolean groupBuy) {
         if (sku == null) {
             throw new AppException(ResponseCode.SKU_NOT_FOUND.getCode(), "SKU 不属于当前商品 skuId=" + skuId,
                     ResponseCode.SKU_NOT_FOUND.getCategory());
@@ -183,7 +191,11 @@ public class GoodsApplicationService {
             throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(), "SKU 未配置有效活动价 skuId=" + skuId,
                     ResponseCode.ACTIVITY_INVALID.getCategory());
         }
+        String specs = sku.getSpecs() == null ? "" : sku.getSpecs().stream()
+                .map(spec -> spec.getSpecName() + "：" + spec.getSpecValue()).collect(Collectors.joining(" / "));
+        String image = sku.getImage() == null || sku.getImage().isBlank() ? spu.getMainImage() : sku.getImage();
         return OrderProductDTO.SkuPrice.builder().skuId(skuId).skuPrice(sku.getPrice())
+                .spuName(spu.getName()).image(image).specDescription(specs)
                 .activityPrice(item == null ? null : item.getSeckillPrice()).build();
     }
 
@@ -231,6 +243,7 @@ public class GoodsApplicationService {
 
     @Transactional
     public void updateSpu(UpdateSpuCommandDTO request) {
+        publication.lockById(request.getSpuId());
         productDomainService.updateSpu(toUpdateSpu(request));
         publishProductChanged(request.getSpuId(), "SPU_UPDATED");
     }
@@ -257,15 +270,19 @@ public class GoodsApplicationService {
 
     @Transactional
     public void updateSku(UpdateSkuCommandDTO request) {
+        publication.lockById(request.getSpuId());
         productDomainService.updateSku(toUpdateSku(request));
+        requireSaleableConfiguration(request.getSpuId());
         publishProductChanged(request.getSpuId(), "SKU_UPDATED");
     }
 
     @Transactional
     public void deleteSku(IdCommandDTO request) {
         Long skuId = request.getId();
+        publication.lockBySku(skuId);
         Long spuId = productDomainService.deleteSku(skuId);
         if (spuId != null) {
+            requireSaleableConfiguration(spuId);
             publishProductChanged(spuId, "SKU_DELETED");
         }
     }
@@ -290,7 +307,9 @@ public class GoodsApplicationService {
             // 草稿先提交。RPC 超时后，同一请求可以继续初始化原活动。
             inventoryStockProvider.initializeActivityQuotas(activityId, quotas);
             transactions.executeWithoutResult(transaction -> {
+                publication.lockById(savedActivity.getSpuId());
                 if (activityDomainService.finishInitialization(activityId, finalStatus)) {
+                    if (finalStatus == 1) requireSaleableConfiguration(savedActivity.getSpuId());
                     publishProductChanged(savedActivity.getSpuId(), "ACTIVITY_CREATED");
                 }
             });
@@ -382,7 +401,9 @@ public class GoodsApplicationService {
         }
         validateActivityStatus(request.getStatus());
         Activity activity = toActivity(request);
+        publication.lockByActivity(request.getActivityId());
         activityDomainService.updateActivity(activity);
+        if (request.getStatus() == 1) requireSaleableConfiguration(activity.getSpuId());
         publishProductChanged(activity.getSpuId(), "ACTIVITY_UPDATED");
     }
 
@@ -415,8 +436,23 @@ public class GoodsApplicationService {
 
     @Transactional
     public void deleteActivityItem(ActivityItemCommandDTO request) {
+        publication.lockByActivity(request.getActivityId());
         Long spuId = activityDomainService.deleteActivityItem(request.getActivityId(), request.getSkuId());
+        requireSaleableConfiguration(spuId);
         publishProductChanged(spuId, "ACTIVITY_ITEM_DELETED");
+    }
+
+    // 同一事务内看变更后的配置。可售性不依赖实时库存，售罄仍允许展示。
+    private void requireSaleableConfiguration(Long spuId) {
+        if (publication.publishedWithoutSku(spuId)) {
+            throw new AppException(ResponseCode.PRODUCT_NOT_SALEABLE.getCode(),
+                    "上架商品至少保留一个启用 SKU，请先下架或增加 SKU", ResponseCode.PRODUCT_NOT_SALEABLE.getCategory());
+        }
+        if (publication.enabledActivityWithoutSku(spuId)) {
+            throw new AppException(ResponseCode.ACTIVITY_INVALID.getCode(),
+                    "启用中的拼团活动至少保留一个已启用且配置有效活动价的 SKU，请先停用活动或增加明细",
+                    ResponseCode.ACTIVITY_INVALID.getCategory());
+        }
     }
 
     private void publishProductChanged(Long spuId, String changeType) {
@@ -550,17 +586,8 @@ public class GoodsApplicationService {
             log.warn("event=goods.detail.coupon_unavailable spuId={} userId={} exceptionType={}",
                     spu.getId(), userId, failureType(e));
         }
-        return ProductDetailDTO.builder()
-                .spuId(spu.getId())
-                .spuName(spu.getName())
-                .mainImage(spu.getMainImage())
-                .carouselImages(spu.getCarouselImages())
-                .detailImages(spu.getDetailImages())
-                .tags(spu.getTags())
+        return productDetails(spu, stockMap)
                 .sales(sales)
-                .status(spu.getStatus())
-                .specKeys(toSpecKeyDTOs(spu.getSpecKeys()))
-                .skus(toSkuDTOs(spu.getSkus(), stockMap))
                 .activity(toActivityDTO(activity, stockMap))
                 .activityStats(toActivityStatsDTO(groupBuyDetail))
                 .topWaitingTeams(toWaitingTeamDTOs(
@@ -679,7 +706,7 @@ public class GoodsApplicationService {
                             .image(sku.getImage())
                             .status(sku.getStatus())
                             .availableStock(available)
-                            .stockStatus(available != null && available > 0 ? "IN_STOCK" : "SOLD_OUT")
+                            .stockStatus(available == null ? "UNKNOWN" : available > 0 ? "IN_STOCK" : "SOLD_OUT")
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -712,9 +739,33 @@ public class GoodsApplicationService {
                             .skuId(item.getSkuId())
                             .seckillPrice(item.getSeckillPrice())
                             .availableQuota(quota)
-                            .quotaStatus(quota != null && quota > 0 ? "AVAILABLE" : "EXHAUSTED")
+                            .quotaStatus(quota == null ? "UNKNOWN" : quota > 0 ? "AVAILABLE" : "EXHAUSTED")
                             .build();
                 })
                 .collect(Collectors.toList());
+    }
+
+    /** 管理员直接查看配置，包含草稿，不查库存、团和个人券。 */
+    @Transactional(readOnly = true)
+    public ProductDetailDTO previewProduct(ProductDetailRequestDTO request) {
+        if (request == null || request.getSpuId() == null || request.getSpuId() <= 0) {
+            throw new AppException(ResponseCode.INVALID_PARAMETER.getCode(), "需要有效的 SPU ID",
+                    ResponseCode.INVALID_PARAMETER.getCategory());
+        }
+        return productDetails(productDomainService.requireSpu(request.getSpuId()), Map.of())
+                .inventoryAvailable(false).groupbuyStatsAvailable(false).couponInfoAvailable(false).build();
+    }
+
+    private ProductDetailDTO.ProductDetailDTOBuilder productDetails(Spu spu, Map<Long, SaleableInventoryVO> stockMap) {
+        return ProductDetailDTO.builder()
+                .spuId(spu.getId())
+                .spuName(spu.getName())
+                .mainImage(spu.getMainImage())
+                .carouselImages(spu.getCarouselImages())
+                .detailImages(spu.getDetailImages())
+                .tags(spu.getTags())
+                .status(spu.getStatus())
+                .specKeys(toSpecKeyDTOs(spu.getSpecKeys()))
+                .skus(toSkuDTOs(spu.getSkus(), stockMap));
     }
 }

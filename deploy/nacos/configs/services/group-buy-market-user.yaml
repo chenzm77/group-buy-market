@@ -42,3 +42,6 @@ user:
   profile:
     default-avatar-url: ${USER_DEFAULT_AVATAR_URL:}
 
+rocketmq:
+  producer:
+    group: user-producer-group

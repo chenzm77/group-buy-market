@@ -9,6 +9,8 @@ public interface SearchDomainService {
 
     void rebuildSpuIndex(Long spuId, ProductIndexVO snapshot);
 
+    void restoreMissingSales(ProductIndexVO snapshot, long sales, long version);
+
     void deleteSpuIndex(Long spuId);
 
     /** 仅在投影版本更新时写入销量，索引文档不存在时返回 false。 */

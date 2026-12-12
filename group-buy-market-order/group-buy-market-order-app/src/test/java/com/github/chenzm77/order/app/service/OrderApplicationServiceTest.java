@@ -499,4 +499,18 @@ class OrderApplicationServiceTest {
                 any(), eq("2"), eq("ClosePayment:2"), eq("2"));
         verify(transactionManager).commit(any());
     }
+
+    @Test
+    void listOrdersScopesByCallerAndValidatesCursor() {
+        var request = new com.github.chenzm77.order.api.dto.ListOrdersRequestDTO();
+        request.setBeforeOrderId(10L);
+        assertThrows(AppException.class, () -> service.listOrders(request, 1L));
+        request.setBeforeCreateTime(100L);
+        request.setFilter("WAIT_RECEIVE");
+        when(orders.findUserOrders(1L, "WAIT_RECEIVE", 100L, 10L, 20))
+                .thenReturn(List.of(normalOrder(Constants.OrderStatus.ARRIVED)));
+        assertEquals(200L, service.listOrders(request, 1L).getFirst().getItems().getFirst().getSkuId());
+        request.setLimit(101);
+        assertThrows(AppException.class, () -> service.listOrders(request, 1L));
+    }
 }

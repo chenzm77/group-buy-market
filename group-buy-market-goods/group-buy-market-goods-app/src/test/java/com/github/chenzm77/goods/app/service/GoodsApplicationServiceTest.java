@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
+import com.github.chenzm77.goods.app.port.ProductPublication;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -52,12 +53,14 @@ import static org.mockito.Mockito.when;
 class GoodsApplicationServiceTest {
     private final ProductDomainService productDomainService = mock(ProductDomainService.class);
     private final IntegrationMessagePublisher publisher = mock(IntegrationMessagePublisher.class);
+    private final ProductPublication publication = mock(ProductPublication.class);
     private GoodsApplicationService service;
 
     @BeforeEach
     void setUp() {
         reset(productDomainService, publisher);
         service = new GoodsApplicationService();
+        ReflectionTestUtils.setField(service, "publication", publication);
         ReflectionTestUtils.setField(service, "productDomainService", productDomainService);
         ReflectionTestUtils.setField(service, "integrationMessagePublisher", publisher);
     }
@@ -212,5 +215,16 @@ class GoodsApplicationServiceTest {
 
         item.setTotalQuota(21);
         assertThrows(AppException.class, () -> service.createActivity(command));
+    }
+
+    @Test
+    void lastSaleableSkuCannotDisappearFromPublishedProductOrScheduledActivity() {
+        when(productDomainService.deleteSku(51L)).thenReturn(100L);
+        var request = IdCommandDTO.builder().id(51L).build();
+        when(publication.publishedWithoutSku(100L)).thenReturn(true, false);
+        assertThrows(AppException.class, () -> service.deleteSku(request));
+        when(publication.enabledActivityWithoutSku(100L)).thenReturn(true);
+        assertThrows(AppException.class, () -> service.deleteSku(request));
+        verifyNoInteractions(publisher);
     }
 }

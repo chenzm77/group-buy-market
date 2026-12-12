@@ -10,4 +10,6 @@ public interface OrderItemMapper {
     void insert(OrderItemPO po);
 
     List<OrderItemPO> selectByOrderId(@Param("orderId") Long orderId);
+
+    List<OrderItemPO> selectByOrderIds(@Param("orderIds") List<Long> orderIds);
 }

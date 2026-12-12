@@ -25,6 +25,34 @@
         SELECT id FROM spu WHERE id = #{id} FOR UPDATE
     </select>
 
+    <select id="lockBySku" resultType="java.lang.Long">
+        SELECT p.id FROM spu p JOIN sku s ON s.spu_id = p.id WHERE s.id = #{skuId} FOR UPDATE
+    </select>
+
+    <select id="lockByActivity" resultType="java.lang.Long">
+        SELECT p.id FROM spu p JOIN activity a ON a.spu_id = p.id WHERE a.id = #{activityId} FOR UPDATE
+    </select>
+
+    <select id="publishedWithoutSku" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM spu p WHERE p.id = #{spuId} AND p.status = 1
+            AND NOT EXISTS (
+                SELECT 1 FROM sku s WHERE s.spu_id = p.id AND s.status = 1 AND s.price > 0
+            )
+        )
+    </select>
+
+    <select id="enabledActivityWithoutSku" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM activity a
+            WHERE a.spu_id = #{spuId} AND a.status = 1 AND a.end_time >= UNIX_TIMESTAMP()
+            AND NOT EXISTS (
+                SELECT 1 FROM activity_item i JOIN sku s ON s.id = i.sku_id AND s.spu_id = a.spu_id
+                WHERE i.activity_id = a.id AND i.seckill_price > 0 AND s.status = 1 AND s.price > 0
+            )
+        )
+    </select>
+
     <insert id="insert" parameterType="com.github.chenzm77.goods.infrastructure.dao.po.SpuPO">
         INSERT INTO spu (id, name, main_image, carousel_images, detail_images, tags, status, create_time, update_time)
         VALUES (#{id}, #{name}, #{mainImage}, #{carouselImages}, #{detailImages}, #{tags}, #{status}, #{createTime}, #{updateTime})

@@ -6,7 +6,11 @@ import java.util.List;
 
 public interface SpuIndexRepository {
 
-    void save(SpuIndexDoc doc);
+    /** 首次建档使用完整快照，文档已存在时仅合并商品字段。 */
+    void upsertProduct(SpuIndexDoc doc);
+
+    /** 仅在仍缺档时插入完整快照，已有文档只按版本更新销量。 */
+    void upsertSales(SpuIndexDoc initial);
 
     /** 只更新销量字段。文档不存在时返回 false，由调用方拉取完整快照。 */
     boolean updateSalesIfPresent(Long spuId, long sales, long version);

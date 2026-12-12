@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "contracts/mq/schema/user/UserBanned-v1.json",
+  "title": "UserBanned",
+  "description": "账号已永久禁用，Auth 同步网关鉴权所需的账号封禁标记。",
+  "type": "object",
+  "required": ["userId", "occurredAt"],
+  "properties": {
+    "userId": {"type": "integer", "minimum": 1},
+    "occurredAt": {"type": "integer", "minimum": 1}
+  },
+  "x-producer": "user",
+  "x-consumers": ["auth-user-banned-v1"],
+  "x-business-key": "userId",
+  "x-idempotency": "UserBanned:{userId}",
+  "x-time-unit": "ms",
+  "examples": [{"userId": 100, "occurredAt": 1700000000000}]
+}

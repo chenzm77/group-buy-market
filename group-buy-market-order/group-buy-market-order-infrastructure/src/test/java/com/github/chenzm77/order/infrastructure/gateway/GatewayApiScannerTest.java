@@ -21,7 +21,7 @@ class GatewayApiScannerTest {
         when(service.getGroup()).thenReturn("wrong-unresolved-bean-group");
         when(service.getVersion()).thenReturn("wrong-unresolved-bean-version");
         GatewayApiManifest manifest = scanner.scan(List.of(service), "group-buy-market-order", "1.0.0");
-        assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder"),
+        assertEquals(List.of("listFailedSystemRefunds", "retrySystemRefund", "cancelOrder", "createOrder", "queryOrder", "listOrders"),
                 manifest.getRoutes().stream().map(route -> route.getBackend().dubbo().methodName()).toList());
         assertTrue(manifest.getRoutes().stream().allMatch(route ->
                 route.getBackend().dubbo().dubboGroup().equals("resolved-group")

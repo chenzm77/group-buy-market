@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS t_order (
     PRIMARY KEY (id),
     UNIQUE KEY uk_order_no (order_no),
     UNIQUE KEY uk_order_request_id (request_id),
-    KEY idx_order_user_time (user_id, create_time),
+    KEY idx_order_user_time (user_id, create_time, id),
     KEY idx_order_activity (activity_id),
     KEY idx_order_team (team_id),
     KEY idx_order_expired (status, id, payment_deadline_at),
@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS t_order (
 CREATE TABLE IF NOT EXISTS t_order_item (
     order_id BIGINT NOT NULL COMMENT '所属订单ID',
     sku_id BIGINT NOT NULL COMMENT '商品SKU ID',
+    spu_name VARCHAR(255) NULL COMMENT '下单时商品名',
+    image TEXT NULL COMMENT '下单时 SKU 图片，缺省用商品主图',
+    spec_description TEXT NULL COMMENT '下单时规格描述',
     quantity INT NOT NULL COMMENT '购买数量',
     original_unit_price BIGINT NOT NULL COMMENT '优惠前单价（分）',
     deal_unit_price BIGINT NOT NULL COMMENT '实际成交单价（分）',
@@ -99,7 +102,7 @@ CREATE TABLE IF NOT EXISTS t_order_create_process (
     update_time BIGINT NOT NULL COMMENT '最后更新时间（Unix秒）',
     PRIMARY KEY (order_id),
     UNIQUE KEY uk_order_process_request (request_id),
-    KEY idx_order_process_recovery (status, lease_until, decision_deadline, last_progress_at)
+    KEY idx_order_process_recovery (status, order_id, lease_until, decision_deadline)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单创建可靠性流程表';
 
 CREATE TABLE IF NOT EXISTS mq_outbox (

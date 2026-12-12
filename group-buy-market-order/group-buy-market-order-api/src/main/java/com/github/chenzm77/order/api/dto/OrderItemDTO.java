@@ -16,6 +16,10 @@ public class OrderItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long skuId;
+    /** 下单报价时冻结的商品展示信息。 */
+    private String spuName;
+    private String image;
+    private String specDescription;
     private Integer quantity;
     private Long originalUnitPrice;
     private Long dealUnitPrice;

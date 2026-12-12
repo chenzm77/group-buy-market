@@ -13,5 +13,6 @@ spring:
     import:
       - nacos:group-buy-market-dubbo.yaml
       - nacos:group-buy-market-redis.yaml
+      - nacos:group-buy-market-rocketmq.yaml
       - nacos:group-buy-market-auth.yaml
       - nacos:group-buy-market-auth-aliyun.yaml

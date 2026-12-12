@@ -33,8 +33,8 @@ deploy/nacos/
 
 | 服务 | 共享配置 | 服务配置 | 扩展配置 |
 |---|---|---|---|
-| user | common、dubbo、mysql | group-buy-market-user.yaml | - |
-| auth | dubbo、redis | group-buy-market-auth.yaml | group-buy-market-auth-aliyun.yaml |
+| user | common、dubbo、mysql、rocketmq | group-buy-market-user.yaml | - |
+| auth | dubbo、redis、rocketmq | group-buy-market-auth.yaml | group-buy-market-auth-aliyun.yaml |
 | goods | common、dubbo、mysql、redis、rocketmq | group-buy-market-goods.yaml | Sentinel 熔断 JSON，见下文 |
 | inventory | common、dubbo、mysql、redis、rocketmq | group-buy-market-inventory.yaml | - |
 | groupbuy | common、dubbo、mysql、redis、rocketmq | group-buy-market-groupbuy.yaml | - |

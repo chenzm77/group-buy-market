@@ -76,4 +76,20 @@
         WHERE id = #{id} AND status IN
         <foreach collection="fromStatuses" item="s" open="(" separator="," close=")">#{s}</foreach>
     </update>
+    <select id="selectUserOrders" resultMap="OrderResult">
+        SELECT id, order_no, request_id, user_id, order_type, spu_id, sku_id, activity_id, team_id,
+               team_member_id, quantity, amount, payable_amount, original_amount, activity_discount_amount,
+               coupon_discount_amount, address_id, payment_deadline_at, status, after_sales_status,
+               system_refund_status, create_time, update_time
+        FROM t_order WHERE user_id = #{userId}
+        <choose>
+            <when test="filter == 'WAIT_RECEIVE'">AND status IN ('SHIPPED', 'ARRIVED')</when>
+            <when test="filter == 'AFTER_SALES'">AND after_sales_status != 'NONE'</when>
+            <when test="filter != 'ALL'">AND status = #{filter}</when>
+        </choose>
+        <if test="beforeTime != null">
+            AND (create_time &lt; #{beforeTime} OR (create_time = #{beforeTime} AND id &lt; #{beforeId}))
+        </if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit}
+    </select>
 </mapper>

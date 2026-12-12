@@ -38,8 +38,8 @@ class OrderPricingPolicyMultiSkuTest {
     void groupBuy_requiresEverySkuToBeActivityItemAndAggregatesAmounts() {
         NormalizedOrderRequest request = groupRequest();
         when(goodsProvider.queryOrderProduct(100L, List.of(201L, 202L), 300L)).thenReturn(
-                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, 800L),
-                        202L, new GoodsProvider.SkuPrice(500L, 400L)), 3));
+                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, 800L, "商品", "image", "颜色：红"),
+                        202L, new GoodsProvider.SkuPrice(500L, 400L, "商品", "image", "颜色：红")), 3));
 
         PriceQuote quote = pricing.quote(request, 1L);
 
@@ -56,8 +56,8 @@ class OrderPricingPolicyMultiSkuTest {
     void groupBuy_rejectsSkuWithoutActivityItem() {
         NormalizedOrderRequest request = groupRequest();
         when(goodsProvider.queryOrderProduct(100L, List.of(201L, 202L), 300L)).thenReturn(
-                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, null),
-                        202L, new GoodsProvider.SkuPrice(500L, 400L)), 3));
+                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, null, "商品", "image", "颜色：红"),
+                        202L, new GoodsProvider.SkuPrice(500L, 400L, "商品", "image", "颜色：红")), 3));
 
         assertThrows(AppException.class, () -> pricing.quote(request, 1L));
         verifyNoInteractions(marketingProvider);
@@ -67,8 +67,8 @@ class OrderPricingPolicyMultiSkuTest {
     void groupBuy_rejectsInvalidGroupSize() {
         NormalizedOrderRequest request = groupRequest();
         when(goodsProvider.queryOrderProduct(100L, List.of(201L, 202L), 300L)).thenReturn(
-                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, 800L),
-                        202L, new GoodsProvider.SkuPrice(500L, 400L)), 1));
+                new GoodsProvider.OrderProduct(Map.of(201L, new GoodsProvider.SkuPrice(1000L, 800L, "商品", "image", "颜色：红"),
+                        202L, new GoodsProvider.SkuPrice(500L, 400L, "商品", "image", "颜色：红")), 1));
 
         assertThrows(AppException.class, () -> pricing.quote(request, 1L));
     }

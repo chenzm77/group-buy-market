@@ -30,4 +30,6 @@ public interface OrderRepository {
 
     /** CAS 状态转移（from 多状态）：用于履约/退款单调投影（如到货可接受 WAIT_SHIP|SHIPPED），返回 affected rows */
     int casUpdateStatusIn(Long orderId, Collection<String> fromStatuses, String toStatus);
+
+    List<Order> findUserOrders(Long userId, String filter, Long beforeTime, Long beforeId, int limit);
 }

@@ -4,7 +4,6 @@ import com.github.chenzm77.media.api.IMediaService;
 import com.github.chenzm77.media.api.dto.ConfirmUploadCommandDTO;
 import com.github.chenzm77.media.api.dto.CreateDownloadUrlRequestDTO;
 import com.github.chenzm77.media.api.dto.CreateUploadCommandDTO;
-import com.github.chenzm77.media.api.dto.DeleteMediaAssetCommandDTO;
 import com.github.chenzm77.media.api.dto.DownloadUrlDTO;
 import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
 import com.github.chenzm77.media.api.dto.UploadTicketDTO;
@@ -36,10 +35,5 @@ public class MediaServiceRpc implements IMediaService {
     public DownloadUrlDTO createDownloadUrl(CreateDownloadUrlRequestDTO request) {
         return mediaApplicationService.createDownloadUrl(
                 rpcMediaContext.getUserIdRequired(), request);
-    }
-
-    @Override
-    public void deleteAsset(DeleteMediaAssetCommandDTO request) {
-        mediaApplicationService.deleteAsset(rpcMediaContext.getUserIdRequired(), request);
     }
 }

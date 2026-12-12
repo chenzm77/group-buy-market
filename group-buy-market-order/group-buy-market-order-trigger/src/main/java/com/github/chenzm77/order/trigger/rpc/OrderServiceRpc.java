@@ -12,6 +12,7 @@ import com.github.chenzm77.order.api.dto.CreateOrderResponseDTO;
 import com.github.chenzm77.order.api.dto.OrderCreationDecisionDTO;
 import com.github.chenzm77.order.api.dto.GroupPaymentReviewDTO;
 import com.github.chenzm77.order.api.dto.OrderDTO;
+import com.github.chenzm77.order.api.dto.ListOrdersRequestDTO;
 import com.github.chenzm77.order.api.dto.RefundOrderSnapshotDTO;
 import com.github.chenzm77.order.api.dto.QueryOrderRequestDTO;
 import com.github.chenzm77.order.api.dto.ListFailedSystemRefundsRequestDTO;
@@ -102,5 +103,10 @@ public class OrderServiceRpc implements IOrderService {
     public OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) {
         // M6：接入 OrderCreationProcessRepository 真实查询；当前返回 found=false（不改变租约）
         return orderApplicationService.queryOrderCreationDecision(orderId);
+    }
+
+    @Override
+    public List<OrderDTO> listOrders(ListOrdersRequestDTO request) {
+        return orderApplicationService.listOrders(request, rpcUserContext.getUserIdRequired());
     }
 }

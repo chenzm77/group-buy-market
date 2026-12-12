@@ -24,6 +24,8 @@ public class OrderCreationRecoveryJob {
     /** last_progress_at 距今超过该秒数才处理 */
     private static final long SILENT_SECONDS = 60;
 
+    private long afterOrderId;
+
     @Resource
     private OrderCreationProcessRepository processRepository;
 
@@ -34,16 +36,21 @@ public class OrderCreationRecoveryJob {
     public void recover() {
         try {
             long now = Instant.now().getEpochSecond();
-            List<OrderCreationProcessState> recoverable = processRepository.findRecoverable(now, BATCH_SIZE);
+            List<OrderCreationProcessState> recoverable = processRepository.findRecoverable(now, afterOrderId, BATCH_SIZE);
             for (OrderCreationProcessState p : recoverable) {
                 if (p.getLastProgressAt() != null && now - p.getLastProgressAt() < SILENT_SECONDS) {
                     continue;
                 }
-                if (txSupport.abortByRecovery(p, now)) {
-                    log.info("order creation recovered ABORTED orderId={} requestId={}",
-                            p.getOrderId(), p.getRequestId());
+                try {
+                    if (txSupport.abortByRecovery(p, now)) {
+                        log.info("order creation recovered ABORTED orderId={}", p.getOrderId());
+                    }
+                } catch (Exception failure) {
+                    log.error("下单恢复失败，下轮重试 orderId={}", p.getOrderId(), failure);
                 }
             }
+            // 即使整页失败也继续向后扫描，到末尾再回绕。
+            afterOrderId = recoverable.size() < BATCH_SIZE ? 0 : recoverable.getLast().getOrderId();
         } catch (Exception e) {
             log.error("OrderCreationRecoveryJob failed", e);
         }

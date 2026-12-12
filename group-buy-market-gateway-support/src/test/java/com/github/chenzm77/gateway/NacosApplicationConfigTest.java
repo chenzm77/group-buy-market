@@ -160,9 +160,8 @@ class NacosApplicationConfigTest {
 
     private List<String> expectedDataIds(String service) {
         List<String> shared = switch (service) {
-            case "auth" -> List.of("dubbo", "redis");
+            case "auth" -> List.of("dubbo", "redis", "rocketmq");
             case "search" -> List.of("dubbo", "rocketmq");
-            case "user" -> List.of("common", "dubbo", "mysql");
             case "goods", "inventory", "groupbuy", "marketing", "order" -> List.of("common", "dubbo", "mysql", "redis", "rocketmq");
             case "media" -> List.of("common", "dubbo", "mysql");
             default -> List.of("common", "dubbo", "mysql", "rocketmq");

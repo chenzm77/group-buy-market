@@ -322,8 +322,23 @@ channels:
             payload:
               $ref: '#/components/schemas/RefundStatusChanged'
               x-tag: RefundStatusChanged
+  user_event_topic:
+    publish:
+      summary: "user.event.topic"
+      message:
+        oneOf:
+          - name: UserBanned
+            title: UserBanned (event)
+            messageId: UserBanned
+            contentType: application/json
+            schemaFormat: application/vnd.aai.asyncapi;version=2.6.0
+            payload:
+              $ref: '#/components/schemas/UserBanned'
+              x-tag: UserBanned
 components:
   schemas:
+    UserBanned:
+      $ref: "schema/user/UserBanned-v1.json"
     CancelGroupMember:
       $ref: "schema/groupbuy/CancelGroupMember-v1.json"
     CancelUnpaidOrder:

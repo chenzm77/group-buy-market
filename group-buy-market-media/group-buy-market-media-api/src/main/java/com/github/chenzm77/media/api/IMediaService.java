@@ -8,7 +8,6 @@ import com.github.chenzm77.common.gateway.GatewayHttpMethod;
 import com.github.chenzm77.media.api.dto.ConfirmUploadCommandDTO;
 import com.github.chenzm77.media.api.dto.CreateDownloadUrlRequestDTO;
 import com.github.chenzm77.media.api.dto.CreateUploadCommandDTO;
-import com.github.chenzm77.media.api.dto.DeleteMediaAssetCommandDTO;
 import com.github.chenzm77.media.api.dto.DownloadUrlDTO;
 import com.github.chenzm77.media.api.dto.UploadConfirmationDTO;
 import com.github.chenzm77.media.api.dto.UploadTicketDTO;
@@ -35,10 +34,4 @@ public interface IMediaService {
      */
     @GatewayApi(path = "/api/media/download-url", method = GatewayHttpMethod.POST, access = GatewayAccess.LOGIN)
     DownloadUrlDTO createDownloadUrl(CreateDownloadUrlRequestDTO request) throws AppException;
-
-    /**
-     * 删除当前用户拥有的媒体资产，从对应 Bucket 删除 OSS 对象，并将资产记录软删除。
-     */
-    @GatewayApi(path = "/api/media/assets/delete", method = GatewayHttpMethod.DELETE, access = GatewayAccess.LOGIN)
-    void deleteAsset(DeleteMediaAssetCommandDTO request) throws AppException;
 }

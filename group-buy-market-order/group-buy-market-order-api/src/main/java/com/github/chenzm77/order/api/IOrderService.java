@@ -37,4 +37,7 @@ public interface IOrderService {
 
     /** 创建决策只读查询（供三参与者对账；不改变租约，无需用户上下文） */
     OrderCreationDecisionDTO queryOrderCreationDecision(Long orderId) throws AppException;
+
+    @GatewayApi(path = "/api/orders/list", method = GatewayHttpMethod.GET, access = GatewayAccess.LOGIN)
+    java.util.List<OrderDTO> listOrders(ListOrdersRequestDTO request) throws AppException;
 }
