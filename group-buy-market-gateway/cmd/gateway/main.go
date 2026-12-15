@@ -139,7 +139,7 @@ func run() (runErr error) {
 	registry := httpapi.NewRegistry(settings.CookieSecure, limiter, rpcClient, proxy)
 	router.SetCompiler(registry.Compile)
 
-	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default())
+	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default(), discovery.Reconcile, rpcClient.Reconcile)
 	if err != nil {
 		return err
 	}

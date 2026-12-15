@@ -48,11 +48,11 @@ group-buy-market-gateway/
 
 支持 `${ENV}`、`${ENV:default}`、嵌套默认值。它们表示环境变量，不实现 Spring 属性引用或表达式引擎。网关主配置使用 `server`、`redis`、`dubbo` 节点，不导入或适配 Java 公共 Redis 文件；Redis 的环境变量名称、默认值保持一致。网关与 Auth 必须连接同一个 Redis database；启动时创建共享连接池并 PING，失败则停止启动。Java 服务的公共 Redis 配置不变，网关也不导入 MyBatis 等用不到的 Java 配置。
 
-普通配置只在启动时读取，修改后重启网关。接口目录、各版契约和默认/灰度规则动态监听，与普通配置生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
+普通配置只在启动时读取，修改后重启网关。接口目录、流量引用的契约和默认/灰度规则动态监听，与普通配置生命周期分开。新建的远端主配置位于 `deploy/nacos/configs/services/group-buy-market-gateway.yaml`，现有初始化器会按文件名导入，不需要修改脚本。
 
 ## 路由是怎么形成的
 
-`route/synchronizer.go` 中的 `Synchronizer` 从配置中心读取并同步路由；`route/router.go` 中的 `Router` 持有生效快照并提供查询入口。一次请求先调用 `Router.Match` 得到固定了服务快照的 `VersionSelector`，再调用 `Select(userID)` 得到包含服务名、版本和具体路由的 `ResolvedRoute`。
+`route/synchronizer.go` 中的 `Synchronizer` 从配置中心读取并同步路由；`route/router.go` 中的 `Router` 持有生效快照并提供查询入口。一次请求先调用 `Router.Match` 得到固定了服务快照的 `VersionSelector`，再调用 `SelectForDispatch(selector, userID)` 得到包含服务名、版本、权限和执行计划的 `Dispatch`。
 
 入口装配时，各接口与实际组件的对应关系如下：
 
@@ -69,7 +69,7 @@ group-buy-market-gateway/
 Registry 将路由声明的适配器和插件绑定到执行计划，限流插件共用启动时创建的限流器。每条 Route 的行为声明在快照发布前编译为只读执行方案，请求内数据保存在独立的 `routeRequest` 中。
 
 ```text
-Catalog → 各服务版本的 Manifest → 各目标独立的契约和执行计划
+Catalog + Traffic → 启用版本的 Manifest → 各目标独立的契约和执行计划
 Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余继承服务规则）
 请求：HTTP 方法 + 路径 → 固定入口规则 → 按需识别用户 → 选服务和版本 → 该版完整 Route
 ```
@@ -81,7 +81,7 @@ Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余�
 - 同一服务的不同版本允许路径重复，分别保存完整契约；不同服务也可以登记同一入口。多个启用服务声明同一入口时，由 `routeOverrides` 明确流量去向，有歧义时拒绝更新。
 - catalog 登记仅使版本可被发现，不自动启用流量。仅在 `services` 中启用的版本及被入口规则直接引用的路径接流量。
 - 选中版本缺接口返回 404，不借用另一版的权限、参数或调用信息。同版本内容变化拒绝，改接口需发布新版本。
-- 全部契约、入口策略和目标引用校验成功后，一次性切换只读快照。`Router.Match` 固定本次入口规则和候选目标，查询身份后再调用 `Select(userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
+- 全部契约、入口策略和目标引用校验成功后，一次性切换只读快照。`Router.Match` 固定本次入口规则和候选目标，查询身份后再调用 `SelectForDispatch(selector, userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
 - 默认或灰度版本指向未加载契约、读取失败、配置非法或冲突时，整次更新不生效，保留旧快照并每 5 秒重试。首次加载无旧表可保留则停止启动。
 - `dataIds: []` 与 `services: {}` 是合法的初始空配置，允许业务服务稍后登记；已经登记也仍需配置流量。删除配置或空文本不是清空命令。
 - 默认版本切换可热更新，回切同理；删除版本前先撤销服务规则和入口规则对它的引用。新表生效后才取消移除版本的订阅。
@@ -102,9 +102,9 @@ Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务
 | LOGIN | 必须有有效 Session，否则 401；USER、ADMIN 均可 |
 | ADMIN | 必须登录，且 role=ADMIN；未登录 401，角色不符 403 |
 
-认证从 Cookie `sessionId` 读取 Redis 的 `session:<sessionId>`，取得 `sessionId/userId/role`，再按 `userId` 检查 `auth:banned-user:<userId>`。User 的管理员封禁用例先提交数据库，再调用 Auth 写入标记。同一账号的既有 Session 在下次鉴权时被拦截。LOGIN/ADMIN 返回 403，OPTIONAL_LOGIN 和灰度选版将封禁账号视作匿名。两次读取共用 1 秒期限，结果在单次请求内复用。
+认证从 Cookie `sessionId` 读取 Redis 的 `session:<sessionId>`，取得 `sessionId/userId/role`，再按 `userId` 检查 `auth:banned-user:<userId>`。User 的管理员封禁用例先提交数据库，再调用 Auth 写入标记。同一账号的既有 Session 在下次鉴权时被拦截。LOGIN/ADMIN 返回 403，OPTIONAL_LOGIN 和灰度选版将封禁账号视作匿名。单机 Redis 通过 Lua 一次完成两项检查，脚本缓存未命中时会补发 EVAL。超时为 1 秒，结果在本次请求内复用。脚本按十进制原文提取长整型 ID，Go 解码后再次核对。这里依赖两个键在同一 Redis 实例，不支持跨分片执行。
 
-Dubbo 后端接收网关确认的 `x-gbm-session-id`、`x-gbm-user-id`、`x-gbm-role` attachments，HTTP 后端接收网关注入的用户 ID 和角色。每个请求使用独立身份上下文。
+普通 Dubbo 和 HTTP 后端只接收经认证的 `x-gbm-user-id`、`x-gbm-role`。原始凭证仅由明确声明的 Dubbo 凭证插件按需透传。HTTP 代理双向过滤平台的 `sessionId` 和 `refreshToken`，保留业务 Cookie。
 
 `requestAuth` 为每个请求复用一次 Session 查询的结果，选入灰度也必须满足该版本的 LOGIN/ADMIN 权限。有生效灰度时，缺失或过期 Session 使用默认版本；100% 只覆盖有效登录用户，全量发布需要修改 defaultVersion。灰度响应禁止缓存并标记 Vary: Cookie。
 
@@ -117,9 +117,9 @@ Session 已过期与基础设施故障分开：Redis 查询失败、JSON 损坏�
 - logout：提取携带的 `sessionId`、`refreshToken`，作为待撤销凭证交给 Auth，不把凭证存在当作认证成功。
 - 普通业务请求即使带了 refreshToken，也不向下游传递它。
 
-Auth 的 `AuthSessionRepositoryImpl` 为 Session 单独指定 [TypedJsonJacksonCodec](https://raw.githubusercontent.com/redisson/redisson/redisson-3.52.0/redisson/src/main/java/org/redisson/codec/TypedJsonJacksonCodec.java)，写普通 JSON、不带 Java 类型标记；原 key 与 TTL 不变，刷新令牌等其他 Redis 数据仍沿用原 codec。Go 用 int64 接 userId，避免大整数经过 float64 丢精度。Redis 客户端固定使用 [go-redis v9.23.0](https://github.com/redis/go-redis/releases/tag/v9.23.0)。
+Auth 的 `RedisLoginSessionRepository` 将短期访问凭证写为 `AccessSession` JSON。网关只读取访问凭证和封禁标记，不读取长期登录记录。
 
-**部署注意：**旧 Kryo Session 不会自动迁移为 JSON。开发环境切换后需重新登录创建新 Session，或等待旧 Session 到期；访问旧二进制数据会被识别为存储格式故障，不是 401。本次没有删除 Redis 中的数据。先更新网关和 Auth，再发布 Goods；商品详情的访问要求为 OPTIONAL_LOGIN。其他服务的访问要求不变。
+变更 Session 存储格式时须同时核对 Auth 写入模型与网关解码测试。
 
 这不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 安全属性已设置，但跨站请求防护、CORS 和前后端部署方式仍需结合真实环境验收。
 
@@ -163,10 +163,10 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 ```
 
 - `rpc/sdk.go` 创建一个共享 Dubbo 客户端，按 Java 的 `register-mode: instance` 使用应用级发现。注册中心地址、Namespace、账号复用 Bootstrap；`dubbo.registry-group` 对齐 Java 的 `NACOS_DUBBO_GROUP`，与每条 Route 的接口 group 无关。
-- Manifest 的 `serviceName` 传入 `provided-by`，说明接口由哪个应用提供；接口全名、group、version 决定调用目标，方法名/参数类型在每次 `Invoke` 时传入。
+- `manifestMapping` 通过 Dubbo-go 的服务名映射扩展将引用绑定到清单唯一指定的应用，实例订阅、元数据读取仍由 SDK 完成。3.3.2 使用 `provided-by` 时旧应用集合会与首次通知相同，可能跳过首次订阅。此扩展在网关消费进程全局注册。
 - `rpc/client.go` 以 `(serviceName, interfaceName, dubboGroup, dubboVersion)` 缓存泛化引用。同接口不同方法复用同一引用，首次并发访问只创建一次，创建失败可在下次请求重试。
 - 引用背后的实例列表、连接复用和随机负载均衡由 SDK 管理。关闭自动调用重试（failfast / retries=0），不把引用创建重试误当作业务请求重试。
-- 路由变化后按新契约调用；不再使用的旧引用暂时保留到进程退出，不自行销毁可能仍有在途调用的 SDK 对象。本阶段未做长期版本迭代的引用回收。
+- 每次切换及每分钟检查停流目标。连续停流 5 分钟并且没有调用方的 Dubbo 引用才会回收。HTTP 按服务名共享订阅，所有 HTTP 版本都停流 5 分钟后取消。每次转发在版本匹配、启用、健康且权重大于零的实例中等概率选择。
 
 `httpapi/registry.go` 编译声明并选择参数解析函数；普通解析在 `httpapi/plugin_adapter_single_dto.go`，支付宝专用解析在 `httpapi/plugin_adapter_alipay.go`，最终都返回 Dubbo 参数列表：
 
@@ -204,7 +204,7 @@ HTTP JSON ← 规整返回 Map/列表 ← Hessian2 解码结果 ← Dubbo-go
 
 上线前需将 `ALIPAY_NOTIFY_URL` 设置成真实公网网关地址加 `/api/payments/alipay/notify`，现有 Payment 配置的 localhost 默认值不能用于支付宝回调。Auth 的短信校验已按[阿里云 API 契约](https://help.aliyun.com/en/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode)同时检查 SDK `Success=true` 和 `Model.VerifyResult=PASS`；空响应、缺失核验结果和未知结果均不通过，不能只凭 API 调用成功放行。
 
-默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
+默认 RPC 超时 3 秒，由 `GATEWAY_RPC_TIMEOUT` 调整。路由 `backend.dubbo.timeoutMs` 为 0 或省略时沿用该值，1 至 300000 毫秒时覆盖它，同时受父请求截止时间限制。创建订单给 10 秒，普通 HTTP 停机排空窗口为 15 秒。调用时将剩余期限传给 SDK；Dubbo 协议同步调用不保证 Go context 取消后立即中断网络等待，首次引用初始化也受 SDK 自身网络期限约束，不能把这个配置理解成涵盖启动/发现的绝对总期限。后端已经执行的请求不会因为网关超时而被撤销。
 
 ## 运行与构建
 
@@ -235,9 +235,13 @@ curl.exe -i http://127.0.0.1:8080/api/not-implemented
 # 404：未注册的接口。
 ```
 
-按 `Ctrl+C` 关闭：先取消 HTTP 长连接（包括 WebSocket），再停止接受新连接，再等待当前请求结束，最多等待 5 秒；超时后关闭剩余连接。随后关闭 Dubbo 客户端设施、路由监听及配置客户端。请求头读取期限为 5 秒，整个请求（含 Body）读取期限为 15 秒，空闲连接期限为 60 秒。
+按 `Ctrl+C` 关闭：先取消 HTTP 长连接（包括 WebSocket），再停止接受新连接，再等待当前请求结束，最多等待 15 秒；超时后关闭剩余连接。随后关闭 Dubbo 客户端设施、路由监听及配置客户端。请求头读取期限为 5 秒，整个请求（含 Body）读取期限为 15 秒，空闲连接期限为 60 秒。
 
 SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACOS_LOG_DIR`、`NACOS_CACHE_DIR` 改路径。不要记录或提交运行时缓存，其中可能包含配置内容。
+
+## 流量发布与验证
+
+从网关目录执行 `go run ./cmd/traffic -file /tmp/traffic.json` 默认只读。准备完整文件、检查内部服务和提交回切的步骤见 [流量发布](../deploy/nacos/GATEWAY-API.md#发布前检查与回切)。
 
 ## 本地验证
 
@@ -245,8 +249,19 @@ SDK 日志与缓存默认写入 `runtime/nacos`（已忽略），可通过 `NACO
 
 多版本测试额外覆盖完整契约隔离、默认切换和回切、动态目录与订阅、错误配置保留旧表、并发更新一致性，以及 HTTP 请求在途时更新版本仍沿用原契约。
 
-支持 CGO 的环境可额外运行 `go test -race ./...`。真实 Nacos 应用级发现、Java DTO 转换与序列化安全配置、异步商品详情返回值、网络重连仍需部署联调；本地报文测试不等于这些已验证。
+支持 CGO 的环境可运行 `go test -race ./...`。本地隔离联调覆盖 Nacos 2.5.1、Redis、两个 HTTP 版本与两个 Java Dubbo 探针版本的切换和回切。业务 DTO、商品详情的异步返回和断网恢复仍需在业务环境验证。
 
 已知并发检查问题：Go 1.26.5 下，`TestGenericInvocationOnDubboHessianWire` 关闭连接时可触发 `dubbo-getty v1.4.10` 内部的数据竞争（`session.ReadTimeout/stop` 与 `handleTCPPackage`）。已在本次多版本改造前的代码中复现同一调用栈；因此全量 `-race` 尚未通过，不能把普通测试通过理解为 SDK 已无并发问题。当前路由、配置和 HTTP 模块的并发检查通过；可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 检查其余测试。该 SDK 报文测试继续参加普通全量测试，第三方竞争问题另行处理。
 
 架构回归额外覆盖：仅通过路由组合已注册组件即可接入新接口；通用鉴权仍先执行；参数、凭证、限流、RPC、响应编码各阶段失败均使用该接口的错误格式并保留 Retry-After；错误响应不泄露尚未提交的 Cookie。RPC 边界测试检查已验证 Session 和原始 Cookie 凭证到 attachment 的转换、匿名请求去除旧身份、保留追踪信息和不修改父 Context。
+
+单独运行以下测试可检查真实注册中心发现、停流回收和回切后重新发现。使用隔离的 Nacos 和已注册的测试服务，按环境设置 `NACOS_NAMESPACE`、账号、`IT_REGISTRY_GROUP` 和 `IT_DUBBO_GROUP`。测试不调用业务方法。
+
+```sh
+NACOS_SERVER_ADDR=127.0.0.1:8848 NACOS_NAMESPACE=group-buy-market-dev \
+IT_SERVICE=group-buy-market-user IT_INTERFACE=com.github.chenzm77.user.api.IUserService IT_VERSION=1.0.0 \
+go test -count=1 -tags integration -run '^TestNacosDubboDiscovery$' ./internal/rpc
+go test -run '^$' -bench BenchmarkDispatch -benchmem ./internal/route
+```
+
+基准只测入口匹配与选择。普通 `Select` 返回防御性深拷贝，线上 `SelectForDispatch` 只返回服务、版本、权限与执行计划。两者差值不能换算成整条请求的吞吐增益。

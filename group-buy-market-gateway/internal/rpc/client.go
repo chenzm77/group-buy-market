@@ -28,28 +28,34 @@ type referenceKey struct {
 
 // referenceState 保存一次引用创建的完成信号、结果和错误；并发请求共享这份状态。
 type referenceState struct {
-	ready   chan struct{} // 关闭表示创建结束；并发首次访问等待同一次创建。
-	service *generic.GenericService
-	err     error
+	ready     chan struct{} // 关闭表示创建结束；并发首次访问等待同一次创建。
+	service   *generic.GenericService
+	err       error
+	users     int
+	retiredAt time.Time
+	available func() bool
+	destroy   func()
 }
 
 type referenceFactory func(referenceKey) (*generic.GenericService, error)
 
 // Client 长期持有泛化引用。缓存的是客户端调用入口，不是某个服务实例的 IP。
-// 实例上下线由 Dubbo-go 处理；引用保留到网关退出，路由删除后不会再被 HTTP 层调用。
+// 实例上下线由 Dubbo-go 处理；停流并排空后再释放引用。
 type Client struct {
 	mu         sync.Mutex
 	references map[referenceKey]*referenceState
-	create     referenceFactory
+	create     func(referenceKey, *referenceState)
 	timeout    time.Duration
 }
 
 func newClient(timeout time.Duration, create referenceFactory) *Client {
-	return &Client{references: make(map[referenceKey]*referenceState), create: create, timeout: timeout}
+	return &Client{references: make(map[referenceKey]*referenceState), create: func(key referenceKey, state *referenceState) {
+		state.service, state.err = create(key)
+	}, timeout: timeout}
 }
 
 // Invoke 的输入来自已经命中的可信 Route；HTTP 客户端不能自行指定接口名或 Java 类型。
-// 在 SDK 调用边界把鉴权结果、原始凭证和追踪信息写入 Dubbo attachment。
+// 在 SDK 调用边界把鉴权结果、显式声明的凭证和追踪信息写入 Dubbo attachment。
 func (client *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -57,13 +63,18 @@ func (client *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRo
 	if len(arguments) != len(resolvedRoute.Route.Backend.Dubbo.ParameterTypes) {
 		return nil, errors.New("RPC 参数数量与路由契约不一致")
 	}
-	ctx, cancel := context.WithTimeout(ctx, client.timeout)
+	timeout := client.timeout
+	if ms := resolvedRoute.Route.Backend.Dubbo.TimeoutMS; ms > 0 {
+		timeout = time.Duration(ms) * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	key := referenceKey{resolvedRoute.ServiceName, resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.DubboGroup, resolvedRoute.Route.Backend.Dubbo.DubboVersion}
-	service, err := client.getReference(ctx, key)
+	reference, err := client.getReference(ctx, key)
 	if err != nil {
 		return nil, err
 	}
+	defer client.release(reference)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -95,7 +106,7 @@ func (client *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRo
 
 	copy(parameterTypes, resolvedRoute.Route.Backend.Dubbo.ParameterTypes)
 
-	value, err := service.Invoke(ctx, resolvedRoute.Route.Backend.Dubbo.MethodName, parameterTypes, args)
+	value, err := reference.service.Invoke(ctx, resolvedRoute.Route.Backend.Dubbo.MethodName, parameterTypes, args)
 
 	if err != nil || ctx.Err() != nil {
 		span.SetStatus(codes.Error, "RPC 调用失败")
@@ -108,22 +119,24 @@ func (client *Client) Invoke(ctx context.Context, resolvedRoute route.ResolvedRo
 	return value, err
 }
 
-func (client *Client) getReference(ctx context.Context, key referenceKey) (*generic.GenericService, error) {
+func (client *Client) getReference(ctx context.Context, key referenceKey) (*referenceState, error) {
 	client.mu.Lock()
 	if existing, found := client.references[key]; found {
+		existing.users++
 		client.mu.Unlock()
 		select {
 		case <-existing.ready:
-			return existing.service, existing.err
+			return existing, existing.err
 		case <-ctx.Done():
+			client.release(existing)
 			return nil, ctx.Err()
 		}
 	}
-	pending := &referenceState{ready: make(chan struct{})}
+	pending := &referenceState{users: 1, ready: make(chan struct{})}
 	client.references[key] = pending
 	client.mu.Unlock()
 	// 网络初始化不持有缓存锁：另一个接口的已缓存引用可以照常被调用。
-	pending.service, pending.err = client.create(key)
+	client.create(key, pending)
 	client.mu.Lock()
 	if pending.err != nil {
 		// 创建失败不永久缓存。下一次请求仍然可以重新建立引用。
@@ -132,5 +145,62 @@ func (client *Client) getReference(ctx context.Context, key referenceKey) (*gene
 	}
 	close(pending.ready) // 先写好结果，再唤醒等待方。
 	client.mu.Unlock()
-	return pending.service, pending.err
+	return pending, pending.err
+}
+
+func (client *Client) release(reference *referenceState) {
+	client.mu.Lock()
+	reference.users--
+	client.mu.Unlock()
+}
+
+// Reconcile 只回收已停流五分钟、没有调用方的引用。多个版本共享坐标时仍保留。
+func (client *Client) Reconcile(active []route.Manifest, now time.Time) {
+	keep := make(map[referenceKey]bool)
+	for _, manifest := range active {
+		for _, endpoint := range manifest.Routes {
+			if d := endpoint.Backend.Dubbo; d != nil {
+				keep[referenceKey{manifest.ServiceName, d.InterfaceName, d.DubboGroup, d.DubboVersion}] = true
+			}
+		}
+	}
+	var destroy []func()
+	client.mu.Lock()
+	for key, ref := range client.references {
+		switch {
+		case keep[key]:
+			ref.retiredAt = time.Time{}
+		case ref.retiredAt.IsZero():
+			ref.retiredAt = now
+		case ref.users == 0 && now.Sub(ref.retiredAt) >= 5*time.Minute:
+			delete(client.references, key)
+			if ref.destroy != nil {
+				destroy = append(destroy, ref.destroy)
+			}
+		}
+	}
+	client.mu.Unlock()
+	for _, closeReference := range destroy {
+		closeReference()
+	}
+}
+
+// CheckAvailable 仅供发布校验使用。检查精确坐标的服务发现结果，不调用业务方法。
+func (client *Client) CheckAvailable(ctx context.Context, service string, backend route.DubboBackend) error {
+	key := referenceKey{service, backend.InterfaceName, backend.DubboGroup, backend.DubboVersion}
+	ref, err := client.getReference(ctx, key)
+	if err != nil {
+		return err
+	}
+	defer client.release(ref)
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for !ref.available() {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("Dubbo 无可用实例 %v: %w", key, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+	return nil
 }

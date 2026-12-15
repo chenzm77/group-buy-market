@@ -19,6 +19,7 @@ type ConfigSource interface {
 // 配置变更远少于请求，因此变更时重建完整索引，换取请求路径上的简单查表。
 // “单写者”指启动时同步加载一次，之后只由 run 的一个 goroutine 负责持续更新。
 type Synchronizer struct {
+	maintenance   []func([]Manifest, time.Time)
 	configSource  ConfigSource
 	router        *Router
 	catalogDataID string
@@ -32,13 +33,13 @@ type Synchronizer struct {
 
 // StartSynchronizer 先同步完成第一次读取，再启动后台 goroutine，然后才返回给 main。
 // 返回成功意味着初始路由数据已经检查完，而不是“刚发起一个尚未完成的后台任务”。
-func StartSynchronizer(parent context.Context, configSource ConfigSource, router *Router, catalogDataID, trafficDataID string, logger *slog.Logger) (*Synchronizer, error) {
+func StartSynchronizer(parent context.Context, configSource ConfigSource, router *Router, catalogDataID, trafficDataID string, logger *slog.Logger, maintenance ...func([]Manifest, time.Time)) (*Synchronizer, error) {
 	// 子 Context 会随 parent 取消，也能通过这里得到的 cancel 单独取消。
 	ctx, cancel := context.WithCancel(parent)
 	// &Synchronizer{...} 创建对象并取地址。make(chan struct{}, 1) 创建容量为 1 的通知通道。
 	// struct{} 是没有字段的结构体；这里只需要表达“有事件”，不用携带其他数据。
 	synchronizer := &Synchronizer{
-		configSource: configSource, router: router, catalogDataID: catalogDataID, trafficDataID: trafficDataID, logger: logger,
+		maintenance: maintenance, configSource: configSource, router: router, catalogDataID: catalogDataID, trafficDataID: trafficDataID, logger: logger,
 		subscriptions: make(map[string]bool), changed: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{}),
 	}
 	if err := synchronizer.subscribe(catalogDataID); err != nil {
@@ -88,7 +89,7 @@ func (synchronizer *Synchronizer) subscribe(dataID string) error {
 	return nil
 }
 
-// refresh：读目录和默认版本 -> 监听并读取各版契约 -> 发布新表 -> 移除多余监听。
+// refresh：读目录和默认版本 -> 监听并读取所需契约 -> 发布新表 -> 移除多余监听。
 // 每次取最新内容，不按回调携带的历史内容覆盖；HTTP 请求不走这条流程。
 func (synchronizer *Synchronizer) refresh(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
@@ -110,36 +111,25 @@ func (synchronizer *Synchronizer) refresh(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("解析流量配置: %w", err)
 	}
-	// 两份入口配置始终监听，服务版本订阅随目录增删。
 	desiredSubscriptions := map[string]bool{synchronizer.catalogDataID: true, synchronizer.trafficDataID: true}
-	manifests := make(map[string]Manifest)
-	for _, dataID := range catalog.DataIDs {
-		if err := ctx.Err(); err != nil {
-			return err
+	manifests, err := loadTargets(ctx, catalog, traffic, func(id string) (string, error) {
+		desiredSubscriptions[id] = true
+		// 先订阅再读取，覆盖启动期间的变化。
+		if err := synchronizer.subscribe(id); err != nil {
+			return "", err
 		}
-		desiredSubscriptions[dataID] = true
-		// 先监听再补读初值；期间的变更会再触发一次 refresh，避免启动窗口漏更新。
-		if err := synchronizer.subscribe(dataID); err != nil {
-			return err
-		}
-		content, err := synchronizer.configSource.Get(dataID)
-		if err != nil {
-			return fmt.Errorf("读取 %s: %w", dataID, err)
-		}
-		manifest, err := ParseManifest(dataID, content)
-		if err != nil {
-			return fmt.Errorf("解析 %s: %w", dataID, err)
-		}
-		manifests[dataID] = manifest
+		return synchronizer.configSource.Get(id)
+	})
+	if err != nil {
+		return err
 	}
-	// 此前只是在局部变量中收集数据，到这里才尝试让新路由表生效。
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := synchronizer.router.replace(catalog, manifests, traffic); err != nil {
 		return err
 	}
-	// 新表成功生效后，再撤销目录里已经移除的服务订阅，避免失败更新破坏旧订阅。
+	// 新表成功生效后，再撤销不再使用的清单订阅，避免失败更新破坏旧订阅。
 	for dataID := range synchronizer.subscriptions {
 		if !desiredSubscriptions[dataID] {
 			if err := synchronizer.configSource.CancelListen(dataID); err != nil {
@@ -149,8 +139,9 @@ func (synchronizer *Synchronizer) refresh(ctx context.Context) error {
 			delete(synchronizer.subscriptions, dataID)
 		}
 	}
+	synchronizer.reconcile()
 	versions, routes := synchronizer.router.Summary()
-	synchronizer.logger.Info("网关路由快照已加载", "versions", versions, "defaultRoutes", routes, "enabledServices", len(traffic.Services))
+	synchronizer.logger.Info("网关路由快照已加载", "trafficSha256", TrafficDigest(content), "registeredVersions", versions, "activeVersions", len(manifests), "defaultRoutes", routes, "enabledServices", len(traffic.Services))
 	return nil
 }
 
@@ -159,6 +150,9 @@ func (synchronizer *Synchronizer) run(ctx context.Context) {
 	// defer 逆序执行：先清理计时器和订阅，最后关闭 done，告诉 Close 清理已完成。
 	defer close(synchronizer.done)
 	defer synchronizer.unsubscribeAll()
+	// 与快照编译串行，避免刚建立的订阅在发布前被回收。无需轮询 Nacos。
+	maintenance := time.NewTicker(time.Minute)
+	defer maintenance.Stop()
 	// <-chan 表示只能从这个变量接收。retry 初始为 nil，select 不会选择 nil 通道分支。
 	// 只有更新失败时才接入 timer.C；正常情况下没有定时轮询 Nacos。
 	var retry <-chan time.Time
@@ -175,6 +169,9 @@ func (synchronizer *Synchronizer) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-maintenance.C:
+			synchronizer.reconcile()
+			continue
 		case <-synchronizer.changed:
 		case <-retry:
 		}
@@ -200,5 +197,17 @@ func (synchronizer *Synchronizer) unsubscribeAll() {
 		if err := synchronizer.configSource.CancelListen(dataID); err != nil {
 			synchronizer.logger.Warn("取消路由监听失败", "dataId", dataID, "error", err)
 		}
+	}
+}
+
+func (synchronizer *Synchronizer) reconcile() {
+	snapshot := synchronizer.router.current.Load()
+	active := make([]Manifest, 0, len(snapshot.compiled))
+	for target := range snapshot.compiled {
+		active = append(active, snapshot.manifests[manifestDataID(target.ServiceName, target.ServiceVersion)])
+	}
+	now := time.Now()
+	for _, maintain := range synchronizer.maintenance {
+		maintain(active, now)
 	}
 }

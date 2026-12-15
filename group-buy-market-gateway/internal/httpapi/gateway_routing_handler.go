@@ -67,7 +67,7 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 			userID = session.UserID
 		}
 	}
-	resolvedRoute, found := versionSelector.Select(userID)
+	resolvedRoute, found := route.SelectForDispatch(versionSelector, userID)
 	path, serviceName, serviceVersion = request.URL.Path, resolvedRoute.ServiceName, resolvedRoute.ServiceVersion
 	if !found && selectionFailure == nil {
 		writeResponse(writer, response{status: 404})
@@ -98,7 +98,7 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 		plan.reject(writer, request, selectionFailure)
 		return
 	}
-	session, failure := authentication.authorize(resolvedRoute.Route.Access)
+	session, failure := authentication.authorize(resolvedRoute.Access)
 	if failure != nil {
 		plan.reject(writer, request, failure)
 		return

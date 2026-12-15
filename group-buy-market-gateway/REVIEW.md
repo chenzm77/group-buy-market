@@ -14,15 +14,15 @@
 
 `testdata/contracts/schema3-auth.json` 是真实 Auth 注解对应的完整样例，Java 和 Go 测试共同读取它；`schema3-http.json` 展示 HTTP + Nacos 发现。
 
-Dubbo 后端保留接口名、方法名、参数类型、group、version；HTTP 后端声明目标路径、执行模式和超时，服务名和版本取自路由所在的 Manifest。不能为了统一外形把两者都塞进一个 RPC 参数模型。
+Dubbo 后端保留接口名、方法名、参数类型、group、version 和可选调用超时；HTTP 后端声明目标路径、执行模式和超时，服务名和版本取自路由所在的 Manifest。不能为了统一外形把两者都塞进一个 RPC 参数模型。
 
 ## 2. 再看配置如何变成可执行方案
 
 阅读 `route/router.go` 的 `replace`，然后看 `httpapi/registry.go` 的 `Compile`。
 
 ```text
-Catalog + 各版 Manifest + Traffic
-  → 解析已登记的契约，为每条路由编译执行方案
+Catalog + Traffic
+  → 读取规则引用的 Manifest，校验同版契约并复用未变化的执行方案
   → 根据服务规则和入口规则校验目标，构建入口索引
   → 全部成功后原子替换快照
 ```
@@ -96,17 +96,17 @@ Catalog + 各版 Manifest + Traffic
 
 超时范围为 1–300000 ms，不包括此前的 Session 读取和调用前插件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
 
-HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID 和 role；PUBLIC 不注入身份。原始业务 Cookie 仍转发。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
+HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID 和 role；PUBLIC 不注入身份。业务 Cookie 仍转发，平台认证 Cookie 在请求和响应中都被过滤。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
 
 网关根据入口路径和方法找到服务，再按 Traffic 选版本。HTTP 转发使用选中的服务名和版本。同一服务的所有接口共用一次 Nacos 实例订阅。服务扩缩容时，Nacos 推送更新本地实例列表，路由契约继续有效。
 
 HTTP 服务把 HTTP 监听端口注册在网关配置的 `nacos.http-registry-group` 中（环境变量 `NACOS_HTTP_GROUP`，默认 `GROUP_BUY_MARKET_HTTP`），注册名与 Manifest 的 `serviceName` 一致。实例元数据 `serviceVersion` 必填，HTTPS 端口另设 `scheme=https`，省略时使用 HTTP。使用独立的 HTTP 注册分组可以区分同名服务的 HTTP 端口和 Dubbo 端口。
 
-请求通过本地快照选择健康、启用、权重大于零且版本精确匹配的节点。目标版本暂无可用实例时响应 503，后续实例上线后即可接收请求。
+请求通过本地快照等概率随机选择健康、启用、权重大于零且版本精确匹配的节点。目标版本暂无可用实例时响应 503，后续实例上线后即可接收请求。
 
-HTTP 长连接在退出时主动取消，WebSocket 两端断开；普通在途请求按现有 HTTP Server 的 5 秒退出窗口处理。WebSocket 透传不解析帧，完成日志记录握手状态/连接持续时间，`responseBytes` 不代表 WebSocket 帧流量。
+HTTP 长连接在退出时主动取消，WebSocket 两端断开；普通在途请求按现有 HTTP Server 的 15 秒退出窗口处理。WebSocket 透传不解析帧，完成日志记录握手状态/连接持续时间，`responseBytes` 不代表 WebSocket 帧流量。
 
-入口仍限制 5 秒读取请求头、15 秒读取完整请求、60 秒空闲连接。因此这里支持流式响应与 WebSocket，不承诺无限时长的流式上传。路由仍使用 `/api/...` 固定路径，不支持通配符、路径参数。HTTP 实例订阅与 Dubbo 引用暂保留到进程退出，没有按退役版本及时回收。
+入口仍限制 5 秒读取请求头、15 秒读取完整请求、60 秒空闲连接。因此这里支持流式响应与 WebSocket，不承诺无限时长的流式上传。路由仍使用 `/api/...` 固定路径，不支持通配符、路径参数。停流 5 分钟后回收不再使用的服务订阅和空闲引用。
 
 ## 6. Java 服务怎么发布
 
@@ -139,7 +139,7 @@ GatewayRouteContributor httpRoutes() {
 
 ## 7. 服务版本发布
 
-服务启动时发布该版本的完整清单，并将 DataId 登记到 Catalog。网关成功加载后，通过 Traffic 配置默认版本或灰度规则。需要回切时，将 Traffic 指回仍在运行的服务版本。
+服务启动时发布该版本的完整清单，并将 DataId 登记到 Catalog。通过发布工具预检并提交 Traffic，网关只加载 Traffic 引用的版本。需要回切时，将 Traffic 指回仍在运行的服务版本。
 
 ## 8. 验证记录
 
@@ -149,4 +149,4 @@ GatewayRouteContributor httpRoutes() {
 - Java 公共契约与 gateway-support 验证包含十二个真实 API 的路由扫描、声明、序列化和发布；HTTP 贡献者启动发布另有测试。
 - 全量 `-race` 仍会命中仓库已记录的 `dubbo-getty v1.4.10` 连接关闭竞争；不能宣称全量并发检查通过。其余测试可用 `go test -race -skip '^TestGenericInvocationOnDubboHessianWire$' ./...` 验证。
 - 仓库基线缺失 `group-buy-market-user/pom.xml`；Java 验证在临时副本补齐该父 POM 后执行，没有改工作区这一状态。
-- 未启动完整 Java + Nacos + Redis + Go 部署验证，也没有性能压测；本地测试不能代替这两项。
+- 已在隔离实例上跑通双版本 Java Dubbo 和 HTTP 测试服务的发现、调用和回切。未做完整商城集群压测。

@@ -39,7 +39,8 @@ func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler,
 	for _, closeConnections := range closeLongConnections {
 		closeConnections()
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// 预留下单路由 10 秒的调用预算和鉴权、响应写回时间。
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		// 等待超时等情况下，尽力关闭剩余连接，不让进程无限等待。

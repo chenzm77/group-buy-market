@@ -35,7 +35,7 @@ Auth 在 `RpcClientConfiguration` 中只装配一次 `IUserService.class`、目�
 
 1. 先部署兼容的 User 新版，保留旧实例。Dubbo 使用相同接口全名、不同导出版本区分它们。
 2. 更新 traffic。Auth 根据入站 Dubbo 附件中的可信用户 ID 选版，无身份请求使用配置的默认版。整项 User 规则缺省时使用 Auth 装配的基线。
-3. `rpc-support` 用接口类型和选中的精确版本创建 Dubbo 引用，沿用当前应用的注册中心配置。相同目标的后续调用复用引用，引用随调用方进程关闭释放。目标不可用时该次调用失败。
+3. `rpc-support` 用接口类型和选中的精确版本创建 Dubbo 引用，沿用当前应用的注册中心配置。相同目标的后续调用复用引用，调用方只缓存 Supplier，每次调用取当前代理。版本退出服务规则并连续闲置至少 5 分钟后可回收，重新启用时按需重建。未配置服务规则时保留基线版本。目标不可用时该次调用失败。
 4. 删除 `canary` 可撤回灰度。需要全量切换时将 `defaultVersion` 改为新版。以上规则变更都可以在同一个运行中的 Auth 进程内生效。[动态引用](group-buy-market-rpc-support/src/main/java/com/github/chenzm77/rpc/traffic/VersionedDubboReferences.java)
 
 ## 契约变了，上游怎么办

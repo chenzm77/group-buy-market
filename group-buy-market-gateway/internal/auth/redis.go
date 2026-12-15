@@ -28,18 +28,36 @@ func NewRedisSessionStore(client *redis.Client) *RedisSessionStore {
 	return &RedisSessionStore{client: client}
 }
 
+// 单机 Redis 内一次读取 Session 和封禁标记。Lua number 不能无损表示 int64，
+// 因此保留 Java AccessSession 的十进制文本，返回后与 Go 解码值交叉核对。
+var readSession = redis.NewScript(`
+local raw = redis.call('GET', KEYS[1])
+if not raw then return nil end
+local id = string.match(raw, '"userId"%s*:%s*(%d+)')
+if not id then return redis.error_reply('invalid session') end
+return {raw, id, redis.call('EXISTS', ARGV[1] .. id)}
+`)
+
 func (s *RedisSessionStore) Find(ctx context.Context, sessionID string) (*Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, sessionTimeout)
 	defer cancel()
-	content, err := s.client.Get(ctx, sessionPrefix+sessionID).Bytes()
+	values, err := readSession.Run(ctx, s.client, []string{sessionPrefix + sessionID}, bannedUserPrefix).Slice()
 	if errors.Is(err, redis.Nil) {
 		return nil, nil // Redis 的 TTL 负责 Session 到期。
 	}
 	if err != nil {
 		return nil, err
 	}
+	if len(values) != 3 {
+		return nil, ErrUnavailable
+	}
+	raw, ok := values[0].(string)
+	banned, valid := values[2].(int64)
+	if !ok || !valid {
+		return nil, ErrUnavailable
+	}
 	var session Session
-	if err := json.Unmarshal(content, &session); err != nil {
+	if err := json.Unmarshal([]byte(raw), &session); err != nil {
 		// 不把包含凭证和个人信息的原始 JSON 放进错误或日志。
 		return nil, errors.New("Session 不是约定的 JSON 格式")
 	}
@@ -47,9 +65,8 @@ func (s *RedisSessionStore) Find(ctx context.Context, sessionID string) (*Sessio
 		(session.Role != "USER" && session.Role != "ADMIN") {
 		return nil, errors.New("Session 身份字段不完整或不匹配")
 	}
-	banned, err := s.client.Exists(ctx, bannedUserPrefix+strconv.FormatInt(session.UserID, 10)).Result()
-	if err != nil {
-		return nil, err
+	if values[1] != strconv.FormatInt(session.UserID, 10) {
+		return nil, ErrUnavailable
 	}
 	if banned > 0 {
 		return nil, ErrAccountBanned

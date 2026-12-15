@@ -2,6 +2,7 @@
 package nacos
 
 import (
+	"crypto/md5"
 	"fmt"
 	"net"
 	"strconv"
@@ -80,4 +81,22 @@ func (configClient *ConfigClient) CancelListen(dataID string) error {
 // Close 释放 SDK 连接和后台工作；由 main 在退出时调用。
 func (configClient *ConfigClient) Close() {
 	configClient.sdk.CloseClient()
+}
+
+// CompareAndPublish 使用 Nacos 规定的旧内容 MD5 做 CAS，禁止盲覆盖。
+func (configClient *ConfigClient) CompareAndPublish(dataID, previous, candidate string) error {
+	if previous == "" || candidate == "" {
+		return fmt.Errorf("缺少现有配置或候选配置")
+	}
+	ok, err := configClient.sdk.PublishConfig(vo.ConfigParam{
+		DataId: dataID, Group: configClient.group, Content: candidate, Type: "json",
+		CasMd5: fmt.Sprintf("%x", md5.Sum([]byte(previous))),
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("Nacos 未接受更新，请重新读取并核对当前配置")
+	}
+	return nil
 }

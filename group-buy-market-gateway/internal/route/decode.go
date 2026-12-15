@@ -19,7 +19,11 @@ func (backend *Backend) UnmarshalJSON(data []byte) error {
 func (dubboBackend *DubboBackend) UnmarshalJSON(data []byte) error {
 	type wire DubboBackend
 	var decoded wire
-	if _, err := decodeObject(data, &decoded, "interfaceName", "methodName", "parameterTypes", "dubboGroup", "dubboVersion"); err != nil {
+	fields, err := decodeObject(data, &decoded, "interfaceName", "methodName", "parameterTypes", "dubboGroup", "dubboVersion")
+	if bytes.Equal(fields["timeoutMs"], []byte("null")) {
+		return fmt.Errorf("Dubbo timeoutMs 不能为 null")
+	}
+	if err != nil {
 		return err
 	}
 	*dubboBackend = DubboBackend(decoded)

@@ -18,6 +18,13 @@ public final class RpcTrafficRouter {
         return policy.select(serviceName, userId);
     }
 
+    boolean selects(String serviceName, String version, String baseline) {
+        TrafficPolicy policy = policies.get(serviceName);
+        if (policy == null) return version.equals(baseline);
+        return version.equals(policy.defaultVersion())
+                || (policy.canary() != null && version.equals(policy.canary().version()));
+    }
+
     void update(String content) {
         policies = TrafficPolicy.parse(content);
     }

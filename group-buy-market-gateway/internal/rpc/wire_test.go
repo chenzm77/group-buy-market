@@ -281,7 +281,7 @@ func TestGenericInvocationOnDubboHessianWire(t *testing.T) {
 		case fields := <-received:
 			attachments := fields[8].(map[any]any)
 			if attachments["x-gbm-user-id"] != "9007199254740993" || attachments["x-gbm-role"] != "USER" ||
-				attachments["x-gbm-session-id"] != "wire-session" ||
+				attachments["x-gbm-session-id"] != nil ||
 				attachments["x-gbm-refresh-token"] != nil {
 				t.Fatalf("incorrect trusted wire identity: %#v", attachments)
 			}

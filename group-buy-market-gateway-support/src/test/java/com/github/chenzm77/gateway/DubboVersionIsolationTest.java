@@ -41,6 +41,7 @@ class DubboVersionIsolationTest {
             assertEquals("group-buy-market-user-gateway-api-2.0.0.json", first.dataId());
             assertEquals("group-buy-market-user-gateway-api-2.1.0.json", second.dataId());
             int port = oldService.getExportedUrls().getFirst().getPort();
+            assertEquals(10_000, first.getRoutes().getFirst().getBackend().dubbo().timeoutMs());
             assertEquals(port, newService.getExportedUrls().getFirst().getPort());
             oldReference = reference(bootstrap, port, first.getRoutes().getFirst().getBackend().dubbo().dubboVersion());
             newReference = reference(bootstrap, port, second.getRoutes().getFirst().getBackend().dubbo().dubboVersion());
@@ -90,7 +91,7 @@ class DubboVersionIsolationTest {
     }
 
     public interface VersionProbe {
-        @GatewayApi(path = "/api/users/version", method = GatewayHttpMethod.GET, access = GatewayAccess.PUBLIC)
+        @GatewayApi(path = "/api/users/version", timeoutMs = 10_000, method = GatewayHttpMethod.GET, access = GatewayAccess.PUBLIC)
         String version();
     }
 

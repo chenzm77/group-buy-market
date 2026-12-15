@@ -78,7 +78,7 @@ public class NacosGatewayApiPublisher {
             }
             if (attempt < maxAttempts) pause();
         }
-        throw new IllegalStateException("版本契约发布失败，已达到重试上限：" + local.dataId(), lastFailure);
+        throw new RetryablePublicationException("版本契约发布失败，已达到重试上限：" + local.dataId(), lastFailure);
     }
 
     private void registerCatalog(String dataId) {
@@ -102,7 +102,7 @@ public class NacosGatewayApiPublisher {
             }
             if (attempt < maxAttempts) pause();
         }
-        throw new IllegalStateException("版本契约已发布，但总目录登记失败：" + dataId, lastFailure);
+        throw new RetryablePublicationException("版本契约已发布，但总目录登记失败：" + dataId, lastFailure);
     }
 
     static String encode(Object manifest) {
@@ -148,6 +148,13 @@ public class NacosGatewayApiPublisher {
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("网关目录发布被中断", error);
+        }
+    }
+
+    // 网络故障和 CAS 竞争在短重试耗尽后可继续后台恢复。契约冲突和解析错误不能重试。
+    static final class RetryablePublicationException extends IllegalStateException {
+        RetryablePublicationException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 

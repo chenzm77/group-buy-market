@@ -3,6 +3,7 @@ package com.github.chenzm77.rpc.traffic;
 import com.alibaba.cloud.nacos.NacosConfigManager;
 import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.config.listener.Listener;
+import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.rpc.RpcContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -132,5 +135,42 @@ class RpcTrafficTest {
         assertThatThrownBy(subscription::afterSingletonsInstantiated)
                 .hasMessageContaining("order").hasRootCauseInstanceOf(IllegalArgumentException.class);
         verify(nacos).removeListener(DATA_ID, GROUP, subscription);
+    }
+
+    @Test
+    void reactivationResetsTheGracePeriodAndRetiredReferencesCanReopen() {
+        var router = new RpcTrafficRouter();
+        var active = rule(SERVICE, "[]", 0);
+        try (var configs = mockConstruction(ReferenceConfig.class);
+             var references = new VersionedDubboReferences(router, null)) {
+            var service = references.bind(SERVICE, "1.0.0", Runnable.class);
+            service.get();
+            var original = configs.constructed().getFirst();
+            var switched = active.replace("1.0.0", "1.1.0");
+            router.update(switched);
+            references.retireUnused(0);
+            router.update(active);
+            references.retireUnused(TimeUnit.MINUTES.toNanos(4));
+            router.update(switched);
+            references.retireUnused(TimeUnit.MINUTES.toNanos(6));
+            verify(original, never()).destroy();
+            references.retireUnused(TimeUnit.MINUTES.toNanos(12));
+            verify(original).destroy();
+            router.update(active);
+            service.get();
+            assertThat(configs.constructed()).hasSize(2);
+        }
+    }
+
+    @Test
+    void onlyRetireVersionsOutsideTheDefaultCanaryAndFallback() {
+        var router = new RpcTrafficRouter();
+        router.update(rule(SERVICE, "[]", 0));
+        assertThat(router.selects(SERVICE, "1.0.0", "0.1.0")).isTrue();
+        assertThat(router.selects(SERVICE, "1.0.1", "0.1.0")).isTrue();
+        assertThat(router.selects(SERVICE, "0.1.0", "0.1.0")).isFalse();
+        router.update(EMPTY);
+        assertThat(router.selects(SERVICE, "0.1.0", "0.1.0")).isTrue();
+        assertThat(router.selects(SERVICE, "1.0.1", "0.1.0")).isFalse();
     }
 }

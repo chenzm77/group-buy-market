@@ -19,6 +19,7 @@ type DubboBackend struct {
 	ParameterTypes []string `json:"parameterTypes"`
 	DubboGroup     string   `json:"dubboGroup"`
 	DubboVersion   string   `json:"dubboVersion"`
+	TimeoutMS      int      `json:"timeoutMs,omitempty"`
 }
 
 // HTTPBackend 描述选中服务版本后如何调用这个 HTTP 接口。
@@ -35,6 +36,9 @@ func (backend Backend) validate() error {
 			return fmt.Errorf("dubbo backend 必须且只能提供 dubbo 配置")
 		}
 		dubboBackend := backend.Dubbo
+		if dubboBackend.TimeoutMS < 0 || dubboBackend.TimeoutMS > 300000 {
+			return fmt.Errorf("Dubbo timeoutMs 必须在 0..300000，0 继承默认值")
+		}
 		if !validText(dubboBackend.InterfaceName) || !validText(dubboBackend.MethodName) || len(dubboBackend.ParameterTypes) > 1 {
 			return fmt.Errorf("RPC 接口无效，或参数不是零参数/单 DTO")
 		}

@@ -12,6 +12,7 @@ import com.github.chenzm77.order.api.dto.*;
 public interface IOrderService {
 
     @GatewayApi(path = "/api/orders/create",
+            timeoutMs = 10_000, // 报价、地址查询、并行 Try（单次 3s，可重试一次）和本地提交
             method = GatewayHttpMethod.POST,
             access = GatewayAccess.LOGIN,
             beforeInvoke = {@GatewayPlugin(name = "rate-limit.v1", config = "{\"name\":\"order-create\",\"subject\":\"user\",\"algorithm\":\"sliding-window\",\"windowMs\":10000,\"limit\":3}")})

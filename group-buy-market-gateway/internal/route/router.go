@@ -11,7 +11,10 @@ import (
 
 // snapshot 在一次刷新后整体发布。已匹配的请求继续使用原快照的规则和执行计划。
 type snapshot struct {
+	registered int
+	// 已见契约保留到目录退役，停流期间也不能篡改同一版本。
 	manifests map[string]Manifest
+	compiled  map[TrafficTarget]*compiledTarget
 	entries   map[Key]*targetSelection
 }
 
@@ -81,6 +84,31 @@ func (selector entrySelector) NeedsIdentity() bool {
 }
 
 func (selector entrySelector) Select(userID int64) (ResolvedRoute, bool) {
+	resolved, found := selector.lookup(userID)
+	resolved.Route = CloneRoute(resolved.Route)
+	return resolved, found
+}
+
+// Dispatch 只携带入口鉴权和执行所需的字段，不向调用方暴露快照里的可变配置。
+type Dispatch struct {
+	ServiceName    string
+	ServiceVersion string
+	Access         Access
+	ExecutionPlan  http.Handler
+}
+
+func SelectForDispatch(selector VersionSelector, userID int64) (Dispatch, bool) {
+	var resolved ResolvedRoute
+	var found bool
+	if entry, ok := selector.(entrySelector); ok {
+		resolved, found = entry.lookup(userID)
+	} else {
+		resolved, found = selector.Select(userID)
+	}
+	return Dispatch{resolved.ServiceName, resolved.ServiceVersion, resolved.Route.Access, resolved.ExecutionPlan}, found
+}
+
+func (selector entrySelector) lookup(userID int64) (ResolvedRoute, bool) {
 	target := selector.selection.defaultTarget
 	if selector.selection.canary.matches(selector.selection.bucketKey, userID) {
 		target = selector.selection.canaryTarget
@@ -89,24 +117,38 @@ func (selector entrySelector) Select(userID int64) (ResolvedRoute, bool) {
 	if !found {
 		return ResolvedRoute{ServiceName: target.identity.ServiceName, ServiceVersion: target.identity.ServiceVersion}, false
 	}
-	resolved.Route = CloneRoute(resolved.Route)
 	return resolved, true
 }
 
-// replace 先编译所有已登记的契约，再按 traffic 生成对外入口。全部成功才发布快照。
+// replace 只编译 traffic 引用的已登记契约，再按 traffic 生成对外入口。全部成功才发布快照。
 func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, traffic Traffic) error {
 	router.updateMu.Lock()
 	defer router.updateMu.Unlock()
 	previous := router.current.Load()
-	next := &snapshot{manifests: make(map[string]Manifest)}
+	next := &snapshot{registered: len(catalog.DataIDs), manifests: make(map[string]Manifest)}
+	required := traffic.requiredManifests()
 	targets := make(map[TrafficTarget]*compiledTarget)
 	for _, dataID := range catalog.DataIDs {
+		if !required[dataID] {
+			if old, ok := previous.manifests[dataID]; ok {
+				next.manifests[dataID] = old
+			}
+			continue
+		}
 		manifest, found := manifests[dataID]
 		if !found {
 			return fmt.Errorf("缺少清单: %s", dataID)
 		}
-		if old, exists := previous.manifests[dataID]; exists && !reflect.DeepEqual(manifest, old) {
-			return fmt.Errorf("%s 同一服务版本的契约不可修改，请发布新 serviceVersion", dataID)
+		if old, exists := previous.manifests[dataID]; exists {
+			if !reflect.DeepEqual(manifest, old) {
+				return fmt.Errorf("%s 同一服务版本的契约不可修改，请发布新 serviceVersion", dataID)
+			}
+			target := TrafficTarget{old.ServiceName, old.ServiceVersion}
+			if compiled := previous.compiled[target]; compiled != nil {
+				next.manifests[dataID] = old
+				targets[target] = compiled
+				continue
+			}
 		}
 		manifest = cloneManifest(manifest)
 		next.manifests[dataID] = manifest
@@ -120,6 +162,7 @@ func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, tr
 	if err != nil {
 		return err
 	}
+	next.compiled = targets
 	next.entries = entries
 	router.current.Store(next)
 	return nil
@@ -215,7 +258,7 @@ func cloneManifest(manifest Manifest) Manifest {
 	return manifest
 }
 
-// Summary 分别报告已加载版本数、默认目标实际对外提供的入口数。
+// Summary 分别报告已登记版本数、默认目标实际对外提供的入口数。
 func (router *Router) Summary() (versions, routes int) {
 	current := router.current.Load()
 	for key, selection := range current.entries {
@@ -223,5 +266,5 @@ func (router *Router) Summary() (versions, routes int) {
 			routes++
 		}
 	}
-	return len(current.manifests), routes
+	return current.registered, routes
 }

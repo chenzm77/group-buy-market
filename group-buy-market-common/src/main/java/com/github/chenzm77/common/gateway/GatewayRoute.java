@@ -27,7 +27,7 @@ public final class GatewayRoute {
     public GatewayRoute(String path, GatewayHttpMethod method, GatewayAccess access, String api,
                         String group, String version, String rpcMethod, List<String> types) {
         this(path, method, access, new GatewayBackend("dubbo",
-                new GatewayBackend.Dubbo(api, group, version, rpcMethod, types), null), GatewayBehavior.defaults());
+                new GatewayBackend.Dubbo(api, group, version, rpcMethod, types, 0), null), GatewayBehavior.defaults());
     }
 
     public String getPath() { return path; }

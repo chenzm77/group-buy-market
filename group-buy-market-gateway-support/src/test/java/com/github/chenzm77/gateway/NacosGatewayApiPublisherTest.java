@@ -261,4 +261,27 @@ class NacosGatewayApiPublisherTest {
         assertEquals(2, stored.size());
         assertEquals(List.of(local.dataId()), catalog(stored));
     }
+
+    @Test
+    void registrationRecoversTemporaryFailureButStopsOnConflictingContract() {
+        var manifest = manifest("1.0.0");
+        var transientPublisher = mock(NacosGatewayApiPublisher.class);
+        when(transientPublisher.publish(manifest))
+                .thenThrow(new NacosGatewayApiPublisher.RetryablePublicationException("offline", null))
+                .thenReturn(NacosGatewayApiPublisher.PublicationResult.PUBLISHED);
+        var registration = new GatewayApiRegistration(null, null, transientPublisher,
+                manifest.getServiceName(), manifest.getServiceVersion());
+        try {
+            registration.publish(manifest, 0);
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(3))
+                    .until(() -> registration.status() == GatewayApiRegistration.Status.PUBLISHED);
+            verify(transientPublisher, times(2)).publish(manifest);
+            when(transientPublisher.publish(manifest)).thenThrow(new IllegalStateException("conflict"));
+            registration.publish(manifest, 0);
+            assertEquals(GatewayApiRegistration.Status.REJECTED, registration.status());
+            verify(transientPublisher, times(3)).publish(manifest);
+        } finally {
+            registration.destroy();
+        }
+    }
 }

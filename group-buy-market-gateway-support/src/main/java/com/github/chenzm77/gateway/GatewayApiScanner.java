@@ -57,7 +57,8 @@ public class GatewayApiScanner {
                 GatewayApi annotation = method.getAnnotation(GatewayApi.class);
                 routes.add(new GatewayRoute(annotation.path(), annotation.method(), annotation.access(),
                         new GatewayBackend("dubbo", new GatewayBackend.Dubbo(rpcInterface.getName(), group, version,
-                                method.getName(), Arrays.stream(method.getParameterTypes()).map(Class::getName).toList()), null),
+                                method.getName(), Arrays.stream(method.getParameterTypes()).map(Class::getName).toList(),
+                                annotation.timeoutMs()), null),
                         new GatewayBehavior(annotation.requestAdapter(), annotation.responseAdapter(), annotation.errorAdapter(),
                                 components(annotation.afterAuthorize()), components(annotation.beforeInvoke()),
                                 components(annotation.responsePlugins()))));

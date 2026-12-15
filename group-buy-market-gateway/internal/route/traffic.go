@@ -176,3 +176,23 @@ func (override *RouteOverride) UnmarshalJSON(data []byte) error {
 	}
 	return nil
 }
+
+// 路径迁移的目标可以不在 services 中。即使灰度比例是 0 也要验证候选版本。
+func (traffic Traffic) requiredManifests() map[string]bool {
+	required := make(map[string]bool)
+	for name, policy := range traffic.Services {
+		required[manifestDataID(name, policy.DefaultVersion)] = true
+		if policy.Canary != nil {
+			required[manifestDataID(name, policy.Canary.Version)] = true
+		}
+	}
+	for _, override := range traffic.RouteOverrides {
+		target := override.DefaultTarget
+		required[manifestDataID(target.ServiceName, target.ServiceVersion)] = true
+		if override.Canary != nil {
+			target = override.Canary.Target
+			required[manifestDataID(target.ServiceName, target.ServiceVersion)] = true
+		}
+	}
+	return required
+}

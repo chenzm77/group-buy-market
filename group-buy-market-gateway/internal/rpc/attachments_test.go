@@ -22,7 +22,7 @@ func TestRequestAttachmentsAtRPCBoundary(t *testing.T) {
 	}{
 		{"anonymous", nil, "", "", map[string]any{}},
 		{"authenticated", &auth.Session{UserID: 9007199254740993, Role: "USER", SessionID: "sid"}, "", "", map[string]any{
-			"x-gbm-user-id": "9007199254740993", "x-gbm-role": "USER", "x-gbm-session-id": "sid",
+			"x-gbm-user-id": "9007199254740993", "x-gbm-role": "USER",
 		}},
 		{"logout-credentials", nil, "expired", "rt", map[string]any{
 			"x-gbm-session-id": "expired", "x-gbm-refresh-token": "rt",

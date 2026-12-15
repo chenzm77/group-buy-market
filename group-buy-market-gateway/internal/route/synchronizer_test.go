@@ -331,3 +331,35 @@ func TestSynchronizerCanaryActivationWithdrawalAndPromotion(t *testing.T) {
 	source.set(trafficDataID, encode(t, defaultTraffic("2.0.0")), false)
 	eventually(t, func() bool { return version(0) == "2.0.0" })
 }
+
+func TestDormantInvalidManifestDoesNotBlockStartupOrOtherChanges(t *testing.T) {
+	source := newFakeConfigSource(t)
+	first, second, broken := authManifest(t, "1.0.0"), authManifest(t, "1.1.0"), authManifest(t, "1.2.0")
+	catalog, _ := contracts(first, second, broken)
+	source.content[catalogDataID] = encode(t, catalog)
+	secondID := manifestDataID(second.ServiceName, second.ServiceVersion)
+	brokenID := manifestDataID(broken.ServiceName, broken.ServiceVersion)
+	source.content[secondID] = encode(t, second)
+	source.content[brokenID] = "broken"
+	router := NewRouter()
+	startTestSynchronizer(t, source, router)
+	version := func() string { r, _ := lookup(router, "POST", "/api/auth/login"); return r.ServiceVersion }
+	source.set(trafficDataID, encode(t, defaultTraffic("1.1.0")), false)
+	eventually(t, func() bool { return version() == "1.1.0" })
+	if source.readCount(brokenID) != 0 {
+		t.Fatal("inactive contract read")
+	}
+	source.set(trafficDataID, encode(t, defaultTraffic("1.2.0")), false)
+	eventually(t, func() bool { return source.readCount(brokenID) > 0 })
+	if version() != "1.1.0" {
+		t.Fatal("broken target activated")
+	}
+	first.Routes[0].Access = Admin
+	source.set(authDataID, encode(t, first), false)
+	before := source.readCount(authDataID)
+	source.set(trafficDataID, encode(t, defaultTraffic("1.0.0")), false)
+	eventually(t, func() bool { return source.readCount(authDataID) > before })
+	if version() != "1.1.0" {
+		t.Fatal("same-version mutation accepted after withdrawal")
+	}
+}

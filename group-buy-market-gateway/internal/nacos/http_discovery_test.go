@@ -3,7 +3,9 @@ package nacos
 import (
 	"context"
 	"errors"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 	"testing"
+	"time"
 
 	"github.com/nacos-group/nacos-sdk-go/v2/model"
 	"github.com/nacos-group/nacos-sdk-go/v2/vo"
@@ -111,5 +113,25 @@ func TestHTTPDiscoveryTracksEachServiceEvenWhenInitiallyEmpty(t *testing.T) {
 	orders.SubscribeCallback(nil, nil)
 	if addresses, err := discovery.Resolve(ctx, "orders", version); err != nil || len(addresses) != 0 {
 		t.Fatalf("last node went offline: addresses=%v err=%v", addresses, err)
+	}
+}
+
+func TestHTTPSubscriptionRetirement(t *testing.T) {
+	source := &namingSource{}
+	d := newHTTPDiscovery(source, "dev", nil)
+	defer d.Close()
+	if err := d.Prepare("demo"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	d.Reconcile(nil, now)
+	d.Reconcile([]route.Manifest{{ServiceName: "demo", Routes: []route.Route{{Backend: route.Backend{HTTP: &route.HTTPBackend{}}}}}}, now.Add(time.Minute))
+	d.Reconcile(nil, now.Add(6*time.Minute))
+	if source.unsubscribes != 0 {
+		t.Fatal("retired after reactivation")
+	}
+	d.Reconcile(nil, now.Add(12*time.Minute))
+	if source.unsubscribes != 1 {
+		t.Fatal("inactive subscription retained")
 	}
 }

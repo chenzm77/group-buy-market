@@ -28,18 +28,10 @@ func (h readHook) ProcessHook(_ redis.ProcessHook) redis.ProcessHook {
 		if !ok || time.Until(deadline) > sessionTimeout {
 			h.t.Fatal("Session check has no bounded deadline")
 		}
-		switch cmd.Name() {
-		case "get":
-			if cmd.Args()[1] == "session:test-session" {
-				cmd.(*redis.StringCmd).SetVal(h.content)
-				cmd.SetErr(h.err)
-				return h.err
-			}
-		case "exists":
-			if cmd.Args()[1] == "auth:banned-user:9007199254740993" {
-				cmd.(*redis.IntCmd).SetVal(0)
-				return nil
-			}
+		if cmd.Name() == "evalsha" && cmd.Args()[3] == "session:test-session" && cmd.Args()[4] == bannedUserPrefix {
+			cmd.(*redis.Cmd).SetVal([]any{h.content, "9007199254740993", int64(0)})
+			cmd.SetErr(h.err)
+			return h.err
 		}
 		h.t.Fatalf("unexpected Redis command: %v", cmd.Args())
 		return nil
@@ -108,5 +100,21 @@ func TestRedisSessionContract(t *testing.T) {
 				t.Fatal("error exposes Session content")
 			}
 		})
+	}
+}
+
+func TestBanCheckPreservesLongUserID(t *testing.T) {
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	defer client.Close()
+	store := NewRedisSessionStore(client)
+	server.Set("session:long", `{"sessionId":"long","userId":9007199254740993,"role":"USER"}`)
+	server.Set(bannedUserPrefix+"9007199254740993", "1")
+	if _, err := store.Find(context.Background(), "long"); !errors.Is(err, ErrAccountBanned) {
+		t.Fatal(err)
+	}
+	server.Set("session:long", `{"sessionId":"long","userId":1,"userId":9007199254740993,"role":"USER"}`)
+	if _, err := store.Find(context.Background(), "long"); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
 	}
 }

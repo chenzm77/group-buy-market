@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -108,7 +109,7 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 		reject(fail(503, "HTTP_NO_INSTANCE", "目标版本没有可用实例"))
 		return
 	}
-	target, err := url.Parse(endpoints[(id-1)%uint64(len(endpoints))])
+	target, err := url.Parse(endpoints[rand.IntN(len(endpoints))])
 	if err != nil {
 		reject(fail(503, "HTTP_TARGET_INVALID", "目标配置不可用"))
 		return
@@ -126,6 +127,14 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 					proxyRequest.Out.Header.Del(key)
 				}
 			}
+			// 保留业务 Cookie，平台凭证只允许认证适配器处理。
+			cookies := proxyRequest.Out.Cookies()
+			proxyRequest.Out.Header.Del("Cookie")
+			for _, cookie := range cookies {
+				if !platformCookie(cookie.Name) {
+					proxyRequest.Out.AddCookie(cookie)
+				}
+			}
 			proxyRequest.SetXForwarded()
 			if routeRequest.session != nil {
 				proxyRequest.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(routeRequest.session.UserID, 10))
@@ -135,6 +144,15 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 		ModifyResponse: func(upstreamResponse *http.Response) error {
 			if backend.Mode == "stream" || backend.Mode == "websocket" && upstreamResponse.StatusCode == http.StatusSwitchingProtocols {
 				timer.Stop()
+			}
+			// 普通 HTTP 后端不能签发或覆盖平台凭证。
+			values := upstreamResponse.Header.Values("Set-Cookie")
+			upstreamResponse.Header.Del("Set-Cookie")
+			for _, value := range values {
+				cookie, err := http.ParseSetCookie(value)
+				if err == nil && !platformCookie(cookie.Name) {
+					upstreamResponse.Header.Add("Set-Cookie", value)
+				}
 			}
 			behavior.applyResponsePlugins(upstreamResponse.Header)
 			// 选版依赖 Cookie 时不能被后端响应的缓存头覆盖。
@@ -163,4 +181,8 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 		reverseProxy.FlushInterval = -1
 	}
 	reverseProxy.ServeHTTP(w, httpRequest.WithContext(ctx))
+}
+
+func platformCookie(name string) bool {
+	return strings.EqualFold(name, "sessionId") || strings.EqualFold(name, "refreshToken")
 }

@@ -29,7 +29,10 @@ func requestAttachments(ctx context.Context, session *auth.Session, cookieSessio
 	}
 	sessionID := cookieSessionID
 	if session != nil {
-		sessionID = session.SessionID
+		// 仅显式声明凭证的接口需要原始 SessionID。
+		if cookieSessionID != "" {
+			sessionID = session.SessionID
+		}
 		attachments["x-gbm-user-id"] = strconv.FormatInt(session.UserID, 10)
 		attachments["x-gbm-role"] = session.Role
 	}

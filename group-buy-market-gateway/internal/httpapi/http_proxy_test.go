@@ -52,6 +52,11 @@ func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
 			t.Error("forwarded header spoof accepted")
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
+		if r.Header.Get("Cookie") != "cart=ok" {
+			t.Errorf("unexpected forwarded cookies %v", r.Cookies())
+		}
+		w.Header().Add("Set-Cookie", "sessionId=bad; Path=/")
+		w.Header().Add("Set-Cookie", "refreshToken=bad; Path=/api/auth")
 		w.Header().Add("Set-Cookie", "upstream=ok; HttpOnly")
 		w.WriteHeader(201)
 		_, _ = w.Write([]byte{0, 1, 2, 255})
@@ -68,6 +73,8 @@ func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
 	}))
 	req := httptest.NewRequest("POST", resolvedRoute.Route.Path+"?x=1&x=2", strings.NewReader("raw-body"))
 	req.AddCookie(&http.Cookie{Name: "sessionId", Value: "sid"})
+	req.AddCookie(&http.Cookie{Name: "refreshToken", Value: "secret"})
+	req.AddCookie(&http.Cookie{Name: "cart", Value: "ok"})
 	req.Header.Set("X-Gbm-User-Id", "100")
 	req.Header.Set("X-Gbm-Role", "ADMIN")
 	req.Header.Set("X-Gbm-Refresh-Token", "forged")
@@ -75,7 +82,7 @@ func TestHTTPProxyPreservesBodyStatusAndTrustedIdentity(t *testing.T) {
 	req.Header.Set("Forwarded", "forged")
 	out := httptest.NewRecorder()
 	h.ServeHTTP(out, req)
-	if out.Code != 201 || out.Body.String() != string([]byte{0, 1, 2, 255}) || out.Header().Get("X-Policy") != "active" || len(out.Result().Cookies()) != 1 || calls.Load() != 1 {
+	if out.Code != 201 || out.Body.String() != string([]byte{0, 1, 2, 255}) || out.Header().Get("X-Policy") != "active" || len(out.Result().Cookies()) != 1 || out.Result().Cookies()[0].Name != "upstream" || calls.Load() != 1 {
 		t.Fatalf("response %d %v %v", out.Code, out.Header(), out.Body.Bytes())
 	}
 }

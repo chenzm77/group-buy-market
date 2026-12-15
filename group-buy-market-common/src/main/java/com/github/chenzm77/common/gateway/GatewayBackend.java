@@ -13,8 +13,10 @@ public record GatewayBackend(String type, Dubbo dubbo, Http http) {
     }
 
     public record Dubbo(String interfaceName, String dubboGroup, String dubboVersion,
-                        String methodName, List<String> parameterTypes) {
+                        String methodName, List<String> parameterTypes, int timeoutMs) {
         public Dubbo {
+            if (timeoutMs < 0 || timeoutMs > 300_000)
+                throw new IllegalArgumentException("Dubbo 超时应为 0..300000 毫秒");
             for (String value : List.of(interfaceName, methodName)) {
                 if (!validText(value)) throw new IllegalArgumentException("Dubbo 接口和方法不能为空");
             }

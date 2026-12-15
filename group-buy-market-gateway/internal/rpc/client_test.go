@@ -178,3 +178,52 @@ func TestRegistrySettingsUseApplicationDiscovery(t *testing.T) {
 		t.Fatal("must not reload application configuration through Dubbo")
 	}
 }
+
+func TestRouteTimeoutAndParentBudget(t *testing.T) {
+	var remaining time.Duration
+	c := newClient(time.Second, func(referenceKey) (*generic.GenericService, error) {
+		return &generic.GenericService{Invoke: func(ctx context.Context, _ string, _ []string, _ []hessian.Object) (any, error) {
+			remaining, _ = time.ParseDuration(ctx.Value(constant.AttachmentKey).(map[string]any)[constant.TimeoutKey].(string))
+			return nil, nil
+		}}, nil
+	})
+	resolved := testResolvedRoute()
+	resolved.Route.Backend.Dubbo.TimeoutMS = 10000
+	for _, limit := range []time.Duration{12 * time.Second, 2 * time.Second} {
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
+		_, err := c.Invoke(ctx, resolved, []any{nil}, nil, "", "")
+		cancel()
+		expected := min(10*time.Second, limit)
+		if err != nil || remaining > expected || remaining < expected-time.Second {
+			t.Fatalf("%s: %v", remaining, err)
+		}
+	}
+}
+
+func TestRetirementWaitsForInFlightCallAndReactivation(t *testing.T) {
+	destroyed := 0
+	client := &Client{references: make(map[referenceKey]*referenceState), create: func(_ referenceKey, ref *referenceState) {
+		ref.destroy = func() { destroyed++ }
+	}}
+	key := referenceKey{"demo", "example.Service", "", "1.0.0"}
+	active := []route.Manifest{{ServiceName: "demo", Routes: []route.Route{{Backend: route.Backend{
+		Dubbo: &route.DubboBackend{InterfaceName: key.InterfaceName, DubboVersion: key.Version},
+	}}}}}
+	now := time.Now()
+	ref, _ := client.getReference(context.Background(), key)
+	client.Reconcile(nil, now)
+	client.Reconcile(nil, now.Add(6*time.Minute))
+	if destroyed != 0 {
+		t.Fatal("retired in-flight reference")
+	}
+	client.release(ref)
+	client.Reconcile(active, now.Add(7*time.Minute))
+	client.Reconcile(nil, now.Add(8*time.Minute))
+	if destroyed != 0 {
+		t.Fatal("did not reset grace period")
+	}
+	client.Reconcile(nil, now.Add(14*time.Minute))
+	if destroyed != 1 || len(client.references) != 0 {
+		t.Fatal("retired reference retained")
+	}
+}

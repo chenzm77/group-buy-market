@@ -3,10 +3,13 @@ package nacos
 import (
 	"context"
 	"fmt"
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
+	"log/slog"
 	"net"
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/config"
 	"github.com/nacos-group/nacos-sdk-go/v2/clients"
@@ -33,6 +36,7 @@ type HTTPDiscovery struct {
 	prepareMu     sync.Mutex
 	mu            sync.RWMutex
 	subscriptions map[string]*vo.SubscribeParam
+	retired       map[string]time.Time
 	snapshots     map[string]*instanceSnapshot
 }
 
@@ -68,7 +72,7 @@ func NewHTTPDiscovery(settings config.Nacos) (*HTTPDiscovery, error) {
 func newHTTPDiscovery(sdk instanceSource, group string, closeClient func()) *HTTPDiscovery {
 	return &HTTPDiscovery{
 		sdk: sdk, group: group, closeClient: closeClient,
-		subscriptions: make(map[string]*vo.SubscribeParam), snapshots: make(map[string]*instanceSnapshot),
+		subscriptions: make(map[string]*vo.SubscribeParam), retired: make(map[string]time.Time), snapshots: make(map[string]*instanceSnapshot),
 	}
 }
 
@@ -154,5 +158,43 @@ func (discovery *HTTPDiscovery) Close() {
 	}
 	if discovery.closeClient != nil {
 		discovery.closeClient()
+	}
+}
+
+// HTTP 按服务名订阅，同一个服务只要还有一个 HTTP 版本在用就不能取消。
+func (discovery *HTTPDiscovery) Reconcile(active []route.Manifest, now time.Time) {
+	keep := make(map[string]bool)
+	for _, manifest := range active {
+		for _, endpoint := range manifest.Routes {
+			if endpoint.Backend.HTTP != nil {
+				keep[manifest.ServiceName] = true
+				break
+			}
+		}
+	}
+	discovery.prepareMu.Lock()
+	defer discovery.prepareMu.Unlock()
+	for name, subscription := range discovery.subscriptions {
+		if keep[name] {
+			delete(discovery.retired, name)
+			continue
+		}
+		since, found := discovery.retired[name]
+		if !found {
+			discovery.retired[name] = now
+			continue
+		}
+		if now.Sub(since) < 5*time.Minute {
+			continue
+		}
+		if err := discovery.sdk.Unsubscribe(subscription); err != nil {
+			slog.Warn("取消 HTTP 服务订阅失败", "service", name, "error", err)
+			continue
+		}
+		delete(discovery.retired, name)
+		delete(discovery.subscriptions, name)
+		discovery.mu.Lock()
+		delete(discovery.snapshots, name)
+		discovery.mu.Unlock()
 	}
 }

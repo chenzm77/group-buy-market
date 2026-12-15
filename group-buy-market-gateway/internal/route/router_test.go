@@ -437,3 +437,28 @@ func TestCompilationFailureKeepsPublishedPlanAndPinnedSelector(t *testing.T) {
 		t.Fatal("new snapshot not published")
 	}
 }
+
+func BenchmarkDispatch(b *testing.B) {
+	manifest, err := ParseManifest(authDataID, authJSON)
+	if err != nil {
+		b.Fatal(err)
+	}
+	catalog, manifests := contracts(manifest)
+	router := NewRouter()
+	if err = router.replace(catalog, manifests, defaultTraffic("1.0.0")); err != nil {
+		b.Fatal(err)
+	}
+	for _, fast := range []bool{false, true} {
+		b.Run(fmt.Sprintf("dispatch=%v", fast), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				selector, _ := router.Match("POST", "/api/auth/login")
+				if fast {
+					SelectForDispatch(selector, 0)
+				} else {
+					selector.Select(0)
+				}
+			}
+		})
+	}
+}

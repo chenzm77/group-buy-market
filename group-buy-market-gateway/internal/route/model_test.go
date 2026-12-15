@@ -186,3 +186,14 @@ func TestVersionIdentityAndLimits(t *testing.T) {
 		t.Fatal("internal-only version rejected", err)
 	}
 }
+
+func TestDubboTimeoutContract(t *testing.T) {
+	for _, value := range []string{"0", "10000", "300000", "-1", "300001", "null", "1.5"} {
+		raw := strings.Replace(authJSON, `"methodName":`, `"timeoutMs":`+value+`,"methodName":`, 1)
+		_, err := ParseManifest(authDataID, raw)
+		valid := value == "0" || value == "10000" || value == "300000"
+		if (err == nil) != valid {
+			t.Errorf("timeoutMs=%s: %v", value, err)
+		}
+	}
+}

@@ -12,6 +12,8 @@ public @interface GatewayApi {
     String path();
     GatewayHttpMethod method();
     GatewayAccess access();
+    /** Dubbo 调用预算，0 继承网关默认超时。 */
+    int timeoutMs() default 0;
     String requestAdapter() default "single-dto.v1";
     String responseAdapter() default "json.v1";
     String errorAdapter() default "json-error.v1";
