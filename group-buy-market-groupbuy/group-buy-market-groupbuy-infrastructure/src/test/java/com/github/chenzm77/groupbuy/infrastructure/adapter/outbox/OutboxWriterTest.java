@@ -17,7 +17,7 @@ class OutboxWriterTest {
         ReflectionTestUtils.setField(writer, "repository", repository);
         ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
 
-        String id = writer.publish("groupbuy.event.topic", "TeamSucceeded",
+        String id = writer.publish("groupbuy-event-topic", "TeamSucceeded",
                 new Payload(10L), "10", "TeamSucceeded:10", "10");
 
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
@@ -37,7 +37,7 @@ class OutboxWriterTest {
         ReflectionTestUtils.setField(writer, "repository", repository);
         ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
 
-        writer.publishDelay("groupbuy.command.topic", "CloseExpiredTeam",
+        writer.publishDelay("groupbuy-command-topic", "CloseExpiredTeam",
                 new Payload(10L), "10", "CloseExpiredTeam:10", "10", 1000L);
 
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);

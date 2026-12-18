@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 未支付超时关单命令（发送 order.command.topic:CancelUnpaidOrder 的本地模型；延时是投递属性） */
+/** 未支付超时关单命令（发送 order-command-topic:CancelUnpaidOrder 的本地模型；延时是投递属性） */
 @Data
 @Builder
 @NoArgsConstructor

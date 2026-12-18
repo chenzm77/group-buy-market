@@ -10,7 +10,7 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 /**
- * v2.1：payment.event.topic:PaymentSucceeded，幂等支付推进。
+ * v2.1：payment-event-topic:PaymentSucceeded，幂等支付推进。
  * 消费幂等由订单状态/CAS 决定：重复消息 App 返回 no-op；业务/序列化异常向外抛出交给 RocketMQ 重试。
  * 不使用 mq_consume_log / broker msgId 建通用幂等。
  */

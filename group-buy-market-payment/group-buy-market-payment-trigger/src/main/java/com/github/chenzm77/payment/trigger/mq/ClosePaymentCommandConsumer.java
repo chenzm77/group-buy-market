@@ -8,7 +8,7 @@ import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-/** 取消支付命令：payment.command.topic:ClosePayment */
+/** 取消支付命令：payment-command-topic:ClosePayment */
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.PAYMENT_COMMAND,
         selectorExpression = Constants.MqTag.CLOSE_PAYMENT,

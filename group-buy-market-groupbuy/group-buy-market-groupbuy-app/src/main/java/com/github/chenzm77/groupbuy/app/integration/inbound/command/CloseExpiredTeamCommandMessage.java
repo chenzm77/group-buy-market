@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** v2.1 MQ 契约：groupbuy.command.topic:CloseExpiredTeam（本地 consumer 模型）。 */
+/** v2.1 MQ 契约：groupbuy-command-topic:CloseExpiredTeam（本地 consumer 模型）。 */
 @Data
 @Builder
 @NoArgsConstructor

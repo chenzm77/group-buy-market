@@ -18,7 +18,7 @@ public class AccountBanTransaction {
     public Long ban(String publicUserId) {
         Long userId = users.banUser(publicUserId);
         String key = userId.toString();
-        publisher.publish("user.event.topic", "UserBanned", new UserBannedEvent(userId, System.currentTimeMillis()),
+        publisher.publish("user-event-topic", "UserBanned", new UserBannedEvent(userId, System.currentTimeMillis()),
                 key, key, key);
         return userId;
     }

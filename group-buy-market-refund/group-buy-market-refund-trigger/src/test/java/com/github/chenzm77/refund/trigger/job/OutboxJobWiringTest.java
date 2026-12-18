@@ -35,8 +35,8 @@ class OutboxJobWiringTest {
             context.register(OutboxIntegrationMessagePublisher.class);
             context.refresh();
             IntegrationMessagePublisher publisher = context.getBean(IntegrationMessagePublisher.class);
-            publisher.publish("refund.event.topic", "TestEvent", "payload", "101", "TestEvent:101", "101");
-            verify(writer).publish("refund.event.topic", "TestEvent", "payload", "101", "TestEvent:101", "101");
+            publisher.publish("refund-event-topic", "TestEvent", "payload", "101", "TestEvent:101", "101");
+            verify(writer).publish("refund-event-topic", "TestEvent", "payload", "101", "TestEvent:101", "101");
         }
     }
 }

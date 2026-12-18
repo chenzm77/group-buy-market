@@ -4,7 +4,7 @@
     <resultMap id="MediaAssetResult" type="com.github.chenzm77.media.infrastructure.dao.po.MediaAssetPO">
         <id column="asset_id" property="assetId"/>
         <result column="owner_id" property="ownerId"/>
-        <result column="usage" property="usage"/>
+        <result column="asset_usage" property="usage"/>
         <result column="storage_scope" property="storageScope"/>
         <result column="original_file_name" property="originalFileName"/>
         <result column="object_key" property="objectKey"/>
@@ -26,7 +26,7 @@
     </select>
 
     <insert id="insert">
-                INSERT INTO media_asset (asset_id, owner_id, usage, storage_scope, original_file_name, object_key, content_type,
+                INSERT INTO media_asset (asset_id, owner_id, asset_usage, storage_scope, original_file_name, object_key, content_type,
           declared_size, actual_size, status, etag, public_url, created_at, activated_at, deleted_at,
           updated_at, version)
                 VALUES (#{assetId}, #{ownerId}, #{usage}, #{storageScope}, #{originalFileName}, #{objectKey}, #{contentType},

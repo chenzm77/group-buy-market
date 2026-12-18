@@ -18,7 +18,7 @@ class OutboxWriterTest {
         ReflectionTestUtils.setField(writer, "repository", repository);
         ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
 
-        String id = writer.publish("goods.event.topic", "ProductSalesChanged",
+        String id = writer.publish("goods-event-topic", "ProductSalesChanged",
                 new Payload(10L), "10", "ProductSalesChanged:10:2", "10");
 
         ArgumentCaptor<MqOutboxPO> record = ArgumentCaptor.forClass(MqOutboxPO.class);
@@ -36,7 +36,7 @@ class OutboxWriterTest {
         ReflectionTestUtils.setField(writer, "repository", repository);
         ReflectionTestUtils.setField(writer, "dispatcher", dispatcher);
 
-        writer.publish("goods.event.topic", "ProductChanged", new Payload(10L), "10", null, "10");
+        writer.publish("goods-event-topic", "ProductChanged", new Payload(10L), "10", null, "10");
 
         ArgumentCaptor<MqOutboxPO> record = ArgumentCaptor.forClass(MqOutboxPO.class);
         verify(repository).insert(record.capture());

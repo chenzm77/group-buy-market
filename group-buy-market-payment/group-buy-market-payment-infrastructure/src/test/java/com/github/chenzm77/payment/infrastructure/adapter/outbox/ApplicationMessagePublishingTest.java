@@ -34,7 +34,7 @@ class ApplicationMessagePublishingTest {
         transactions.confirmPayment(101L, trade, false);
 
         var event = ArgumentCaptor.forClass(PaymentSucceededEvent.class);
-        verify(messages).publish(eq("payment.event.topic"), eq("PaymentSucceeded"),
+        verify(messages).publish(eq("payment-event-topic"), eq("PaymentSucceeded"),
                 event.capture(), eq("101"), eq("PaymentSucceeded:P1"), eq("101"));
         assertEquals(CHANNEL_TIME, event.getValue().getPaidAt());
         assertEquals(900L, event.getValue().getPaidAmount());
@@ -53,7 +53,7 @@ class ApplicationMessagePublishingTest {
         transactions.finishRefund(101L, "R1", 1L, result, 2);
 
         var event = ArgumentCaptor.forClass(PaymentRefundedEvent.class);
-        verify(messages).publish(eq("payment.event.topic"), eq("PaymentRefunded"),
+        verify(messages).publish(eq("payment-event-topic"), eq("PaymentRefunded"),
                 event.capture(), eq("101"), eq("PaymentRefunded:R1"), eq("101"));
         assertEquals("ORDER", event.getValue().getRefundSource());
         assertEquals(900L, event.getValue().getRefundAmount());

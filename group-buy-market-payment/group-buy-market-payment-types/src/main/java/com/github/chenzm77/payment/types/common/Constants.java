@@ -3,16 +3,16 @@ package com.github.chenzm77.payment.types.common;
 public class Constants {
 
     public static class MqTopic {
-        public static final String PAYMENT_EVENT = "payment.event.topic";
-        public static final String PAYMENT_COMMAND = "payment.command.topic";
+        public static final String PAYMENT_EVENT = "payment-event-topic";
+        public static final String PAYMENT_COMMAND = "payment-command-topic";
     }
 
     public static class MqTag {
         public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
-        // payment.event.topic
+        // payment-event-topic
         public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
-        // payment.command.topic
+        // payment-command-topic
         public static final String CLOSE_PAYMENT = "ClosePayment";
         public static final String REFUND_PAYMENT = "RefundPayment";
     }

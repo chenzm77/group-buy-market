@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import jakarta.annotation.Resource;
 
 /**
- * v2.1：fulfillment.command.topic:CreateFulfillment（精确 Tag；本地消息模型，不共享 RPC Command/DTO）。
+ * v2.1：fulfillment-command-topic:CreateFulfillment（精确 Tag；本地消息模型，不共享 RPC Command/DTO）。
  * 消费订单服务发送的创建履约命令。
  */
 @Component

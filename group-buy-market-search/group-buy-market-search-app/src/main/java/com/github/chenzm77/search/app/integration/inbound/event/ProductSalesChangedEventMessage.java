@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 销量变化事实（消费 goods.event.topic:ProductSalesChanged，绝对值 + version） */
+/** 销量变化事实（消费 goods-event-topic:ProductSalesChanged，绝对值 + version） */
 @Data
 @Builder
 @NoArgsConstructor

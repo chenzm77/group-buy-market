@@ -8,7 +8,7 @@ import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-/** 资金退款命令：payment.command.topic:RefundPayment */
+/** 资金退款命令：payment-command-topic:RefundPayment */
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.PAYMENT_COMMAND,
         selectorExpression = Constants.MqTag.REFUND_PAYMENT,

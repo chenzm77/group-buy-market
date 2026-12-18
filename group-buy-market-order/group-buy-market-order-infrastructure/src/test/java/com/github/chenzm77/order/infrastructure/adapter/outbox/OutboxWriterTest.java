@@ -70,7 +70,7 @@ class OutboxWriterTest {
 
     @Test
     void publish_noTransaction_insertsPendingAndDispatchesImmediately() {
-        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+        String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                 payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNotNull(messageId);
@@ -91,7 +91,7 @@ class OutboxWriterTest {
     @Test
     void publishDelay_setsDeliverAt() {
         long deliverAt = System.currentTimeMillis() / 1000 + 900;
-        String messageId = publisher.publishDelay("order.command.topic", "CancelUnpaidOrder",
+        String messageId = publisher.publishDelay("order-command-topic", "CancelUnpaidOrder",
                 payload(), "10001", "CancelUnpaidOrder:10001:123", null, deliverAt);
 
         assertNotNull(messageId);
@@ -104,7 +104,7 @@ class OutboxWriterTest {
     void publish_withTransaction_defersDispatchToAfterCommit() {
         TransactionSynchronizationManager.initSynchronization();
         try {
-            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", "MarkOrderInventorySold:10001", null);
 
             // 提交前不得派发
@@ -129,7 +129,7 @@ class OutboxWriterTest {
         doThrow(new DuplicateKeyException("dup key"))
                 .when(outboxRepository).insert(any(MqOutboxPO.class));
 
-        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+        String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                 payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNull(messageId);
@@ -141,7 +141,7 @@ class OutboxWriterTest {
         doThrow(new RuntimeException("db down")).when(outboxRepository).insert(any(MqOutboxPO.class));
 
         assertThrows(RuntimeException.class, () -> publisher.publish(
-                "inventory.command.topic", "MarkOrderInventorySold", payload(), "10001", null, null));
+                "inventory-command-topic", "MarkOrderInventorySold", payload(), "10001", null, null));
         verify(outboxDispatcher, never()).dispatchAsync(anyString());
     }
 
@@ -155,7 +155,7 @@ class OutboxWriterTest {
 
         String messageId;
         try (Scope scope = context.makeCurrent()) {
-            messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", "MarkOrderInventorySold:10001", "10001");
         }
 
@@ -180,7 +180,7 @@ class OutboxWriterTest {
         SpanContext origin = SpanContext.create("12345678901234567890123456789012", "1234567890123456",
                 TraceFlags.getDefault(), TraceState.getDefault());
         try (Scope scope = Context.root().with(Span.wrap(origin)).makeCurrent()) {
-            publisher.publishDelay("order.command.topic", "CancelUnpaidOrder", payload(),
+            publisher.publishDelay("order-command-topic", "CancelUnpaidOrder", payload(),
                     "10001", "CancelUnpaidOrder:10001", null, 9999999999L);
         }
         ArgumentCaptor<MqOutboxPO> captor = ArgumentCaptor.forClass(MqOutboxPO.class);
@@ -192,7 +192,7 @@ class OutboxWriterTest {
     @Test
     void publish_withoutTrace_stillPersistsAndDispatches() {
         try (Scope scope = Context.root().makeCurrent()) {
-            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", null, null);
             verify(outboxDispatcher).dispatchAsync(messageId);
         }

@@ -41,7 +41,7 @@ class SalesProjectionServiceTest {
 
         ArgumentCaptor<ProductSalesChangedEvent> event =
                 ArgumentCaptor.forClass(ProductSalesChangedEvent.class);
-        verify(publisher).publish(eq("goods.event.topic"), eq("ProductSalesChanged"), event.capture(),
+        verify(publisher).publish(eq("goods-event-topic"), eq("ProductSalesChanged"), event.capture(),
                 eq("100"), eq("ProductSalesChanged:100:7"), eq("100"));
         assertEquals(5L, event.getValue().getEffectiveSaleQuantity());
         assertEquals(7L, event.getValue().getProjectionVersion());

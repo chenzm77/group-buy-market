@@ -60,7 +60,7 @@ class OutboxDispatcherTest {
     private MqOutboxPO pendingPo(String messageId) {
         return MqOutboxPO.builder()
                 .messageId(messageId).messageType("MarkOrderInventorySold")
-                .topic("inventory.command.topic").tag("MarkOrderInventorySold")
+                .topic("inventory-command-topic").tag("MarkOrderInventorySold")
                 .sourceService("order").businessKey("10001").dedupKey("MarkOrderInventorySold:10001")
                 .payloadJson("{\"orderId\":10001}").deliverAt(null)
                 .status(OutboxStatus.PENDING).retryCount(0)
@@ -101,7 +101,7 @@ class OutboxDispatcherTest {
         dispatcher.dispatch("m1");
 
         ArgumentCaptor<Message> msgCaptor = ArgumentCaptor.forClass(Message.class);
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
+        verify(rocketMQTemplate).syncSend(eq("inventory-command-topic:MarkOrderInventorySold"),
                 msgCaptor.capture(), anyLong());
         Message<?> msg = msgCaptor.getValue();
         assertEquals("m1", msg.getHeaders().get(OutboxDispatcher.HEADER_MESSAGE_ID));
@@ -137,7 +137,7 @@ class OutboxDispatcherTest {
 
         dispatcher.dispatch("m1");
 
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
+        verify(rocketMQTemplate).syncSend(eq("inventory-command-topic:MarkOrderInventorySold"),
                 any(Message.class), anyLong(), eq(15));
         verify(outboxRepository).markSent("m1");
     }
@@ -153,7 +153,7 @@ class OutboxDispatcherTest {
 
         dispatcher.dispatch("m1");
 
-        verify(rocketMQTemplate).syncSend(eq("inventory.command.topic:MarkOrderInventorySold"),
+        verify(rocketMQTemplate).syncSend(eq("inventory-command-topic:MarkOrderInventorySold"),
                 any(Message.class), anyLong());
         verify(rocketMQTemplate, never()).syncSend(anyString(), any(Message.class), anyLong(), anyInt());
         verify(outboxRepository).markSent("m1");

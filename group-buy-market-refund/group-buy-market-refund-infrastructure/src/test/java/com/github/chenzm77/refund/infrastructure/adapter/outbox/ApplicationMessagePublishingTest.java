@@ -46,7 +46,7 @@ class ApplicationMessagePublishingTest {
         var cancellation = new FulfillmentCancellationResultMessage(101L, refundNo, 1L, "CANCELED", 1000L);
         processing.handleCancellationResult(cancellation, true);
         processing.handleCancellationResult(cancellation, true);
-        verify(messages).publish(eq("payment.command.topic"), eq("RefundPayment"), any(),
+        verify(messages).publish(eq("payment-command-topic"), eq("RefundPayment"), any(),
                 eq("101"), eq("RefundPayment:" + refundNo + ":2"), eq("101"));
 
         var failure = new PaymentRefundFailedEventMessage(101L, refundNo, "AFTER_SALES", 900L, 2L, "REJECTED", 1000L);
@@ -60,7 +60,7 @@ class ApplicationMessagePublishingTest {
         processing.handlePaymentRefunded(success);
         processing.handlePaymentRefunded(success);
         assertEquals("SUCCESS", refund.getStatus());
-        verify(messages).publish(eq("refund.event.topic"), eq("RefundStatusChanged"), any(),
+        verify(messages).publish(eq("refund-event-topic"), eq("RefundStatusChanged"), any(),
                 eq("101"), eq("RefundStatusChanged:" + refundNo + ":5"), eq("101"));
     }
 
@@ -87,6 +87,6 @@ class ApplicationMessagePublishingTest {
         var request = ApplyRefundCommandDTO.builder().orderId(101L).build();
         assertEquals("CANCEL_REJECTED", app.applyForRefundOrder(request, 9L).getStatus());
         assertEquals("APPLIED", app.applyForRefundOrder(request, 9L).getStatus());
-        verify(messages, never()).publish(eq("payment.command.topic"), anyString(), any(), anyString(), anyString(), anyString());
+        verify(messages, never()).publish(eq("payment-command-topic"), anyString(), any(), anyString(), anyString(), anyString());
     }
 }

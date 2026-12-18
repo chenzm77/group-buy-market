@@ -153,12 +153,12 @@ class OutboxTransactionTest {
         jdbc.update("UPDATE mq_outbox SET next_retry_time=0 WHERE message_id=?", id);
         assertEquals(1, realDispatcher.dispatchDue(100));
         assertEquals("SENT", repository.findById(id).getStatus());
-        verify(template, times(2)).syncSend(eq("refund.event.topic:FirstEvent"),
+        verify(template, times(2)).syncSend(eq("refund-event-topic:FirstEvent"),
                 argThat((Message<?> message) -> id.equals(message.getHeaders().get("messageId"))), anyLong());
     }
 
     private String publish(String tag, String dedup) {
-        return writer.publish("refund.event.topic", tag, Map.of("orderId", 1L), "1", dedup, "1");
+        return writer.publish("refund-event-topic", tag, Map.of("orderId", 1L), "1", dedup, "1");
     }
 
     private int count(String table) {

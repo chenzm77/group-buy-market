@@ -85,7 +85,7 @@ class GoodsApplicationServiceTest {
         assertNull(spuCaptor.getValue().getId());
         assertNull(spuCaptor.getValue().getSpecKeys().get(0).getId());
         assertNull(spuCaptor.getValue().getSpecKeys().get(0).getValues().get(0).getId());
-        verify(publisher).publish(eq("goods.event.topic"), eq("ProductChanged"), any(),
+        verify(publisher).publish(eq("goods-event-topic"), eq("ProductChanged"), any(),
                 eq("100"), eq(null), eq("100"));
     }
 
@@ -103,7 +103,7 @@ class GoodsApplicationServiceTest {
 
         assertEquals(500L, skuId);
         verify(productDomainService).createSku(any(Sku.class), eq(Arrays.asList(11L, 21L)));
-        verify(publisher).publish(eq("goods.event.topic"), eq("ProductChanged"), any(),
+        verify(publisher).publish(eq("goods-event-topic"), eq("ProductChanged"), any(),
                 eq("100"), eq(null), eq("100"));
     }
 
@@ -113,7 +113,7 @@ class GoodsApplicationServiceTest {
         var command = IdCommandDTO.builder().id(51L).spuId(999L).build();
         service.deleteSku(command);
         service.deleteSku(command);
-        verify(publisher).publish(eq("goods.event.topic"), eq("ProductChanged"), any(),
+        verify(publisher).publish(eq("goods-event-topic"), eq("ProductChanged"), any(),
                 eq("100"), eq(null), eq("100"));
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
@@ -132,7 +132,7 @@ class GoodsApplicationServiceTest {
         service.deleteActivity(IdCommandDTO.builder().id(10L).spuId(999L).build());
 
         ArgumentCaptor<ProductChangedEvent> events = ArgumentCaptor.forClass(ProductChangedEvent.class);
-        verify(publisher, org.mockito.Mockito.times(3)).publish(eq("goods.event.topic"), eq("ProductChanged"),
+        verify(publisher, org.mockito.Mockito.times(3)).publish(eq("goods-event-topic"), eq("ProductChanged"),
                 events.capture(), eq("100"), eq(null), eq("100"));
         assertEquals(List.of("ACTIVITY_ITEM_UPDATED", "ACTIVITY_ITEM_DELETED", "ACTIVITY_DELETED"),
                 events.getAllValues().stream().map(ProductChangedEvent::getChangeType).toList());
@@ -210,7 +210,7 @@ class GoodsApplicationServiceTest {
         steps.verify(transactions).commit(any());
         steps.verify(inventory, org.mockito.Mockito.times(2)).initializeActivityQuotas(10L, Map.of(51L, 20));
         steps.verify(activities).finishInitialization(10L, 1);
-        steps.verify(publisher).publish(eq("goods.event.topic"), eq("ProductChanged"), any(),
+        steps.verify(publisher).publish(eq("goods-event-topic"), eq("ProductChanged"), any(),
                 eq("100"), eq(null), eq("100"));
 
         item.setTotalQuota(21);

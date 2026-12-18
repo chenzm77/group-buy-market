@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 支付核销命令（消费 marketing.command.topic:UseCoupon） */
+/** 支付核销命令（消费 marketing-command-topic:UseCoupon） */
 @Data
 @Builder
 @NoArgsConstructor

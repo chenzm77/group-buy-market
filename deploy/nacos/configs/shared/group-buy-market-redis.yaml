@@ -3,6 +3,6 @@ spring:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      # 无密码时省略 password，启用认证时通过 SPRING_DATA_REDIS_PASSWORD 注入。
       database: ${REDIS_DATABASE:0}
 

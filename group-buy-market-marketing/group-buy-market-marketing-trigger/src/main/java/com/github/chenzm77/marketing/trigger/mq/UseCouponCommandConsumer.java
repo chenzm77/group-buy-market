@@ -8,9 +8,9 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 
-/** 支付核销：marketing.command.topic:UseCoupon → LOCKED→USED */
+/** 支付核销：marketing-command-topic:UseCoupon → LOCKED→USED */
 @Component
-@RocketMQMessageListener(topic = "marketing.command.topic",
+@RocketMQMessageListener(topic = "marketing-command-topic",
         selectorExpression = "UseCoupon",
         consumerGroup = "marketing-use-coupon-v1")
 public class UseCouponCommandConsumer implements RocketMQListener<UseCouponCommandMessage> {

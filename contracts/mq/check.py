@@ -23,6 +23,23 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 JAVA_DIR = os.path.join(ROOT, "group-buy-market-*")
 
 # ------------------------------------------------------------------ 注册表
+def load_topics(problems):
+    """从本项目固定格式的 AsyncAPI channels 读取每个 Tag 对应的真实 Topic。"""
+    with open(os.path.join(HERE, "asyncapi.yaml"), encoding="utf-8") as f:
+        channels = f.read().partition("channels:\n")[2].partition("components:\n")[0]
+    topics = {}
+    for name, block in re.findall(r"^  (\S+):\n(.*?)(?=^  \S|\Z)", channels, re.M | re.S):
+        if not re.fullmatch(r"[a-z0-9-]+-(?:event|command)-topic", name):
+            problems.append("[contract] invalid topic name: %s" % name)
+        if 'summary: "%s"' % name not in block:
+            problems.append("[contract] topic summary mismatch: %s" % name)
+        for tag in re.findall(r"^ +x-tag: (\w+)$", block, re.M):
+            if tag in topics:
+                problems.append("[contract] duplicate tag: %s" % tag)
+            topics[tag] = name
+    return topics
+
+
 def load_registry():
     reg = {}
     with open(os.path.join(HERE, "asyncapi.yaml"), encoding="utf-8") as f:
@@ -126,6 +143,9 @@ def validate_embedded_example(message_type, schema, problems):
 def main():
     problems = []
     reg = load_registry()
+    topics = load_topics(problems)
+    if set(topics) != set(reg):
+        problems.append("[contract] channel tags differ from schemas: %s" % sorted(set(topics) ^ set(reg)))
     if not reg:
         problems.append("asyncapi.yaml 无法解析出 messageType 注册表")
         reg = {}
@@ -161,9 +181,26 @@ def main():
             problems.append("[contract] x-consumers missing: %s" % t)
         validate_embedded_example(t, schema, problems)
 
+    # 检查生产者和消费者使用的 Topic 字面量，包括 Constants.MqTopic 中的定义。
+    files = scan_java_files()
+    names = set(topics.values())
+    constants = {}
+    for f in files:
+        if "/src/main/" not in f.replace(os.sep, "/"):
+            continue
+        with open(f, encoding="utf-8") as fh:
+            src = fh.read()
+        if os.path.basename(f) == "Constants.java":
+            service = os.path.relpath(f, ROOT).split(os.sep)[0]
+            for field, value in re.findall(r'String\s+(\w+_(?:EVENT|COMMAND))\s*=\s*"([^"]+)"', src):
+                constants[service, field] = value
+        for name in re.findall(r'"([\w.-]+[.-](?:event|command)[.-]topic)"', src):
+            if name not in names:
+                problems.append("[topic] unregistered %s in %s" % (name, os.path.relpath(f, ROOT)))
+
     # 2-4. 扫描 Java listener
     listener_seen = {}
-    for f in scan_java_files():
+    for f in files:
         with open(f, encoding="utf-8", errors="replace") as fh:
             src = fh.read()
         for m in LISTENER_RE.finditer(src):
@@ -171,6 +208,13 @@ def main():
             topic = attr(body, "topic")
             tag_expr = attr(body, "selectorExpression")
             tag = tag_value(tag_expr)
+            actual = literal_value(topic)
+            if topic and topic.startswith("Constants.MqTopic."):
+                service = os.path.relpath(f, ROOT).split(os.sep)[0]
+                actual = constants.get((service, topic.split(".")[-1]))
+            if not actual or actual != topics.get(tag):
+                problems.append("[listener] topic mismatch %s: expected=%s actual=%s"
+                                % (os.path.relpath(f, ROOT), topics.get(tag), actual))
             cg = attr(body, "consumerGroup")
             consumer_group = literal_value(cg)
             # 3. 必须有非 '*' Tag（字面量或常量表达式均可）
@@ -198,7 +242,7 @@ def main():
 
     # 5. MQ send 载荷不得是 DTO / domain.event
     dto_pat = re.compile(r"new\s+(\w*DTO\w*)\(|\.build\(\).*?(\w*DTO\w*)", re.S)
-    for f in scan_java_files():
+    for f in files:
         with open(f, encoding="utf-8", errors="replace") as fh:
             src = fh.read()
         for m in SEND_RE.finditer(src):
@@ -213,7 +257,8 @@ def main():
         for p in problems:
             print("  - " + p)
         return 1
-    print("MQ contract check OK: %d messageTypes registered, all listeners precise-tag." % len(reg))
+    print("MQ contract check OK: %d topics, %d messageTypes, all listeners precise-tag."
+          % (len(names), len(reg)))
     return 0
 
 

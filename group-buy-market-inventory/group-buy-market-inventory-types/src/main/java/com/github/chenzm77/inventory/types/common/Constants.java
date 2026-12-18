@@ -9,9 +9,9 @@ public class Constants {
 
     public static class MqTopic {
         /** v2.1 目标命令 Topic（order → inventory 命令） */
-        public static final String INVENTORY_COMMAND = "inventory.command.topic";
+        public static final String INVENTORY_COMMAND = "inventory-command-topic";
         /** 创建决策事件 Topic（order → 参与者） */
-        public static final String ORDER_EVENT = "order.event.topic";
+        public static final String ORDER_EVENT = "order-event-topic";
     }
 
     public static class MqTag {

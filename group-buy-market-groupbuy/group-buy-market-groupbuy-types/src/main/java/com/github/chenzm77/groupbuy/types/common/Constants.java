@@ -4,21 +4,21 @@ public class Constants {
 
     public static class MqTopic {
         // ===== v2.1 目标 Topic =====
-        public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
-        public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
+        public static final String GROUPBUY_COMMAND = "groupbuy-command-topic";
+        public static final String GROUPBUY_EVENT = "groupbuy-event-topic";
         /** 创建决策事件 Topic（order → 参与者） */
-        public static final String ORDER_EVENT = "order.event.topic";
+        public static final String ORDER_EVENT = "order-event-topic";
     }
 
     public static class MqTag {
-        // groupbuy.command.topic
+        // groupbuy-command-topic
         public static final String REFRESH_TEAM_RANKING = "RefreshTeamRanking";
         public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
         public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
         public static final String REFUND_GROUP_MEMBER = "RefundGroupMember";
         public static final String CLOSE_EXPIRED_TEAM = "CloseExpiredTeam";
 
-        // groupbuy.event.topic
+        // groupbuy-event-topic
         public static final String TEAM_SUCCEEDED = "TeamSucceeded";
         public static final String TEAM_CLOSED = "TeamClosed";
 

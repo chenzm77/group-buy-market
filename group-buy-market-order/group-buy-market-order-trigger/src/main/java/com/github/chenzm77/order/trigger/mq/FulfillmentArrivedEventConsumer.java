@@ -10,7 +10,7 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 /**
- * v2.1：fulfillment.event.topic:FulfillmentArrived → 单调推进到 ARRIVED（抗乱序）。
+ * v2.1：fulfillment-event-topic:FulfillmentArrived → 单调推进到 ARRIVED（抗乱序）。
  * 到货可先于发货到达：WAIT_SHIP|SHIPPED 均可推进，后到 Shipped 不倒退。
  */
 @Slf4j

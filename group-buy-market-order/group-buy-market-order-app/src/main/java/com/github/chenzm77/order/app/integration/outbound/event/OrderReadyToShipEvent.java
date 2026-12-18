@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** order.event.topic:OrderReadyToShip（销量 totalQuantity） */
+/** order-event-topic:OrderReadyToShip（销量 totalQuantity） */
 @Data
 @Builder
 @NoArgsConstructor

@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 取消释放命令（消费 marketing.command.topic:ReleaseCoupon） */
+/** 取消释放命令（消费 marketing-command-topic:ReleaseCoupon） */
 @Data
 @Builder
 @NoArgsConstructor

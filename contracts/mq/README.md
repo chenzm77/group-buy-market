@@ -4,7 +4,7 @@
 
 ## 一句话模型
 
-- 每个服务最多维护一个 `*.event.topic` 和一个 `*.command.topic`。
+- 每个服务最多维护一个 `*-event-topic` 和一个 `*-command-topic`。
 - Tag 就是 `messageType`，例如 `MarkOrderInventorySold`。
 - **Body 只放该消息自己的 JSON payload**，消费者按自己的本地消息类反序列化。
 - `messageId / source / businessKey` 放在 RocketMQ Header，不再套一层 JSON 信封。

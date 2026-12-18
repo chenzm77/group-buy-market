@@ -3,63 +3,63 @@ package com.github.chenzm77.order.types.common;
 public class Constants {
 
     public static class MqTopic {
-        public static final String ORDER_EVENT = "order.event.topic";
+        public static final String ORDER_EVENT = "order-event-topic";
         /** 未支付延时关单命令，延时是投递属性。 */
-        public static final String ORDER_COMMAND = "order.command.topic";
-        public static final String GROUPBUY_COMMAND = "groupbuy.command.topic";
-        public static final String INVENTORY_COMMAND = "inventory.command.topic";
-        public static final String PAYMENT_COMMAND = "payment.command.topic";
-        public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
-        public static final String GROUPBUY_EVENT = "groupbuy.event.topic";
-        public static final String PAYMENT_EVENT = "payment.event.topic";
-        public static final String REFUND_EVENT = "refund.event.topic";
-        public static final String FULFILLMENT_EVENT = "fulfillment.event.topic";
-        public static final String MARKETING_COMMAND = "marketing.command.topic";
+        public static final String ORDER_COMMAND = "order-command-topic";
+        public static final String GROUPBUY_COMMAND = "groupbuy-command-topic";
+        public static final String INVENTORY_COMMAND = "inventory-command-topic";
+        public static final String PAYMENT_COMMAND = "payment-command-topic";
+        public static final String FULFILLMENT_COMMAND = "fulfillment-command-topic";
+        public static final String GROUPBUY_EVENT = "groupbuy-event-topic";
+        public static final String PAYMENT_EVENT = "payment-event-topic";
+        public static final String REFUND_EVENT = "refund-event-topic";
+        public static final String FULFILLMENT_EVENT = "fulfillment-event-topic";
+        public static final String MARKETING_COMMAND = "marketing-command-topic";
     }
 
     public static class MqTag {
         public static final String FULFILLMENT_RECEIVED = "FulfillmentReceived";
-        // groupbuy.command.topic
+        // groupbuy-command-topic
         public static final String MARK_GROUP_MEMBER_PAID = "MarkGroupMemberPaid";
         public static final String CANCEL_GROUP_MEMBER = "CancelGroupMember";
         public static final String REFUND_GROUP_MEMBER = "RefundGroupMember";
         public static final String CLOSE_EXPIRED_TEAM = "CloseExpiredTeam";
 
-        // inventory.command.topic
+        // inventory-command-topic
         public static final String MARK_ORDER_INVENTORY_SOLD = "MarkOrderInventorySold";
         public static final String RELEASE_ORDER_INVENTORY = "ReleaseOrderInventory";
         public static final String REVERSE_ORDER_INVENTORY = "ReverseOrderInventory";
 
-        // fulfillment.command.topic
+        // fulfillment-command-topic
         public static final String CREATE_FULFILLMENT = "CreateFulfillment";
 
-        // payment.command.topic
+        // payment-command-topic
         public static final String CLOSE_PAYMENT = "ClosePayment";
         public static final String REFUND_PAYMENT = "RefundPayment";
 
-        // order.event.topic
+        // order-event-topic
         public static final String ORDER_READY_TO_SHIP = "OrderReadyToShip";
         public static final String ORDER_CREATION_COMMITTED = "OrderCreationCommitted";
         public static final String ORDER_CREATION_ABORTED = "OrderCreationAborted";
 
-        // order.command.topic
+        // order-command-topic
         public static final String CANCEL_UNPAID_ORDER = "CancelUnpaidOrder";
 
-        // groupbuy.event.topic
+        // groupbuy-event-topic
         public static final String TEAM_OPENED = "TeamOpened";
         public static final String TEAM_JOINED = "TeamJoined";
         public static final String TEAM_MEMBER_RELEASED = "TeamMemberReleased";
         public static final String TEAM_SUCCEEDED = "TeamSucceeded";
         public static final String TEAM_CLOSED = "TeamClosed";
 
-        // payment.event.topic
+        // payment-event-topic
         public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
         public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
 
         public static final String REFUND_STATUS_CHANGED = "RefundStatusChanged";
 
-        // fulfillment.event.topic
+        // fulfillment-event-topic
         public static final String FULFILLMENT_SHIPPED = "FulfillmentShipped";
         public static final String FULFILLMENT_ARRIVED = "FulfillmentArrived";
         public static final String USE_COUPON = "UseCoupon";

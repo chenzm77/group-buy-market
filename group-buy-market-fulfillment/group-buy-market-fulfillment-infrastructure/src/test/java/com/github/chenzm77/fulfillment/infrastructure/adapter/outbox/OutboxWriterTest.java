@@ -70,7 +70,7 @@ class OutboxWriterTest {
 
     @Test
     void publish_noTransaction_insertsPendingAndDispatchesImmediately() {
-        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+        String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                 payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNotNull(messageId);
@@ -92,7 +92,7 @@ class OutboxWriterTest {
     void publish_withTransaction_defersDispatchToAfterCommit() {
         TransactionSynchronizationManager.initSynchronization();
         try {
-            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", "MarkOrderInventorySold:10001", null);
 
             // 提交前不得派发
@@ -117,7 +117,7 @@ class OutboxWriterTest {
         doThrow(new DuplicateKeyException("dup key"))
                 .when(outboxRepository).insert(any(MqOutboxPO.class));
 
-        String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+        String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                 payload(), "10001", "MarkOrderInventorySold:10001", null);
 
         assertNull(messageId);
@@ -129,7 +129,7 @@ class OutboxWriterTest {
         doThrow(new RuntimeException("db down")).when(outboxRepository).insert(any(MqOutboxPO.class));
 
         assertThrows(RuntimeException.class, () -> publisher.publish(
-                "inventory.command.topic", "MarkOrderInventorySold", payload(), "10001", null, null));
+                "inventory-command-topic", "MarkOrderInventorySold", payload(), "10001", null, null));
         verify(outboxDispatcher, never()).dispatchAsync(anyString());
     }
 
@@ -143,7 +143,7 @@ class OutboxWriterTest {
 
         String messageId;
         try (Scope scope = context.makeCurrent()) {
-            messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", "MarkOrderInventorySold:10001", "10001");
         }
 
@@ -167,7 +167,7 @@ class OutboxWriterTest {
     @Test
     void publish_withoutTrace_stillPersistsAndDispatches() {
         try (Scope scope = Context.root().makeCurrent()) {
-            String messageId = publisher.publish("inventory.command.topic", "MarkOrderInventorySold",
+            String messageId = publisher.publish("inventory-command-topic", "MarkOrderInventorySold",
                     payload(), "10001", null, null);
             verify(outboxDispatcher).dispatchAsync(messageId);
         }

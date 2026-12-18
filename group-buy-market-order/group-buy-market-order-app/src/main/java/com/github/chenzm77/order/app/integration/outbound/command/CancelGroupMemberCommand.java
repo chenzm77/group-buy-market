@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** groupbuy.command.topic:CancelGroupMember（按 orderId，team/member 从 Reservation 读取） */
+/** groupbuy-command-topic:CancelGroupMember（按 orderId，team/member 从 Reservation 读取） */
 @Data
 @Builder
 @NoArgsConstructor

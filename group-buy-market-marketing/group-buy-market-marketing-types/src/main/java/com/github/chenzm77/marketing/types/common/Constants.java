@@ -39,9 +39,9 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String MARKETING_COMMAND = "marketing.command.topic";
+        public static final String MARKETING_COMMAND = "marketing-command-topic";
         /** 创建决策事件 Topic（order → 参与者） */
-        public static final String ORDER_EVENT = "order.event.topic";
+        public static final String ORDER_EVENT = "order-event-topic";
     }
 
     public static class MqTag {

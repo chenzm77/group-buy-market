@@ -539,7 +539,7 @@ public class OrderApplicationService {
                 null);
     }
 
-    /** v2.1：支付成功有券 → 核销（marketing.command.topic:UseCoupon） */
+    /** v2.1：支付成功有券 → 核销（marketing-command-topic:UseCoupon） */
     private void publishUseCoupon(Order order) {
         if (order.getUserCouponId() == null) {
             return;
@@ -553,7 +553,7 @@ public class OrderApplicationService {
                 null);
     }
 
-    /** v2.1：取消/超时释放券（marketing.command.topic:ReleaseCoupon） */
+    /** v2.1：取消/超时释放券（marketing-command-topic:ReleaseCoupon） */
     private void publishReleaseCoupon(Order order, String reason) {
         if (order.getUserCouponId() == null) {
             return;

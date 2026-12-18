@@ -15,11 +15,11 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
-        public static final String FULFILLMENT_EVENT = "fulfillment.event.topic";
-        public static final String REFUND_EVENT = "refund.event.topic";
-        public static final String PAYMENT_COMMAND = "payment.command.topic";
-        public static final String PAYMENT_EVENT = "payment.event.topic";
+        public static final String FULFILLMENT_COMMAND = "fulfillment-command-topic";
+        public static final String FULFILLMENT_EVENT = "fulfillment-event-topic";
+        public static final String REFUND_EVENT = "refund-event-topic";
+        public static final String PAYMENT_COMMAND = "payment-command-topic";
+        public static final String PAYMENT_EVENT = "payment-event-topic";
     }
 
     public static class MqTag {
@@ -28,9 +28,9 @@ public class Constants {
         public static final String FULFILLMENT_CANCELED = "FulfillmentCanceled";
         public static final String PAYMENT_REFUND_FAILED = "PaymentRefundFailed";
         public static final String REFUND_STATUS_CHANGED = "RefundStatusChanged";
-        // payment.command.topic
+        // payment-command-topic
         public static final String REFUND_PAYMENT = "RefundPayment";
-        // payment.event.topic
+        // payment-event-topic
         public static final String PAYMENT_REFUNDED = "PaymentRefunded";
     }
 

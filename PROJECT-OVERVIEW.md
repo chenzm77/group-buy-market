@@ -252,7 +252,7 @@ Payment 在结果事件中携带 `refundSource`。系统退款由 Order 更新�
 
 **链路 4 拼团投影**：TeamCreated/Joined/Succeeded/Closed → stats 表 + Redis ZSet 更新。
 
-**链路 5 商品→搜索**：goods 11 种变更（SPU/SKU/ACTIVITY/ACTIVITY_ITEM 的增改删）发 `goods.event.topic`(ProductChangedEvent, changeType) → search 消费，SPU_DELETED 删索引，否则调 goods 查详情重建。
+**链路 5 商品→搜索**：goods 11 种变更（SPU/SKU/ACTIVITY/ACTIVITY_ITEM 的增改删）发 `goods-event-topic`(ProductChangedEvent, changeType) → search 消费，SPU_DELETED 删索引，否则调 goods 查详情重建。
 
 ---
 

@@ -8,7 +8,7 @@ import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
-/** 创建失败决策：order.event.topic:OrderCreationAborted -> OrderCoupon RESERVED->CREATION_CANCELLED + 释放券 */
+/** 创建失败决策：order-event-topic:OrderCreationAborted -> OrderCoupon RESERVED->CREATION_CANCELLED + 释放券 */
 @Component
 @RocketMQMessageListener(topic = Constants.MqTopic.ORDER_EVENT,
         selectorExpression = Constants.MqTag.ORDER_CREATION_ABORTED,

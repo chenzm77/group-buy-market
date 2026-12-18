@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** groupbuy.command.topic:RefundGroupMember（按 orderId，team/member 从 Reservation 读取） */
+/** groupbuy-command-topic:RefundGroupMember（按 orderId，team/member 从 Reservation 读取） */
 @Data
 @Builder
 @NoArgsConstructor

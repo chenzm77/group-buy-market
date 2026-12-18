@@ -136,7 +136,7 @@ class GroupBuyLifecycleIntegrationTest {
             assertEquals(3, teams.findById(teamId).getPaidCount());
             var event = org.mockito.ArgumentCaptor.forClass(TeamSucceededEvent.class);
             verify(context.getBean(IntegrationMessagePublisher.class))
-                    .publish(eq("groupbuy.event.topic"), eq("TeamSucceeded"), event.capture(), any(), any(), any());
+                    .publish(eq("groupbuy-event-topic"), eq("TeamSucceeded"), event.capture(), any(), any(), any());
             assertEquals(List.of(101L, 102L, 105L), event.getValue().getOrderIds().stream().sorted().toList());
             assertEquals(1, context.getBean(ActivityStatsRepository.class).queryByActivityId(11L).getSuccessTeamCount());
         }
@@ -196,7 +196,7 @@ class GroupBuyLifecycleIntegrationTest {
             reconciliation.closeExpiredTeam(teamId);
             var event = org.mockito.ArgumentCaptor.forClass(TeamClosedEvent.class);
             verify(context.getBean(IntegrationMessagePublisher.class))
-                    .publish(eq("groupbuy.event.topic"), eq("TeamClosed"), event.capture(), any(), any(), any());
+                    .publish(eq("groupbuy-event-topic"), eq("TeamClosed"), event.capture(), any(), any(), any());
             assertEquals(List.of(301L, 302L), event.getValue().getOrderIds().stream().sorted().toList());
             assertEquals(0, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getActiveTeamCount());
             assertEquals(2, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getJoinedMemberCount());
@@ -227,7 +227,7 @@ class GroupBuyLifecycleIntegrationTest {
             reconciliation.closeExpiredTeam(teamId);
             assertEquals("SUCCESS", teams.findById(teamId).getStatus());
             verify(context.getBean(IntegrationMessagePublisher.class))
-                    .publish(eq("groupbuy.event.topic"), eq("TeamSucceeded"), any(), any(), any(), any());
+                    .publish(eq("groupbuy-event-topic"), eq("TeamSucceeded"), any(), any(), any(), any());
         }
     }
 

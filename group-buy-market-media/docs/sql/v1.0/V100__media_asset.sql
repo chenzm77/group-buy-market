@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS media_asset (
     asset_id VARCHAR(36) NOT NULL COMMENT '媒体资产唯一标识（UUID）',
     owner_id BIGINT NOT NULL COMMENT '资产所有者用户ID（发起上传的登录用户）',
-    usage VARCHAR(32) NOT NULL COMMENT '资源用途：AVATAR头像、PRODUCT_IMAGE商品图片、REFUND_EVIDENCE退款凭证',
+    asset_usage VARCHAR(32) NOT NULL COMMENT '资源用途：AVATAR头像、PRODUCT_IMAGE商品图片、REFUND_EVIDENCE退款凭证',
     storage_scope VARCHAR(16) NOT NULL COMMENT '存储安全域：PUBLIC公共读、PRIVATE私有访问',
     original_file_name VARCHAR(255) NOT NULL COMMENT '用户选择文件时的原始文件名',
     object_key VARCHAR(512) NOT NULL COMMENT '文件在OSS Bucket内的唯一对象路径',
@@ -18,6 +18,6 @@ CREATE TABLE IF NOT EXISTS media_asset (
     version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号，防止并发覆盖',
     PRIMARY KEY (asset_id),
     UNIQUE KEY uk_media_asset_object_key (object_key),
-    KEY idx_media_asset_owner_usage_status (owner_id, usage, status),
+    KEY idx_media_asset_owner_usage_status (owner_id, asset_usage, status),
     KEY idx_media_asset_status_created (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='媒体资产';

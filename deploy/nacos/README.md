@@ -43,10 +43,16 @@ deploy/nacos/
 | fulfillment | common、dubbo、mysql、rocketmq | group-buy-market-fulfillment.yaml | - |
 | refund | common、dubbo、mysql、rocketmq | group-buy-market-refund.yaml | - |
 | search | dubbo、rocketmq | group-buy-market-search.yaml | group-buy-market-search-elasticsearch.yaml |
-| marketing | common、dubbo、mysql、rocketmq | group-buy-market-marketing.yaml | - |
+| marketing | common、dubbo、mysql、redis、rocketmq | group-buy-market-marketing.yaml | - |
 | media | common、dubbo、mysql | group-buy-market-media.yaml | group-buy-market-media-oss.yaml |
 
 共享配置对应的完整 DataId 均以 `group-buy-market-` 开头，例如表格中的 `common` 指 `group-buy-market-common.yaml`。
+
+### Redis 认证
+
+无密码时，Java 服务共享的 `group-buy-market-redis.yaml` 省略 `spring.data.redis.password`。空字符串会使 Redisson 向未启用密码的 Redis 发送 AUTH。
+
+启用密码时，给 Java 服务设置 Spring Boot 环境变量 `SPRING_DATA_REDIS_PASSWORD`，Go 网关沿用 `REDIS_PASSWORD`。如需沿用 Java 服务原有的 `REDIS_PASSWORD`，可以在启用认证的 Nacos 环境中显式配置 `password: ${REDIS_PASSWORD}`，不设空值默认项。初始化脚本跳过已有的 DataId，已有环境需同步调整该配置。
 
 ### 服务启动加载
 

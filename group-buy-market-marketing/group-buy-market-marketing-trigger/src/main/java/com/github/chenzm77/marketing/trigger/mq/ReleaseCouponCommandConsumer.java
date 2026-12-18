@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 
-/** 取消释放：marketing.command.topic:ReleaseCoupon → LOCKED→AVAILABLE/EXPIRED */
+/** 取消释放：marketing-command-topic:ReleaseCoupon → LOCKED→AVAILABLE/EXPIRED */
 @Component
-@RocketMQMessageListener(topic = "marketing.command.topic",
+@RocketMQMessageListener(topic = "marketing-command-topic",
         selectorExpression = "ReleaseCoupon",
         consumerGroup = "marketing-release-coupon-v1")
 public class ReleaseCouponCommandConsumer implements RocketMQListener<ReleaseCouponCommandMessage> {

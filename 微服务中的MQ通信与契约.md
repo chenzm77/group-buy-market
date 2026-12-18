@@ -62,7 +62,7 @@ Order 发出 `OrderReadyToShip`，表达这笔订单已经进入 `WAIT_SHIP`。G
 | 项目 | 在这条消息里是什么 | 解决什么问题 |
 | --- | --- | --- |
 | 语义 | 订单首次进入待发货 | 下游收到后可以据此更新销量等读模型 |
-| Topic | `order.event.topic` | 两边往哪里写、从哪里接 |
+| Topic | `order-event-topic` | 两边往哪里写、从哪里接 |
 | Tag | `OrderReadyToShip` | 从同一个 Topic 里识别这类消息 |
 | Body | `orderId`、`spuId`、`orderType`、`totalQuantity`、`occurredAt` 等 | 两边对齐字段名、类型、必填项和单位。这里 `totalQuantity` 是该订单明细的总件数，`occurredAt` 用毫秒 |
 | 消费者组 | `goods-order-ready-to-ship-v1` | RocketMQ 用这个名字管理 Goods 这项订阅的进度和组内分工 |

@@ -8,7 +8,7 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 @Component
-@RocketMQMessageListener(topic = "goods.event.topic",
+@RocketMQMessageListener(topic = "goods-event-topic",
         selectorExpression = "ProductChanged",
         consumerGroup = "search-product-changed-v1")
 public class ProductChangedEventConsumer implements RocketMQListener<ProductChangedEventMessage> {

@@ -7,6 +7,6 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String GOODS_EVENT = "goods.event.topic";
+        public static final String GOODS_EVENT = "goods-event-topic";
     }
 }

@@ -6,9 +6,9 @@ info:
     消息按 Topic 和 Tag 注册，生产者和消费者遵循同一份 JSON Schema。
     messageType 与 Tag 完全一致；金额分；时间 epoch 毫秒。Body 为裸 payload，元数据在 Header。
 channels:
-  fulfillment_command_topic:
+  fulfillment-command-topic:
     publish:
-      summary: "fulfillment.command.topic"
+      summary: "fulfillment-command-topic"
       message:
         oneOf:
           - name: CancelFulfillment
@@ -27,9 +27,9 @@ channels:
             payload:
               $ref: '#/components/schemas/CreateFulfillment'
               x-tag: CreateFulfillment
-  fulfillment_event_topic:
+  fulfillment-event-topic:
     publish:
-      summary: "fulfillment.event.topic"
+      summary: "fulfillment-event-topic"
       message:
         oneOf:
           - name: FulfillmentReceived
@@ -72,9 +72,9 @@ channels:
             payload:
               $ref: '#/components/schemas/FulfillmentArrived'
               x-tag: FulfillmentArrived
-  goods_event_topic:
+  goods-event-topic:
     publish:
-      summary: "goods.event.topic"
+      summary: "goods-event-topic"
       message:
         oneOf:
           - name: ProductChanged
@@ -93,9 +93,9 @@ channels:
             payload:
               $ref: '#/components/schemas/ProductSalesChanged'
               x-tag: ProductSalesChanged
-  groupbuy_command_topic:
+  groupbuy-command-topic:
     publish:
-      summary: "groupbuy.command.topic"
+      summary: "groupbuy-command-topic"
       message:
         oneOf:
           - name: RefreshTeamRanking
@@ -138,9 +138,9 @@ channels:
             payload:
               $ref: '#/components/schemas/CloseExpiredTeam'
               x-tag: CloseExpiredTeam
-  groupbuy_event_topic:
+  groupbuy-event-topic:
     publish:
-      summary: "groupbuy.event.topic"
+      summary: "groupbuy-event-topic"
       message:
         oneOf:
           - name: TeamSucceeded
@@ -159,9 +159,9 @@ channels:
             payload:
               $ref: '#/components/schemas/TeamClosed'
               x-tag: TeamClosed
-  inventory_command_topic:
+  inventory-command-topic:
     publish:
-      summary: "inventory.command.topic"
+      summary: "inventory-command-topic"
       message:
         oneOf:
           - name: MarkOrderInventorySold
@@ -188,9 +188,9 @@ channels:
             payload:
               $ref: '#/components/schemas/ReverseOrderInventory'
               x-tag: ReverseOrderInventory
-  marketing_command_topic:
+  marketing-command-topic:
     publish:
-      summary: "marketing.command.topic"
+      summary: "marketing-command-topic"
       message:
         oneOf:
           - name: UseCoupon
@@ -217,9 +217,9 @@ channels:
             payload:
               $ref: '#/components/schemas/RestoreCoupon'
               x-tag: RestoreCoupon
-  order_command_topic:
+  order-command-topic:
     publish:
-      summary: "order.command.topic"
+      summary: "order-command-topic"
       message:
         oneOf:
           - name: CancelUnpaidOrder
@@ -230,9 +230,9 @@ channels:
             payload:
               $ref: '#/components/schemas/CancelUnpaidOrder'
               x-tag: CancelUnpaidOrder
-  order_event_topic:
+  order-event-topic:
     publish:
-      summary: "order.event.topic"
+      summary: "order-event-topic"
       message:
         oneOf:
           - name: OrderReadyToShip
@@ -259,9 +259,9 @@ channels:
             payload:
               $ref: '#/components/schemas/OrderCreationAborted'
               x-tag: OrderCreationAborted
-  payment_command_topic:
+  payment-command-topic:
     publish:
-      summary: "payment.command.topic"
+      summary: "payment-command-topic"
       message:
         oneOf:
           - name: ClosePayment
@@ -280,9 +280,9 @@ channels:
             payload:
               $ref: '#/components/schemas/RefundPayment'
               x-tag: RefundPayment
-  payment_event_topic:
+  payment-event-topic:
     publish:
-      summary: "payment.event.topic"
+      summary: "payment-event-topic"
       message:
         oneOf:
           - name: PaymentRefundFailed
@@ -309,9 +309,9 @@ channels:
             payload:
               $ref: '#/components/schemas/PaymentRefunded'
               x-tag: PaymentRefunded
-  refund_event_topic:
+  refund-event-topic:
     publish:
-      summary: "refund.event.topic"
+      summary: "refund-event-topic"
       message:
         oneOf:
           - name: RefundStatusChanged
@@ -322,9 +322,9 @@ channels:
             payload:
               $ref: '#/components/schemas/RefundStatusChanged'
               x-tag: RefundStatusChanged
-  user_event_topic:
+  user-event-topic:
     publish:
-      summary: "user.event.topic"
+      summary: "user-event-topic"
       message:
         oneOf:
           - name: UserBanned

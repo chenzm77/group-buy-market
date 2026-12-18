@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 创建成功决策事件（order.event.topic:OrderCreationCommitted，本地 consumer 模型） */
+/** 创建成功决策事件（order-event-topic:OrderCreationCommitted，本地 consumer 模型） */
 @Data
 @Builder
 @NoArgsConstructor

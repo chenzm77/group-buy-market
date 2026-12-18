@@ -8,9 +8,9 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 
-/** 退款恢复：marketing.command.topic:RestoreCoupon → 有效期内归还，过期则标记 EXPIRED */
+/** 退款恢复：marketing-command-topic:RestoreCoupon → 有效期内归还，过期则标记 EXPIRED */
 @Component
-@RocketMQMessageListener(topic = "marketing.command.topic",
+@RocketMQMessageListener(topic = "marketing-command-topic",
         selectorExpression = "RestoreCoupon",
         consumerGroup = "marketing-restore-coupon-v1")
 public class RestoreCouponCommandConsumer implements RocketMQListener<RestoreCouponCommandMessage> {

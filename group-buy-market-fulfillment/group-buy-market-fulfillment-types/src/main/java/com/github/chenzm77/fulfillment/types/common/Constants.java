@@ -11,8 +11,8 @@ public class Constants {
     }
 
     public static class MqTopic {
-        public static final String FULFILLMENT_COMMAND = "fulfillment.command.topic";
-        public static final String FULFILLMENT_EVENT = "fulfillment.event.topic";
+        public static final String FULFILLMENT_COMMAND = "fulfillment-command-topic";
+        public static final String FULFILLMENT_EVENT = "fulfillment-event-topic";
     }
 
     public static class MqTag {

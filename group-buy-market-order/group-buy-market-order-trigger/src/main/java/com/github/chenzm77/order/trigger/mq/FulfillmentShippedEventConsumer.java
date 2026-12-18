@@ -10,7 +10,7 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 /**
- * v2.1：fulfillment.event.topic:FulfillmentShipped → 单调推进到 SHIPPED。
+ * v2.1：fulfillment-event-topic:FulfillmentShipped → 单调推进到 SHIPPED。
  * 幂等/乱序由订单状态与 CAS 决定；异常向外抛出交给 RocketMQ 重试。
  */
 @Slf4j

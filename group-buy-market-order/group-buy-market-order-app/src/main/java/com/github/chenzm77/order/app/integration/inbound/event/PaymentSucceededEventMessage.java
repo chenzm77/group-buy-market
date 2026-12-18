@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 支付成功事实（消费 payment.event.topic:PaymentSucceeded 的本地模型，Schema 归 payment） */
+/** 支付成功事实（消费 payment-event-topic:PaymentSucceeded 的本地模型，Schema 归 payment） */
 @Data
 @Builder
 @NoArgsConstructor

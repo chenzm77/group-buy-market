@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 创建失败决策事件（order.event.topic:OrderCreationAborted，Schema 归 order） */
+/** 创建失败决策事件（order-event-topic:OrderCreationAborted，Schema 归 order） */
 @Data
 @Builder
 @NoArgsConstructor

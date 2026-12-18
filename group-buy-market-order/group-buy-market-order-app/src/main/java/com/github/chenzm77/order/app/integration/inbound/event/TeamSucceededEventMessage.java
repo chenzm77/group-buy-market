@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** groupbuy.event.topic:TeamSucceeded（含 spuId 和 occurredAt） */
+/** groupbuy-event-topic:TeamSucceeded（含 spuId 和 occurredAt） */
 @Data
 @Builder
 @NoArgsConstructor

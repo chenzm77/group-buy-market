@@ -7,7 +7,7 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 @Component
-@RocketMQMessageListener(topic = "goods.event.topic", selectorExpression = "ProductChanged",
+@RocketMQMessageListener(topic = "goods-event-topic", selectorExpression = "ProductChanged",
         consumerGroup = "goods-product-detail-cache-v1")
 public class ProductDetailCacheInvalidationConsumer implements RocketMQListener<ProductChangedEventMessage> {
     private final ProductDetailCache cache;

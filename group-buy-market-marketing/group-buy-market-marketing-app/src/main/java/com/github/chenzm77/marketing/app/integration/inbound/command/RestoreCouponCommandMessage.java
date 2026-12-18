@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** 退款恢复命令（消费 marketing.command.topic:RestoreCoupon） */
+/** 退款恢复命令（消费 marketing-command-topic:RestoreCoupon） */
 @Data
 @Builder
 @NoArgsConstructor

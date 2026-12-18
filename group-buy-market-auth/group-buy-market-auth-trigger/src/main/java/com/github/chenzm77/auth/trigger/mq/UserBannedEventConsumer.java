@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-@RocketMQMessageListener(topic = "user.event.topic", selectorExpression = "UserBanned",
+@RocketMQMessageListener(topic = "user-event-topic", selectorExpression = "UserBanned",
         consumerGroup = "auth-user-banned-v1")
 public class UserBannedEventConsumer implements RocketMQListener<UserBannedEventMessage> {
     private final AuthApplicationService auth;

@@ -10,7 +10,7 @@ import jakarta.annotation.Resource;
 
 /** 消费 order 销售事实：订单进入 WAIT_SHIP → 销量投影 effective+ */
 @Component
-@RocketMQMessageListener(topic = "order.event.topic",
+@RocketMQMessageListener(topic = "order-event-topic",
         selectorExpression = "OrderReadyToShip",
         consumerGroup = "goods-order-ready-to-ship-v1")
 public class OrderReadyToShipEventConsumer implements RocketMQListener<OrderReadyToShipEventMessage> {
