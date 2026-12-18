@@ -1,0 +1,38 @@
+File: server
+Type: cpu
+Time: 2026-12-18 17:07:02 CST
+Duration: 103.64s, Total samples = 311.81s (300.85%)
+Showing nodes accounting for 291.18s, 93.38% of 311.81s total
+Dropped 1042 nodes (cum <= 1.56s)
+Showing top 30 nodes out of 128
+      flat  flat%   sum%        cum   cum%
+   183.78s 58.94% 58.94%    183.78s 58.94%  syscall.rawsyscalln
+    19.52s  6.26% 65.20%     19.52s  6.26%  runtime.usleep
+    14.36s  4.61% 69.81%     14.36s  4.61%  runtime.kevent
+    14.22s  4.56% 74.37%     14.23s  4.56%  runtime.pthread_cond_signal
+    12.66s  4.06% 78.43%     12.66s  4.06%  runtime.pthread_cond_wait
+    10.65s  3.42% 81.84%     12.07s  3.87%  github.com/dubbogo/gost/time.compareTimerNode (inline)
+     9.47s  3.04% 84.88%     28.17s  9.03%  github.com/dubbogo/gost/time.(*TimerWheel).insertSlot
+     5.50s  1.76% 86.64%      5.50s  1.76%  runtime.pthread_kill
+     4.23s  1.36% 88.00%      4.85s  1.56%  container/list.(*Element).Next (inline)
+     4.20s  1.35% 89.35%      4.20s  1.35%  runtime.madvise
+     3.78s  1.21% 90.56%      3.78s  1.21%  runtime.asyncPreempt
+     2.86s  0.92% 91.48%      5.03s  1.61%  runtime.tryDeferToSpanScan
+     2.55s  0.82% 92.29%      5.71s  1.83%  runtime.scanObjectsSmall
+     0.74s  0.24% 92.53%      2.19s   0.7%  runtime.scanObject
+     0.43s  0.14% 92.67%      1.85s  0.59%  runtime.mallocgcSmallScanNoHeader
+     0.31s 0.099% 92.77%      1.83s  0.59%  runtime.selectgo
+     0.30s 0.096% 92.86%     18.44s  5.91%  runtime.gcDrain
+     0.27s 0.087% 92.95%      1.81s  0.58%  runtime.unlock2
+     0.25s  0.08% 93.03%      5.84s  1.87%  runtime.mallocgc
+     0.24s 0.077% 93.11%      8.07s  2.59%  runtime.scanSpan
+     0.23s 0.074% 93.18%     12.36s  3.96%  runtime.lock2
+     0.16s 0.051% 93.23%      9.79s  3.14%  runtime.stealWork
+     0.07s 0.022% 93.26%     41.48s 13.30%  runtime.findRunnable
+     0.07s 0.022% 93.28%      3.63s  1.16%  runtime.markroot
+     0.06s 0.019% 93.30%      9.58s  3.07%  runtime.runqgrab
+     0.06s 0.019% 93.32%     42.38s 13.59%  runtime.schedule
+     0.06s 0.019% 93.34%     41.95s 13.45%  runtime.systemstack
+     0.05s 0.016% 93.35%     36.65s 11.75%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/rpc.(*Client).Invoke
+     0.05s 0.016% 93.37%      3.06s  0.98%  runtime.deductAssistCredit
+     0.05s 0.016% 93.38%     14.09s  4.52%  runtime.netpoll

@@ -1,0 +1,37 @@
+File: server
+Type: alloc_space
+Time: 2026-12-18 17:05:57 CST
+Showing nodes accounting for 78.50GB, 84.29% of 93.13GB total
+Dropped 342 nodes (cum <= 0.47GB)
+Showing top 30 nodes out of 110
+      flat  flat%   sum%        cum   cum%
+   49.18GB 52.80% 52.80%    49.18GB 52.80%  net/http/httputil.(*ReverseProxy).copyBuffer
+    4.50GB  4.83% 57.63%     4.50GB  4.83%  bufio.NewReaderSize
+    2.49GB  2.68% 60.31%     2.49GB  2.68%  net/http.Header.Clone (inline)
+    2.08GB  2.24% 62.55%     2.08GB  2.24%  strings.(*Builder).WriteString (inline)
+    2.08GB  2.23% 64.78%     2.08GB  2.23%  net/textproto.readMIMEHeader
+    1.32GB  1.42% 66.20%     1.89GB  2.03%  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/internal/semconv.HTTPClient.MetricAttributes
+    1.05GB  1.13% 67.32%     1.05GB  1.13%  internal/bytealg.MakeNoZero
+    1.03GB  1.11% 68.43%     1.30GB  1.40%  context.(*cancelCtx).propagateCancel
+    0.98GB  1.06% 69.49%     0.98GB  1.06%  net/http.(*Request).WithContext (inline)
+    0.93GB  1.00% 70.49%     2.75GB  2.95%  net/http.(*Request).Clone
+    0.90GB  0.97% 71.45%     1.87GB  2.01%  github.com/apache/dubbo-go-hessian2.encString
+    0.81GB  0.87% 72.32%    78.47GB 84.26%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*executionPlan).serveAuthorized
+    0.80GB  0.86% 73.18%     0.80GB  0.86%  context.(*cancelCtx).Done
+    0.80GB  0.86% 74.04%     2.59GB  2.78%  net/http.readRequest
+    0.79GB  0.85% 74.89%     0.79GB  0.85%  net/url.parse
+    0.73GB  0.79% 75.68%     3.62GB  3.89%  net/http.(*conn).readRequest
+    0.67GB  0.72% 76.40%    80.64GB 86.59%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*gatewayRoutingHandler).ServeHTTP
+    0.66GB  0.71% 77.11%     0.66GB  0.71%  go.opentelemetry.io/otel/attribute.computeDataFixed (inline)
+    0.60GB  0.65% 77.75%     0.60GB  0.65%  net/textproto.MIMEHeader.Add (inline)
+    0.60GB  0.65% 78.40%     0.60GB  0.65%  dubbo.apache.org/dubbo-go/v3/protocol/invocation.(*RPCInvocation).SetAttribute
+    0.59GB  0.64% 79.03%     0.62GB  0.66%  github.com/dubbogo/gost/bytes.(*BytesPool).AcquireBytes
+    0.57GB  0.61% 79.65%     0.64GB  0.69%  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/internal/semconv.HTTPClient.RequestTraceAttrs
+    0.57GB  0.61% 80.26%     0.57GB  0.61%  slices.Grow[go.shape.[]go.opentelemetry.io/otel/attribute.KeyValue,go.shape.struct { Key go.opentelemetry.io/otel/attribute.Key; Value go.opentelemetry.io/otel/attribute.Value }] (inline)
+    0.57GB  0.61% 80.87%     0.57GB  0.61%  dubbo.apache.org/dubbo-go/v3/protocol/invocation.NewRPCInvocationWithOptions
+    0.57GB  0.61% 81.48%    62.98GB 67.62%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*HTTPProxy).serve
+    0.54GB  0.58% 82.06%     2.56GB  2.75%  net/url.Values.Encode
+    0.54GB  0.58% 82.64%     1.27GB  1.36%  context.withCancel (inline)
+    0.52GB  0.56% 83.20%     0.52GB  0.56%  net/http.(*persistConn).roundTrip
+    0.51GB  0.55% 83.75%     0.67GB  0.72%  net/http.(*Transport).getConn
+    0.50GB  0.53% 84.29%     4.09GB  4.39%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.packRequest

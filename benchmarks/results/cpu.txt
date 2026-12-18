@@ -1,0 +1,38 @@
+File: server
+Type: cpu
+Time: 2026-12-18 17:03:26 CST
+Duration: 150.98s, Total samples = 372.30s (246.59%)
+Showing nodes accounting for 343.01s, 92.13% of 372.30s total
+Dropped 1253 nodes (cum <= 1.86s)
+Showing top 30 nodes out of 171
+      flat  flat%   sum%        cum   cum%
+   186.88s 50.20% 50.20%    186.89s 50.20%  syscall.rawsyscalln
+    28.35s  7.61% 57.81%     28.35s  7.61%  runtime.usleep
+    24.78s  6.66% 64.47%     24.78s  6.66%  runtime.pthread_cond_wait
+    23.70s  6.37% 70.83%     23.70s  6.37%  runtime.kevent
+    22.65s  6.08% 76.92%     22.67s  6.09%  runtime.pthread_cond_signal
+    13.39s  3.60% 80.51%     14.44s  3.88%  github.com/dubbogo/gost/time.compareTimerNode (inline)
+    10.56s  2.84% 83.35%     31.65s  8.50%  github.com/dubbogo/gost/time.(*TimerWheel).insertSlot
+     7.80s  2.10% 85.44%      7.80s  2.10%  runtime.madvise
+     6.55s  1.76% 87.20%      6.55s  1.76%  runtime.pthread_kill
+     4.89s  1.31% 88.52%      5.24s  1.41%  container/list.(*Element).Next (inline)
+     3.14s  0.84% 89.36%      5.54s  1.49%  runtime.tryDeferToSpanScan
+     2.89s  0.78% 90.14%      6.39s  1.72%  runtime.scanObjectsSmall
+     2.87s  0.77% 90.91%      2.87s  0.77%  runtime.asyncPreempt
+     0.83s  0.22% 91.13%      2.21s  0.59%  runtime.scanObjectSmall
+     0.73s   0.2% 91.33%      3.02s  0.81%  runtime.mallocgcSmallScanNoHeader
+     0.71s  0.19% 91.52%      2.25s   0.6%  runtime.scanObject
+     0.36s 0.097% 91.61%     15.68s  4.21%  runtime.stealWork
+     0.30s 0.081% 91.69%      6.52s  1.75%  runtime.mallocgc
+     0.29s 0.078% 91.77%     22.12s  5.94%  runtime.gcDrain
+     0.26s  0.07% 91.84%      9.82s  2.64%  runtime.scanSpan
+     0.25s 0.067% 91.91%     16.09s  4.32%  runtime.lock2
+     0.22s 0.059% 91.97%      1.90s  0.51%  runtime.unlock2
+     0.09s 0.024% 91.99%     33.07s  8.88%  github.com/dubbogo/gost/time.NewTimerWheel.func1
+     0.09s 0.024% 92.02%      3.24s  0.87%  runtime.newobject
+     0.09s 0.024% 92.04%     15.07s  4.05%  runtime.runqgrab
+     0.08s 0.021% 92.06%     76.04s 20.42%  runtime.findRunnable
+     0.08s 0.021% 92.08%     53.98s 14.50%  runtime.systemstack
+     0.06s 0.016% 92.10%      8.34s  2.24%  runtime.(*mheap).allocSpan
+     0.06s 0.016% 92.12%     15.13s  4.06%  runtime.runqsteal
+     0.06s 0.016% 92.13%     78.63s 21.12%  runtime.schedule

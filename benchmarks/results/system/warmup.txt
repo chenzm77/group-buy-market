@@ -1,0 +1,5 @@
+warmup serial {'n': 564, 'ok': 558, 'seconds': 2.0081, 'success_s': 277.88, 'p50': 21.3495, 'p95': 67.3112, 'p99': 128.032, 'maximum': 131.4071, 'results': {'200/ok': 558, '503/3003': 6}}
+warmup blocking {'n': 1296, 'ok': 1296, 'seconds': 2.0081, 'success_s': 645.4, 'p50': 11.2403, 'p95': 21.4714, 'p99': 34.1755, 'maximum': 61.6523, 'results': {'200/ok': 1296}}
+warmup current {'n': 1436, 'ok': 1436, 'seconds': 2.0069, 'success_s': 715.53, 'p50': 9.4867, 'p95': 20.3062, 'p99': 47.2757, 'maximum': 79.93, 'results': {'200/ok': 1436}}
+warmup sequence {'n': 36, 'ok': 36, 'seconds': 0.8373, 'success_s': 42.99, 'p50': 128.6032, 'p95': 247.709, 'p99': 250.4655, 'maximum': 250.4655, 'results': {'200/ok': 36}}
+warmup current {'n': 36, 'ok': 36, 'seconds': 0.5341, 'success_s': 67.4, 'p50': 83.4482, 'p95': 124.6038, 'p99': 126.2122, 'maximum': 126.2122, 'results': {'200/ok': 36}}

@@ -1,0 +1,36 @@
+File: server
+Type: inuse_space
+Time: 2026-12-18 17:05:57 CST
+Showing nodes accounting for 4637.95kB, 100% of 4637.95kB total
+Showing top 30 nodes out of 54
+      flat  flat%   sum%        cum   cum%
+ 2570.27kB 55.42% 55.42%  2570.27kB 55.42%  runtime.mallocgc
+  525.43kB 11.33% 66.75%   525.43kB 11.33%  github.com/go-playground/validator/v10.map.init.4
+     515kB 11.10% 77.85%      515kB 11.10%  regexp/syntax.(*compiler).inst (inline)
+  514.63kB 11.10% 88.95%   514.63kB 11.10%  regexp.makeOnePass.func1
+  512.62kB 11.05%   100%   512.62kB 11.05%  encoding/json.typeFields
+         0     0%   100%   512.62kB 11.05%  encoding/json.(*decodeState).object
+         0     0%   100%   512.62kB 11.05%  encoding/json.(*decodeState).unmarshal
+         0     0%   100%   512.62kB 11.05%  encoding/json.(*decodeState).value
+         0     0%   100%   512.62kB 11.05%  encoding/json.Unmarshal
+         0     0%   100%   512.62kB 11.05%  encoding/json.cachedTypeFields
+         0     0%   100%   512.62kB 11.05%  encoding/json.newArrayEncoder
+         0     0%   100%   512.62kB 11.05%  encoding/json.newPtrEncoder
+         0     0%   100%   512.62kB 11.05%  encoding/json.newSliceEncoder
+         0     0%   100%   512.62kB 11.05%  encoding/json.newStructEncoder (inline)
+         0     0%   100%   512.62kB 11.05%  encoding/json.newTypeEncoder
+         0     0%   100%   512.62kB 11.05%  encoding/json.typeEncoder
+         0     0%   100%   512.62kB 11.05%  encoding/json.typeEncoder.OnceValue[go.shape.func].func3 (inline)
+         0     0%   100%   512.62kB 11.05%  encoding/json.typeEncoder.func1
+         0     0%   100%   512.62kB 11.05%  encoding/json.typeEncoder.typeEncoder.OnceValue[go.shape.func].func3.func4
+         0     0%   100%   512.62kB 11.05%  github.com/dubbogo/grpc-go.init.0
+         0     0%   100%   512.62kB 11.05%  github.com/dubbogo/grpc-go.parseServiceConfig
+         0     0%   100%  1555.06kB 33.53%  github.com/go-playground/validator/v10.init
+         0     0%   100%  1029.63kB 22.20%  regexp.Compile (inline)
+         0     0%   100%  1029.63kB 22.20%  regexp.MustCompile
+         0     0%   100%  1029.63kB 22.20%  regexp.compile
+         0     0%   100%   514.63kB 11.10%  regexp.compileOnePass
+         0     0%   100%   514.63kB 11.10%  regexp.makeOnePass
+         0     0%   100%      515kB 11.10%  regexp/syntax.(*compiler).compile
+         0     0%   100%      515kB 11.10%  regexp/syntax.(*compiler).rune
+         0     0%   100%      515kB 11.10%  regexp/syntax.Compile

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# One disposable Compose project per checkout. Results survive stack cleanup.
+set -euo pipefail
+cd "$(dirname "$0")"
+source env.sh
+mode=${1:-all}
+dc() { python3 system/lab.py "$@"; }
+case "$mode" in
+  status) if [ -f .work/full/compose.json ]; then dc ps -a; fi; exit;;
+  down) if [ -f .work/full/compose.json ]; then dc down -v -t 3; fi; exit;;
+  report) python3 system/report.py "${2:-results/system}"; exit;;
+  all|core|full|original|tune|smoke) ;;
+  *) echo 'bench [all|original|core|full|tune|smoke|status|down|report]' >&2; exit 2;;
+esac
+for cmd in docker python3 mvn java go openssl; do command -v "$cmd" >/dev/null || exit 2; done
+docker compose version
+mkdir -p .work/full
+if [ -f .work/full/compose.json ]; then
+    existing=$(dc ps -aq)
+    if [ -n "$existing" ]; then echo 'Stack already running. Check ./bench status'; exit 1; fi
+fi
+root=$(mktemp -d "$PWD/.work/run-system-XXXXXXXX")
+echo "Results $root"
+export RESULTS="$root" PROFILE=core ORIGINAL=0
+active=0
+cleanup() {
+    if [ "$active" = 1 ] && [ -f .work/full/compose.json ]; then
+        dc down -v -t 3
+        active=0
+    fi
+}
+finish() {
+    local rc=$?
+    if [ "$rc" != 0 ] && [ "$active" = 1 ]; then
+        dc logs --tail 180 >"$RESULTS/diagnostic.log" 2>&1 || true
+    fi
+    cleanup
+}
+trap finish EXIT
+launch() {
+    active=1
+    python3 -u system/start.py up
+    bash system/environment.sh >"$RESULTS/environment.txt"
+}
+testcase() {
+    local name=$1
+    shift
+    echo "Running $name $*"
+    python3 -u "system/$name.py" "$@" 2>&1 | tee -a "$RESULTS/$name.log"
+}
+if [[ "$mode" == original || "$mode" == all ]]; then
+    ORIGINAL=1 bash system/build.sh core
+    launch
+    testcase probe
+    cleanup
+fi
+if [[ "$mode" == core || "$mode" == all || "$mode" == tune || "$mode" == smoke ]]; then
+    bash system/build.sh core
+    launch
+    if [[ "$mode" != tune ]]; then
+        testcase checks warmup
+        if [[ "$mode" != smoke ]]; then
+            testcase perf
+            testcase checks perf-
+        fi
+        testcase checks auth races race-
+        testcase traffic
+        if [[ "$mode" != smoke ]]; then testcase faults outage crash; fi
+    fi
+    if [[ "$mode" == tune || "$mode" == all ]]; then
+        if [[ "$mode" == all ]]; then cleanup; launch; fi
+        testcase tune
+    fi
+    cleanup
+fi
+if [[ "$mode" == full || "$mode" == all ]]; then
+    export PROFILE=all RESULTS="$root/full"
+    mkdir -p "$RESULTS"
+    if [[ "$mode" == all ]]; then bash system/build.sh more; else bash system/build.sh all; fi
+    launch
+    testcase checks warmup
+    testcase mixed
+    testcase lifecycle
+    testcase shiprace
+    testcase expiry
+    cleanup
+fi
+python3 system/report.py "$root"
+echo "Results $root"

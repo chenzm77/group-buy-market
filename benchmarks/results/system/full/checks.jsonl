@@ -1,0 +1,13 @@
+{"name": "presign", "status": 200, "headers": ["Content-Type", "x-oss-forbid-overwrite"]}
+{"name": "audit-mix-", "groups": [["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "1", "1", "600", "600", "0"]], "wrong": 0, "stock": 0, "quota": 0, "team": 0, "pending": 0}
+{"name": "canary", "users": 500, "selected": 97, "wrong": 3}
+{"name": "group_paid", "orders": [604, 605], "callbacks": 6, "team": 602}
+{"name": "fulfillment", "denied": 403, "state": ["RECEIVED", "RECEIVED", "SOLD", "SUCCESS", "-"]}
+{"name": "canary", "invalid": 0, "users": 500, "selected": 99, "wrong": 0}
+{"name": "switch", "control": 20002, "kept": true, "n": 4876, "ok": 4876, "seconds": 5.0023, "success_s": 974.75, "p50": 5.5249, "p95": 10.116, "p99": 16.255, "maximum": 28.8515, "results": {"200/ok": 4876}}
+{"name": "group_paid", "orders": [607, 608], "callbacks": 6, "team": 603}
+{"name": "fulfillment", "denied": 403, "state": ["RECEIVED", "RECEIVED", "SOLD", "SUCCESS", "-"]}
+{"name": "refund", "state": ["CLOSED", "CANCELED", "REFUNDED", "REFUNDED", "SUCCESS"]}
+{"name": "order_cancel", "state": ["CANCELLED", "-", "RELEASED", "-", "-"]}
+{"name": "expiry", "groups": [["CANCELLED", "RELEASED", "RELEASED", "CANCELED", "AVAILABLE", "600"]], "deadline": 1797597856.0, "observed": 1797597861.79202}
+{"name": "ship_race", "ids": [613, 614, 611, 612, 616, 618, 615, 617, 620, 621, 619, 622], "codes": [409, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 409, 200, 409, 200, 409, 200, 409], "states": {"612": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "613": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "-"], "611": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "614": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "617": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "615": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "616": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "618": ["SHIPPED", "SHIPPED", "SOLD", "SUCCESS", "CANCEL_REJECTED"], "622": ["CLOSED", "CANCELED", "REFUNDED", "REFUNDED", "SUCCESS"], "621": ["CLOSED", "CANCELED", "REFUNDED", "REFUNDED", "SUCCESS"], "620": ["CLOSED", "CANCELED", "REFUNDED", "REFUNDED", "SUCCESS"], "619": ["CLOSED", "CANCELED", "REFUNDED", "REFUNDED", "SUCCESS"]}, "unexpected": []}

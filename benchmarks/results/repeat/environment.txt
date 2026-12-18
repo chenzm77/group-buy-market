@@ -1,0 +1,19 @@
+Fri Dec 18 09:11:20 UTC 2026
+85fec44d2d0ba3b80ac670a61d3e20af7421a9c4
+Darwin arm64
+Apple M5
+17179869184
+10
+openjdk version "21.0.13" 2026-10-20 LTS
+OpenJDK Runtime Environment Temurin-21.0.13+9 (build 21.0.13+9-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13+9 (build 21.0.13+9-LTS, mixed mode, sharing)
+go version go1.26.5 darwin/arm64
+Docker 29.10.2, 10 CPUs, 8319438848 bytes
+Docker Compose version v5.8.1
+mysql:8.4 sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+redis:7.4-alpine sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+version()	@@transaction_isolation	@@innodb_flush_log_at_trx_commit	@@sync_binlog
+8.4.13	REPEATABLE-READ	1	1
+spus	skus	spec_keys	spec_values
+100000	200000	100000	200000
+Redis server v=7.4.12 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=6d565d4e3893fa59

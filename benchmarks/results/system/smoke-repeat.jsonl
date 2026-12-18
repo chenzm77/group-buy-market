@@ -1,0 +1,13 @@
+{"name": "ready", "state": ["1", "COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"]}
+{"name": "refresh", "http": {"401": 15, "200": 1}, "issued": 1}
+{"name": "logout_old", "sessions_left": 0, "issued": 1, "http": {"401": 15, "200": 1}}
+{"name": "logout_race", "sessions_left": 0, "issued": 0, "http": {"200": 1, "401": 15}}
+{"name": "ban", "blocked": 403, "restored": 200, "anonymous": 200, "coupons": 0}
+{"name": "rush", "http": {"200/CREATED": 50, "409/1002": 250}, "available": 0, "locked": 50}
+{"name": "duplicate", "responses": {"200/CREATED": 3}, "orders": 1, "branches": ["310", "COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"]}
+{"name": "coupon", "responses": {"200/CREATED": 1, "409/7004": 1}}
+{"name": "team", "responses": {"409/1002": 23, "200/CREATED": 1}, "locked": 2}
+{"name": "audit-race-", "groups": [["COMMITTED", "ORDER_CONFIRMED", "-", "-", "0", "0", "50", "50", "0"], ["ABORTED", "CREATION_CANCELLED", "-", "-", "0", "0", "250", "0", "0"], ["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "1", "1", "2", "2", "0"], ["ABORTED", "CREATION_CANCELLED", "CREATION_CANCELLED", "CANCELLED", "1", "1", "1", "0", "0"], ["COMMITTED", "ORDER_CONFIRMED", "-", "CONFIRMED", "0", "1", "2", "2", "0"], ["ABORTED", "CREATION_CANCELLED", "-", "CANCELLED", "0", "1", "23", "0", "0"]], "wrong": 0, "stock": 0, "quota": 0, "team": 0, "pending": 0}
+{"name": "route_warmup", "responses": {"base": 100}}
+{"name": "canary", "invalid": 0, "errors": {}, "users": 500, "selected": 99, "wrong": 0}
+{"name": "switch", "control": 20002, "kept": true, "n": 2787, "ok": 2787, "seconds": 5.0036, "success_s": 557.0, "p50": 9.3127, "p95": 19.6127, "p99": 34.7433, "maximum": 92.7223, "results": {"200/ok": 2787}}

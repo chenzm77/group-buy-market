@@ -1,0 +1,36 @@
+File: server
+Type: inuse_space
+Time: 2026-12-18 17:08:45 CST
+Showing nodes accounting for 13305.15kB, 100% of 13305.15kB total
+Showing top 30 nodes out of 61
+      flat  flat%   sum%        cum   cum%
+ 5120.42kB 38.48% 38.48%  7680.53kB 57.73%  github.com/dubbogo/gost/time.(*TimerWheel).NewTimer
+ 2050.48kB 15.41% 53.90%  2050.48kB 15.41%  runtime.mallocgc
+ 1536.09kB 11.55% 65.44%  1536.09kB 11.55%  github.com/dubbogo/gost/time.newTimerNode (inline)
+ 1037.59kB  7.80% 73.24%  1037.59kB  7.80%  regexp/syntax.(*compiler).inst (inline)
+ 1024.02kB  7.70% 80.94%  2560.11kB 19.24%  github.com/dubbogo/gost/time.(*TimerWheel).AddTimer
+ 1000.34kB  7.52% 88.45%  1000.34kB  7.52%  github.com/dubbogo/gost/container/queue.(*CircularUnboundedQueue).grow
+  512.10kB  3.85% 92.30%   512.10kB  3.85%  github.com/prometheus/client_golang/prometheus.(*Registry).Register
+  512.08kB  3.85% 96.15%  2061.70kB 15.50%  regexp.compile
+  512.02kB  3.85%   100%   512.02kB  3.85%  regexp.makeOnePass.func1
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/cluster/cluster/failfast.(*failfastClusterInvoker).Invoke
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/filter/generic.(*genericFilter).Invoke
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/filter/graceful_shutdown.(*consumerGracefulShutdownFilter).Invoke
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo.(*DubboInvoker).Invoke
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/protocol/protocolwrapper.(*FilterInvoker).Invoke
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/proxy.DefaultProxyImplementFunc.func1.1
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/remoting.(*ExchangeClient).Request
+         0     0%   100%  7680.53kB 57.73%  dubbo.apache.org/dubbo-go/v3/remoting/getty.(*Client).Request
+         0     0%   100%  7680.53kB 57.73%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*Registry).bindDubboPipeline.func1
+         0     0%   100%  7680.53kB 57.73%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*executionPlan).serveAuthorized
+         0     0%   100%  7680.53kB 57.73%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*executionPlan).serveDubbo
+         0     0%   100%  7680.53kB 57.73%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/httpapi.(*gatewayRoutingHandler).ServeHTTP
+         0     0%   100%  7680.53kB 57.73%  github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/rpc.(*Client).Invoke
+         0     0%   100%  1000.34kB  7.52%  github.com/dubbogo/gost/container/chan.(*UnboundedChan).queuePush
+         0     0%   100%  1000.34kB  7.52%  github.com/dubbogo/gost/container/chan.(*UnboundedChan).run
+         0     0%   100%  1000.34kB  7.52%  github.com/dubbogo/gost/container/queue.(*CircularUnboundedQueue).Push
+         0     0%   100%  7680.53kB 57.73%  github.com/dubbogo/gost/time.(*TimerWheel).After (inline)
+         0     0%   100%  7680.53kB 57.73%  github.com/dubbogo/gost/time.After (inline)
+         0     0%   100%  1549.62kB 11.65%  github.com/go-playground/validator/v10.init
+         0     0%   100%   512.08kB  3.85%  github.com/go-playground/validator/v10.init.0
+         0     0%   100%   512.10kB  3.85%  github.com/prometheus/client_golang/prometheus.(*Registry).MustRegister

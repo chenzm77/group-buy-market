@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route
+cpu: Apple M5
+BenchmarkDispatch/dispatch=false-10         	 5496921	       214.0 ns/op	     400 B/op	       7 allocs/op
+BenchmarkDispatch/dispatch=false-10         	 6322275	       192.4 ns/op	     400 B/op	       7 allocs/op
+BenchmarkDispatch/dispatch=false-10         	 6353377	       221.8 ns/op	     400 B/op	       7 allocs/op
+BenchmarkDispatch/dispatch=false-10         	 3572528	       369.4 ns/op	     400 B/op	       7 allocs/op
+BenchmarkDispatch/dispatch=false-10         	 4520908	       235.5 ns/op	     400 B/op	       7 allocs/op
+BenchmarkDispatch/dispatch=true-10          	18519530	        63.22 ns/op	      48 B/op	       1 allocs/op
+BenchmarkDispatch/dispatch=true-10          	19576880	        61.00 ns/op	      48 B/op	       1 allocs/op
+BenchmarkDispatch/dispatch=true-10          	19801611	        62.49 ns/op	      48 B/op	       1 allocs/op
+BenchmarkDispatch/dispatch=true-10          	18917983	        65.34 ns/op	      48 B/op	       1 allocs/op
+BenchmarkDispatch/dispatch=true-10          	18796966	        61.69 ns/op	      48 B/op	       1 allocs/op
+PASS
+ok  	github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route	12.577s

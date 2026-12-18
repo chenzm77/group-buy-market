@@ -1,0 +1,26 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: bench
+      MYSQL_USER: bench
+      MYSQL_PASSWORD: ${BENCH_PASSWORD:?}
+    ports: ["127.0.0.1::3306"]
+    volumes:
+      - ../group-buy-market-goods/docs/sql/v1.0/V100__goods_schema.sql:/docker-entrypoint-initdb.d/01-goods.sql:ro
+      - ../group-buy-market-inventory/docs/sql/v1.0/V100__inventory_schema.sql:/docker-entrypoint-initdb.d/02-inventory.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u bench bench -Nse 'select count(*) from spu' | grep -qx 100000"]
+      interval: 3s
+      timeout: 5s
+      retries: 80
+  cache:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1::6379"]
+    command: ["redis-server","--save","","--appendonly","no"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      retries: 10

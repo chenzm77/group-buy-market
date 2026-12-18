@@ -1,0 +1,5 @@
+{"name": "refresh", "http": {"401": 15, "200": 1}, "issued": 1}
+{"name": "logout_old", "sessions_left": 0, "issued": 1, "http": {"401": 15, "200": 1}}
+{"name": "logout_race", "sessions_left": 0, "issued": 0, "http": {"200": 1, "401": 15}}
+{"name": "ban", "blocked": 403, "restored": 200, "anonymous": 200, "coupons": 0}
+{"name": "rush", "http": {"504/RPC_TIMEOUT": 29, "502/RPC_FAILED": 271}, "available": 50, "locked": 0}

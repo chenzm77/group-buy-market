@@ -1,0 +1,2 @@
+MQClientException: The specified topic[order.command.topic] contains illegal characters, allowing only ^[%|a-zA-Z0-9_-]+$
+MQClientException: The specified topic[order.event.topic] contains illegal characters, allowing only ^[%|a-zA-Z0-9_-]+$

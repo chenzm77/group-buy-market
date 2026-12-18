@@ -1,0 +1,38 @@
+File: server
+Type: cpu
+Time: 2026-12-18 17:11:35 CST
+Duration: 103.85s, Total samples = 304.77s (293.48%)
+Showing nodes accounting for 284.89s, 93.48% of 304.77s total
+Dropped 1049 nodes (cum <= 1.52s)
+Showing top 30 nodes out of 130
+      flat  flat%   sum%        cum   cum%
+   177.85s 58.36% 58.36%    177.85s 58.36%  syscall.rawsyscalln
+    18.99s  6.23% 64.59%     18.99s  6.23%  runtime.usleep
+    14.02s  4.60% 69.19%     14.02s  4.60%  runtime.kevent
+    13.54s  4.44% 73.63%     13.54s  4.44%  runtime.pthread_cond_signal
+    12.28s  4.03% 77.66%     12.28s  4.03%  runtime.pthread_cond_wait
+    11.02s  3.62% 81.27%     12.37s  4.06%  github.com/dubbogo/gost/time.compareTimerNode (inline)
+     9.53s  3.13% 84.40%     28.17s  9.24%  github.com/dubbogo/gost/time.(*TimerWheel).insertSlot
+     5.81s  1.91% 86.31%      5.81s  1.91%  runtime.pthread_kill
+     4.95s  1.62% 87.93%      4.95s  1.62%  runtime.madvise
+     4.33s  1.42% 89.35%      4.88s  1.60%  container/list.(*Element).Next (inline)
+     3.27s  1.07% 90.43%      3.27s  1.07%  runtime.asyncPreempt
+        3s  0.98% 91.41%      5.09s  1.67%  runtime.tryDeferToSpanScan
+     2.52s  0.83% 92.24%      5.94s  1.95%  runtime.scanObjectsSmall
+     0.74s  0.24% 92.48%      2.13s   0.7%  runtime.scanObject
+     0.64s  0.21% 92.69%      1.61s  0.53%  runtime.scanObjectSmall
+     0.40s  0.13% 92.82%      1.74s  0.57%  runtime.mallocgcSmallScanNoHeader
+     0.33s  0.11% 92.93%      8.48s  2.78%  runtime.scanSpan
+     0.26s 0.085% 93.01%     12.84s  4.21%  runtime.lock2
+     0.21s 0.069% 93.08%      2.01s  0.66%  runtime.unlock2
+     0.20s 0.066% 93.15%     19.67s  6.45%  runtime.gcDrain
+     0.20s 0.066% 93.21%      5.87s  1.93%  runtime.mallocgc
+     0.20s 0.066% 93.28%      1.64s  0.54%  runtime.selectgo
+     0.14s 0.046% 93.33%      9.35s  3.07%  runtime.stealWork
+     0.12s 0.039% 93.37%      9.14s  3.00%  runtime.runqgrab
+     0.06s  0.02% 93.39%      2.71s  0.89%  runtime.gcDrainN
+     0.06s  0.02% 93.40%      3.76s  1.23%  runtime.markroot
+     0.06s  0.02% 93.42%     43.33s 14.22%  runtime.systemstack
+     0.06s  0.02% 93.44%     11.38s  3.73%  runtime.wakep
+     0.05s 0.016% 93.46%     38.91s 12.77%  runtime.findRunnable
+     0.05s 0.016% 93.48%     13.65s  4.48%  runtime.netpoll

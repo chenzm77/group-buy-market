@@ -1,0 +1,36 @@
+File: server
+Type: inuse_space
+Time: 2026-12-18 17:13:19 CST
+Showing nodes accounting for 20986.36kB, 100% of 20986.36kB total
+Showing top 30 nodes out of 89
+      flat  flat%   sum%        cum   cum%
+ 8192.83kB 39.04% 39.04% 14337.18kB 68.32%  github.com/dubbogo/gost/time.(*TimerWheel).NewTimer
+ 5632.34kB 26.84% 65.88%  5632.34kB 26.84%  github.com/dubbogo/gost/time.newTimerNode (inline)
+ 1025.05kB  4.88% 70.76%  1025.05kB  4.88%  runtime.mallocgc
+ 1000.34kB  4.77% 75.53%  1000.34kB  4.77%  github.com/dubbogo/gost/container/queue.(*CircularUnboundedQueue).grow
+  520.04kB  2.48% 78.01%   520.04kB  2.48%  github.com/dubbogo/gost/bytes.init.NewBytesPool.func1
+  514.38kB  2.45% 80.46%   514.38kB  2.45%  net/http.(*Transport).prepareTransportCancel
+     514kB  2.45% 82.91%      514kB  2.45%  bufio.NewReaderSize (inline)
+  513.56kB  2.45% 85.35%   513.56kB  2.45%  regexp.onePassCopy
+     513kB  2.44% 87.80%      513kB  2.44%  bufio.NewWriterSize
+  512.69kB  2.44% 90.24%   512.69kB  2.44%  regexp/syntax.(*compiler).inst (inline)
+  512.08kB  2.44% 92.68%  1538.33kB  7.33%  regexp.compile
+  512.02kB  2.44% 95.12%   512.02kB  2.44%  container/list.(*List).insertValue (inline)
+  512.02kB  2.44% 97.56%   512.02kB  2.44%  google.golang.org/protobuf/reflect/protoregistry.(*Files).RegisterFile
+  512.01kB  2.44%   100%  6144.35kB 29.28%  github.com/dubbogo/gost/time.(*TimerWheel).AddTimer
+         0     0%   100%      514kB  2.45%  bufio.NewReader
+         0     0%   100%   512.02kB  2.44%  container/list.(*List).InsertBefore
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/cluster/cluster/failfast.(*failfastClusterInvoker).Invoke
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/filter/generic.(*genericFilter).Invoke
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/filter/graceful_shutdown.(*consumerGracefulShutdownFilter).Invoke
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo.(*DubboCodec).EncodeRequest
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo.(*DubboInvoker).Invoke
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.(*DubboPackage).Marshal
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.(*ProtocolCodec).Encode
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.HessianSerializer.Marshal
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.marshalRequest
+         0     0%   100%   520.04kB  2.48%  dubbo.apache.org/dubbo-go/v3/protocol/dubbo/impl.packRequest
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/protocol/protocolwrapper.(*FilterInvoker).Invoke
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/proxy.DefaultProxyImplementFunc.func1.1
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/remoting.(*ExchangeClient).Request
+         0     0%   100% 14857.22kB 70.79%  dubbo.apache.org/dubbo-go/v3/remoting/getty.(*Client).Request

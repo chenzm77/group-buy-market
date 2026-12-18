@@ -1,0 +1,22 @@
+{"name": "audit-perf-", "groups": [["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "1", "1", "792", "792", "0"], ["COMMITTED", "ORDER_CONFIRMED", "-", "-", "0", "0", "360", "360", "0"], ["COMMITTED", "ORDER_CONFIRMED", "-", "CONFIRMED", "0", "1", "360", "360", "0"]], "wrong": 0, "stock": 0, "quota": 0, "team": 0, "pending": 0}
+{"name": "refresh", "http": {"401": 15, "200": 1}, "issued": 1}
+{"name": "logout_old", "sessions_left": 0, "issued": 1, "http": {"401": 15, "200": 1}}
+{"name": "logout_race", "sessions_left": 0, "issued": 0, "http": {"200": 1, "401": 15}}
+{"name": "ban", "blocked": 200, "restored": 200}
+{"name": "rush", "http": {"200/CREATED": 50, "409/1002": 250}, "available": 0, "locked": 50}
+{"name": "duplicate", "responses": {"200/CREATED": 3}, "orders": 1, "branches": ["1814", "COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"]}
+{"name": "coupon", "responses": {"200/CREATED": 1, "409/7004": 1}}
+{"name": "team", "responses": {"409/1002": 23, "200/CREATED": 1}, "locked": 2}
+{"name": "audit-race-", "groups": [["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "1", "1", "2", "2", "0"], ["ABORTED", "CREATION_CANCELLED", "CREATION_CANCELLED", "CANCELLED", "1", "1", "1", "0", "0"], ["ABORTED", "CREATION_CANCELLED", "-", "CANCELLED", "0", "1", "23", "0", "0"], ["COMMITTED", "ORDER_CONFIRMED", "-", "CONFIRMED", "0", "1", "2", "2", "0"], ["COMMITTED", "ORDER_CONFIRMED", "-", "-", "0", "0", "50", "50", "0"], ["ABORTED", "CREATION_CANCELLED", "-", "-", "0", "0", "250", "0", "0"]], "wrong": 0, "stock": 0, "quota": 0, "team": 0, "pending": 0}
+{"name": "refresh", "http": {"401": 15, "200": 1}, "issued": 1}
+{"name": "logout_old", "sessions_left": 0, "issued": 1, "http": {"401": 15, "200": 1}}
+{"name": "logout_race", "sessions_left": 0, "issued": 0, "http": {"200": 1, "401": 15}}
+{"name": "ban", "blocked": 403, "restored": 200, "anonymous": 200, "coupons": 0}
+{"name": "broker_offline", "response": 200, "outbox": ["PENDING", "1"], "state": ["1844", "COMMITTED", "RESERVED", "RESERVED", "TRIED"]}
+{"name": "broker_recovered", "outbox": ["SENT", "1"], "state": ["1844", "COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"], "seconds": 7.115}
+{"name": "before_crash", "keys": ["fault-2a3ebf62take", "fault-2a3ebf62orphan"], "states": [["1845", "TRYING", "RESERVED", "RESERVED", "TRIED"], ["1846", "TRYING", "RESERVED", "RESERVED", "TRIED"]], "deadline": 19}
+{"name": "takeover", "initial": [502, 502], "attempts": [[200, "-"]], "seconds": 10.666, "state": ["1845", "COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"], "same_order": true, "new_owner": true, "same_price": true}
+{"name": "canary", "users": 500, "selected": 99, "wrong": 0}
+{"name": "switch", "kept": true, "n": 4867, "ok": 4867, "seconds": 5.005, "success_s": 972.43, "p50": 4.9805, "p95": 11.2652, "p99": 28.2177, "maximum": 110.8917, "results": {"200/ok": 4867}}
+{"name": "orphan", "state": ["1846", "ABORTED", "CREATION_CANCELLED", "CREATION_CANCELLED", "CANCELLED"], "seconds": 65.43}
+{"name": "audit-fault-2a3ebf62", "groups": [["ABORTED", "CREATION_CANCELLED", "CREATION_CANCELLED", "CANCELLED", "1", "1", "1", "0", "0"], ["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "1", "1", "1", "1", "0"]], "wrong": 0, "stock": 0, "quota": 0, "team": 0, "pending": 0}
