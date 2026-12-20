@@ -53,9 +53,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     // 明确列出基础信息，允许清空图片、标签等旧值。销量和投影版本只由销量事件更新。
-    static UpdateRequest<SpuIndexDoc, Map<String, Object>> productUpdate(SpuIndexDoc doc) {
+    static UpdateRequest<SpuIndexDoc, Void> productUpdate(SpuIndexDoc doc) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("spuId", doc.getSpuId());
+        fields.put("productVersion", doc.getProductVersion());
         fields.put("spuName", doc.getSpuName());
         fields.put("tags", doc.getTags());
         fields.put("mainImage", doc.getMainImage());
@@ -64,7 +65,14 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
         fields.put("status", doc.getStatus());
         fields.put("createTime", doc.getCreateTime());
         return UpdateRequest.of(update -> update.index(Constants.EsIndex.SPU_INDEX)
-                .id(doc.getSpuId().toString()).retryOnConflict(3).doc(fields).upsert(doc));
+                .id(doc.getSpuId().toString()).retryOnConflict(3).upsert(doc)
+                .script(script -> script.inline(inline -> inline.source("""
+                        if (ctx._source.productVersion == null || params.product.productVersion > ctx._source.productVersion) {
+                            ctx._source.putAll(params.product);
+                        } else {
+                            ctx.op = 'noop';
+                        }
+                        """).params("product", JsonData.of(fields)))));
     }
 
     @Override
@@ -109,20 +117,6 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     @Override
-    public void delete(Long spuId) {
-        try {
-            elasticsearchClient.delete(d -> d
-                    .index(Constants.EsIndex.SPU_INDEX)
-                    .id(String.valueOf(spuId)));
-        } catch (IOException e) {
-            throw new AppException(
-                    ResponseCode.ES_INDEX_DELETE_ERROR.getCode(),
-                    ResponseCode.ES_INDEX_DELETE_ERROR.getInfo(),
-                    ResponseCode.ES_INDEX_DELETE_ERROR.getCategory());
-        }
-    }
-
-    @Override
     public CompletableFuture<SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime) {
         SearchRequest request = buildSearchRequest(keyword, queryType, page, queryTime);
         long start = System.nanoTime();
@@ -146,7 +140,10 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
         int from = (page != null && page > 0 ? page - 1 : 0) * pageSize;
 
         Query currentPeriod = currentPricePeriod(queryTime);
-        Query query = buildQuery(keyword, type, currentPeriod);
+        // 所有检索模式都在分页和排序之前排除草稿、下架和已删除的商品。
+        Query query = Query.of(q -> q.bool(b -> b
+                .filter(f -> f.term(t -> t.field("status").value(1L)))
+                .must(buildQuery(keyword, type, currentPeriod))));
         SearchRequest.Builder builder = new SearchRequest.Builder()
                 .index(Constants.EsIndex.SPU_INDEX)
                 .query(query)

@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface SpuIndexRepository {
 
-    /** 首次建档使用完整快照，文档已存在时仅合并商品字段。 */
+    /** 按商品版本更新，已存在的文档保留独立销量。下架和删除保留版本。 */
     void upsertProduct(SpuIndexDoc doc);
 
     /** 仅在仍缺档时插入完整快照，已有文档只按版本更新销量。 */
@@ -15,8 +15,6 @@ public interface SpuIndexRepository {
 
     /** 只更新销量字段。文档不存在时返回 false，由调用方拉取完整快照。 */
     boolean updateSalesIfPresent(Long spuId, long sales, long version);
-
-    void delete(Long spuId);
 
     CompletableFuture<SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime);
 

@@ -33,13 +33,14 @@ class SpuPriceQueryTest {
     void activityFilterAndHomeRankRequireTheActivityIdAndBothBoundsInOnePeriod() {
         var activityOnly = repository.buildSearchRequest("牛奶", "ACTIVITY_ONLY", 1, 100);
         var home = repository.buildSearchRequest(null, "HOME", 1, 100);
-        for (Query active : List.of(activityOnly.query().bool().filter().getFirst(),
-                home.query().bool().should().getFirst().constantScore().filter())) {
+        for (Query active : List.of(activityOnly.query().bool().must().getFirst().bool().filter().getFirst(),
+                home.query().bool().must().getFirst().bool().should().getFirst().constantScore().filter())) {
             assertEquals("pricePeriods", active.nested().path());
             var filters = active.nested().query().bool().filter();
             assertTimeFilter(filters.getFirst());
             assertEquals("pricePeriods.activityId", filters.getLast().exists().field());
         }
+        assertEquals("status", home.query().bool().filter().getFirst().term().field());
         assertTrue(home.sort().getFirst().isScore());
         assertEquals("sales", home.sort().get(1).field().field());
     }
@@ -63,12 +64,16 @@ class SpuPriceQueryTest {
     @Test
     void productRefreshNeverWritesSalesOrItsVersion() {
         var snapshot = SpuIndexDoc.builder()
-                .spuId(42L).spuName("新名称").sales(10L).projectionVersion(1L).build();
+                .spuId(42L).productVersion(7L).spuName("新名称").sales(10L).projectionVersion(1L).build();
         var request = SpuIndexRepositoryImpl.productUpdate(snapshot);
         assertSame(snapshot, request.upsert());
-        assertEquals("新名称", request.doc().get("spuName"));
-        assertFalse(request.doc().containsKey("sales"));
-        assertFalse(request.doc().containsKey("projectionVersion"));
+        assertNull(request.doc());
+        var script = request.script().inline();
+        assertTrue(script.source().contains("params.product.productVersion > ctx._source.productVersion"));
+        var fields = script.params().get("product").to(java.util.Map.class);
+        assertEquals("新名称", fields.get("spuName"));
+        assertFalse(fields.containsKey("sales"));
+        assertFalse(fields.containsKey("projectionVersion"));
         assertTrue(request.retryOnConflict() > 0);
     }
 

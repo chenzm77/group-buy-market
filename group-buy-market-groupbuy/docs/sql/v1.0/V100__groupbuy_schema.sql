@@ -59,6 +59,20 @@ CREATE TABLE IF NOT EXISTS t_group_order_reservation (
     KEY idx_group_reservation_reconcile (status, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单拼团资源预留表';
 
+-- 同一团尚未归并的变化只占一行。已归并的记录随统计写入一起删除。
+CREATE TABLE IF NOT EXISTS group_buy_activity_stats_pending (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    team_id BIGINT NOT NULL,
+    activity_id BIGINT NOT NULL,
+    spu_id BIGINT NOT NULL,
+    active_delta INT NOT NULL COMMENT '开团 +1，成团或超时 -1',
+    joined_delta INT NOT NULL COMMENT '确认参团的累计人次增量',
+    success_delta INT NOT NULL COMMENT '成团队伍增量',
+    success_member_delta INT NOT NULL COMMENT '成团人数增量',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_pending_team (team_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='按团合并的待统计增量';
+
 CREATE TABLE IF NOT EXISTS group_buy_activity_stats (
     activity_id BIGINT NOT NULL COMMENT '拼团活动ID',
     spu_id BIGINT NOT NULL COMMENT '商品SPU ID',

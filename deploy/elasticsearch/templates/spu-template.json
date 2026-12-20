@@ -28,6 +28,7 @@
             "price": { "type": "long" }
           }
         },
+        "productVersion": { "type": "long" },
         "projectionVersion": { "type": "long" },
         "sales": { "type": "long" },
         "status": { "type": "integer" },

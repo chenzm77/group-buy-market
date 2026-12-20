@@ -21,6 +21,16 @@
         WHERE id = #{id}
     </select>
 
+    <insert id="advanceIndexVersion">
+        INSERT INTO spu_index_revision (spu_id, product_version) VALUES (#{spuId}, 1)
+        ON DUPLICATE KEY UPDATE product_version = product_version + 1
+    </insert>
+
+    <select id="readIndexState" resultType="com.github.chenzm77.goods.app.port.ProductPublication$IndexState">
+        SELECT COALESCE((SELECT product_version FROM spu_index_revision WHERE spu_id = #{spuId}), 0) AS productVersion,
+               (SELECT status FROM spu WHERE id = #{spuId}) AS status
+    </select>
+
     <select id="lockById" resultType="java.lang.Long">
         SELECT id FROM spu WHERE id = #{id} FOR UPDATE
     </select>

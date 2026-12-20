@@ -106,7 +106,7 @@ public class GroupReservationApplicationService {
         member.confirmOrder();
         teams.updateMember(member);
         updateDecision(reservation, version);
-        stats.recordConfirmedMember(team.getActivityId(), team.getSpuId(), opened);
+        stats.stageMemberConfirmed(team.getId(), team.getActivityId(), team.getSpuId(), opened);
     }
 
     @Transactional

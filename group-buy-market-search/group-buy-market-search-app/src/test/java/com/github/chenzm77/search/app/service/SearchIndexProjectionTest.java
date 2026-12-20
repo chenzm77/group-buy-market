@@ -44,12 +44,14 @@ class SearchIndexProjectionTest {
     }
 
     @Test
-    void productDeletedRemovesIndexWithoutCallingGoods() {
+    void productDeletedKeepsTheLatestRevision() {
+        when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
+                .spuId(42L).status(2).productVersion(9L).build());
         applicationService.handleProductChanged(ProductChangedEventMessage.builder()
                 .spuId(42L).changeType("SPU_DELETED").build());
 
-        verify(spuIndexRepository).delete(42L);
-        verifyNoInteractions(goodsProvider);
+        verify(spuIndexRepository).upsertProduct(argThat(doc -> doc.getStatus() == 2
+                && doc.getProductVersion() == 9L && doc.getSpuName() == null));
     }
 
     @Test
@@ -83,7 +85,7 @@ class SearchIndexProjectionTest {
 
     private void supplyGoodsSnapshot() {
         when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
-                .spuId(42L).status(1).activities(List.of())
+                .spuId(42L).productVersion(5L).status(1).activities(List.of())
                 .sales(ProductIndexVO.SalesIndex.builder().effective(30L).version(3L).build())
                 .build());
     }
@@ -97,7 +99,7 @@ class SearchIndexProjectionTest {
     @Test
     void firstSalesEventMayBeNewerThanTheInitialSnapshot() {
         when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
-                .spuId(42L).status(1).activities(List.of()).build());
+                .spuId(42L).productVersion(5L).status(1).activities(List.of()).build());
         applicationService.updateSalesProjection(salesEvent());
         verify(spuIndexRepository).upsertSales(argThat(doc -> doc.getSales() == 20L && doc.getProjectionVersion() == 2L));
     }
@@ -105,9 +107,11 @@ class SearchIndexProjectionTest {
     @Test
     void salesEventDoesNotRepublishAnOffShelfProduct() {
         when(goodsProvider.getProductIndexSnapshot(42L)).thenReturn(ProductIndexVO.builder()
-                .spuId(42L).status(2).build());
+                .spuId(42L).productVersion(6L).status(2).build());
         applicationService.updateSalesProjection(salesEvent());
         verify(spuIndexRepository).updateSalesIfPresent(42L, 20L, 2L);
+        verify(spuIndexRepository).upsertSales(argThat(doc -> doc.getStatus() == 2
+                && doc.getProductVersion() == 6L && doc.getSales() == 20L));
         verifyNoMoreInteractions(spuIndexRepository);
     }
 }

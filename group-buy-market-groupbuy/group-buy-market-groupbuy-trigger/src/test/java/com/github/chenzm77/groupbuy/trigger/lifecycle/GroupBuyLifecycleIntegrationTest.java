@@ -138,7 +138,13 @@ class GroupBuyLifecycleIntegrationTest {
             verify(context.getBean(IntegrationMessagePublisher.class))
                     .publish(eq("groupbuy-event-topic"), eq("TeamSucceeded"), event.capture(), any(), any(), any());
             assertEquals(List.of(101L, 102L, 105L), event.getValue().getOrderIds().stream().sorted().toList());
-            assertEquals(1, context.getBean(ActivityStatsRepository.class).queryByActivityId(11L).getSuccessTeamCount());
+            var stats = context.getBean(ActivityStatsRepository.class);
+            assertNull(stats.queryByActivityId(11L));
+            stats.flushPending(256);
+            assertEquals(1, stats.queryByActivityId(11L).getSuccessTeamCount());
+            assertEquals(0, stats.queryByActivityId(11L).getActiveTeamCount());
+            assertEquals(3, stats.queryByActivityId(11L).getSuccessMemberCount());
+            assertEquals(0, stats.flushPending(256));
         }
     }
 
@@ -183,6 +189,9 @@ class GroupBuyLifecycleIntegrationTest {
             var orders = context.getBean(OrderCreationDecisionProvider.class);
             Long teamId = reservations.tryReserveGroupSeat(open(301, 31, 3)).getTeamId();
             reservations.confirmOrderCreation(301L);
+            var stats = context.getBean(ActivityStatsRepository.class);
+            stats.flushPending(256);
+            assertEquals(1, stats.queryByActivityId(31L).getActiveTeamCount());
             reservations.tryReserveGroupSeat(join(302, 31, teamId));
             new JdbcTemplate(context.getBean(DataSource.class)).update(
                     "UPDATE t_group_team SET expire_time = ? WHERE id = ?", Instant.now().getEpochSecond(), teamId);
@@ -198,8 +207,9 @@ class GroupBuyLifecycleIntegrationTest {
             verify(context.getBean(IntegrationMessagePublisher.class))
                     .publish(eq("groupbuy-event-topic"), eq("TeamClosed"), event.capture(), any(), any(), any());
             assertEquals(List.of(301L, 302L), event.getValue().getOrderIds().stream().sorted().toList());
-            assertEquals(0, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getActiveTeamCount());
-            assertEquals(2, context.getBean(ActivityStatsRepository.class).queryByActivityId(31L).getJoinedMemberCount());
+            stats.flushPending(256);
+            assertEquals(0, stats.queryByActivityId(31L).getActiveTeamCount());
+            assertEquals(2, stats.queryByActivityId(31L).getJoinedMemberCount());
         }
     }
 

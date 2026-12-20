@@ -13,6 +13,7 @@ import com.github.chenzm77.goods.app.acl.InventoryStockProvider;
 import com.github.chenzm77.goods.app.acl.MarketingCouponProvider;
 import com.github.chenzm77.goods.app.acl.SaleableInventoryVO;
 import com.github.chenzm77.goods.app.port.ProductDetailCache;
+import com.github.chenzm77.goods.app.port.ProductPublication;
 import com.github.chenzm77.goods.domain.activity.model.aggregate.Activity;
 import com.github.chenzm77.goods.domain.activity.model.vo.ScheduledActivityPrice;
 import com.github.chenzm77.goods.domain.activity.model.entity.ActivityItem;
@@ -40,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class GoodsApplicationQueriesTest {
+    private final ProductPublication publication = mock(ProductPublication.class);
     private final ProductDomainService products = mock(ProductDomainService.class);
     private final ProductDetailCache detailCache = mock(ProductDetailCache.class);
     private final ActivityDomainService activities = mock(ActivityDomainService.class);
@@ -57,6 +59,8 @@ class GoodsApplicationQueriesTest {
     void setUp() {
         reset(products, activities, groupbuy, inventory, marketing, sales);
         service = new GoodsApplicationService();
+        when(publication.readIndexState(100L)).thenReturn(new ProductPublication.IndexState(7L, 1));
+        ReflectionTestUtils.setField(service, "publication", publication);
         ReflectionTestUtils.setField(service, "productDomainService", products);
         ReflectionTestUtils.setField(service, "productDetailCache", detailCache);
         ReflectionTestUtils.setField(service, "activityDomainService", activities);
@@ -146,6 +150,16 @@ class GoodsApplicationQueriesTest {
     }
 
     @Test
+    void deletedProductStillReturnsTheRevisionWithoutLoadingTheAggregate() {
+        when(publication.readIndexState(100L)).thenReturn(new ProductPublication.IndexState(8L, null));
+        ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
+        assertEquals(8L, result.getProductVersion());
+        assertEquals(2, result.getStatus());
+        assertTrue(result.getActivities().isEmpty());
+        org.mockito.Mockito.verifyNoInteractions(products, activities);
+    }
+
+    @Test
     void indexSnapshotNeverFallsBackToLegacySpuSales() {
         ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
@@ -165,6 +179,7 @@ class GoodsApplicationQueriesTest {
 
         ProductIndexSnapshotDTO result = service.queryProductIndexSnapshot(INDEX_REQUEST);
 
+        assertEquals(7L, result.getProductVersion());
         assertEquals(4900L, result.getSkuPrices().getFirst().getPrice());
         assertEquals(2, result.getActivities().size());
         assertEquals(200L, result.getActivities().getFirst().getActivityId());

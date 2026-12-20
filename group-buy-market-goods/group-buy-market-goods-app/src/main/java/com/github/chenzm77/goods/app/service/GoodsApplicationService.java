@@ -69,6 +69,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -199,12 +200,21 @@ public class GoodsApplicationService {
                 .activityPrice(item == null ? null : item.getSeckillPrice()).build();
     }
 
-    @Transactional(readOnly = true)
+    // 商品版本和所有关联数据必须来自同一份数据库快照。
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ProductIndexSnapshotDTO queryProductIndexSnapshot(ProductIndexSnapshotRequestDTO request) {
         Long spuId = request.getSpuId();
-        Spu spu = productDomainService.requireSpu(spuId);
+        var state = publication.readIndexState(spuId);
         ProductSalesStats stats = salesDomainService.findStatsBySpuId(spuId);
+        if (!Integer.valueOf(1).equals(state.status())) {
+            // 物理删除后仍可回答最新版本，防止迟到的上架快照复活商品。
+            return ProductIndexSnapshotDTO.builder().spuId(spuId).productVersion(state.productVersion())
+                    .status(state.status() == null ? 2 : state.status()).sales(toIndexSales(stats))
+                    .skuPrices(List.of()).activities(List.of()).build();
+        }
+        Spu spu = productDomainService.requireSpu(spuId);
         ProductIndexSnapshotDTO snapshot = ProductIndexSnapshotDTO.builder()
+                .productVersion(state.productVersion())
                 .spuId(spu.getId()).name(spu.getName()).tags(spu.getTags())
                 .mainImage(spu.getMainImage()).status(spu.getStatus()).createTime(spu.getCreateTime())
                 .skuPrices(spu.getSkus() == null ? Collections.emptyList()
@@ -456,6 +466,8 @@ public class GoodsApplicationService {
     }
 
     private void publishProductChanged(Long spuId, String changeType) {
+        // 与配置变更、Outbox 同事务。消息只触发回源，版本随快照返回。
+        publication.advanceIndexVersion(spuId);
         ProductChangedEvent event = ProductChangedEvent.builder()
                 .spuId(spuId)
                 .changeType(changeType)

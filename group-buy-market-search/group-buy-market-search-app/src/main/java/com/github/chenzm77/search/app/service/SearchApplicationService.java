@@ -105,11 +105,8 @@ public class SearchApplicationService {
 
     public void handleProductChanged(ProductChangedEventMessage message) {
         Long spuId = message.getSpuId();
-        if ("SPU_DELETED".equals(message.getChangeType())) {
-            searchDomainService.deleteSpuIndex(spuId);
-        } else {
-            rebuildSpuIndex(spuId);
-        }
+        // 包括删除在内，始终以 Goods 同一快照中的状态和版本为准。
+        searchDomainService.rebuildSpuIndex(spuId, goodsProvider.getProductIndexSnapshot(spuId));
     }
 
     public void updateSalesProjection(ProductSalesChangedEventMessage message) {
@@ -120,10 +117,6 @@ public class SearchApplicationService {
             searchDomainService.restoreMissingSales(goodsProvider.getProductIndexSnapshot(spuId),
                     message.getEffectiveSaleQuantity(), message.getProjectionVersion());
         }
-    }
-
-    private void rebuildSpuIndex(Long spuId) {
-        searchDomainService.rebuildSpuIndex(spuId, goodsProvider.getProductIndexSnapshot(spuId));
     }
 
     private ProductItemDTO toProductItem(SpuIndexDoc doc, long queryTime) {

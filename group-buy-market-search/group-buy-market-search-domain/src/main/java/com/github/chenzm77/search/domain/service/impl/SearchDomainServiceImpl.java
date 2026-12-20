@@ -29,19 +29,16 @@ public class SearchDomainServiceImpl implements SearchDomainService {
 
     @Override
     public void rebuildSpuIndex(Long spuId, ProductIndexVO snapshot) {
-        if (snapshot == null || snapshot.getStatus() == null || snapshot.getStatus() != 1) {
-            spuIndexRepository.delete(spuId);
-            log.info("event=search.index.removed spuId={} reason=missing_or_inactive", spuId);
-            return;
+        if (snapshot == null || !spuId.equals(snapshot.getSpuId())) {
+            throw new IllegalStateException("商品快照缺失或不匹配 spuId=" + spuId);
         }
         spuIndexRepository.upsertProduct(toDocument(snapshot));
-        log.info("event=search.index.rebuilt spuId={}", spuId);
+        log.debug("event=search.index.processed spuId={} productVersion={}", spuId, snapshot.getProductVersion());
     }
 
     @Override
     public void restoreMissingSales(ProductIndexVO snapshot, long sales, long version) {
-        // 下架商品不因销量消息重新上架。重新上架时由商品快照带回累计销量。
-        if (snapshot == null || !Integer.valueOf(1).equals(snapshot.getStatus())) return;
+        // 缺档时也保留下架快照。后续销量更新只改销量，不改变可见性。
         SpuIndexDoc initial = toDocument(snapshot);
         if (version > initial.getProjectionVersion()) {
             initial.setSales(sales);
@@ -51,27 +48,27 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     }
 
     private SpuIndexDoc toDocument(ProductIndexVO snapshot) {
-        Long minPrice = calculateMinPrice(snapshot.getSkuPrices());
+        if (snapshot == null || snapshot.getProductVersion() == null || snapshot.getStatus() == null) {
+            throw new IllegalStateException("商品快照缺少版本或状态");
+        }
         ProductIndexVO.SalesIndex sales = snapshot.getSales();
-        return SpuIndexDoc.builder()
-                .spuId(snapshot.getSpuId())
+        var doc = SpuIndexDoc.builder()
+                .spuId(snapshot.getSpuId()).productVersion(snapshot.getProductVersion())
+                .projectionVersion(sales == null ? 0L : sales.getVersion())
+                .sales(sales == null ? 0L : sales.getEffective())
+                .status(snapshot.getStatus());
+        if (snapshot.getStatus() != 1) return doc.build();
+
+        Long minPrice = calculateMinPrice(snapshot.getSkuPrices());
+        return doc
                 .spuName(snapshot.getName())
                 .tags(snapshot.getTags())
                 .mainImage(snapshot.getMainImage())
                 .minPrice(minPrice)
                 .pricePeriods(PricePeriod.fromSchedule(minPrice, snapshot.getActivities()))
-                .projectionVersion(sales == null ? 0L : sales.getVersion())
-                .sales(sales == null ? 0L : sales.getEffective())
-                .status(snapshot.getStatus())
                 .createTime(snapshot.getCreateTime() != null ? snapshot.getCreateTime()
                         : Instant.now().getEpochSecond())
                 .build();
-    }
-
-    @Override
-    public void deleteSpuIndex(Long spuId) {
-        spuIndexRepository.delete(spuId);
-        log.info("event=search.index.deleted spuId={}", spuId);
     }
 
     @Override

@@ -16,6 +16,7 @@ public class SpuIndexDoc implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long spuId;
+    private Long productVersion;
     private String spuName;
     private List<String> tags;
     private String mainImage;

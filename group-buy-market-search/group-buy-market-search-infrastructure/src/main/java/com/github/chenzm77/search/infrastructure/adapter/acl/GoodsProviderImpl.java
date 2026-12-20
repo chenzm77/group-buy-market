@@ -30,7 +30,7 @@ public class GoodsProviderImpl implements GoodsProvider {
 
     private ProductIndexVO toProductIndexVO(ProductIndexSnapshotDTO dto) {
         return ProductIndexVO.builder()
-                .spuId(dto.getSpuId())
+                .spuId(dto.getSpuId()).productVersion(dto.getProductVersion())
                 .name(dto.getName())
                 .tags(dto.getTags())
                 .mainImage(dto.getMainImage())

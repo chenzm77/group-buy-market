@@ -22,27 +22,49 @@
     </select>
 
 
-    <insert id="recordConfirmedMember">
-        INSERT INTO group_buy_activity_stats
-            (activity_id, spu_id, active_team_count, joined_member_count)
-        VALUES (#{activityId}, #{spuId}, #{opened}, 1)
-        ON DUPLICATE KEY UPDATE active_team_count = active_team_count + #{opened},
-            joined_member_count = joined_member_count + 1, version = version + 1
+    <!-- 同团的开团和结束可能落在同一批，按团累加后 active_delta 自然抵消。 -->
+    <insert id="stage">
+        INSERT INTO group_buy_activity_stats_pending
+            (team_id, activity_id, spu_id, active_delta, joined_delta, success_delta, success_member_delta)
+        VALUES (#{teamId}, #{activityId}, #{spuId}, #{active}, #{joined}, #{success}, #{members})
+        ON DUPLICATE KEY UPDATE active_delta = active_delta + #{active},
+            joined_delta = joined_delta + #{joined}, success_delta = success_delta + #{success},
+            success_member_delta = success_member_delta + #{members}
     </insert>
 
-    <update id="markTeamSuccess">
-        UPDATE group_buy_activity_stats
-        SET active_team_count = GREATEST(active_team_count - 1, 0),
-            success_team_count = success_team_count + 1,
-            success_member_count = success_member_count + #{teamSize},
-            version = version + 1
-        WHERE activity_id = #{activityId}
-    </update>
+    <select id="lockPending" resultType="java.lang.Long">
+        SELECT id FROM group_buy_activity_stats_pending
+        ORDER BY id LIMIT #{limit} FOR UPDATE SKIP LOCKED
+    </select>
 
-    <update id="decreaseActiveTeam">
-        UPDATE group_buy_activity_stats
-        SET active_team_count = GREATEST(active_team_count - 1, 0), version = version + 1
-        WHERE activity_id = #{activityId}
-    </update>
+    <sql id="pendingIds">
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+
+    <!-- 每批每个活动只写一次。多实例按同一活动顺序累加，避免相反的取锁顺序。 -->
+    <insert id="mergePending">
+        INSERT INTO group_buy_activity_stats
+            (activity_id, spu_id, active_team_count, joined_member_count, success_team_count, success_member_count)
+        SELECT aid, sid, active_inc, joined_inc, success_inc, members_inc
+        FROM (
+            SELECT activity_id AS aid, spu_id AS sid,
+                   SUM(active_delta) AS active_inc, SUM(joined_delta) AS joined_inc,
+                   SUM(success_delta) AS success_inc, SUM(success_member_delta) AS members_inc
+            FROM group_buy_activity_stats_pending
+            WHERE id IN <include refid="pendingIds"/>
+            GROUP BY activity_id, spu_id
+        ) AS changes
+        ORDER BY aid
+        ON DUPLICATE KEY UPDATE
+            active_team_count = active_team_count + active_inc,
+            joined_member_count = joined_member_count + joined_inc,
+            success_team_count = success_team_count + success_inc,
+            success_member_count = success_member_count + members_inc,
+            version = version + 1, update_time = UNIX_TIMESTAMP()
+    </insert>
+
+    <delete id="deletePending">
+        DELETE FROM group_buy_activity_stats_pending WHERE id IN <include refid="pendingIds"/>
+    </delete>
 
 </mapper>

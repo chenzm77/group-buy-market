@@ -43,7 +43,7 @@ public class TeamApplicationService {
                     .filter(candidate -> MemberStatus.GROUPING.equals(candidate.getStatus()))
                     .map(TeamMember::getOrderId).toList();
             teams.markPaidMembersSucceeded(team.getId());
-            stats.markTeamSuccess(team.getActivityId(), team.getTargetCount());
+            stats.stageTeamSucceeded(team.getId(), team.getActivityId(), team.getSpuId(), team.getTargetCount());
             String key = String.valueOf(team.getId());
             publisher.publish(MqTopic.GROUPBUY_EVENT, MqTag.TEAM_SUCCEEDED,
                     new TeamSucceededEvent(team.getId(), team.getActivityId(), team.getSpuId(),
@@ -118,7 +118,7 @@ public class TeamApplicationService {
         }
         team.timeout();
         teams.update(team);
-        stats.decreaseActiveTeam(team.getActivityId());
+        stats.stageTeamExpired(team.getId(), team.getActivityId(), team.getSpuId());
         ranking.schedule(team);
         String key = String.valueOf(teamId);
         publisher.publish(MqTopic.GROUPBUY_EVENT, MqTag.TEAM_CLOSED,

@@ -151,11 +151,14 @@ def seed_es():
     for start in range(1, 100001, 2500):
         docs = []
         for i in range(start, start + 2500):
-            periods = (
-                [dict(startTime=now - 600, endTime=now + 86400, activityId=i, price=8900)]
-                if i <= 100
-                else []
-            )
+            # 与 PricePeriod.fromSchedule 保持一致，普通价补齐活动前后所有时段。
+            periods = [dict(startTime=0, endTime=2**63 - 1, price=9900)]
+            if i <= 100:
+                periods = [
+                    dict(startTime=0, endTime=now - 601, price=9900),
+                    dict(startTime=now - 600, endTime=now + 86400, activityId=i, price=8900),
+                    dict(startTime=now + 86401, endTime=2**63 - 1, price=9900),
+                ]
             docs.extend(
                 [
                     json.dumps({"index": {"_id": str(i)}}),
@@ -167,6 +170,7 @@ def seed_es():
                             mainImage="shoe.webp",
                             minPrice=9900,
                             pricePeriods=periods,
+                            productVersion=0,
                             projectionVersion=0,
                             sales=0,
                             status=1,

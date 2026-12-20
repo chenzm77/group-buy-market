@@ -1,6 +1,13 @@
 -- 本文件严格根据 Goods 服务 src/main 下的 Java 与 MyBatis Mapper 生成。
 -- 字符串长度为与当前源码用途匹配的保守容量；不引入源码未表达的外键约束。
 
+-- 保留删除后的版本。同一 SPU 的商品、规格、SKU 和活动变更共用一个序列。
+CREATE TABLE IF NOT EXISTS spu_index_revision (
+    spu_id BIGINT NOT NULL,
+    product_version BIGINT NOT NULL,
+    PRIMARY KEY (spu_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='搜索商品快照版本，不含销量';
+
 CREATE TABLE IF NOT EXISTS spu (
     id BIGINT NOT NULL COMMENT 'SPU主键，由号段生成器分配',
     name VARCHAR(255) NOT NULL COMMENT '商品名称',

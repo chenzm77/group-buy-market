@@ -12,8 +12,6 @@ public interface SearchDomainService {
 
     void restoreMissingSales(ProductIndexVO snapshot, long sales, long version);
 
-    void deleteSpuIndex(Long spuId);
-
     /** 仅在投影版本更新时写入销量，索引文档不存在时返回 false。 */
     boolean updateSalesIfPresent(Long spuId, Long cumulativeSales, Long version);
 }
