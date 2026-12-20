@@ -188,6 +188,11 @@ def configure():
             DUBBO_CONSUMER_RETRIES="0",
             LOGGING_CONFIG="file:/lab/logback.xml",
         )
+        if name == "goods" and os.environ.get("DETAIL_NATIVE") == "1":
+            env.pop("DUBBO_PROTOCOL_THREADS")
+            env["DUBBO_PROTOCOL_THREADPOOL"] = "virtual"
+            if os.environ.get("DETAIL_HIGH") == "1":
+                env["JAVA_TOOL_OPTIONS"] += " -Djdk.tracePinnedThreads=full"
         if FULL:
             env["JAVA_TOOL_OPTIONS"] = env["JAVA_TOOL_OPTIONS"].replace(
                 "-Xms96m -Xmx256m",

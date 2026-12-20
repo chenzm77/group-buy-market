@@ -39,7 +39,7 @@ public class MarketingProviderImpl implements MarketingProvider {
                 .orderId(orderId).userId(userId).userCouponId(userCouponId).spuId(spuId)
                 .baseAmount(baseAmount).expectedDiscountAmount(expectedDiscountAmount).build();
         IMarketingService marketingService = selectedMarketingService.get();
-        return DubboTryCall.invoke(() -> marketingService.tryReserveOrderCoupon(request),
+        return DubboAsyncCall.invoke(() -> marketingService.tryReserveOrderCoupon(request),
                 response -> CouponTryResult.builder()
                         .orderId(response.getOrderId()).userCouponId(response.getUserCouponId())
                         .discountAmount(response.getDiscountAmount()).status(response.getStatus()).build());

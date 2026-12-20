@@ -69,7 +69,10 @@ public class OrderCreationTxSupport {
                 .ownerToken(ownerToken).leaseUntil(leaseUntil).decisionDeadline(decisionDeadline)
                 .lastProgressAt(now).retryCount(0).version(0L).createTime(now).updateTime(now)
                 .build();
-        processRepository.saveIfAbsent(candidate);
+        if (processRepository.saveIfAbsent(candidate)) {
+            return candidate;
+        }
+        // 仅在唯一键冲突时读取并发胜出的流程。
         OrderCreationProcessState loaded = processRepository.findByRequestId(req.getRequestId());
         if (loaded == null) {
             throw new AppException(
@@ -85,13 +88,11 @@ public class OrderCreationTxSupport {
                             List<OrderItem> items, Long teamId, Long teamMemberId, long now) {
         order.setId(orderId);
         orderRepository.save(order);
-        if (items != null) {
-            for (OrderItem item : items) {
-                item.setOrderId(orderId);
-                orderItemRepository.save(item);
-            }
+        if (items != null && !items.isEmpty()) {
+            items.forEach(item -> item.setOrderId(orderId));
+            orderItemRepository.saveAll(items);
         }
-        int cas = processRepository.casToCommitted(orderId, ownerToken, now);
+        int cas = processRepository.casToCommitted(orderId, ownerToken, Instant.now().getEpochSecond());
         if (cas != 1) {
             // 租约已失效/owner 变更：订单与 items 必须回滚
             throw new AppException(

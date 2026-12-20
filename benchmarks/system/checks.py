@@ -47,7 +47,9 @@ def branch(key):
 
 def confirmed(key):
     row = branch(key)
-    return row if row[1:] == ["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"] else None
+    return (
+        row if row[1:] == ["COMMITTED", "ORDER_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED"] else None
+    )
 
 
 def warmup():
@@ -95,7 +97,9 @@ def auth():
             if pair[0] == "sessionId" and pair[1]
         ]
         if not i:
-            record("refresh", http=dict(collections.Counter(r[0] for r in results)), issued=len(tokens))
+            record(
+                "refresh", http=dict(collections.Counter(r[0] for r in results)), issued=len(tokens)
+            )
             expect(
                 sum(x[0] == 401 for x in results) == 15
                 and len(tokens) == 1
@@ -176,7 +180,9 @@ def races():
     )
 
 
-def audit(prefix, timeout=50):
+def audit(prefix, committed, aborted=0, timeout=50):
+    # Empty or missing workflows cannot be detected by checking only existing rows.
+    expected_totals = {"COMMITTED": committed, "ABORTED": aborted}
     if not re.fullmatch("[a-z0-9-]+", prefix):
         raise ValueError(prefix)
     query = f"""SELECT p.status,COALESCE(i.status,'-'),COALESCE(m.status,'-'),COALESCE(g.status,'-'),
@@ -189,7 +195,9 @@ def audit(prefix, timeout=50):
     while True:
         bad = 0
         groups = [line.split() for line in sql(query).splitlines()]
+        totals = collections.Counter()
         for state, inv, coupon, team, has, group, n, orders, wrong in groups:
+            totals[state] += int(n)
             commit = state == "COMMITTED"
             expected = "ORDER_CONFIRMED" if commit else "CREATION_CANCELLED"
             if not (
@@ -201,7 +209,8 @@ def audit(prefix, timeout=50):
                 and not int(wrong)
             ):
                 bad += int(n)
-        if not bad or time.monotonic() >= end:
+        complete = all(totals[k] == v for k, v in expected_totals.items())
+        if (complete and not bad) or time.monotonic() >= end:
             break
         time.sleep(1)
     counts = sql(f"""SELECT (select count(*) from {I}t_sku_stock where available_stock<0 or locked_stock<0 or total_stock<>available_stock+locked_stock+sold_stock+unavailable_stock),
@@ -211,13 +220,15 @@ def audit(prefix, timeout=50):
     record(
         "audit-" + prefix,
         groups=groups,
+        expected=expected_totals,
+        actual=dict(totals),
         wrong=bad,
         stock=int(counts[0]),
         quota=int(counts[1]),
         team=int(counts[2]),
         pending=int(counts[3]),
     )
-    expect(groups and not bad and counts[:3] == ["0"] * 3, "cross-service audit")
+    expect(complete and not bad and counts[:3] == ["0"] * 3, "cross-service audit")
 
 
 if __name__ == "__main__":
@@ -225,5 +236,19 @@ if __name__ == "__main__":
     for test in sys.argv[1:]:
         if test in ["auth", "races", "warmup"]:
             globals()[test]()
+        elif test == "race-":
+            # The losing coupon request can fail during preview before it has a workflow.
+            # Require all 250 inventory and 23 seat rejects, and exactly one coupon winner.
+            attempts, winners = map(
+                int,
+                sql(
+                    f"SELECT count(*),coalesce(sum(status='COMMITTED'),0) FROM {P} "
+                    "WHERE request_id LIKE 'race-%' AND user_coupon_id=12002"
+                ).split(),
+            )
+            expect(attempts in (1, 2) and winners == 1, "coupon race workflows")
+            audit(test, 50 + 1 + 1 + 2, 250 + 23 + (attempts - 1))
+        elif test == "perf-":
+            audit(test, 2 * 36 + 12 * 120)
         else:
-            audit(test)
+            raise ValueError(test)

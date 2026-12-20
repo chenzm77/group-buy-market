@@ -1,5 +1,6 @@
 package com.github.chenzm77.search.domain.index.repository;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 
 import java.util.List;
@@ -17,7 +18,7 @@ public interface SpuIndexRepository {
 
     void delete(Long spuId);
 
-    SearchResult search(String keyword, String queryType, Integer page, long queryTime);
+    CompletableFuture<SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime);
 
     class SearchResult {
         private List<SpuIndexDoc> items;

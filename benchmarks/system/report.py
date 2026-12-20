@@ -8,6 +8,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
+from arrival_report import render, render_high
+
 root = Path(sys.argv[1])
 if not root.is_dir():
     raise SystemExit("Missing result directory")
@@ -94,6 +96,20 @@ for path, title in [(root, "核心服务与对照实验"), (root / "full", "全�
         ]
         lines.extend(json.dumps(r, ensure_ascii=False) for r in checks)
         lines += ["```", ""]
+for series in ("capacity", "diagnose", "virtual"):
+    path = root / series
+    if (path / (series + ".jsonl")).exists():
+        lines.extend(render(path, series))
+        checks = read(path / "checks.jsonl")
+        if checks:
+            lines += [
+                "[逐窗订单对账记录](capacity/checks.jsonl) · [容器资源采样](capacity/resources.csv)",
+                "",
+            ]
+        seen = True
+if (root / "high" / "high.jsonl").exists():
+    lines.extend(render_high(root / "high"))
+    seen = True
 if not seen:
     raise SystemExit("No results found")
 (root / "metrics.md").write_text("\n".join(lines))

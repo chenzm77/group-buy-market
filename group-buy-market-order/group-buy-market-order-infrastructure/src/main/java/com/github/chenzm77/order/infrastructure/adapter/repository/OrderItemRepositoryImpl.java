@@ -18,8 +18,13 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
     private OrderItemMapper orderItemMapper;
 
     @Override
-    public void save(OrderItem item) {
+    public void saveAll(List<OrderItem> items) {
+        if (items.isEmpty()) return;
         long now = Instant.now().getEpochSecond();
+        orderItemMapper.insertBatch(items.stream().map(item -> toPO(item, now)).toList());
+    }
+
+    private static OrderItemPO toPO(OrderItem item, long now) {
         OrderItemPO po = new OrderItemPO();
         po.setOrderId(item.getOrderId());
         po.setSkuId(item.getSkuId());
@@ -34,7 +39,7 @@ public class OrderItemRepositoryImpl implements OrderItemRepository {
         po.setDealSubtotal(item.getDealSubtotal());
         po.setCreateTime(now);
         po.setUpdateTime(now);
-        orderItemMapper.insert(po);
+        return po;
     }
 
     @Override

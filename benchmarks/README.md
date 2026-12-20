@@ -1,6 +1,6 @@
 # 拼团商城压测记录
 
-[新增系统压测报告](results/system/README.md) · [全服务复跑指南](system/README.md) · [系统实测数据](results/system/metrics.md)
+[Dubbo 原生虚拟线程对照](results/virtual-threads/README.md) · [固定流量升降压与商品详情异步对照](results/pressure/README.md) · [新增系统压测报告](results/system/README.md) · [全服务复跑指南](system/README.md) · [系统实测数据](results/system/metrics.md)
 
 [打开完整报告](results/report.html) · [环境与数据规模](results/environment.txt) · [逐轮结果](results/)
 

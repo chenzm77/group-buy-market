@@ -1,11 +1,12 @@
 package com.github.chenzm77.search.domain.service;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.domain.product.model.vo.ProductIndexVO;
 
 public interface SearchDomainService {
 
-    SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page, long queryTime);
+    CompletableFuture<SpuIndexRepository.SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime);
 
     void rebuildSpuIndex(Long spuId, ProductIndexVO snapshot);
 

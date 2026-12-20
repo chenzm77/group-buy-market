@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface OrderItemMapper {
 
-    void insert(OrderItemPO po);
+    void insertBatch(@Param("items") List<OrderItemPO> items);
 
     List<OrderItemPO> selectByOrderId(@Param("orderId") Long orderId);
 

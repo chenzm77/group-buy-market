@@ -26,9 +26,10 @@ public class RpcClientConfiguration {
     UserAddressProvider userAddressProvider(VersionedDubboReferences references) {
         var userService = references.bind("group-buy-market-user", "1.0.0", IUserService.class, SKIP_PROVIDER_CHECK);
         return (userId, addressId) -> {
-            var address = userService.get().queryUserAddress(userId, addressId);
-            return new ShippingAddress(address.getReceiverName(), address.getReceiverPhone(),
-                    address.getProvince(), address.getCity(), address.getDistrict(), address.getDetailAddress());
+            var user = userService.get();
+            return DubboAsyncCall.invoke(() -> user.queryUserAddress(userId, addressId),
+                    address -> new ShippingAddress(address.getReceiverName(), address.getReceiverPhone(),
+                            address.getProvince(), address.getCity(), address.getDistrict(), address.getDetailAddress()));
         };
     }
 

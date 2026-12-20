@@ -24,7 +24,7 @@ public class GroupBuyProviderImpl implements GroupBuyProvider {
                 .groupAction(groupAction).targetTeamId(targetTeamId)
                 .targetCount(targetCount).expireSeconds(expireSeconds).build();
         IGroupBuyService groupBuyService = selectedGroupBuyService.get();
-        return DubboTryCall.invoke(() -> groupBuyService.tryReserveGroupSeat(request),
+        return DubboAsyncCall.invoke(() -> groupBuyService.tryReserveGroupSeat(request),
                 response -> GroupTryResult.builder()
                         .orderId(response.getOrderId()).teamId(response.getTeamId())
                         .teamMemberId(response.getTeamMemberId()).role(response.getRole())

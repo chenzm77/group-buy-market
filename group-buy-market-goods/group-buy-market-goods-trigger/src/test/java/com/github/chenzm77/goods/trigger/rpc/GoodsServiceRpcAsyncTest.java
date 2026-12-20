@@ -37,12 +37,13 @@ class GoodsServiceRpcAsyncTest {
     }
 
     @Test
-    void startsDetailOnVirtualThreadWithTrustedUserAndTrace() throws Exception {
+    void returnsApplicationFutureOnCallingThreadWithTrustedUserAndTrace() throws Exception {
         ProductDetailRequestDTO request = ProductDetailRequestDTO.builder().spuId(100L).build();
         CompletableFuture<ProductDetailDTO> pending = new CompletableFuture<>();
+        Thread caller = Thread.currentThread();
         ContextKey<String> trace = ContextKey.named("request");
         when(application.queryProductDetailAsync(7L, request)).thenAnswer(invocation -> {
-            assertTrue(Thread.currentThread().isVirtual());
+            assertSame(caller, Thread.currentThread());
             assertEquals("7", RpcContext.getServerAttachment().getAttachment(RpcUserContext.USER_ID));
             assertEquals("request-A", Context.current().get(trace));
             return pending;
@@ -52,6 +53,7 @@ class GoodsServiceRpcAsyncTest {
             response = service.queryProductDetail(request);
         }
         RpcContext.removeContext();
+        assertSame(pending, response);
         assertFalse(response.isDone());
         ProductDetailDTO expected = ProductDetailDTO.builder().spuId(100L).build();
         pending.complete(expected);

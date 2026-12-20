@@ -32,6 +32,8 @@ public class InventoryReservationTransactions {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void reserveOnce(OrderInventory reservation) {
         saveNewReservation(reservation);
+        // 先批量插入明细，缩短热点库存行的持锁时间。后续预占失败时主记录与明细一并回滚。
+        orderInventoryItemRepository.saveAll(reservation.getItems());
 
         Long activityId = reservation.getActivityId();
         // 明细已按 SKU ID 排序。任一库存或额度不足，整单回滚。
@@ -49,8 +51,6 @@ public class InventoryReservationTransactions {
                         ResponseCode.QUOTA_INSUFFICIENT.getCategory());
             }
         }
-
-        orderInventoryItemRepository.saveAll(reservation.getItems());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

@@ -1,5 +1,6 @@
 package com.github.chenzm77.search.trigger.rpc;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.api.ISearchService;
 import com.github.chenzm77.search.api.dto.ProductSearchRequestDTO;
 import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
@@ -20,7 +21,11 @@ public class SearchServiceRpc implements ISearchService {
     private RpcUserContext rpcUserContext;
 
     @Override
-    public ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request) {
-        return searchApplicationService.searchProducts(request, rpcUserContext.getUserId());
+    public CompletableFuture<ProductSearchResultDTO> searchProducts(ProductSearchRequestDTO request) {
+        try {
+            return searchApplicationService.searchProducts(request, rpcUserContext.getUserId());
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
+        }
     }
 }

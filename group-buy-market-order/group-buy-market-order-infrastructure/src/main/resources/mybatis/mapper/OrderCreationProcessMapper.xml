@@ -77,9 +77,10 @@
 
     <update id="renewLease">
         UPDATE t_order_create_process
-        SET lease_until = #{newLeaseUntil}, update_time = #{nowSeconds}, version = version + 1
+        SET lease_until = #{newLeaseUntil}, last_progress_at = #{nowSeconds}, last_technical_error = NULL,
+            update_time = #{nowSeconds}, version = version + 1
         WHERE order_id = #{orderId} AND status = 'TRYING' AND owner_token = #{owner}
-          AND decision_deadline &gt; #{nowSeconds}
+          AND lease_until &gt;= #{nowSeconds} AND decision_deadline &gt; #{nowSeconds}
           AND #{newLeaseUntil} &lt;= decision_deadline
     </update>
 
@@ -88,6 +89,7 @@
         SET last_progress_at = #{nowSeconds}, last_technical_error = #{technicalError},
             update_time = #{nowSeconds}, version = version + 1
         WHERE order_id = #{orderId} AND status = 'TRYING' AND owner_token = #{owner}
+          AND lease_until &gt;= #{nowSeconds} AND decision_deadline &gt; #{nowSeconds}
     </update>
 
     <update id="casToCommitted">
@@ -102,6 +104,7 @@
         SET status = 'ABORTED', failure_code = #{code}, failure_reason = #{reason},
             update_time = #{nowSeconds}, version = version + 1
         WHERE order_id = #{orderId} AND status = 'TRYING' AND owner_token = #{owner}
+          AND lease_until &gt;= #{nowSeconds} AND decision_deadline &gt; #{nowSeconds}
     </update>
 
     <update id="casToAbortedByRecovery">

@@ -1,5 +1,6 @@
 package com.github.chenzm77.search.app.service;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.api.dto.ProductItemDTO;
 import com.github.chenzm77.search.api.dto.ProductSearchRequestDTO;
 import com.github.chenzm77.search.api.dto.ProductSearchResultDTO;
@@ -12,6 +13,7 @@ import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
 import com.github.chenzm77.search.domain.service.SearchDomainService;
+import io.opentelemetry.context.Context;
 import jakarta.annotation.Resource;
 import java.time.Instant;
 import java.util.HashMap;
@@ -33,27 +35,30 @@ public class SearchApplicationService {
     @Resource
     private MarketingPriceProvider marketingPriceProvider;
 
-    public ProductSearchResultDTO searchProducts(ProductSearchRequestDTO request, Long userId) {
+    public CompletableFuture<ProductSearchResultDTO> searchProducts(ProductSearchRequestDTO request, Long userId) {
         long queryTime = Instant.now().getEpochSecond();
-        SpuIndexRepository.SearchResult result = searchDomainService.search(
+        Context trace = Context.current();
+        // 营销依赖本页命中结果，在 ES 回调线程之外发起 RPC，不占用 Dubbo 工作线程等待。
+        return searchDomainService.searchAsync(
                 request == null ? null : request.getKeyword(),
                 request == null ? null : request.getQueryType(),
-                request == null ? null : request.getPage(), queryTime);
+                request == null ? null : request.getPage(), queryTime)
+                .thenComposeAsync(trace.wrapFunction(result -> buildPage(result, queryTime, userId)));
+    }
+
+    private CompletableFuture<ProductSearchResultDTO> buildPage(SpuIndexRepository.SearchResult result,
+                                                               long queryTime, Long userId) {
         List<ProductItemDTO> items = result.getItems().stream().map(doc -> toProductItem(doc, queryTime)).toList();
-        // 5-D：已登录用户本页一次批量补价（marketing 不可用降级公共价）
-        if (userId != null && !items.isEmpty()) {
-            applyCouponPrice(items, userId);
-        }
-        return ProductSearchResultDTO.builder()
+        ProductSearchResultDTO page = ProductSearchResultDTO.builder()
                 .items(items)
                 .total(result.getTotal())
                 .totalPages(result.getTotalPages())
                 .currentPage(result.getCurrentPage())
                 .build();
-    }
+        if (userId == null || items.isEmpty()) {
+            return CompletableFuture.completedFuture(page);
+        }
 
-    /** 个性化券后价：一页一次批量 RPC；marketing 失败/超时 → 公共价 + couponPriceUnavailable */
-    private void applyCouponPrice(java.util.List<ProductItemDTO> items, Long userId) {
         List<Long> spuIds = items.stream().map(ProductItemDTO::getSpuId).toList();
         Map<Long, Long> normalPrices = new HashMap<>();
         Map<Long, Long> groupPrices = new HashMap<>();
@@ -61,8 +66,23 @@ public class SearchApplicationService {
             normalPrices.put(item.getSpuId(), item.getMinPrice());
             groupPrices.put(item.getSpuId(), item.getActivityMinPrice());
         }
+        long start = System.nanoTime();
+        CompletableFuture<Map<Long, CouponPriceVO>> pricing;
         try {
-            Map<Long, CouponPriceVO> prices = marketingPriceProvider.batchQueryBestPrice(userId, spuIds, normalPrices, groupPrices);
+            pricing = marketingPriceProvider.batchQueryBestPriceAsync(userId, spuIds, normalPrices, groupPrices);
+        } catch (RuntimeException error) {
+            // 选版或创建 Dubbo 引用时也可能同步失败，沿用相同的公共价降级逻辑。
+            pricing = CompletableFuture.failedFuture(error);
+        }
+        return pricing.handle(Context.current().wrapFunction((prices, error) -> {
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            if (error != null) {
+                log.warn("event=search.coupon_price.fallback elapsedMs={} itemCount={} exceptionType={}",
+                        elapsedMs, items.size(), error.getClass().getSimpleName());
+                items.forEach(item -> item.setCouponPriceUnavailable(true));
+                return page;
+            }
+            log.debug("event=search.coupon_price.completed elapsedMs={} itemCount={}", elapsedMs, items.size());
             for (ProductItemDTO item : items) {
                 CouponPriceVO coupon = prices == null ? null : prices.get(item.getSpuId());
                 boolean group = item.getActivityStatus() == 1;
@@ -79,11 +99,8 @@ public class SearchApplicationService {
                     item.setDisplayPriceType(group ? "GROUP_COUPON" : "COUPON");
                 }
             }
-        } catch (Exception e) {
-            log.warn("event=search.coupon_price.fallback userId={} itemCount={} exceptionType={}",
-                    userId, items.size(), e.getClass().getSimpleName());
-            items.forEach(item -> item.setCouponPriceUnavailable(true));
-        }
+            return page;
+        }));
     }
 
     public void handleProductChanged(ProductChangedEventMessage message) {

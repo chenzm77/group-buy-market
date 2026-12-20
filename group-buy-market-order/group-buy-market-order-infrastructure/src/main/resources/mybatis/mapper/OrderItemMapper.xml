@@ -18,13 +18,15 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
-    <insert id="insert">
+    <insert id="insertBatch">
         INSERT INTO t_order_item
             (order_id, sku_id, spu_name, image, spec_description, quantity, original_unit_price, deal_unit_price,
              original_subtotal, activity_discount_subtotal, deal_subtotal, create_time, update_time)
         VALUES
-            (#{orderId}, #{skuId}, #{spuName}, #{image}, #{specDescription}, #{quantity}, #{originalUnitPrice}, #{dealUnitPrice},
-             #{originalSubtotal}, #{activityDiscountSubtotal}, #{dealSubtotal}, #{createTime}, #{updateTime})
+        <foreach collection="items" item="item" separator=",">
+            (#{item.orderId}, #{item.skuId}, #{item.spuName}, #{item.image}, #{item.specDescription}, #{item.quantity}, #{item.originalUnitPrice}, #{item.dealUnitPrice},
+             #{item.originalSubtotal}, #{item.activityDiscountSubtotal}, #{item.dealSubtotal}, #{item.createTime}, #{item.updateTime})
+        </foreach>
     </insert>
 
     <select id="selectByOrderId" resultMap="itemMap">

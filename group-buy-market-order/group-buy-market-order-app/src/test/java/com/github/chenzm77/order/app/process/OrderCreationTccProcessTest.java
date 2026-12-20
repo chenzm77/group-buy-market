@@ -72,7 +72,8 @@ class OrderCreationTccProcessTest {
         inject("txSupport", txSupport);
         inject("pricingPolicy", pricingPolicy);
         inject("userAddressProvider", userAddressProvider);
-        lenient().when(userAddressProvider.getShippingAddress(anyLong(), anyLong())).thenReturn(address);
+        lenient().when(userAddressProvider.getShippingAddressAsync(anyLong(), anyLong()))
+                .thenReturn(CompletableFuture.completedFuture(address));
         inject("inventoryProvider", inventoryProvider);
         inject("marketingProvider", marketingProvider);
         inject("orderDomainService", orderDomainService);
@@ -218,7 +219,7 @@ class OrderCreationTccProcessTest {
 
     @Test
     void lostLeaseWhileWaitingCannotAbortEvenWithDefiniteRejection() {
-        when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(1, 0);
+        when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(0);
         when(inventoryProvider.tryReserveOrderInventoryAsync(anyLong(), anyLong(), isNull(), anyList()))
                 .thenReturn(CompletableFuture.failedFuture(new AppException("1002", "sold out", ErrorCategory.CONFLICT)));
 
@@ -294,7 +295,8 @@ class OrderCreationTccProcessTest {
     }
 
     @Test
-    void lostLease_stopsBeforeCallingParticipant() {
+    void lostLease_stopsBeforeCallingParticipant() throws Exception {
+        inject("leaseSeconds", 90L); // 流程仅剩 30 秒租期，需要在 Try 前续租。
         when(processRepository.renewLease(anyLong(), anyString(), anyLong(), anyLong())).thenReturn(0);
 
         AppException error = assertThrows(AppException.class,

@@ -43,6 +43,10 @@ public class SearchServiceExceptionFilter implements Filter, Filter.Listener {
     }
 
     private AppException normalize(Throwable error, Invocation invocation) {
+        while ((error instanceof java.util.concurrent.CompletionException
+                || error instanceof java.util.concurrent.ExecutionException) && error.getCause() != null) {
+            error = error.getCause();
+        }
         if (error instanceof AppException) return (AppException) error;
         log.error("Provider system exception: service={}, method={}",
                 invocation.getServiceName(), invocation.getMethodName(), error);

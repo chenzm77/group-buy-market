@@ -1,0 +1,28 @@
+Sat Dec 19 15:18:45 UTC 2026
+a59d7b6a1c39862406c6257ff18c323f0f6a8cba
+Darwin arm64
+Apple M5
+17179869184
+10
+openjdk version "21.0.13" 2026-10-20 LTS
+OpenJDK Runtime Environment Temurin-21.0.13+9 (build 21.0.13+9-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13+9 (build 21.0.13+9-LTS, mixed mode, sharing)
+go version go1.26.5 darwin/arm64
+Docker 29.10.2, 10 CPUs, 8319438848 bytes
+Docker Compose version v5.8.1
+auth eclipse-temurin:21-jre running
+broker apache/rocketmq:5.3.2 running
+cache redis:7.4-alpine running
+db mysql:8.4 running
+gateway redis:7.4-alpine running
+goods eclipse-temurin:21-jre running
+groupbuy eclipse-temurin:21-jre running
+inventory eclipse-temurin:21-jre running
+marketing eclipse-temurin:21-jre running
+nacos nacos/nacos-server:v2.5.1 running
+namesrv apache/rocketmq:5.3.2 running
+order eclipse-temurin:21-jre running
+user eclipse-temurin:21-jre running
+8.4.13	REPEATABLE-READ	1	1
+100000	200000	30000
+Redis server v=7.4.12 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=6d565d4e3893fa59

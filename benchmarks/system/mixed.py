@@ -9,6 +9,7 @@ import threading
 import time
 from urllib.parse import quote
 
+from arrivals import OPERATIONS
 from checks import audit, expect, record
 from client import call, describe, order, purchase, ready, run
 from lab import dc, sql, wait
@@ -61,28 +62,26 @@ def stats(stop):
             stop.wait(6)
 
 
+def operation(i, order_id, prefix="mix-", first_buyer=4000):
+    op = OPERATIONS[i % 20]
+    if op == "detail":
+        return product(i)
+    if op == "search":
+        return search(i)
+    if op == "profile":
+        uid = 20001 + i % 1000
+        code, d, _ = call("/api/users/profile", uid)
+        return code, "ok" if d.get("phone") == "138%08d" % uid else "invalid"
+    if op == "readOrder":
+        code, d, _ = call("/api/orders/detail?orderId=" + str(order_id), 9000)
+        return code, "ok" if d.get("addressId") == 9000 and d.get("amount") == 9900 else "invalid"
+    return purchase(first_buyer + i // 20, prefix + str(i), "coupon")
+
+
 def mixed(order_id, windows=12):
     def execute(i, scheduled):
-        j = i % 20
-        if j < 10:
-            op = "detail"
-            code, result = product(i)
-        elif j < 15:
-            op = "search"
-            code, result = search(i)
-        elif j < 17:
-            op = "profile"
-            uid = 20001 + i % 1000
-            code, d, _ = call("/api/users/profile", uid)
-            result = "ok" if d.get("phone") == "138%08d" % uid else "invalid"
-        elif j < 19:
-            op = "readOrder"
-            code, d, _ = call("/api/orders/detail?orderId=" + str(order_id), 9000)
-            result = "ok" if d.get("addressId") == 9000 and d.get("amount") == 9900 else "invalid"
-        else:
-            op = "create"
-            code, result = purchase(4000 + i // 20, "mix-" + str(i), "coupon")
-        return i, code, result, round((time.monotonic() - scheduled) * 1000, 4), op
+        code, result = operation(i, order_id)
+        return i, code, result, round((time.monotonic() - scheduled) * 1000, 4), OPERATIONS[i % 20]
 
     future = []
     with cf.ThreadPoolExecutor(24) as pool:
@@ -100,14 +99,16 @@ def mixed(order_id, windows=12):
     with (out / "summary.jsonl").open("a") as f:
         for j in range(windows):
             part = samples[j * 1000 : (j + 1) * 1000]
-            row = dict(mode="window", variant="100rps", workers=24, round=j + 1, **describe((10, part)))
+            row = dict(
+                mode="window", variant="100rps", workers=24, round=j + 1, **describe((10, part))
+            )
             f.write(json.dumps(row) + "\n")
         for op in ["all", "detail", "search", "profile", "readOrder", "create"]:
             part = [s for s in samples if op == "all" or s[-1] == op]
             row = dict(mode="mixed", variant=op, workers=24, round=1, **describe((duration, part)))
             f.write(json.dumps(row) + "\n")
             print(row, flush=True)
-    audit("mix-")
+    audit("mix-", windows * 50)
     expect(all(s[1:3] == (200, "ok") for s in samples), "mixed response errors, see mixed.csv.gz")
 
 
@@ -126,7 +127,9 @@ if __name__ == "__main__":
         123,
         dict(fileName="lab.png", contentType="image/png", size=128, usage="AVATAR"),
     )
-    expect(c == 200 and d.get("assetId") and d.get("uploadUrl") and d.get("requiredHeaders"), "presign")
+    expect(
+        c == 200 and d.get("assetId") and d.get("uploadUrl") and d.get("requiredHeaders"), "presign"
+    )
     record("presign", status=c, headers=list(d["requiredHeaders"]))
     run(4, search, seconds=3)
     for r in range(1, 4):

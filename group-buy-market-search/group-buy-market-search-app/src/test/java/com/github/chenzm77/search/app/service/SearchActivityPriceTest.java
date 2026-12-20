@@ -1,5 +1,6 @@
 package com.github.chenzm77.search.app.service;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.api.dto.ProductItemDTO;
 import com.github.chenzm77.search.app.acl.CouponPriceVO;
 import com.github.chenzm77.search.app.acl.MarketingPriceProvider;
@@ -36,7 +37,7 @@ class SearchActivityPriceTest {
     @Test
     void listingUsesThePeriodAtTheExactTimePassedToTheSearchQuery() {
         supplyResultsAtQueryTime();
-        List<ProductItemDTO> items = app.searchProducts(null, null).getItems();
+        List<ProductItemDTO> items = app.searchProducts(null, null).join().getItems();
         assertEquals(5900L, items.get(0).getMinPrice());
         assertEquals(7900L, items.get(0).getDisplayPrice());
         assertEquals(7900L, items.get(0).getSortPrice());
@@ -51,16 +52,16 @@ class SearchActivityPriceTest {
     @Test
     void couponPriceAndMarketingFallbackRespectTheSelectedPeriod() {
         supplyResultsAtQueryTime();
-        when(marketing.batchQueryBestPrice(eq(7L), anyList(), anyMap(), anyMap()))
-                .thenReturn(Map.of(1L, CouponPriceVO.builder().couponAvailable(true)
-                        .normalCouponPrice(5400L).groupCouponPrice(7400L).build()))
+        when(marketing.batchQueryBestPriceAsync(eq(7L), anyList(), anyMap(), anyMap()))
+                .thenReturn(CompletableFuture.completedFuture(Map.of(1L, CouponPriceVO.builder().couponAvailable(true)
+                        .normalCouponPrice(5400L).groupCouponPrice(7400L).build())))
                 .thenThrow(new IllegalStateException("unavailable"));
-        List<ProductItemDTO> prices = app.searchProducts(null, 7L).getItems();
+        List<ProductItemDTO> prices = app.searchProducts(null, 7L).join().getItems();
         assertEquals(7400L, prices.getFirst().getDisplayPrice());
         assertEquals("GROUP_COUPON", prices.getFirst().getDisplayPriceType());
         assertEquals(7900L, prices.getFirst().getSortPrice());
         assertEquals(5900L, prices.getLast().getDisplayPrice());
-        var fallback = app.searchProducts(null, 7L).getItems().getFirst();
+        var fallback = app.searchProducts(null, 7L).join().getItems().getFirst();
         assertEquals(7900L, fallback.getDisplayPrice());
         assertEquals("GROUP", fallback.getDisplayPriceType());
         assertTrue(fallback.getCouponPriceUnavailable());
@@ -70,13 +71,13 @@ class SearchActivityPriceTest {
         SearchDomainService domain = mock(SearchDomainService.class);
         ReflectionTestUtils.setField(app, "searchDomainService", domain);
         ReflectionTestUtils.setField(app, "marketingPriceProvider", marketing);
-        when(domain.search(isNull(), isNull(), isNull(), anyLong())).thenAnswer(invocation -> {
+        when(domain.searchAsync(isNull(), isNull(), isNull(), anyLong())).thenAnswer(invocation -> {
             long time = invocation.getArgument(3);
             var running = SpuIndexDoc.builder().spuId(1L).minPrice(5900L)
                     .pricePeriods(PricePeriod.fromSchedule(5900L, List.of(activity(1, time - 5, time, 7900L)))).build();
             var upcoming = SpuIndexDoc.builder().spuId(2L).minPrice(5900L)
                     .pricePeriods(PricePeriod.fromSchedule(5900L, List.of(activity(2, time + 1, time + 5, 3900L)))).build();
-            return new SearchResult(List.of(running, upcoming), 2, 1, 1);
+            return CompletableFuture.completedFuture(new SearchResult(List.of(running, upcoming), 2, 1, 1));
         });
     }
 

@@ -13,10 +13,15 @@ uid = 1000
 
 
 def switch(app, variant):
-    flags = {"blocking": "blocking", "serial": "serial blocking", "sequence": "serial", "current": ""}[
-        variant
-    ]
-    action = "rm -f /tmp/bench-blocking /tmp/bench-serial"
+    flags = {
+        "blocking": "blocking",
+        "serial": "serial blocking",
+        "sequence": "serial",
+        "current": "",
+        "direct": "",
+        "manual": "manual",
+    }[variant]
+    action = "rm -f /tmp/bench-blocking /tmp/bench-serial /tmp/bench-manual"
     for flag in flags.split():
         action += " && touch /tmp/bench-" + flag
     dc("exec", "-T", app, "sh", "-c", action)
@@ -32,6 +37,8 @@ def sample(mode, variant, n, r, fn, seconds=0, count=0):
     with (out / "summary.jsonl").open("a") as f:
         f.write(json.dumps(result) + "\n")
     print(result, flush=True)
+    if mode in ("coupon", "normal", "group") and result["ok"] != count:
+        raise RuntimeError("order rejected or missing from response, inspect saved samples")
     if result["ok"] == 0:
         raise RuntimeError("no successful responses")
     return result

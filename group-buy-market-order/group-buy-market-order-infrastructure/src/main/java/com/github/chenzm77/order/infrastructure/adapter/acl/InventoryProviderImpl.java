@@ -31,7 +31,7 @@ public class InventoryProviderImpl implements InventoryProvider {
         var request = TryReserveOrderInventoryRequestDTO.builder()
                 .orderId(orderId).spuId(spuId).activityId(activityId).items(dtoItems).build();
         IInventoryService inventoryService = selectedInventoryService.get();
-        return DubboTryCall.invoke(() -> inventoryService.tryReserveOrderInventory(request),
+        return DubboAsyncCall.invoke(() -> inventoryService.tryReserveOrderInventory(request),
                 response -> InventoryTryResult.builder()
                         .orderId(response.getOrderId()).status(response.getStatus()).build());
     }

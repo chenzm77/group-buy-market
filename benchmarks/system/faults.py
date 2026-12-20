@@ -80,7 +80,7 @@ def crash():
 
     row = wait("automatic recovery", cancelled, 115)
     record("orphan", state=row, seconds=round(time.monotonic() - start, 3))
-    audit(prefix)
+    audit(prefix, 1, 1)
     dc("stop", "-t", "3", "order2")
 
 

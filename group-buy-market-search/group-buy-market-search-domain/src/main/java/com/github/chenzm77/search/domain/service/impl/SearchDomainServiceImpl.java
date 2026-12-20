@@ -1,5 +1,6 @@
 package com.github.chenzm77.search.domain.service.impl;
 
+import java.util.concurrent.CompletableFuture;
 import com.github.chenzm77.search.domain.index.model.aggregate.PricePeriod;
 import com.github.chenzm77.search.domain.index.model.aggregate.SpuIndexDoc;
 import com.github.chenzm77.search.domain.index.repository.SpuIndexRepository;
@@ -21,9 +22,9 @@ public class SearchDomainServiceImpl implements SearchDomainService {
     private SpuIndexRepository spuIndexRepository;
 
     @Override
-    public SpuIndexRepository.SearchResult search(String keyword, String queryType, Integer page, long queryTime) {
+    public CompletableFuture<SpuIndexRepository.SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime) {
         log.debug("event=search.query page={} keywordProvided={}", page, keyword != null && !keyword.isBlank());
-        return spuIndexRepository.search(keyword, queryType, page, queryTime);
+        return spuIndexRepository.searchAsync(keyword, queryType, page, queryTime);
     }
 
     @Override

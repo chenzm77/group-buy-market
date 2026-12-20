@@ -1,6 +1,6 @@
 # 拼团商城系统压测
 
-[本轮结论与异常](../results/system/README.md) · [实测指标表](../results/system/metrics.md) · [上一轮独立组件实验](../README.md)
+[固定流量升降压与商品详情异步对照](../results/pressure/README.md) · [本轮结论与异常](../results/system/README.md) · [实测指标表](../results/system/metrics.md) · [上一轮独立组件实验](../README.md)
 
 ## 运行
 
@@ -17,7 +17,11 @@
 |`core`|七服务组。运行详情和下单对照、并发竞争、鉴权、流量切换、停 Broker、强杀 Order 与恢复。|
 |`tune`|使用干净的七服务环境对比拼团线程数 48 和 112。|
 |`full`|十二服务组。运行 ES、混合压力、支付与履约、退款竞争，再等真实拼团付款期限结束后检查释放结果。|
-|`all`|依次运行 original、core、tune、full，阶段间销毁隔离环境，最后从原始样本生成报告。|
+|`capacity`|用未插桩的 12 服务构建做混合流量升降压。每档核对订单请求 ID、TCC 分支和资源守恒。|
+|`diagnose`|七服务组，测量商品详情各写法的请求耗时、Dubbo 方法占用时间、降级及过载恢复。|
+|`virtual`|在 Goods 商品详情入口对比 Dubbo 原生虚拟线程、固定线程池和业务代码手动转交虚拟线程。|
+|`virtual-high`|单独复测每秒 1,800 个请求的短时负载，开启线程诊断，仅手动运行。|
+|`all`|依次运行 original、core、tune、full、capacity、diagnose、virtual，阶段间销毁隔离环境，最后从原始样本生成报告。|
 |`status`、`down`|查看或清理当前工作区生成的压测栈。down 会删除此栈的测试数据卷。|
 |`report`|校验已存档的样本并重新生成指标表。也可在其后传入某轮结果目录的绝对路径。|
 
@@ -30,7 +34,7 @@
 - [lab.py](lab.py) 生成独立 Compose 项目，仅网关和 Nacos 使用随机回环端口。使用临时数据库、独立 Redis、Nacos、单 Broker RocketMQ 和单节点 Elasticsearch。故障脚本只对这里生成的 Order 和 Broker 执行操作。
 - [seed.py](seed.py) 和 [seed.sql](seed.sql) 从仓库 DDL 初始化数据库，生成 10 万 SPU、20 万 SKU、3 万模拟用户和券。库存准备前 301 个商品，活动覆盖前 100 个。合成会话直接写入 Redis，不会发短信。ES 根据仓库模板批量写入 10 万文档，测量查询，不包含全量建索引过程。
 - 核心组运行 Auth、User、Goods、Inventory、GroupBuy、Marketing、Order。全量组另加 Search、Media、Payment、Fulfillment、Refund。核心组 JVM 堆上限 256 MiB，全量组 180 MiB 且限制编译层级。每 JVM 可见 2 个处理器，Hikari 池上限 12，Dubbo 线程配置 48，消费端重试配置 0，网关 GOMAXPROCS 为 3。使用测试专用 Sentinel 开关与采样配置。具体环境见每次的 environment.txt 和 [lab.py](lab.py)。
-- [build.sh](build.sh) 将 Java 模块复制到临时构建目录，Go 网关从原工程构建。除 original 外，[instrument.py](instrument.py) 仅在测试副本中加入串行、阻塞对照和故障注入开关。各组均使用仓库中的 Topic、Media 表结构和 Redis 配置。original 也使用隔离的环境配置。
+- [build.sh](build.sh) 将 Java 模块复制到临时构建目录，Go 网关从原工程构建。除 original 和 capacity 外，[instrument.py](instrument.py) 仅在测试副本中加入串行、阻塞对照和故障注入开关。各组均使用仓库中的 Topic、Media 表结构和 Redis 配置。original 也使用隔离的环境配置。
 - 支付采用临时商户和渠道密钥。真实 SDK 创建表单并校验模拟通知，[channel.go](channel.go) 在 Docker 内响应退款查询与退款。渠道账本仅存于内存。媒体只验预签名，不连接真实 OSS。
 
 ## 数据怎么看
@@ -44,3 +48,54 @@
 **流量治理。** [traffic.py](traffic.py) 通过真实 Nacos 发布第二份带不同响应头的路由清单，在 500 个用户上核对分桶、重复访问和切换结果。两份清单指向同一个 Java 实现，只验证网关选路与配置更新。切换期间的吞吐使用新连接，不应和业务接口吞吐横向比较。
 
 **持续流量和交易闭环。** [mixed.py](mixed.py) 按计划每 10 毫秒发起一次请求，24 个工作线程，按 10 秒分窗。每 20 次请求按固定比例重复，完整运行 120 秒。记录容器 CPU、内存、进程数。随后 [lifecycle.py](lifecycle.py) 走签名支付回调、成团、发货、收货、取消与退款。[shiprace.py](shiprace.py) 令发货延后 0、25 或 150 毫秒，与退款抢同一订单。states 依次为订单、履约、库存、支付、退款。最后 [expiry.py](expiry.py) 检查混合流量的 600 笔未付款订单是否已释放资源。
+
+
+## 固定到达率与异步对照
+
+从仓库根目录执行，复跑会创建新目录。各模式的结果相互独立。
+
+```bash
+./benchmarks/bench capacity
+./benchmarks/bench diagnose
+# 可选。在混合升降压之后，追加 30 个 10 秒的 100 请求/秒窗口。
+BENCH_SOAK_SECONDS=300 ./benchmarks/bench capacity
+# 按示例预算 50 ms 重新计算按时完成率，无需 Docker。替换路径为之前输出的完整结果目录。
+BENCH_BUDGET_MS=50 ./benchmarks/bench report "$PWD/benchmarks/.work/run-system-XXXXXXXX"
+python3 -m unittest discover -s benchmarks/system
+```
+
+**怎样判断发压是否到位？** [固定到达率驱动](arrivals.py) 按单调时钟排定每个请求，最多 64 个在途，避免堆积无限队列。发压槽已满记为 `0/full`，启动迟于计划 20 ms 以上记为 `0/late`。二者均没有发到网关。客户端超时属于已发起的失败。三者都计入计划分母。若有丢发，仅可报告实际送达的负载和观察到的表现，不能把计划速率当成系统吞吐或据此认定某服务已到极限。
+
+**怎样读结果？** CSV 保存计划时间、发起偏差、客户端调用耗时（含响应解析和业务校验）、计划到完成耗时。P50/P95/P99 取实际发起请求的最近秩，包含快速报错。完整吞吐仅统计 HTTP 200 且通过业务断言的请求，分母至少为计划窗口，含尾部等待。逐窗按时完成率额外要求在示例预算内完成，默认 100 ms。可用同一份样本重算其他预算。对比失败率不同的场景时，先看完整响应数和未发出数，再看延迟。报告重读 CSV，核对窗口、计数、延迟与对账记录。
+
+**全服务混合负载。** [capacity.py](capacity.py) 每档 10 秒，按每秒 100、300、600、1000、100 个请求逐档施压。每 20 个计划请求中，详情、搜索、资料、查订单、用券开团分别为 10、5、2、2、1 个。搜索使用同一个关键词的前五页，查订单读同一笔，用券开团每次换新用户。每档结束后核对客户端成功请求 ID 集合与已写入订单，等候适用的三个分支确认，检查金额、归属和库存等约束。记录的是整窗结束到查验完成的时间，含 SQL 与轮询，不是单笔确认延迟。窗间有对账间隔，最后回落档和延长档要求全部计划请求成功。可选延长 0–3000 秒，按十秒递增，受测试用户和券数量约束。跨过 3 分钟后早期订单还会触发超时释放。专门检查逐单释放请用 `full`。
+
+**商品详情。** [diagnose.py](diagnose.py) 以同一份测试副本、同一入口、相同鉴权和完整数据断言对照。每组轮换顺序测三轮，每轮 3 秒。
+
+|方式|三个下游 RPC|Goods 的 Dubbo 方法何时返回|
+|---|---|---|
+|serial|每次发出一个再等待|等到最终结果|
+|blocking|并行|等待聚合结果|
+|direct|并行|当前实现，在 Dubbo 工作线程上执行同步读取并发起 RPC，直接返回 Future|
+|manual|并行|旧实现，把同步读取和调用编排交给虚拟线程，返回 Future|
+
+历史对照报告中的 `current` 指当时的手动转交实现。新对照用 `manual` 显式标记该组，升降压和恢复测试中的 `current` 始终跟随测试时的业务代码。
+
+第一组使用 Goods 的 48 个线程、真实本机下游、每秒 600 个请求。随后当前实现按 300、1000、1800、2600、3200、300 逐档测试，每档 4 秒。第二组只重建 Goods，限制为 8 个线程，库存、拼团、营销查询分别在真实提供方额外等待约 25 ms，按 60 和 420 请求/秒分别比较，最后以每秒 60 个请求验证恢复。两组之间同时改变了线程数和下游延迟，归因应在组内同一负载下进行。额外等待会占用下游线程，无法代表纯网络延迟。
+
+测试副本在详情方法进入与返回处计时，记录平均占用时间和最大同时进入数。测量范围不含 Dubbo 排队、框架过滤器和返回后的 Future 等待，不等同于线程 CPU 时间。用户 29999 仅用于前后就绪检查和读取计数，不纳入样本。方法计时、模式开关和延迟注入会带来开销。单机对照适合验证机制，不能据此承诺线上容量或可用性。
+
+## Dubbo 原生虚拟线程
+
+从仓库根目录执行。两个模式都经过 Go 网关和真实 Dubbo 调用，独立启动环境并清理。见[实验结论](../results/virtual-threads/README.md)及[逐轮数据](../results/virtual-threads/metrics.md)。
+
+```bash
+./benchmarks/bench virtual
+./benchmarks/bench virtual-high
+./benchmarks/bench report benchmarks/results/virtual-threads
+```
+
+[virtual.py](virtual.py) 只切换 Goods 的提供方执行器。Dubbo 3.3.6 原生组设置 `DUBBO_PROTOCOL_THREADPOOL=virtual`，移除固定线程数；基准组使用 `fixed`，分别配置 48 和 8 个工作线程。每次切换都重建 Goods 容器。原生组省去手动创建虚拟线程的步骤，比较 direct 与 blocking。固定组另外测 manual。以上方式保持相同的 Future 接口及三个并行的下游调用，blocking 仅在返回前增加 join。入口探针在任何手动转交前检查线程类型，常规实验按窗口核对每次方法调用。线程类型统计只覆盖入口，不能推断后续回调在哪条线程上执行。
+
+- `virtual` 在本机下游测 300 和 600 请求/秒，再对每个下游注入约 25 ms 延迟测 420 请求/秒。8 线程组只测慢下游。每档每种写法三轮，每轮 3 秒，轮换写法顺序，共 54 个窗口。
+- `virtual-high` 使用原生组和 48 线程组，每秒请求数从 600 提至 1,800，开启 JDK 21 的 `jdk.tracePinnedThreads` 诊断。每窗先落盘再检查就绪状态，连续三次检查失败则保留停止标记、尝试采集线程快照，终止该组。诊断日志、快照只保存在本机临时结果目录。该模式不计入 `all`。

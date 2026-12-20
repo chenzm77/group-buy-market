@@ -62,7 +62,7 @@ class OrderHistoryMapperTest {
             item.setSpuName("短袖");
             item.setImage("blue.jpg");
             item.setSpecDescription("颜色：蓝");
-            items.insert(item);
+            items.insertBatch(java.util.List.of(item));
             assertEquals(item, items.selectByOrderIds(List.of(11L, 10L)).getFirst());
             assertEquals(item, items.selectByOrderId(11L).getFirst());
         }

@@ -182,12 +182,11 @@ class InventoryReservationWorkflowTest {
 
         assertEquals("RESERVED", service.tryReserveOrderInventory(request()).getStatus());
         verify(orderInventoryRepository, times(2)).save(any());
-        verify(itemRepository).saveAll(anyList());
+        verify(itemRepository, times(2)).saveAll(anyList());
     }
 
     @Test
     void duplicateItemIsAnErrorAndNeverResolvesAsAnExistingOrder() {
-        when(stockRepository.lockStock(201L, 2)).thenReturn(1);
         doThrow(new DuplicateKeyException("item")).when(itemRepository).saveAll(anyList());
 
         assertThrows(DuplicateKeyException.class, () -> service.tryReserveOrderInventory(request()));

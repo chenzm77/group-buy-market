@@ -9,8 +9,8 @@ case "$mode" in
   status) if [ -f .work/full/compose.json ]; then dc ps -a; fi; exit;;
   down) if [ -f .work/full/compose.json ]; then dc down -v -t 3; fi; exit;;
   report) python3 system/report.py "${2:-results/system}"; exit;;
-  all|core|full|original|tune|smoke) ;;
-  *) echo 'bench [all|original|core|full|tune|smoke|status|down|report]' >&2; exit 2;;
+  all|core|full|original|tune|diagnose|virtual|virtual-high|capacity|smoke) ;;
+  *) echo 'bench [all|original|core|full|tune|diagnose|virtual|virtual-high|capacity|smoke|status|down|report]' >&2; exit 2;;
 esac
 for cmd in docker python3 mvn java go openssl; do command -v "$cmd" >/dev/null || exit 2; done
 docker compose version
@@ -21,7 +21,7 @@ if [ -f .work/full/compose.json ]; then
 fi
 root=$(mktemp -d "$PWD/.work/run-system-XXXXXXXX")
 echo "Results $root"
-export RESULTS="$root" PROFILE=core ORIGINAL=0
+export RESULTS="$root" PROFILE=core ORIGINAL=0 DETAIL_PROBE=0 DETAIL_NATIVE=0 DETAIL_HIGH=0
 active=0
 cleanup() {
     if [ "$active" = 1 ] && [ -f .work/full/compose.json ]; then
@@ -83,6 +83,38 @@ if [[ "$mode" == full || "$mode" == all ]]; then
     testcase lifecycle
     testcase shiprace
     testcase expiry
+    cleanup
+fi
+if [[ "$mode" == capacity || "$mode" == all ]]; then
+    export PROFILE=all ORIGINAL=1 RESULTS="$root/capacity"
+    mkdir -p "$RESULTS"
+    bash system/build.sh all
+    launch
+    testcase capacity
+    cleanup
+fi
+if [[ "$mode" == diagnose || "$mode" == all ]]; then
+    export PROFILE=core ORIGINAL=0 DETAIL_PROBE=1 RESULTS="$root/diagnose"
+    mkdir -p "$RESULTS"
+    bash system/build.sh core
+    launch
+    testcase diagnose
+    cleanup
+fi
+if [[ "$mode" == virtual || "$mode" == all ]]; then
+    export PROFILE=core ORIGINAL=0 DETAIL_PROBE=1 DETAIL_NATIVE=1 RESULTS="$root/virtual"
+    mkdir -p "$RESULTS"
+    if [[ "$mode" != all ]]; then bash system/build.sh core; fi
+    launch
+    testcase virtual
+    cleanup
+fi
+if [[ "$mode" == virtual-high ]]; then
+    export PROFILE=core ORIGINAL=0 DETAIL_PROBE=1 DETAIL_NATIVE=1 DETAIL_HIGH=1 RESULTS="$root/high"
+    mkdir -p "$RESULTS"
+    bash system/build.sh core
+    launch
+    testcase virtual high
     cleanup
 fi
 python3 system/report.py "$root"

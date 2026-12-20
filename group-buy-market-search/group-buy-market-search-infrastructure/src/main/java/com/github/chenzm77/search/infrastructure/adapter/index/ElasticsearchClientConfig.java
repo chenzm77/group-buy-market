@@ -1,6 +1,8 @@
 package com.github.chenzm77.search.infrastructure.adapter.index;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch.ElasticsearchAsyncClient;
+import org.elasticsearch.client.RestClientBuilder;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.transport.ElasticsearchTransport;
 import co.elastic.clients.transport.rest_client.RestClientTransport;
@@ -21,10 +23,15 @@ public class ElasticsearchClientConfig {
     private String host = "localhost";
     private int port = 9200;
     private String scheme = "http";
+    private int maxConnPerRoute = RestClientBuilder.DEFAULT_MAX_CONN_PER_ROUTE;
+    private int maxConnTotal = RestClientBuilder.DEFAULT_MAX_CONN_TOTAL;
 
     @Bean
     public RestClient elasticsearchRestClient() {
-        return RestClient.builder(new HttpHost(host, port, scheme)).build();
+        return RestClient.builder(new HttpHost(host, port, scheme))
+                .setHttpClientConfigCallback(http -> http.setMaxConnPerRoute(maxConnPerRoute)
+                        .setMaxConnTotal(maxConnTotal))
+                .build();
     }
 
     @Bean
@@ -34,6 +41,11 @@ public class ElasticsearchClientConfig {
         mapper.objectMapper().configOverride(SpuIndexDoc.class)
                 .setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("effective", "refunded", "net"));
         return new RestClientTransport(elasticsearchRestClient, mapper);
+    }
+
+    @Bean
+    public ElasticsearchAsyncClient elasticsearchAsyncClient(ElasticsearchTransport elasticsearchTransport) {
+        return new ElasticsearchAsyncClient(elasticsearchTransport);
     }
 
     @Bean

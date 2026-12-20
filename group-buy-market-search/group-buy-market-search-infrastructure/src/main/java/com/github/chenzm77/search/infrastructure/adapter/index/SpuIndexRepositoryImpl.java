@@ -1,11 +1,12 @@
 package com.github.chenzm77.search.infrastructure.adapter.index;
 
+import java.util.concurrent.CompletableFuture;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
-import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.ElasticsearchAsyncClient;
 import co.elastic.clients.elasticsearch.core.UpdateRequest;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
@@ -23,13 +24,17 @@ import java.io.IOException;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Component
 public class SpuIndexRepositoryImpl implements SpuIndexRepository {
 
     @Resource
     private ElasticsearchClient elasticsearchClient;
+
+    @Resource
+    private ElasticsearchAsyncClient elasticsearchAsyncClient;
 
     @Value("${search.page-size:20}")
     private int pageSize;
@@ -118,22 +123,22 @@ public class SpuIndexRepositoryImpl implements SpuIndexRepository {
     }
 
     @Override
-    public SearchResult search(String keyword, String queryType, Integer page, long queryTime) {
-        try {
-            SearchRequest request = buildSearchRequest(keyword, queryType, page, queryTime);
-            SearchResponse<SpuIndexDoc> response = elasticsearchClient.search(request, SpuIndexDoc.class);
-            List<SpuIndexDoc> items = response.hits().hits().stream()
-                    .map(Hit::source)
-                    .collect(Collectors.toList());
+    public CompletableFuture<SearchResult> searchAsync(String keyword, String queryType, Integer page, long queryTime) {
+        SearchRequest request = buildSearchRequest(keyword, queryType, page, queryTime);
+        long start = System.nanoTime();
+        return elasticsearchAsyncClient.search(request, SpuIndexDoc.class).handle((response, error) -> {
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            if (error != null) {
+                log.warn("event=search.es.failed elapsedMs={}", elapsedMs, error);
+                throw new AppException(ResponseCode.ES_INDEX_QUERY_ERROR.getCode(),
+                        ResponseCode.ES_INDEX_QUERY_ERROR.getInfo(), ResponseCode.ES_INDEX_QUERY_ERROR.getCategory());
+            }
+            log.debug("event=search.es.completed elapsedMs={} tookMs={}", elapsedMs, response.took());
+            List<SpuIndexDoc> items = response.hits().hits().stream().map(Hit::source).toList();
             long total = response.hits().total() != null ? response.hits().total().value() : 0;
             int totalPages = (int) ((total + pageSize - 1) / pageSize);
             return new SearchResult(items, (int) total, totalPages, page != null ? page : 1);
-        } catch (IOException e) {
-            throw new AppException(
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getCode(),
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getInfo(),
-                    ResponseCode.ES_INDEX_QUERY_ERROR.getCategory());
-        }
+        });
     }
 
     SearchRequest buildSearchRequest(String keyword, String queryType, Integer page, long queryTime) {

@@ -125,13 +125,25 @@ public class OrderCreationTccProcess {
                         ResponseCode.ORDER_CREATION_PROCESSING.getCategory());
             }
             process = processRepository.findByOrderId(process.getOrderId());
+            if (process == null || !process.isTrying() || !process.isOwnedBy(ownerToken)) {
+                throw new AppException(ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
+                        "创建流程执行权已变更", ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
+            }
         } else {
-            // 报价（冻结）：Goods 只读 + 券 preview
+            // 地址与报价互不依赖。只有两者都成功才冻结快照、分配订单号。
+            var addressFuture = userAddressProvider.getShippingAddressAsync(userId, normalized.getAddressId());
             PriceQuote quote = pricingPolicy.quote(normalized, userId);
             pricingPolicy.assertPriceUnchanged(quote, normalized.getExpectedPayableAmount());
-            ShippingAddress shippingAddress = userAddressProvider.getShippingAddress(userId, normalized.getAddressId());
-            long decisionDeadline = now + decisionTimeoutSeconds;
-            long leaseUntil = now + leaseSeconds;
+            ShippingAddress shippingAddress;
+            try {
+                shippingAddress = addressFuture.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException cause) throw cause;
+                throw e;
+            }
+            long createdAt = Instant.now().getEpochSecond();
+            long decisionDeadline = createdAt + decisionTimeoutSeconds;
+            long leaseUntil = Math.min(createdAt + leaseSeconds, decisionDeadline);
             process = txSupport.getOrCreate(normalized, fingerprint, quote, shippingAddress, ownerToken, leaseUntil, decisionDeadline);
             // 并发插入可能由另一个请求胜出，必须先校验归属再读取终态。
             requireSameRequest(process, userId, fingerprint);
@@ -166,7 +178,11 @@ public class OrderCreationTccProcess {
                 inventoryItems.add(InventoryProvider.InventoryItem.builder()
                         .skuId(item.getSkuId()).quantity(item.getQuantity()).build());
             }
-            renewLeaseOrThrow(process, ownerToken);
+            // 新建或接管时已经拿到租约。只有准备工作耗去过半租期时才提前续租。
+            long beforeTry = Instant.now().getEpochSecond();
+            if (process.getLeaseUntil() <= beforeTry + leaseSeconds / 2) {
+                renewLeaseOrThrow(process, ownerToken);
+            }
 
             Long couponId = normalized.getUserCouponId();
             boolean groupOrder = Constants.OrderType.GROUP_BUY.equals(normalized.getOrderType());
@@ -184,6 +200,7 @@ public class OrderCreationTccProcess {
 
             // 等待三路 RPC 得到结果或超时，期间没有订单数据库事务。
             CompletableFuture.allOf(inventoryFuture, couponFuture, groupFuture).join();
+            // 合并续租与进度记录，在处理任何分支结果前先确认自己仍持有执行权。
             renewLeaseOrThrow(process, ownerToken);
             var inventoryTry = inventoryFuture.join();
             var couponTry = couponFuture.join();
@@ -226,7 +243,6 @@ public class OrderCreationTccProcess {
                 teamExpireTime = groupResult.getTeamExpireTime();
                 log.debug("event=order.creation.try.accepted orderId={} participant=groupbuy", orderId);
             }
-            markProgressOrThrow(orderId, ownerToken);
 
             // ===== Commit：Order+items+COMMITTED+Outbox 同事务 =====
             List<OrderItem> orderItems = new ArrayList<>();
@@ -416,17 +432,6 @@ public class OrderCreationTccProcess {
             throw new AppException(
                     ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
                     "创建流程租约已失效 orderId=" + process.getOrderId(),
-                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
-        }
-    }
-
-    private void markProgressOrThrow(Long orderId, String ownerToken) {
-        long now = Instant.now().getEpochSecond();
-        int updated = processRepository.markProgress(orderId, ownerToken, now, null);
-        if (updated != 1) {
-            throw new AppException(
-                    ResponseCode.ORDER_CREATION_LEASE_LOST.getCode(),
-                    "创建流程执行权已丢失 orderId=" + orderId,
                     ResponseCode.ORDER_CREATION_LEASE_LOST.getCategory());
         }
     }
