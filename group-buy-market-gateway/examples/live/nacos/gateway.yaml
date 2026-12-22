@@ -1,0 +1,8 @@
+server:
+  listen-address: 127.0.0.1:8181
+authentication:
+  provider: none
+quota-namespace: live
+http-upstreams:
+  live:
+    "1.0.0": "${UPSTREAM_URL:http://127.0.0.1:8001}"

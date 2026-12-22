@@ -55,7 +55,7 @@ func (httpProxy *HTTPProxy) Close() {
 	httpProxy.transport.CloseIdleConnections()
 }
 
-func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequest, behavior compiledBehavior) {
+func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequest, behavior compiledBehavior, rewrite func(string) (string, string)) {
 	httpRequest, backend := routeRequest.request, routeRequest.resolved.Route.Backend.HTTP
 	reject := func(failure *requestFailure) {
 		if result := behavior.reject(httpRequest.Context(), failure); result != nil {
@@ -118,8 +118,7 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 		Transport: httpProxy.traced,
 		Rewrite: func(proxyRequest *httputil.ProxyRequest) {
 			proxyRequest.SetURL(target)
-			targetPath, _ := url.ParseRequestURI(backend.Path)
-			proxyRequest.Out.URL.Path, proxyRequest.Out.URL.RawPath = targetPath.Path, targetPath.RawPath
+			proxyRequest.Out.URL.Path, proxyRequest.Out.URL.RawPath = rewrite(httpRequest.URL.Path)
 			proxyRequest.Out.Host = target.Host
 			// 不信任公网自报的身份与转发头；只注入本次认证确认的身份。
 			for key := range proxyRequest.Out.Header {
@@ -127,38 +126,25 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 					proxyRequest.Out.Header.Del(key)
 				}
 			}
-			// 保留业务 Cookie，平台凭证只允许认证适配器处理。
-			cookies := proxyRequest.Out.Cookies()
-			proxyRequest.Out.Header.Del("Cookie")
-			for _, cookie := range cookies {
-				if !platformCookie(cookie.Name) {
-					proxyRequest.Out.AddCookie(cookie)
-				}
-			}
+			routeRequest.provider.FilterRequest(proxyRequest.Out)
 			proxyRequest.SetXForwarded()
-			if routeRequest.session != nil {
-				proxyRequest.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(routeRequest.session.UserID, 10))
-				proxyRequest.Out.Header.Set("X-Gbm-Role", routeRequest.session.Role)
+			if routeRequest.identity != nil {
+				proxyRequest.Out.Header.Set("X-Gbm-User-Id", strconv.FormatInt(routeRequest.identity.UserID, 10))
+				proxyRequest.Out.Header.Set("X-Gbm-Role", routeRequest.identity.Role)
 			}
 		},
 		ModifyResponse: func(upstreamResponse *http.Response) error {
 			if backend.Mode == "stream" || backend.Mode == "websocket" && upstreamResponse.StatusCode == http.StatusSwitchingProtocols {
 				timer.Stop()
 			}
-			// 普通 HTTP 后端不能签发或覆盖平台凭证。
-			values := upstreamResponse.Header.Values("Set-Cookie")
-			upstreamResponse.Header.Del("Set-Cookie")
-			for _, value := range values {
-				cookie, err := http.ParseSetCookie(value)
-				if err == nil && !platformCookie(cookie.Name) {
-					upstreamResponse.Header.Add("Set-Cookie", value)
-				}
-			}
+			routeRequest.provider.FilterResponse(upstreamResponse)
 			behavior.applyResponsePlugins(upstreamResponse.Header)
 			// 选版依赖 Cookie 时不能被后端响应的缓存头覆盖。
 			if strings.Contains(w.Header().Get("Cache-Control"), "private") {
 				upstreamResponse.Header.Set("Cache-Control", "private, no-store")
-				upstreamResponse.Header.Add("Vary", "Cookie")
+				for _, name := range w.Header().Values("Vary") {
+					upstreamResponse.Header.Add("Vary", name)
+				}
 			}
 			return nil
 		},
@@ -181,8 +167,4 @@ func (httpProxy *HTTPProxy) serve(w http.ResponseWriter, routeRequest *routeRequ
 		reverseProxy.FlushInterval = -1
 	}
 	reverseProxy.ServeHTTP(w, httpRequest.WithContext(ctx))
-}
-
-func platformCookie(name string) bool {
-	return strings.EqualFold(name, "sessionId") || strings.EqualFold(name, "refreshToken")
 }

@@ -9,6 +9,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface GatewayApi {
+    String host() default "";
     String path();
     GatewayHttpMethod method();
     GatewayAccess access();

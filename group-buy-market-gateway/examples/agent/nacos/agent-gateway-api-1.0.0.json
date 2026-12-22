@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "serviceName": "agent",
+  "serviceVersion": "1.0.0",
+  "routes": [
+    {
+      "host": "agent.example",
+      "httpMethod": "POST",
+      "path": "/v1/chat/completions",
+      "access": "LOGIN",
+      "backend": {
+        "type": "http",
+        "http": {
+          "path": "/chat/stream",
+          "mode": "stream",
+          "timeoutMs": 15000
+        }
+      },
+      "behavior": {
+        "requestAdapter": "http-forward.v1",
+        "responseAdapter": "http-forward.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [],
+        "response": []
+      }
+    }
+  ]
+}

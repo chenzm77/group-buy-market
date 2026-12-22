@@ -144,7 +144,7 @@ func TestCrossServiceOverridesResolveOnlyActiveConflicts(t *testing.T) {
 	if err := router.replace(catalog, incoming, traffic); err != nil {
 		t.Fatal("inactive overlapping manifest should be loadable", err)
 	}
-	key := Key{"POST", auth.Routes[0].Path}
+	key := Key{Method: "POST", Path: auth.Routes[0].Path}
 	pinned, _ := router.Match(key.Method, key.Path)
 	traffic.Services[user.ServiceName] = ServiceTrafficPolicy{DefaultVersion: "1.0.0", Canary: &CanaryRule{Version: "2.0.0"}}
 	if err := router.replace(catalog, incoming, traffic); err == nil {

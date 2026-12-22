@@ -6,6 +6,8 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.github.chenzm77.common.gateway.GatewayRoute;
 import com.github.chenzm77.common.gateway.GatewayApiManifest;
 import com.github.chenzm77.common.gateway.GatewayApiCatalog;
 
@@ -20,7 +22,14 @@ public class NacosGatewayApiPublisher {
     // 此非空、非 MD5 值永不匹配已有配置，只允许首次 INSERT；不能使用空字符串。
     // 并发 INSERT 的唯一键冲突通过重新读取处理。升级 Nacos 时需复验该行为。
     static final String CREATE_ONLY_MD5 = "__create_only__";
+    // 旧清单未声明 host。继续省略空值，避免无关的契约变更。
+    private interface RouteJson {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        String getHost();
+    }
+
     private static final ObjectMapper JSON = new ObjectMapper()
+            .addMixIn(GatewayRoute.class, RouteJson.class)
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 

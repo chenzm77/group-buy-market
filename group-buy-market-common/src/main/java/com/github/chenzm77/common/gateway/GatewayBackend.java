@@ -35,7 +35,8 @@ public record GatewayBackend(String type, Dubbo dubbo, Http http) {
             if (path == null || !path.startsWith("/") || path.startsWith("//")
                     || path.contains("?") || path.contains("#"))
                 throw new IllegalArgumentException("HTTP 目标路径无效");
-            URI.create(path);
+            if (path.matches(".*[{}*].*")) GatewayRoute.parameters(path);
+            else URI.create(path);
             if (!("request".equals(mode) || "stream".equals(mode) || "websocket".equals(mode))
                     || timeoutMs < 1 || timeoutMs > 300000)
                 throw new IllegalArgumentException("HTTP 模式或超时无效");

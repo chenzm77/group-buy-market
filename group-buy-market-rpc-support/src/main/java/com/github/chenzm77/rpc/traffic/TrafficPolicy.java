@@ -55,11 +55,15 @@ record TrafficPolicy(String defaultVersion, Canary canary) {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("traffic JSON 无效", e);
         }
-        fields(root, "schemaVersion", "services", "routeOverrides");
+        fields(root, "schemaVersion", "services", "routeOverrides", "gatewayPolicies");
         JsonNode schema = root.path("schemaVersion");
         if (!schema.isInt() || (schema.intValue() != 1 && schema.intValue() != 2)
                 || !root.path("services").isObject()) {
             throw new IllegalArgumentException("traffic 需要 schemaVersion 1 或 2 和 services 对象");
+        }
+        // 网关独占的运行参数与入口规则由网关校验。内部 RPC 仍只读取 services。
+        if (root.has("gatewayPolicies") && (schema.intValue() != 2 || !root.get("gatewayPolicies").isArray())) {
+            throw new IllegalArgumentException("gatewayPolicies 需要 schemaVersion 2 和数组");
         }
         if (root.has("routeOverrides") && (schema.intValue() != 2 || !root.get("routeOverrides").isArray())) {
             throw new IllegalArgumentException("routeOverrides 需要 schemaVersion 2 和数组");

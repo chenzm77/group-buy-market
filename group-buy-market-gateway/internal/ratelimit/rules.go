@@ -1,5 +1,5 @@
 // Package ratelimit 提供业务请求的准入限流，规则由调用方传入。
-// 不做封号、IP 限制或业务成功次数统计。
+// 准入时计数，不做封号或业务成功次数统计。
 package ratelimit
 
 import "time"
@@ -16,8 +16,14 @@ const (
 type Subject string
 
 const (
-	Phone Subject = "phone"
-	User  Subject = "user"
+	IP     Subject = "ip"
+	Route  Subject = "route"
+	Header Subject = "header"
+	Cookie Subject = "cookie"
+	Query  Subject = "query"
+	Field  Subject = "field"
+	Phone  Subject = "phone"
+	User   Subject = "user"
 )
 
 // Rule 只描述规则，不认识 HTTP 路由或 Dubbo 接口。

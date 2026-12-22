@@ -39,6 +39,7 @@ type Manifest struct {
 
 // Route 对应 Java GatewayRoute：公共入口、目标后端与处理声明分别表达。
 type Route struct {
+	Host       string   `json:"host,omitempty"`
 	Path       string   `json:"path"`
 	HTTPMethod string   `json:"httpMethod"`
 	Access     Access   `json:"access"`
@@ -49,6 +50,7 @@ type Route struct {
 // Key 是本机 Map 的键：同一路径的 GET 和 POST 是两条不同路由。
 // 这个结构体的字段都是可比较的 string，因此整个结构体可以作为 Map 的 key。
 type Key struct {
+	Host   string
 	Method string
 	Path   string
 }
@@ -56,13 +58,20 @@ type Key struct {
 var (
 	serviceNamePattern    = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	serviceVersionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$`)
-	pathPattern           = regexp.MustCompile(`^/api(?:/[A-Za-z0-9_-]+)+$`)
 )
 
 const manifestSeparator = "-gateway-api-"
 
 func manifestDataID(serviceName, serviceVersion string) string {
 	return serviceName + manifestSeparator + serviceVersion + ".json"
+}
+
+func (k Key) bucketKey() string {
+	key := k.Method + " " + k.Path
+	if k.Host != "" {
+		return k.Host + " " + key
+	}
+	return key
 }
 
 // 与 Java GatewayApiManifest 的版本和 DataId 长度约束保持一致。
@@ -126,7 +135,7 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 		if err := route.validate(); err != nil {
 			return Manifest{}, err
 		}
-		key := Key{route.HTTPMethod, route.Path}
+		key := route.Key()
 		if seen[key] {
 			return Manifest{}, fmt.Errorf("服务内路由重复: %s %s", key.Method, key.Path)
 		}
@@ -134,6 +143,9 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 		manifest.Routes = append(manifest.Routes, route)
 	}
 	slices.SortFunc(manifest.Routes, func(a, b Route) int {
+		if host := cmp.Compare(a.Host, b.Host); host != 0 {
+			return host
+		}
 		if n := cmp.Compare(a.Path, b.Path); n != 0 {
 			return n
 		}
@@ -143,8 +155,8 @@ func ParseManifest(dataID, content string) (Manifest, error) {
 }
 
 func (key Key) validate() error {
-	if !pathPattern.MatchString(key.Path) {
-		return fmt.Errorf("只支持 /api/ 开头的固定路径: %s", key.Path)
+	if err := validatePattern(key); err != nil {
+		return err
 	}
 	switch key.Method {
 	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
@@ -154,14 +166,19 @@ func (key Key) validate() error {
 	return nil
 }
 
+func (route Route) Key() Key { return Key{route.Host, route.HTTPMethod, route.Path} }
+
 func (route Route) validate() error {
-	if err := (Key{route.HTTPMethod, route.Path}).validate(); err != nil {
+	if err := (route.Key()).validate(); err != nil {
 		return err
 	}
 	switch route.Access {
 	case Public, OptionalLogin, Login, Admin:
 	default:
 		return fmt.Errorf("未知权限不能默认放行: %s", route.Access)
+	}
+	if err := validateRewrite(route); err != nil {
+		return err
 	}
 	if err := route.Backend.validate(); err != nil {
 		return err

@@ -55,7 +55,7 @@ public class GatewayApiScanner {
             for (Method method : methods) {
                 validateSignature(method);
                 GatewayApi annotation = method.getAnnotation(GatewayApi.class);
-                routes.add(new GatewayRoute(annotation.path(), annotation.method(), annotation.access(),
+                routes.add(new GatewayRoute(annotation.host(), annotation.path(), annotation.method(), annotation.access(),
                         new GatewayBackend("dubbo", new GatewayBackend.Dubbo(rpcInterface.getName(), group, version,
                                 method.getName(), Arrays.stream(method.getParameterTypes()).map(Class::getName).toList(),
                                 annotation.timeoutMs()), null),

@@ -15,6 +15,16 @@ class GatewayDeploymentConfigTest {
         return Files.isDirectory(current.resolve("deploy/nacos")) ? current : current.getParent();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"agent", "live"})
+    void gatewayExamplesUseSharedContract(String project) throws Exception {
+        var directory = root().resolve("group-buy-market-gateway/examples").resolve(project).resolve("nacos");
+        var manifest = NacosGatewayApiPublisher.decode(Files.readString(
+                directory.resolve(project + "-gateway-api-1.0.0.json")));
+        assertEquals(project + ".example", manifest.getRoutes().getFirst().getHost());
+        assertEquals(manifest, NacosGatewayApiPublisher.decode(NacosGatewayApiPublisher.encode(manifest)));
+    }
+
     @Test
     void bootstrapContainsEmptyCatalogAndExplicitTrafficConfig() throws Exception {
         Path gateway = root().resolve("deploy/nacos/configs/gateway");

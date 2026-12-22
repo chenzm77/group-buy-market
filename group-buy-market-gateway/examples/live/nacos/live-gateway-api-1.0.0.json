@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "serviceName": "live",
+  "serviceVersion": "1.0.0",
+  "routes": [
+    {
+      "host": "live.example",
+      "httpMethod": "GET",
+      "path": "/rooms/{roomId}/ws",
+      "access": "PUBLIC",
+      "backend": {
+        "type": "http",
+        "http": {
+          "path": "/ws/{roomId}",
+          "mode": "websocket",
+          "timeoutMs": 5000
+        }
+      },
+      "behavior": {
+        "requestAdapter": "http-forward.v1",
+        "responseAdapter": "http-forward.v1",
+        "errorAdapter": "json-error.v1",
+        "afterAuthorize": [],
+        "beforeInvoke": [],
+        "response": []
+      }
+    }
+  ]
+}

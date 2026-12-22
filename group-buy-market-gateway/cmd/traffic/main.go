@@ -57,12 +57,19 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if _, err := httpapi.ProjectProvider(settings.Authentication, nil); err != nil {
+		return err
+	}
 	discovery, err := nacos.NewHTTPDiscovery(bootstrap.Nacos)
 	if err != nil {
 		return err
 	}
 	defer discovery.Close()
-	proxy := httpapi.NewHTTPProxy(discovery)
+	upstreams, err := httpapi.NewUpstreams(settings.HTTPUpstreams, discovery)
+	if err != nil {
+		return err
+	}
+	proxy := httpapi.NewHTTPProxy(upstreams)
 	defer proxy.Close()
 	registry := httpapi.NewRegistry(settings.CookieSecure, nil, nil, proxy)
 	var client *rpc.Client
@@ -90,6 +97,9 @@ func run() error {
 				if checked[key] {
 					continue
 				}
+				if settings.Dubbo.ApplicationName == "" {
+					return fmt.Errorf("请先启用 Dubbo")
+				}
 				if client == nil {
 					client, err = rpc.New(settings.Dubbo, bootstrap.Nacos)
 					if err != nil {
@@ -101,7 +111,7 @@ func run() error {
 				}
 				checked[key] = true
 			} else {
-				instances, err := discovery.Resolve(ctx, service, manifest.ServiceVersion)
+				instances, err := upstreams.Resolve(ctx, service, manifest.ServiceVersion)
 				if err != nil {
 					return err
 				}
@@ -114,7 +124,7 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return validateAndPublish(ctx, source, bootstrap, string(raw), *expected, registry.Compile, check)
+	return validateAndPublish(ctx, source, bootstrap, string(raw), *expected, registry.ProjectCompiler(settings), check)
 }
 
 type trafficStore interface {

@@ -2,6 +2,8 @@ package ratelimit
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"regexp"
 	"strconv"
@@ -29,11 +31,16 @@ type Store interface {
 }
 
 type Limiter struct {
-	store Store
+	store     Store
+	namespace string
 }
 
 func New(store Store) *Limiter {
-	return &Limiter{store: store}
+	return NewScoped(store, "gbm")
+}
+
+func NewScoped(store Store, namespace string) *Limiter {
+	return &Limiter{store: store, namespace: namespace}
 }
 
 // Allow 复用已解析的 DTO Map 和前处理确认的 userId，不读取 Body、不查询 Session。
@@ -65,10 +72,20 @@ func (limiter *Limiter) Allow(ctx context.Context, rule *Rule, userID int64, arg
 	default:
 		return Decision{}, ErrUnavailable // 未知主体不能静默套用用户限流。
 	}
+	return limiter.take(ctx, rule, subject)
+}
+
+// AllowValue 接收非身份维度。外部字段只以摘要参与计数。
+func (limiter *Limiter) AllowValue(ctx context.Context, rule *Rule, value string) (Decision, error) {
+	digest := sha256.Sum256([]byte(value))
+	return limiter.take(ctx, rule, string(rule.Subject)+":"+hex.EncodeToString(digest[:]))
+}
+
+func (limiter *Limiter) take(ctx context.Context, rule *Rule, subject string) (Decision, error) {
 	if limiter == nil || limiter.store == nil {
 		return Decision{}, ErrUnavailable // 漏接依赖时，受保护操作不能默默无限放行。
 	}
-	key := "gbm:gateway:ratelimit:" + rule.Name + ":" + subject
+	key := limiter.namespace + ":gateway:ratelimit:" + rule.Name + ":" + subject
 	// 这里只生成逻辑 key。RedisStore 会追加算法后缀，隔离不同算法的数据结构。
 	decision, err := limiter.store.Take(ctx, key, rule.Algorithm, rule.Limit, rule.Window)
 	if err != nil {

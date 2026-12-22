@@ -1,6 +1,6 @@
 # 网关通用化改造：审查入口
 
-这轮保留现有路由选版、Session 鉴权、Dubbo 泛化调用和业务 HTTP 语义，把「某个方法必须怎么处理」从网关的绑定表移到了版本路由契约中。同时接入普通 HTTP、流式 HTTP/SSE、WebSocket。gRPC、任意脚本执行、路径模板匹配不在本轮实现范围。
+下文介绍商城部署的契约与插件。网关现已支持按项目选择认证提供方、按 Host 和路径模板路由、静态或 Nacos 上游，以及运行时限额与超时覆盖。其他项目的可执行示例和范围见 [项目接入指南](examples/README.md)。
 
 ## 1. 先看契约，确定服务到底在声明什么
 
@@ -78,7 +78,7 @@ Catalog + Traffic
 | beforeInvoke | [`rate-limit.v1`](internal/httpapi/plugin_rate_limit.go) | 按已鉴权用户或 Dubbo DTO 的手机号限流 |
 | response | [`set-response-headers.v1`](internal/httpapi/plugin_response_headers.go) | 设置响应头；禁止 Content-Length、Upgrade、Set-Cookie 等受保护头 |
 
-限流参数为 `name / subject / algorithm / windowMs / limit`。`subject` 为 `user` 或 `phone`；`algorithm` 为 `cooldown` 或 `sliding-window`；cooldown 必须 limit=1。user 限流要求路由为 LOGIN/ADMIN。现有 Redis key 和额度语义不变。
+限流参数为 `name / subject / algorithm / windowMs / limit`。商城当前使用 `user` 和 `phone`，还可按 IP、路由或字段限流；`algorithm` 为 `cooldown` 或 `sliding-window`；cooldown 必须 limit=1。user 限流要求路由为 LOGIN/ADMIN。现有 Redis key 和额度语义不变。
 
 `attach-cookie-credentials.v1` 只读取路由声明的 `sessionId` 和 `refreshToken`。刷新用 `{"required":["refreshToken"]}`，缺失时返回 401。登出用 `{"optional":["refreshToken","sessionId"]}`，两者都缺失也继续调用。其他 Dubbo 路由可按需组合这两个列表。重复凭证名或未知名称会使路由装配失败。传递原始凭证不会赋予用户身份或角色。
 
@@ -96,7 +96,7 @@ Catalog + Traffic
 
 超时范围为 1–300000 ms，不包括此前的 Session 读取和调用前插件。响应提交前超时可返回 504；已经提交头之后只能中断传输，不能重写成 JSON 错误。
 
-HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID 和 role；PUBLIC 不注入身份。业务 Cookie 仍转发，平台认证 Cookie 在请求和响应中都被过滤。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
+商城的 Session 模式下，HTTP 保留 Body、查询串、状态、响应 Cookie 和内容类型，目标路径由路由固定声明。删除公网自报的 `x-gbm-*` 和转发身份头，再注入已确认的 UserID 和 role；PUBLIC 不注入身份。业务 Cookie 仍转发，平台认证 Cookie 在请求和响应中都被过滤。下游若信任这些身份头，应限制只能由可信网关访问；WebSocket Origin 和应用消息权限由后端校验。
 
 网关根据入口路径和方法找到服务，再按 Traffic 选版本。HTTP 转发使用选中的服务名和版本。同一服务的所有接口共用一次 Nacos 实例订阅。服务扩缩容时，Nacos 推送更新本地实例列表，路由契约继续有效。
 
@@ -106,7 +106,7 @@ HTTP 服务把 HTTP 监听端口注册在网关配置的 `nacos.http-registry-gr
 
 HTTP 长连接在退出时主动取消，WebSocket 两端断开；普通在途请求按现有 HTTP Server 的 15 秒退出窗口处理。WebSocket 透传不解析帧，完成日志记录握手状态/连接持续时间，`responseBytes` 不代表 WebSocket 帧流量。
 
-入口仍限制 5 秒读取请求头、15 秒读取完整请求、60 秒空闲连接。因此这里支持流式响应与 WebSocket，不承诺无限时长的流式上传。路由仍使用 `/api/...` 固定路径，不支持通配符、路径参数。停流 5 分钟后回收不再使用的服务订阅和空闲引用。
+入口仍限制 5 秒读取请求头、15 秒读取完整请求、60 秒空闲连接。因此这里支持流式响应与 WebSocket，不承诺无限时长的流式上传。HTTP 入口可指定 Host、路径参数与末尾 `**`，Dubbo 使用固定路径。停流 5 分钟后回收不再使用的服务订阅和空闲引用。
 
 ## 6. Java 服务怎么发布
 

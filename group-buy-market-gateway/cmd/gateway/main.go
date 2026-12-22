@@ -103,43 +103,58 @@ func run() (runErr error) {
 	// 这种通过参数传入同一个对象的方式，就是显式依赖注入。
 	router := route.NewRouter()
 
-	// Session 由 Auth 写入、网关只读；限流写自己的 key。两者共用一个 Redis 连接池。
-	redisClient, err := newRedisClient(ctx, settings.Redis)
-	if err != nil {
-		return err
-	}
-	defer redisClient.Close()
-
-	authenticator := auth.New(auth.NewRedisSessionStore(redisClient))
-	limiter := ratelimit.New(ratelimit.NewRedisStore(redisClient))
-
-	// 一个网关进程共用一个 RPC 客户端，各接口引用在首次使用时创建并缓存。
-	rpcClient, err := rpc.New(settings.Dubbo, bootstrap.Nacos)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		// 此时 serveHTTP 已经先完成 HTTP 关闭，再释放 Dubbo 的连接和后台设施。
-		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := rpcClient.Close(closeCtx); err != nil {
-			slog.Warn("关闭 Dubbo 客户端未正常完成", "error", err)
+	// 只初始化部署声明的依赖。未启用的能力在快照装配时拒绝，避免上线后才发现。
+	var sessions auth.SessionStore
+	var limiter *ratelimit.Limiter
+	if settings.Redis.Host != "" {
+		redisClient, err := newRedisClient(ctx, settings.Redis)
+		if err != nil {
+			return err
 		}
-	}()
+		defer redisClient.Close()
+		sessions = auth.NewRedisSessionStore(redisClient)
+		limiter = ratelimit.NewScoped(ratelimit.NewRedisStore(redisClient), settings.QuotaNamespace)
+	}
+	provider, err := httpapi.ProjectProvider(settings.Authentication, sessions)
+	if err != nil {
+		return err
+	}
+	var invoker httpapi.RPCInvoker
+	var maintenance []func([]route.Manifest, time.Time)
+	if settings.Dubbo.ApplicationName != "" {
+		rpcClient, err := rpc.New(settings.Dubbo, bootstrap.Nacos)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			// 此时 serveHTTP 已经先完成 HTTP 关闭，再释放 Dubbo 的连接和后台设施。
+			closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := rpcClient.Close(closeCtx); err != nil {
+				slog.Warn("关闭 Dubbo 客户端未正常完成", "error", err)
+			}
+		}()
 
+		invoker = rpcClient
+		maintenance = append(maintenance, rpcClient.Reconcile)
+	}
 	discovery, err := nacos.NewHTTPDiscovery(bootstrap.Nacos)
 	if err != nil {
 		return err
 	}
 	defer discovery.Close()
 
-	proxy := httpapi.NewHTTPProxy(discovery)
+	upstreams, err := httpapi.NewUpstreams(settings.HTTPUpstreams, discovery)
+	if err != nil {
+		return err
+	}
+	proxy := httpapi.NewHTTPProxy(upstreams)
 	defer proxy.Close()
 
-	registry := httpapi.NewRegistry(settings.CookieSecure, limiter, rpcClient, proxy)
-	router.SetCompiler(registry.Compile)
+	registry := httpapi.NewRegistry(settings.CookieSecure, limiter, invoker, proxy)
+	router.SetCompiler(registry.ProjectCompiler(settings))
 
-	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default(), discovery.Reconcile, rpcClient.Reconcile)
+	synchronizer, err := route.StartSynchronizer(ctx, configClient, router, bootstrap.CatalogDataID, bootstrap.TrafficDataID, slog.Default(), append(maintenance, discovery.Reconcile)...)
 	if err != nil {
 		return err
 	}
@@ -153,7 +168,7 @@ func run() (runErr error) {
 	defer listener.Close()
 
 	slog.Info("网关开始监听", "address", listener.Addr().String())
-	routingHandler := httpapi.NewGatewayRoutingHandler(router, authenticator)
+	routingHandler := httpapi.NewGatewayRoutingHandler(router, provider)
 	handler := telemetry.HTTP(routingHandler)
 
 	// serveHTTP 在这里等待服务结束；退出时先停 Synchronizer，再关闭它依赖的 Nacos 客户端。

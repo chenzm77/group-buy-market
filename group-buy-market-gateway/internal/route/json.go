@@ -42,6 +42,9 @@ func decodeObject(data []byte, target any, required ...string) (map[string]json.
 		allowed[name] = true
 	}
 	for name := range fields {
+		if (name == "host" || name == "bucketBy" || name == "bucketName" || name == "rule") && bytes.Equal(bytes.TrimSpace(fields[name]), []byte("null")) {
+			return nil, fmt.Errorf("可选字段 %s 不能为 null", name)
+		}
 		if !allowed[name] {
 			return nil, fmt.Errorf("未知 JSON 字段: %s", name)
 		}

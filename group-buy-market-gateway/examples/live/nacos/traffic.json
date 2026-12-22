@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 2,
+  "services": {
+    "live": {
+      "defaultVersion": "1.0.0"
+    }
+  }
+}

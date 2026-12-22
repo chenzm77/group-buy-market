@@ -9,37 +9,35 @@ import (
 )
 
 // requestAuth 负责一次 HTTP 请求的身份识别和访问权限检查。
-// 缓存本次识别结果（包括匿名和失败），供灰度选版与后续鉴权复用；不会跨请求缓存 Session。
+// 缓存本次识别结果（包括匿名和失败），供灰度选版与后续鉴权复用；不会跨请求缓存身份。
 type requestAuth struct {
 	request       *http.Request
-	authenticator *auth.Authenticator
+	authenticator auth.Provider
 	loaded        bool
 	accountBanned bool
-	session       *auth.Session
+	identity      *auth.Identity
 	failure       *requestFailure
 }
 
-func (authentication *requestAuth) identify() (*auth.Session, *requestFailure) {
+func (authentication *requestAuth) identify() (*auth.Identity, *requestFailure) {
 	if authentication.loaded {
-		return authentication.session, authentication.failure
+		return authentication.identity, authentication.failure
 	}
 	authentication.loaded = true
-	sessionID, failure := credentialCookie(authentication.request, "sessionId")
-	if failure != nil {
-		authentication.failure = failure
-		return nil, failure
+	if authentication.authenticator == nil {
+		authentication.authenticator = auth.New(nil)
 	}
-	session, err := authentication.authenticator.Authenticate(authentication.request.Context(), route.OptionalLogin, sessionID)
+	identity, err := authentication.authenticator.Identify(authentication.request)
 	if errors.Is(err, auth.ErrAccountBanned) {
 		// 封禁账号按匿名身份选版，由最终路由的访问策略决定是否拒绝。
 		authentication.accountBanned = true
 		return nil, nil
 	}
-	authentication.session, authentication.failure = session, identityFailure(err)
-	return authentication.session, authentication.failure
+	authentication.identity, authentication.failure = identity, identityFailure(err)
+	return authentication.identity, authentication.failure
 }
 
-func (authentication *requestAuth) authorize(access route.Access) (*auth.Session, *requestFailure) {
+func (authentication *requestAuth) authorize(access route.Access) (*auth.Identity, *requestFailure) {
 	switch access {
 	case route.Public:
 		return nil, nil
@@ -48,7 +46,7 @@ func (authentication *requestAuth) authorize(access route.Access) (*auth.Session
 		return nil, identityFailure(auth.ErrInvalidAccess)
 	}
 
-	session, failure := authentication.identify()
+	identity, failure := authentication.identify()
 	if failure != nil {
 		return nil, failure
 	}
@@ -56,14 +54,16 @@ func (authentication *requestAuth) authorize(access route.Access) (*auth.Session
 		return nil, fail(http.StatusForbidden, "USER_BANNED", "用户已禁用")
 	}
 
-	session, err := auth.Authorize(access, session)
-	return session, identityFailure(err)
+	identity, err := auth.Authorize(access, identity)
+	return identity, identityFailure(err)
 }
 
 func identityFailure(err error) *requestFailure {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, auth.ErrBadCredential):
+		return fail(400, "INVALID_CREDENTIAL", "登录凭证格式不正确")
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return fail(401, "UNAUTHENTICATED", "未登录或登录已过期")
 	case errors.Is(err, auth.ErrForbidden):
@@ -76,13 +76,6 @@ func identityFailure(err error) *requestFailure {
 }
 
 func credentialCookie(request *http.Request, name string) (string, *requestFailure) {
-	cookies := request.CookiesNamed(name)
-	if len(cookies) == 0 {
-		return "", nil
-	}
-	// 同名 Cookie 可能来自不同 Path，不擅自选第一个；也不接受超长凭证。
-	if len(cookies) != 1 || len(cookies[0].Value) > 256 {
-		return "", fail(400, "INVALID_CREDENTIAL", "登录凭证格式不正确")
-	}
-	return cookies[0].Value, nil
+	value, err := auth.CredentialCookie(request, name)
+	return value, identityFailure(err)
 }

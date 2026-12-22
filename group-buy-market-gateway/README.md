@@ -2,7 +2,9 @@
 
 > 网关按 schema 3 服务清单加载每个版本声明的后端和插件，支持多版本共存、动态订阅、默认版本切换与回切。已支持指定用户和稳定比例灰度，规则在同一份 traffic 中维护。新环境需在流量配置中明确启用服务，见 [版本契约与切换说明](../deploy/nacos/GATEWAY-API.md)。
 
-拼团电商系统的 Go 网关项目。当前支持 Dubbo 转换、普通 HTTP 代理、流式 HTTP/SSE 和 WebSocket。实现 `net/http` 接入、Nacos 配置/路由订阅、Dubbo-go 泛化调用和接口引用复用，以及 **Session 身份识别、权限前处理和三个操作的业务限流规则**。HTTP 层支持 GET 查询参数、非 GET JSON 请求体和支付宝通知表单，已接入公共异常映射、登录/刷新 Cookie 签发、退出 Cookie 清理和支付通知纯文本响应。已接入 OTel、Prometheus 和带链路关联的 JSON/ES 日志；真实部署联调仍待完成，不能把本地测试视为公网安全验收。
+同一份 Go 网关可按项目分别部署，支持 HTTP → Dubbo 泛化调用、HTTP 代理、SSE 和 WebSocket。认证、服务发现和依赖按项目选择，路由、灰度和运行参数通过 Nacos 发布。下文以商城为例。
+
+**接入其他项目**　[弹幕 WebSocket 与 Agent SSE 实例](examples/README.md) 包含独立配置、路由清单、限流主体和灰度规则。两个示例均可通过本机测试验证。
 
 ## 目录结构
 
@@ -52,13 +54,13 @@ group-buy-market-gateway/
 
 ## 路由是怎么形成的
 
-`route/synchronizer.go` 中的 `Synchronizer` 从配置中心读取并同步路由；`route/router.go` 中的 `Router` 持有生效快照并提供查询入口。一次请求先调用 `Router.Match` 得到固定了服务快照的 `VersionSelector`，再调用 `SelectForDispatch(selector, userID)` 得到包含服务名、版本、权限和执行计划的 `Dispatch`。
+`route/synchronizer.go` 中的 `Synchronizer` 从配置中心读取并同步路由；`route/router.go` 中的 `Router` 持有生效快照并提供查询入口。一次请求先调用 `Router.MatchRequest` 得到固定了服务快照的 `VersionSelector`，再调用 `DispatchRequest(selector, userID, request)` 得到包含服务名、版本、权限和执行计划的 `Dispatch`。
 
 入口装配时，各接口与实际组件的对应关系如下：
 
 | 使用方需要的接口 | 实际实现 | 职责 |
 | --- | --- | --- |
-| `httpapi.RouteMatcher` | `route.Router` | 根据 HTTP 方法和路径匹配入口策略 |
+| `httpapi.RouteMatcher` | `route.Router` | 根据域名、HTTP 方法和路径匹配入口策略 |
 | `route.VersionSelector` | `entrySelector`（route 包内部） | 按身份和流量规则选版，取得对应路由 |
 | `httpapi.RPCInvoker` | `rpc.Client` | 执行 Dubbo 泛化调用 |
 | `route.ConfigSource` | `nacos.ConfigClient` | 读取配置并订阅变更 |
@@ -71,7 +73,7 @@ Registry 将路由声明的适配器和插件绑定到执行计划，限流插�
 ```text
 Catalog + Traffic → 启用版本的 Manifest → 各目标独立的契约和执行计划
 Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余继承服务规则）
-请求：HTTP 方法 + 路径 → 固定入口规则 → 按需识别用户 → 选服务和版本 → 该版完整 Route
+请求：可选 Host + HTTP 方法 + 路径 → 固定入口规则 → 按需识别用户 → 选服务和版本 → 该版完整 Route
 ```
 
 `route/model.go` 对齐 Java 的 schema 3 契约，`serviceVersion` 同时标识服务发布版本与路由清单。Dubbo 引用使用单条路由的 `backend.dubbo.dubboVersion`，HTTP Nacos 实例按 `metadata.serviceVersion` 过滤。`route/traffic.go` 表达默认版本、可选灰度规则，以及指定用户优先、SHA-256 稳定分桶的选版算法。Nacos Group 用于定位配置和注册记录，路由内的 Dubbo group 用于匹配 RPC 接口。
@@ -81,7 +83,7 @@ Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余�
 - 同一服务的不同版本允许路径重复，分别保存完整契约；不同服务也可以登记同一入口。多个启用服务声明同一入口时，由 `routeOverrides` 明确流量去向，有歧义时拒绝更新。
 - catalog 登记仅使版本可被发现，不自动启用流量。仅在 `services` 中启用的版本及被入口规则直接引用的路径接流量。
 - 选中版本缺接口返回 404，不借用另一版的权限、参数或调用信息。同版本内容变化拒绝，改接口需发布新版本。
-- 全部契约、入口策略和目标引用校验成功后，一次性切换只读快照。`Router.Match` 固定本次入口规则和候选目标，查询身份后再调用 `SelectForDispatch(selector, userID)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
+- 全部契约、入口策略和目标引用校验成功后，一次性切换只读快照。`Router.MatchRequest` 固定本次入口规则和候选目标，查询身份后再调用 `DispatchRequest(selector, userID, request)` 选版；身份查询期间的热更新不影响本次请求。后续鉴权、参数绑定和 RPC 沿用选中的 Route。
 - 默认或灰度版本指向未加载契约、读取失败、配置非法或冲突时，整次更新不生效，保留旧快照并每 5 秒重试。首次加载无旧表可保留则停止启动。
 - `dataIds: []` 与 `services: {}` 是合法的初始空配置，允许业务服务稍后登记；已经登记也仍需配置流量。删除配置或空文本不是清空命令。
 - 默认版本切换可热更新，回切同理；删除版本前先撤销服务规则和入口规则对它的引用。新表生效后才取消移除版本的订阅。
@@ -91,7 +93,7 @@ Traffic + 各目标契约 → 入口索引（显式入口规则优先，其余�
 
 Dubbo 实例发现与负载均衡交给 Dubbo-go；HTTP 按路由选中的服务名和版本，从 Nacos 订阅的健康 HTTP 实例中选择节点。节点上下线时由注册中心更新实例列表。HTTP 查不到路由返回 **404**，已注册接口先执行访问要求校验再调用 RPC。Auth 的 login/refresh/logout 和 Payment 的 handleAlipayNotify 已解除原先的 **501** 保护，按正常流水线执行；refresh 缺少凭证仍先返回 **401**。schema 3 专用处理由 behavior 声明，独立于接口名和方法名。
 
-## 身份与权限前处理
+## 商城的身份与权限前处理
 
 主线：`匹配服务并固定快照 → 灰度需要时识别 Session → 选版/查 Route → 按选中版本鉴权 → afterAuthorize（默认空） → 参数转换 → beforeInvoke（凭证提取、业务限流等） → RPC → 准备响应 → 统一写回`。`httpapi/request_auth.go` 负责请求身份识别、结果复用与访问权限检查；`httpapi/plugin_cookie_credentials.go` 按路由配置提取 Cookie 凭证；`auth/session.go` 负责身份准入判断；`auth/redis.go` 负责读取 Session。身份与限流是独立阶段，不重写后端业务。
 
@@ -123,9 +125,9 @@ Auth 的 `RedisLoginSessionRepository` 将短期访问凭证写为 `AccessSessio
 
 这不是完整公网安全方案：资源归属仍由业务服务校验，后端 RPC/Redis 应限制内网访问；Cookie 安全属性已设置，但跨站请求防护、CORS 和前后端部署方式仍需结合真实环境验收。
 
-## 业务限流
+## 商城的业务限流
 
-只做三个业务操作的请求准入，不增加 IP 规则、黑名单、封号或按结果统计的风控。初始规则与接口绑定集中在 `internal/httpapi/behavior.go`，`internal/ratelimit/rules.go` 只定义规则模型：
+商城目前有三项限流规则，由业务服务通过路由契约声明。`internal/httpapi/plugin_rate_limit.go` 装配限流插件，`internal/ratelimit/rules.go` 定义规则模型。其他项目也可以使用 IP、路由、Header、Cookie、查询参数及 DTO 字段作为限流依据。
 
 | 操作 | 主体 | 显式算法 | 规则 |
 | --- | --- | --- | --- |
@@ -216,7 +218,7 @@ go build -o gateway.exe ./cmd/gateway
 go test ./...
 ```
 
-启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、空 catalog 与空 traffic。业务服务启动后发布版本契约并自动登记；在 traffic 中按服务或按单个入口选择接收流量的目标。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `server.cookie-secure`（以及缺失的 `dubbo` 配置）同步到已有 DataId，再重启网关**。
+按商城配置启动前需运行 Nacos、Redis，并导入 `deploy/nacos/configs`，包括网关主配置、空 catalog 与空 traffic。业务服务启动后发布版本契约并自动登记；在 traffic 中按服务或按单个入口选择接收流量的目标。初始化器只补缺失配置，不覆盖已有值；**已经导入过网关 YAML 时，需要把新增的 `server.cookie-secure`（以及缺失的 `dubbo` 配置）同步到已有 DataId，再重启网关**。
 
 Nacos SDK 固定为 `v2.3.5`，使用 Nacos 2.x+ 的配置客户端。除 HTTP 端口 8848 外，SDK 默认还需要访问服务端 gRPC 端口 9848；Docker 端口映射/容器网络要同时可达。`NACOS_SERVER_ADDR` 使用 `host:port`，不带 `http://`；Compose 中可设置为 `nacos:8848`。
 

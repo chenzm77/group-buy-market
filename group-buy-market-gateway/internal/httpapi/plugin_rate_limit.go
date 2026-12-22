@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +19,7 @@ import (
 func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 	return func(rawConfig json.RawMessage, routeConfig route.Route) (requestPlugin, error) {
 		var config struct {
+			Field     string              `json:"field"`
 			Name      string              `json:"name"`
 			Subject   ratelimit.Subject   `json:"subject"`
 			Algorithm ratelimit.Algorithm `json:"algorithm"`
@@ -31,7 +32,19 @@ func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 		if config.Name == "" || strings.ContainsAny(config.Name, ": \t\r\n") || config.WindowMS < 1 || config.WindowMS > 86400000 || config.Limit < 1 {
 			return nil, fmt.Errorf("限流参数非法")
 		}
-		if config.Subject != ratelimit.User && config.Subject != ratelimit.Phone {
+		switch config.Subject {
+		case ratelimit.User, ratelimit.Phone, ratelimit.IP, ratelimit.Route:
+			if config.Field != "" {
+				return nil, fmt.Errorf("该限流主体无需 field")
+			}
+		case ratelimit.Header, ratelimit.Cookie, ratelimit.Query, ratelimit.Field:
+			if !route.ValidFieldName(config.Field) {
+				return nil, fmt.Errorf("该限流主体需要合法的 field")
+			}
+			if config.Subject == ratelimit.Field && routeConfig.Backend.Dubbo == nil {
+				return nil, fmt.Errorf("field 只读取已解析的 Dubbo DTO")
+			}
+		default:
 			return nil, fmt.Errorf("不支持的限流主体 %q", config.Subject)
 		}
 		if config.Subject == ratelimit.Phone && routeConfig.Backend.Type != "dubbo" {
@@ -51,19 +64,52 @@ func rateLimitPluginFactory(limiter *ratelimit.Limiter) requestPluginFactory {
 			Limit:     config.Limit,
 		}
 		return func(routeRequest *routeRequest) *requestFailure {
-			var userID int64
-			if routeRequest.session != nil {
-				userID = routeRequest.session.UserID
+			ctx := routeRequest.request.Context()
+			var result ratelimit.Decision
+			var err error
+			if rule.Subject == ratelimit.User || rule.Subject == ratelimit.Phone {
+				var id int64
+				if routeRequest.identity != nil {
+					id = routeRequest.identity.UserID
+				}
+				result, err = limiter.Allow(ctx, rule, id, routeRequest.dubboArguments)
+			} else {
+				value := limitValue(routeRequest, rule.Subject, config.Field)
+				if len(value) == 0 || len(value) > 4096 {
+					return fail(400, "INVALID_ARGUMENT", "缺少有效的限流字段")
+				}
+				result, err = limiter.AllowValue(ctx, rule, config.Field+"\x00"+value)
 			}
-			return checkBusinessLimit(routeRequest.request.Context(), routeRequest.resolved, rule, userID, routeRequest.dubboArguments, limiter)
+			return limitFailure(routeRequest, result, err)
 		}, nil
 	}
 }
 
-// checkBusinessLimit 只判断是否准入，不读 Cookie、Body 或 Dubbo attachment，不写响应。
-// userID 来自认证结果，arguments 复用参数阶段的解析结果；规则由接口处理方案提供。
-func checkBusinessLimit(ctx context.Context, resolvedRoute route.ResolvedRoute, rule *ratelimit.Rule, userID int64, arguments []any, limiter *ratelimit.Limiter) *requestFailure {
-	decision, err := limiter.Allow(ctx, rule, userID, arguments)
+// 读取 HTTP 元数据或 Dubbo 已解析的字段。流式 HTTP 的 Body 永远不被插件提前读走。
+func limitValue(r *routeRequest, subject ratelimit.Subject, field string) string {
+	switch subject {
+	case ratelimit.Route:
+		route := r.resolved.Route
+		return r.resolved.ServiceName + " " + route.Host + " " + route.HTTPMethod + " " + route.Path
+	case ratelimit.Query:
+		q, err := url.ParseQuery(r.request.URL.RawQuery)
+		if err == nil && len(q[field]) == 1 {
+			return strings.TrimSpace(q.Get(field))
+		}
+	case ratelimit.Field:
+		if len(r.dubboArguments) == 1 {
+			fields, _ := r.dubboArguments[0].(map[string]any)
+			if v, ok := fields[field].(string); ok {
+				return strings.TrimSpace(v)
+			}
+		}
+	default:
+		return route.RequestValue(r.request, string(subject), field)
+	}
+	return ""
+}
+
+func limitFailure(r *routeRequest, decision ratelimit.Decision, err error) *requestFailure {
 	if err != nil {
 		switch {
 		case errors.Is(err, ratelimit.ErrInvalidPhone):
@@ -71,7 +117,7 @@ func checkBusinessLimit(ctx context.Context, resolvedRoute route.ResolvedRoute, 
 		case errors.Is(err, ratelimit.ErrMissingIdentity):
 			return fail(http.StatusUnauthorized, "UNAUTHENTICATED", "未登录或登录已过期")
 		default:
-			slog.WarnContext(ctx, "网关业务限流不可用", "path", resolvedRoute.Route.Path)
+			slog.WarnContext(r.request.Context(), "网关业务限流不可用", "path", r.resolved.Route.Path)
 			return fail(http.StatusServiceUnavailable, "RATE_LIMIT_UNAVAILABLE", "服务暂不可用，请稍后重试")
 		}
 	}

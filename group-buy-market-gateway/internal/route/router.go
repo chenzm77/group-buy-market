@@ -16,6 +16,7 @@ type snapshot struct {
 	manifests map[string]Manifest
 	compiled  map[TrafficTarget]*compiledTarget
 	entries   map[Key]*targetSelection
+	patterns  patternIndex
 }
 
 type targetSelection struct {
@@ -27,6 +28,7 @@ type targetSelection struct {
 
 // 每个目标对应一份版本清单，Dubbo 和 HTTP 各自的执行计划已在刷新时装配。
 type compiledTarget struct {
+	policies map[Key]GatewayPolicy
 	identity TrafficTarget
 	routes   map[Key]ResolvedRoute
 }
@@ -71,12 +73,7 @@ func (router *Router) SetCompiler(compiler Compiler) {
 }
 
 func (router *Router) Match(method, path string) (VersionSelector, bool) {
-	key := Key{Method: method, Path: path}
-	selection, found := router.current.Load().entries[key]
-	if !found {
-		return nil, false
-	}
-	return entrySelector{key: key, selection: selection}, true
+	return router.MatchHost("", method, path)
 }
 
 func (selector entrySelector) NeedsIdentity() bool {
@@ -98,10 +95,13 @@ type Dispatch struct {
 }
 
 func SelectForDispatch(selector VersionSelector, userID int64) (Dispatch, bool) {
+	return selectDispatch(selector, userID, nil)
+}
+func selectDispatch(selector VersionSelector, userID int64, request *http.Request) (Dispatch, bool) {
 	var resolved ResolvedRoute
 	var found bool
 	if entry, ok := selector.(entrySelector); ok {
-		resolved, found = entry.lookup(userID)
+		resolved, found = entry.lookupRequest(userID, request)
 	} else {
 		resolved, found = selector.Select(userID)
 	}
@@ -109,8 +109,11 @@ func SelectForDispatch(selector VersionSelector, userID int64) (Dispatch, bool) 
 }
 
 func (selector entrySelector) lookup(userID int64) (ResolvedRoute, bool) {
+	return selector.lookupRequest(userID, nil)
+}
+func (selector entrySelector) lookupRequest(userID int64, request *http.Request) (ResolvedRoute, bool) {
 	target := selector.selection.defaultTarget
-	if selector.selection.canary.matches(selector.selection.bucketKey, userID) {
+	if selector.selection.canary.matchesRequest(selector.selection.bucketKey, userID, request) {
 		target = selector.selection.canaryTarget
 	}
 	resolved, found := target.routes[selector.key]
@@ -127,6 +130,10 @@ func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, tr
 	previous := router.current.Load()
 	next := &snapshot{registered: len(catalog.DataIDs), manifests: make(map[string]Manifest)}
 	required := traffic.requiredManifests()
+	policies, err := policiesByService(traffic.GatewayPolicies, manifests, required)
+	if err != nil {
+		return err
+	}
 	targets := make(map[TrafficTarget]*compiledTarget)
 	for _, dataID := range catalog.DataIDs {
 		if !required[dataID] {
@@ -144,7 +151,7 @@ func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, tr
 				return fmt.Errorf("%s 同一服务版本的契约不可修改，请发布新 serviceVersion", dataID)
 			}
 			target := TrafficTarget{old.ServiceName, old.ServiceVersion}
-			if compiled := previous.compiled[target]; compiled != nil {
+			if compiled := previous.compiled[target]; compiled != nil && reflect.DeepEqual(compiled.policies, policies[manifest.ServiceName]) {
 				next.manifests[dataID] = old
 				targets[target] = compiled
 				continue
@@ -152,7 +159,7 @@ func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, tr
 		}
 		manifest = cloneManifest(manifest)
 		next.manifests[dataID] = manifest
-		compiled, err := router.compileManifest(manifest)
+		compiled, err := router.compileManifest(manifest, policies[manifest.ServiceName])
 		if err != nil {
 			return fmt.Errorf("%s: %w", dataID, err)
 		}
@@ -162,16 +169,27 @@ func (router *Router) replace(catalog Catalog, manifests map[string]Manifest, tr
 	if err != nil {
 		return err
 	}
+	next.patterns, err = indexPatterns(entries)
+	if err != nil {
+		return err
+	}
 	next.compiled = targets
 	next.entries = entries
 	router.current.Store(next)
 	return nil
 }
 
-func (router *Router) compileManifest(manifest Manifest) (*compiledTarget, error) {
+func (router *Router) compileManifest(manifest Manifest, policies map[Key]GatewayPolicy) (*compiledTarget, error) {
 	routes := make(map[Key]ResolvedRoute, len(manifest.Routes))
 	for _, contract := range manifest.Routes {
-		key := Key{contract.HTTPMethod, contract.Path}
+		key := contract.Key()
+		if p, ok := policies[key]; ok {
+			updated, err := p.apply(contract)
+			if err != nil {
+				return nil, err
+			}
+			contract = updated
+		}
 		resolved := ResolvedRoute{ServiceName: manifest.ServiceName, ServiceVersion: manifest.ServiceVersion, Route: contract}
 		if router.compiler != nil {
 			compilerInput := resolved
@@ -184,7 +202,7 @@ func (router *Router) compileManifest(manifest Manifest) (*compiledTarget, error
 		}
 		routes[key] = resolved
 	}
-	return &compiledTarget{identity: TrafficTarget{manifest.ServiceName, manifest.ServiceVersion}, routes: routes}, nil
+	return &compiledTarget{policies: policies, identity: TrafficTarget{manifest.ServiceName, manifest.ServiceVersion}, routes: routes}, nil
 }
 
 // 每个入口优先采用显式规则，其余入口继承唯一启用服务的策略。
@@ -192,8 +210,8 @@ func buildEntryIndex(traffic Traffic, targets map[TrafficTarget]*compiledTarget)
 	entries := make(map[Key]*targetSelection)
 	overrides := make(map[Key]bool, len(traffic.RouteOverrides))
 	for _, override := range traffic.RouteOverrides {
-		key := Key{override.HTTPMethod, override.Path}
-		selection, err := bindSelection(targets, override.DefaultTarget, override.Canary, key.Method+" "+key.Path)
+		key := Key{override.Host, override.HTTPMethod, override.Path}
+		selection, err := bindSelection(targets, override.DefaultTarget, override.Canary, key.bucketKey())
 		if err != nil {
 			return nil, fmt.Errorf("入口 %s %s: %w", key.Method, key.Path, err)
 		}

@@ -1,0 +1,12 @@
+nacos:
+  server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+  namespace: ${NACOS_NAMESPACE:}
+  group: LIVE
+  http-registry-group: LIVE_HTTP
+  username: ${NACOS_USERNAME:}
+  password: ${NACOS_PASSWORD:}
+  cache-dir: ./runtime/live/cache
+  log-dir: ./runtime/live/log
+imports: [gateway.yaml]
+gateway-catalog-data-id: catalog.json
+gateway-traffic-data-id: traffic.json

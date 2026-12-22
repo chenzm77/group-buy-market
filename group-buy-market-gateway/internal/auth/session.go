@@ -10,7 +10,10 @@ import (
 
 // Session 是 Auth 写入 Redis 的 JSON 中，网关需要的部分。
 // userId 直接解为 int64，不经过 float64，避免大整数 ID 丢失精度。
-type Session struct {
+type Session = Identity
+
+// Identity 是已验证主体。只有 Session 提供方使用 SessionID。
+type Identity struct {
 	SessionID string `json:"sessionId"`
 	UserID    int64  `json:"userId"`
 	Role      string `json:"role"`

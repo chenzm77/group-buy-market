@@ -3,15 +3,21 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+
+	"github.com/chenzm77/group-buy-market/group-buy-market-gateway/internal/route"
 )
 
 func (registry *Registry) bindHTTPPipeline(plan *executionPlan) error {
-	route := plan.resolved.Route
-	if route.Backend.HTTP == nil || route.Backend.Dubbo != nil {
+	contract := plan.resolved.Route
+	if contract.Backend.HTTP == nil || contract.Backend.Dubbo != nil {
 		return fmt.Errorf("HTTP 配置缺失或混用协议")
 	}
-	if route.Backend.HTTP.Mode == "websocket" && route.HTTPMethod != http.MethodGet {
+	if contract.Backend.HTTP.Mode == "websocket" && contract.HTTPMethod != http.MethodGet {
 		return fmt.Errorf("WebSocket 入口必须使用 GET")
+	}
+	rewrite, err := route.CompileRewrite(contract)
+	if err != nil {
+		return err
 	}
 	proxy := registry.proxy
 	if proxy == nil || proxy.resolver == nil {
@@ -25,7 +31,7 @@ func (registry *Registry) bindHTTPPipeline(plan *executionPlan) error {
 			plan.reject(w, routeRequest.request, failure)
 			return
 		}
-		proxy.serve(w, routeRequest, plan.behavior)
+		proxy.serve(w, routeRequest, plan.behavior, rewrite)
 	}
 	return nil
 }

@@ -11,8 +11,9 @@ import (
 type routeRequest struct {
 	request         *http.Request
 	resolved        route.ResolvedRoute
-	session         *auth.Session // 当前路由允许使用的已验证身份，匿名为 nil。
-	cookieSessionID string        // 插件从 Cookie 读取，交给下游校验或撤销。
+	provider        auth.Provider
+	identity        *auth.Identity // 当前路由允许使用的已验证身份，匿名为 nil。
+	cookieSessionID string         // 插件从 Cookie 读取，交给下游校验或撤销。
 	refreshToken    string
 	dubboArguments  []any
 }

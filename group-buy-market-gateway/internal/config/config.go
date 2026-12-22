@@ -43,13 +43,20 @@ type Redis struct {
 	Database int
 }
 
-// Config 是第二阶段配置：远端 YAML 经合并、转换后，程序真正使用的数据。
-// 网关主配置使用自己的 server、redis、dubbo 节点，不适配 Java 配置结构。
+// Authentication 由部署方选择，业务版本不能切换项目身份来源。
+type Authentication struct {
+	Provider string            `yaml:"provider"`
+	APIKeys  map[string]string `yaml:"api-keys"`
+}
+
 type Config struct {
-	ListenAddress string
-	CookieSecure  bool
-	Redis         Redis
-	Dubbo         Dubbo
+	HTTPUpstreams  map[string]map[string]string
+	Authentication Authentication
+	QuotaNamespace string
+	ListenAddress  string
+	CookieSecure   bool
+	Redis          Redis
+	Dubbo          Dubbo
 }
 
 // Dubbo 只保存网关作为 RPC 调用方需要的配置。
@@ -134,7 +141,10 @@ func Load(source Source, imports []string) (Config, error) {
 	// 数字先接为字符串，同时兼容 YAML 数字和环境变量展开后的字符串。
 	// raw 是函数内的匿名结构体：只用于接收 YAML，不值得为每一层都新建一个类型。
 	var raw struct {
-		Server struct {
+		HTTPUpstreams  map[string]map[string]string `yaml:"http-upstreams"`
+		Authentication Authentication               `yaml:"authentication"`
+		QuotaNamespace string                       `yaml:"quota-namespace"`
+		Server         struct {
 			ListenAddress string `yaml:"listen-address"`
 			CookieSecure  string `yaml:"cookie-secure"`
 		} `yaml:"server"`
@@ -170,24 +180,47 @@ func Load(source Source, imports []string) (Config, error) {
 			return Config{}, fmt.Errorf("server.cookie-secure 必须是布尔值")
 		}
 	}
+	if raw.Authentication.Provider == "" {
+		raw.Authentication.Provider = "session"
+	}
+	if raw.Authentication.Provider != "api-key" && len(raw.Authentication.APIKeys) > 0 {
+		return Config{}, fmt.Errorf("仅 api-key 模式可配置 authentication.api-keys")
+	}
+	if raw.QuotaNamespace == "" {
+		raw.QuotaNamespace = "gbm"
+	}
+	if strings.ContainsAny(raw.QuotaNamespace, ": \t\r\n") {
+		return Config{}, fmt.Errorf("quota-namespace 无效")
+	}
 	redis := raw.Redis
-	port, err := parsePort(redis.Port)
-	if err != nil {
-		return Config{}, fmt.Errorf("redis.port 无效")
+	var port, database int
+	if _, exists := merged["redis"]; exists {
+		port, err = parsePort(redis.Port)
+		if err != nil {
+			return Config{}, fmt.Errorf("redis.port 无效")
+		}
+		database, err = strconv.Atoi(redis.Database)
+		if redis.Host == "" || err != nil || database < 0 {
+			return Config{}, fmt.Errorf("Redis host 不能为空，database 必须是非负整数")
+		}
+	} else if raw.Authentication.Provider == "session" {
+		return Config{}, fmt.Errorf("session 认证需要 redis 配置，纯代理请显式设置 authentication.provider: none")
 	}
-	database, err := strconv.Atoi(redis.Database)
-	if redis.Host == "" || err != nil || database < 0 {
-		return Config{}, fmt.Errorf("Redis host 不能为空，database 必须是非负整数")
-	}
-	timeout, err := time.ParseDuration(raw.Dubbo.Timeout)
-	if raw.Dubbo.ApplicationName == "" || raw.Dubbo.RegistryGroup == "" || err != nil || timeout < time.Millisecond {
-		return Config{}, fmt.Errorf("dubbo 必须配置 application-name、registry-group 和不少于 1ms 的 timeout")
+	var timeout time.Duration
+	if _, exists := merged["dubbo"]; exists {
+		timeout, err = time.ParseDuration(raw.Dubbo.Timeout)
+		if raw.Dubbo.ApplicationName == "" || raw.Dubbo.RegistryGroup == "" || err != nil || timeout < time.Millisecond {
+			return Config{}, fmt.Errorf("dubbo 必须配置 application-name、registry-group 和不少于 1ms 的 timeout")
+		}
 	}
 	// Config{字段: 值} 是结构体字面量，直接组装最终对象；nil 表示没有错误。
 	return Config{
-		ListenAddress: raw.Server.ListenAddress,
-		CookieSecure:  cookieSecure,
-		Redis:         Redis{Host: redis.Host, Port: port, Password: redis.Password, Database: database},
+		HTTPUpstreams:  raw.HTTPUpstreams,
+		Authentication: raw.Authentication,
+		QuotaNamespace: raw.QuotaNamespace,
+		ListenAddress:  raw.Server.ListenAddress,
+		CookieSecure:   cookieSecure,
+		Redis:          Redis{Host: redis.Host, Port: port, Password: redis.Password, Database: database},
 		Dubbo: Dubbo{
 			ApplicationName: raw.Dubbo.ApplicationName,
 			RegistryGroup:   raw.Dubbo.RegistryGroup,

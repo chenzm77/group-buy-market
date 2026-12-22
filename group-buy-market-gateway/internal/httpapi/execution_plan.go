@@ -20,11 +20,11 @@ func (plan *executionPlan) ServeHTTP(w http.ResponseWriter, httpRequest *http.Re
 		plan.reject(w, httpRequest, identityFailure(err))
 		return
 	}
-	plan.serveAuthorized(w, httpRequest, nil)
+	plan.serveAuthorized(w, httpRequest, nil, auth.New(nil))
 }
 
-func (plan *executionPlan) serveAuthorized(w http.ResponseWriter, httpRequest *http.Request, session *auth.Session) {
-	routeRequest := &routeRequest{request: httpRequest, resolved: plan.resolved, session: session}
+func (plan *executionPlan) serveAuthorized(w http.ResponseWriter, httpRequest *http.Request, identity *auth.Identity, provider auth.Provider) {
+	routeRequest := &routeRequest{request: httpRequest, resolved: plan.resolved, identity: identity, provider: provider}
 	if failure := runRequestPlugins(plan.behavior.afterAuthorize, routeRequest); failure != nil {
 		plan.reject(w, httpRequest, failure)
 		return

@@ -12,7 +12,7 @@ import (
 
 // RPCInvoker 由 rpc.Client 实现，负责已经选定版本的 Dubbo 调用。
 type RPCInvoker interface {
-	Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error)
+	Invoke(ctx context.Context, resolvedRoute route.ResolvedRoute, arguments []any, identity *auth.Identity, cookieSessionID, refreshToken string) (any, error)
 }
 
 func (registry *Registry) bindDubboPipeline(plan *executionPlan) error {
@@ -47,7 +47,7 @@ func (plan *executionPlan) serveDubbo(w http.ResponseWriter, routeRequest *route
 		plan.reject(w, httpRequest, fail(503, "RPC_UNAVAILABLE", "调用服务不可用"))
 		return
 	}
-	rpcResult, err := rpcClient.Invoke(httpRequest.Context(), routeRequest.resolved, routeRequest.dubboArguments, routeRequest.session, routeRequest.cookieSessionID, routeRequest.refreshToken)
+	rpcResult, err := rpcClient.Invoke(httpRequest.Context(), routeRequest.resolved, routeRequest.dubboArguments, routeRequest.identity, routeRequest.cookieSessionID, routeRequest.refreshToken)
 	if err != nil {
 		plan.reject(w, httpRequest, rpcFailure(httpRequest.Context(), plan.resolved, err))
 		return

@@ -12,9 +12,10 @@ import (
 // Traffic 与发现目录分开：catalog 登记已发布版本，这份配置选择接收请求的版本。
 // services 提供整服务策略，routeOverrides 为指定 HTTP 入口选择完整目标。
 type Traffic struct {
-	SchemaVersion  int                             `json:"schemaVersion"`
-	Services       map[string]ServiceTrafficPolicy `json:"services"`
-	RouteOverrides []RouteOverride                 `json:"routeOverrides,omitempty"`
+	GatewayPolicies []GatewayPolicy                 `json:"gatewayPolicies,omitempty"`
+	SchemaVersion   int                             `json:"schemaVersion"`
+	Services        map[string]ServiceTrafficPolicy `json:"services"`
+	RouteOverrides  []RouteOverride                 `json:"routeOverrides,omitempty"`
 }
 
 // ServiceTrafficPolicy 指定一个服务的默认版本和可选灰度规则。
@@ -38,6 +39,7 @@ type TrafficTarget struct {
 }
 
 type RouteOverride struct {
+	Host          string        `json:"host,omitempty"`
 	HTTPMethod    string        `json:"httpMethod"`
 	Path          string        `json:"path"`
 	DefaultTarget TrafficTarget `json:"defaultTarget"`
@@ -45,13 +47,16 @@ type RouteOverride struct {
 }
 
 type RouteCanary struct {
+	BucketBy   string        `json:"bucketBy,omitempty"`
+	BucketName string        `json:"bucketName,omitempty"`
 	Target     TrafficTarget `json:"target"`
 	UserIDs    []string      `json:"userIds"`
 	Percentage int           `json:"percentage"`
 }
 
+// 服务级分桶只接受可信用户 ID，其他分桶方式限定在公网入口。
 func (rule *RouteCanary) needsIdentity() bool {
-	return rule != nil && (rule.Percentage > 0 || len(rule.UserIDs) > 0)
+	return rule != nil && (rule.BucketBy == "" || rule.BucketBy == "user") && (rule.Percentage > 0 || len(rule.UserIDs) > 0)
 }
 
 func (rule *RouteCanary) matches(bucketKey string, userID int64) bool {
@@ -63,6 +68,10 @@ func (rule *RouteCanary) matches(bucketKey string, userID int64) bool {
 		return true
 	}
 	// 固定算法、固定输入和 10000 个桶。版本号不参与哈希，扩量不会重排原有用户。
+	return rule.inBucket(bucketKey, id)
+}
+
+func (rule *RouteCanary) inBucket(bucketKey, id string) bool {
 	sum := sha256.Sum256([]byte(bucketKey + "\x00" + id))
 	bucket := binary.BigEndian.Uint64(sum[:8]) % 10000
 	return bucket < uint64(rule.Percentage)*100
@@ -87,12 +96,15 @@ func ParseTraffic(content string) (Traffic, error) {
 	if traffic.SchemaVersion != 1 && traffic.SchemaVersion != 2 {
 		return Traffic{}, fmt.Errorf("不支持的流量配置 schemaVersion: %d", traffic.SchemaVersion)
 	}
+	if _, ok := fields["gatewayPolicies"]; ok && (traffic.SchemaVersion != 2 || traffic.GatewayPolicies == nil) {
+		return Traffic{}, fmt.Errorf("gatewayPolicies 需要 schemaVersion 2 和数组")
+	}
 	if _, present := fields["routeOverrides"]; present && (traffic.SchemaVersion != 2 || traffic.RouteOverrides == nil) {
 		return Traffic{}, fmt.Errorf("routeOverrides 需要 schemaVersion 2 和非 null 的数组")
 	}
 	seen := make(map[Key]bool)
 	for _, override := range traffic.RouteOverrides {
-		key := Key{override.HTTPMethod, override.Path}
+		key := Key{override.Host, override.HTTPMethod, override.Path}
 		if seen[key] {
 			return Traffic{}, fmt.Errorf("入口规则重复: %s %s", key.Method, key.Path)
 		}
@@ -159,6 +171,21 @@ func (canary *RouteCanary) UnmarshalJSON(data []byte) error {
 	if _, err := decodeObject(data, (*wire)(canary), "target", "userIds", "percentage"); err != nil {
 		return err
 	}
+	switch canary.BucketBy {
+	case "", "user", "ip", "request":
+		if canary.BucketName != "" {
+			return fmt.Errorf("此分桶方式不接受 bucketName")
+		}
+	case "cookie", "header":
+		if !ValidFieldName(canary.BucketName) {
+			return fmt.Errorf("无效的分桶字段名")
+		}
+	default:
+		return fmt.Errorf("未知分桶方式 %s", canary.BucketBy)
+	}
+	if canary.BucketBy != "" && canary.BucketBy != "user" && len(canary.UserIDs) != 0 {
+		return fmt.Errorf("非用户分桶不能配置 userIds")
+	}
 	return validateCanaryAudience(canary.UserIDs, canary.Percentage)
 }
 
@@ -168,7 +195,7 @@ func (override *RouteOverride) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := (Key{override.HTTPMethod, override.Path}).validate(); err != nil {
+	if err := (Key{override.Host, override.HTTPMethod, override.Path}).validate(); err != nil {
 		return err
 	}
 	if _, present := fields["canary"]; present && (override.Canary == nil || override.Canary.Target == override.DefaultTarget) {

@@ -146,7 +146,7 @@ func TestRouteOverrideJSON(t *testing.T) {
 		strings.Replace(valid, `"schemaVersion":2`, `"schemaVersion":1`, 1),
 		prefix + "null}", prefix + "{}}", prefix + "[null]}", prefix + "[" + rule + "," + rule + "]}",
 		strings.Replace(valid, "httpMethod", "httpmethod", 1), strings.Replace(valid, "GET", "get", 1),
-		strings.Replace(valid, "/api/users/addresses", "/users", 1), strings.Replace(valid, candidate, target, 1),
+		strings.Replace(valid, "/api/users/addresses", "relative/users", 1), strings.Replace(valid, candidate, target, 1),
 		strings.Replace(valid, target, "null", 1), strings.Replace(valid, candidate, "null", 1),
 		strings.Replace(valid, "serviceName", "ServiceName", 1), strings.Replace(valid, "1.0.0", "latest", 1),
 		strings.Replace(valid, `["42"]`, `["42","42"]`, 1), strings.Replace(valid, `"percentage":10`, `"percentage":101`, 1),

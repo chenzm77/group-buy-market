@@ -89,6 +89,8 @@ sequenceDiagram
 
 ## 网关与灰度发布
 
+同一份网关可以按项目独立部署。仓库提供 [弹幕 WebSocket 与 Agent SSE 两套接入示例](group-buy-market-gateway/examples/README.md)，覆盖动态路径、按项目选择身份认证和 HTTP 上游、按入口灰度及限流参数热更新。
+
 商城对外提供 HTTP API。Go 网关根据路由声明构造参数，通过 **Dubbo-go 泛化调用**访问 Java 服务，无需引入业务 API 包。HTTP 后端也可以直接接入，支持反向代理、流式响应和 WebSocket。
 
 | 配置或组件 | 负责的决策 |

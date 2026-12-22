@@ -258,6 +258,10 @@ mvn -pl group-buy-market-gateway-support -am \
 
 该测试使用随机 Group，只清理本次创建的配置，不启动或修改业务服务。普通单元测试不会自动连接 Nacos。
 
+## 跨项目接入
+
+[网关项目接入指南](../../group-buy-market-gateway/examples/README.md) 提供弹幕、Agent 两套独立 Nacos Group 的配置。schema 3 路由可选 `host`，HTTP 支持路径模板与末尾 `**`。schema 2 Traffic 可通过 `gatewayPolicies` 热更新已有接口的限流和超时，`routeOverrides` 可按入口选择非用户分桶。Java RPC 仍只读取 `services`。启用新字段前需先升级相应的读取方。
+
 ## HTTP 服务示例
 
 HTTP 示例位于 `group-buy-market-gateway/testdata/contracts/schema3-http.json`，不会由初始化脚本导入；按实际服务名称、版本与实例注册元数据配置后再登记。HTTP 路由只声明目标路径、转发模式和超时。HTTP 服务使用 Manifest 的服务名在网关配置的 `NACOS_HTTP_GROUP`（默认 `GROUP_BUY_MARKET_HTTP`）注册 HTTP 监听端口，实例元数据填写 `serviceVersion`；HTTPS 实例同时填写 `scheme=https`。扩缩容只需更新注册中心中的实例。

@@ -53,6 +53,7 @@ class RpcTrafficTest {
         String traffic = """
                 {"schemaVersion":2,"services":{"user":{"defaultVersion":"1.0.0",
                 "canary":{"version":"1.1.0","userIds":["42"],"percentage":0}}},
+                "gatewayPolicies":[{"serviceName":"address","path":"/api/users/addresses","httpMethod":"GET","timeoutMs":250}],
                 "routeOverrides":[{"httpMethod":"GET","path":"/api/users/addresses",
                 "defaultTarget":{"serviceName":"address","serviceVersion":"2.0.0"}}]}
                 """;

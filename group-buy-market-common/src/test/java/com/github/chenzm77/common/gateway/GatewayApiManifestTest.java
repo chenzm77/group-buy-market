@@ -88,8 +88,20 @@ class GatewayApiManifestTest {
     }
 
     @Test
+    void routesCanSharePathsAcrossHostsAndForwardParameters() {
+        var ws = new GatewayBackend("http", null, new GatewayBackend.Http("/rooms/{roomId}", "websocket", 5000));
+        var first = new GatewayRoute("live.example", "/ws/{roomId}", GatewayHttpMethod.GET,
+                GatewayAccess.PUBLIC, ws, GatewayBehavior.httpForward());
+        var second = new GatewayRoute("other.example", "/ws/{roomId}", GatewayHttpMethod.GET,
+                GatewayAccess.PUBLIC, ws, GatewayBehavior.httpForward());
+        assertEquals(2, new GatewayApiManifest(3, "live", "1.0.0", List.of(first, second)).getRoutes().size());
+        assertThrows(IllegalArgumentException.class, () -> new GatewayRoute("/ws/{wrong}", GatewayHttpMethod.GET,
+                GatewayAccess.PUBLIC, ws, GatewayBehavior.httpForward()));
+    }
+
+    @Test
     void rejectsAmbiguousPathsAndUnresolvedCoordinates() {
-        for (String invalid : List.of("/api/orders/{id}", "/api/orders/", "/api/orders?x=1", "/orders")) {
+        for (String invalid : List.of("/api/orders/{id}", "/api/orders/", "/api/orders?x=1", "orders", "/api/../x", "/rooms/**/events")) {
             assertThrows(IllegalArgumentException.class, () -> route(invalid, GatewayHttpMethod.GET));
         }
         assertThrows(IllegalArgumentException.class, () -> new GatewayRoute("/api/orders/detail",

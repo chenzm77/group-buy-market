@@ -19,6 +19,10 @@ public record GatewayBehavior(String requestAdapter, String responseAdapter, Str
         response = List.copyOf(response);
     }
 
+    public static GatewayBehavior httpForward() {
+        return new GatewayBehavior("http-forward.v1", "http-forward.v1", "json-error.v1", List.of(), List.of(), List.of());
+    }
+
     public static GatewayBehavior defaults() {
         return new GatewayBehavior("single-dto.v1", "json.v1", "json-error.v1", List.of(), List.of(), List.of());
     }

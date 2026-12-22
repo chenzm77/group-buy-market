@@ -39,9 +39,9 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 			resolvedRoute := publicQuery()
 			resolvedRoute.Route.HTTPMethod, resolvedRoute.Route.Access = "POST", route.Login
 			resolvedRoute.Route.Backend.Dubbo.InterfaceName, resolvedRoute.Route.Backend.Dubbo.MethodName = "example.NewCallback", "receive"
-			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Session, error) {
+			authenticator := auth.New(sessionFinder(func(context.Context, string) (*auth.Identity, error) {
 				steps = append(steps, "identity")
-				return &auth.Session{SessionID: "sid", UserID: 99, Role: "USER"}, nil
+				return &auth.Identity{SessionID: "sid", UserID: 99, Role: "USER"}, nil
 			}))
 			limiter := ratelimit.New(quotaFunc(func(_ context.Context, key string, _ ratelimit.Algorithm, _ int, _ time.Duration) (ratelimit.Decision, error) {
 				steps = append(steps, "limit")
@@ -56,11 +56,11 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 				}
 				return ratelimit.Decision{Allowed: true}, nil
 			}))
-			rpcClient := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, session *auth.Session, cookieSessionID, refreshToken string) (any, error) {
+			rpcClient := invokeWithIdentityFunc(func(_ context.Context, _ route.ResolvedRoute, _ []any, identity *auth.Identity, cookieSessionID, refreshToken string) (any, error) {
 				steps = append(steps, "rpc")
 
-				if session == nil || session.UserID != 99 || session.SessionID != "sid" {
-					t.Fatalf("RPC identity lost: %+v", session)
+				if identity == nil || identity.UserID != 99 || identity.SessionID != "sid" {
+					t.Fatalf("RPC identity lost: %+v", identity)
 				}
 				if test.name == "rpc" {
 					return nil, errors.New("SECRET rpc failure")
@@ -83,7 +83,7 @@ func TestNewBehaviorSharesPipelineAndFailureExit(t *testing.T) {
 			registry.afterAuthorize["test-after-authorize.v1"] = func(json.RawMessage, route.Route) (requestPlugin, error) {
 				return func(routeRequest *routeRequest) *requestFailure {
 					steps = append(steps, "afterAuthorize")
-					if routeRequest.session == nil || routeRequest.session.UserID != 99 || routeRequest.dubboArguments != nil {
+					if routeRequest.identity == nil || routeRequest.identity.UserID != 99 || routeRequest.dubboArguments != nil {
 						t.Fatal("afterAuthorize must see the authorized caller before argument parsing")
 					}
 					if test.name == "after-authorize" {

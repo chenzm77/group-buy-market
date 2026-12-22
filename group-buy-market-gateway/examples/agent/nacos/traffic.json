@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 2,
+  "services": {
+    "agent": {
+      "defaultVersion": "1.0.0"
+    }
+  }
+}

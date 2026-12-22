@@ -21,10 +21,13 @@ type RouteMatcher interface {
 // gatewayRoutingHandler 是第二层 HTTP 处理器，负责匹配、选版和鉴权，再交给路由的执行计划。
 type gatewayRoutingHandler struct {
 	router        RouteMatcher
-	authenticator *auth.Authenticator
+	authenticator auth.Provider
 }
 
-func NewGatewayRoutingHandler(router RouteMatcher, authenticator *auth.Authenticator) *gatewayRoutingHandler {
+func NewGatewayRoutingHandler(router RouteMatcher, authenticator auth.Provider) *gatewayRoutingHandler {
+	if authenticator == nil {
+		authenticator = auth.New(nil)
+	}
 	return &gatewayRoutingHandler{router: router, authenticator: authenticator}
 }
 
@@ -50,7 +53,15 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 		}
 		slog.Log(request.Context(), level, "网关请求处理完成", "event", "gateway.request.completed", "httpMethod", request.Method, "path", path, "status", status, "targetService", serviceName, "targetVersion", serviceVersion, "durationMs", float64(time.Since(started).Microseconds())/1000, "responseBytes", writer.size)
 	}()
-	versionSelector, found := handler.router.Match(request.Method, request.URL.Path)
+	var versionSelector route.VersionSelector
+	var found bool
+	if matcher, ok := handler.router.(interface {
+		MatchRequest(*http.Request) (route.VersionSelector, bool)
+	}); ok {
+		versionSelector, found = matcher.MatchRequest(request)
+	} else {
+		versionSelector, found = handler.router.Match(request.Method, request.URL.Path)
+	}
 	if !found {
 		writeResponse(writer, response{status: 404})
 		return
@@ -58,17 +69,25 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 	authentication := &requestAuth{request: request, authenticator: handler.authenticator}
 	var userID int64
 	var selectionFailure *requestFailure
-	if versionSelector.NeedsIdentity() {
+	path, canary, vary := route.EntryInfo(versionSelector, request)
+	if canary {
 		writer.Header().Set("Cache-Control", "private, no-store")
-		writer.Header().Add("Vary", "Cookie")
-		session, failure := authentication.identify()
-		selectionFailure = failure
-		if session != nil {
-			userID = session.UserID
+		if versionSelector.NeedsIdentity() {
+			vary = handler.authenticator.VaryHeader()
+		}
+		if vary != "" {
+			writer.Header().Add("Vary", vary)
 		}
 	}
-	resolvedRoute, found := route.SelectForDispatch(versionSelector, userID)
-	path, serviceName, serviceVersion = request.URL.Path, resolvedRoute.ServiceName, resolvedRoute.ServiceVersion
+	if versionSelector.NeedsIdentity() {
+		identity, failure := authentication.identify()
+		selectionFailure = failure
+		if identity != nil {
+			userID = identity.UserID
+		}
+	}
+	resolvedRoute, found := route.DispatchRequest(versionSelector, userID, request)
+	serviceName, serviceVersion = resolvedRoute.ServiceName, resolvedRoute.ServiceVersion
 	if !found && selectionFailure == nil {
 		writeResponse(writer, response{status: 404})
 		return
@@ -98,11 +117,11 @@ func (handler *gatewayRoutingHandler) ServeHTTP(w http.ResponseWriter, request *
 		plan.reject(writer, request, selectionFailure)
 		return
 	}
-	session, failure := authentication.authorize(resolvedRoute.Access)
+	identity, failure := authentication.authorize(resolvedRoute.Access)
 	if failure != nil {
 		plan.reject(writer, request, failure)
 		return
 	}
-	// 可信身份在调用前确定；所有后续阶段复用，不再读取 Session。
-	plan.serveAuthorized(writer, request, session)
+	// 可信身份在调用前确定；所有后续阶段复用，不再读取认证凭证。
+	plan.serveAuthorized(writer, request, identity, handler.authenticator)
 }

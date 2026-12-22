@@ -27,7 +27,7 @@ public final class GatewayApiManifest {
         }
         dataId(serviceName, serviceVersion); // 先校验版本身份，空路由的内部服务也不能例外。
         routes = List.copyOf(Objects.requireNonNull(routes, "routes")).stream()
-                .sorted(Comparator.comparing(GatewayRoute::getPath)
+                .sorted(Comparator.comparing(GatewayRoute::getHost).thenComparing(GatewayRoute::getPath)
                         .thenComparing(route -> route.getHttpMethod().name())).toList();
         Set<String> keys = new HashSet<>();
         for (GatewayRoute route : routes) {
